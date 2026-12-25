@@ -202,6 +202,10 @@
   color-scheme: dark;
 }
 
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 @utility mark-highlight {
   background-image: linear-gradient(transparent 58%, var(--color-mark) 58% 92%, transparent 92%);
 }

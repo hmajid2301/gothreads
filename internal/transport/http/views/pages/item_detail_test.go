@@ -422,7 +422,7 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 				"Worn 3× · 14 Dec 2026",
 				fmt.Sprintf(`href="/outfits/%s"`, firstOutfitID),
 				`src="/images/bomber.png?w=480"`,
-				`href="/outfits/new"`, "+ New outfit with this",
+				fmt.Sprintf(`href="/outfits/new?items=%s"`, itemID), "+ New outfit with this",
 			},
 			missing: []string{"In 1 outfits"},
 		},
@@ -443,13 +443,13 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 		{
 			name:    "no outfits only offers the link",
 			outfits: nil,
-			want:    []string{`href="/outfits/new"`, "+ New outfit with this"},
+			want:    []string{fmt.Sprintf(`href="/outfits/new?items=%s"`, itemID), "+ New outfit with this"},
 			missing: []string{"In 0 outfit", "In 1 outfit", "Saturday Market Run"},
 		},
 		{
 			name:    "empty slice only offers the link",
 			outfits: []service.Outfit{},
-			want:    []string{`href="/outfits/new"`, "+ New outfit with this"},
+			want:    []string{fmt.Sprintf(`href="/outfits/new?items=%s"`, itemID), "+ New outfit with this"},
 			missing: []string{"In 0 outfit", "In 1 outfit"},
 		},
 	}
@@ -554,7 +554,8 @@ func TestUnitItemDetailActions(t *testing.T) {
 				">Put in wash<", ">Already washed it<", "Clean · 3 wears left",
 				fmt.Sprintf(`href="/items/%s/edit"`, itemID),
 				`aria-label="Favourite"`, `id="item-favourite"`,
-				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
+				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape.window="if (open) { open = false; trigger?.focus() }"`,
+				`@item-more-open.window="trigger = $event.detail.trigger; open = true; $nextTick(() => $refs.firstAction.focus())"`, `x-ref="firstAction"`,
 				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/clone"`, itemID),
 				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/wishlist"`, itemID), "Add to wishlist",
 				`@click="open = false; archive = true"`,
@@ -588,6 +589,29 @@ func TestUnitItemDetailActions(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitItemDock(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Navy Overshirt", Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}}
+
+	html := render(t, pages.ItemDetail(item, nil))
+
+	start := strings.Index(html, `<div id="item-dock" role="group" aria-label="Actions"`)
+	require.GreaterOrEqual(t, start, 0)
+	dock := html[start : start+strings.Index(html[start:], `id="laundry-status"`)]
+	assert.Contains(t, dock, "fixed inset-x-0 bottom-0")
+	assert.Contains(t, dock, "pb-safe")
+	assert.Contains(t, dock, "md:static")
+	assert.Regexp(t, `bg-primary text-ink shadow-btn[^"]*"[^>]*>Wear today</button>`, dock)
+	assert.Contains(t, dock, `id="item-wash"`)
+	assert.Regexp(t, fmt.Sprintf(`href="/outfits/new\?items=%s"[^>]*hidden[^"]*md:inline-flex[^"]*">\+ New outfit with this</a>`, itemID), dock)
+	assert.Regexp(t, `@click.stop="\$dispatch\('item-more-open', \{ trigger: \$el \}\)" aria-label="More actions" aria-haspopup="menu" :aria-expanded="expanded.toString\(\)"[^>]*md:hidden[^"]*">⋯</button>`, dock)
+	assert.Equal(t, 1, strings.Count(html, `role="menu" aria-label="More actions"`))
+	assert.Contains(t, html, "pb-28 md:pb-0")
+	assert.Contains(t, html, `<section aria-label="Outfits with this item" class="flex flex-col gap-2 md:hidden">`)
 }
 
 func TestUnitItemDetailTabs(t *testing.T) {

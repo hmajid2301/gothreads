@@ -33,7 +33,7 @@ type ItemDetailInput struct {
 templ ItemDetailPage(in ItemDetailInput) {
 	{{ item := in.Item }}
 	@layouts.Base("Item", "wardrobe") {
-		<div class="flex flex-col gap-5">
+		<div class={ "flex flex-col gap-5", templ.KV("pb-28 md:pb-0", !item.Archived) }>
 			<div class="flex items-center gap-3">
 				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">
 					←
@@ -67,17 +67,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 					@NetCostLine(item, item.WearCount, false)
 					@ItemStateBanner(ItemStateInput{Item: item, OpenRepair: in.OpenRepair, Today: in.today(ctx)}, false)
 					if !item.Archived {
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
-								hx-swap="none"
-								class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-							>
-								Wear today
-							</button>
-							@WashButton(ItemLaundry(item), false)
-						</div>
+						@itemDock(item)
 						@LaundryCard(ItemLaundry(item), false)
 					}
 					@itemTabs(item, itemTab(in.Tab), false)
@@ -155,6 +145,41 @@ templ ItemChips(item service.Item, oob bool) {
 	</ul>
 }
 
+templ itemDock(item service.Item) {
+	<div
+		id="item-dock"
+		role="group"
+		aria-label="Actions"
+		class="border-border bg-card pb-safe fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t-3 px-4 pt-3 md:static md:z-auto md:flex-wrap md:border-t-0 md:bg-transparent md:p-0"
+	>
+		<button
+			type="button"
+			hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
+			hx-swap="none"
+			class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+		>Wear today</button>
+		@WashButton(ItemLaundry(item), false)
+		<a
+			href={ templ.SafeURL(newOutfitURL(item.ID)) }
+			class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover hidden border-3 px-5 py-3 text-sm font-semibold md:inline-flex"
+		>+ New outfit with this</a>
+		<button
+			type="button"
+			x-data="{ expanded: false }"
+			@item-more-state.window="expanded = $event.detail.open"
+			@click.stop="$dispatch('item-more-open', { trigger: $el })"
+			aria-label="More actions"
+			aria-haspopup="menu"
+			:aria-expanded="expanded.toString()"
+			class="rounded-btn border-border bg-card text-foreground shadow-btn cursor-pointer border-3 px-4 py-3 text-sm font-bold md:hidden"
+		>⋯</button>
+	</div>
+}
+
+func newOutfitURL(itemID uuid.UUID) string {
+	return fmt.Sprintf("/outfits/new?items=%s", itemID)
+}
+
 templ ItemTabSwap(in ItemDetailInput) {
 	@ItemTabPanel(in)
 	@itemTabs(in.Item, itemTab(in.Tab), true)
@@ -199,7 +224,7 @@ templ ItemTabPanel(in ItemDetailInput) {
 
 templ itemOverview(in ItemDetailInput) {
 	{{ item := in.Item }}
-	@itemOutfits(in.Outfits)
+	@itemOutfits(item.ID, in.Outfits)
 	@ItemCopies(item, in.Copies)
 	if item.IsDraft && components.VisualSearchOn(ctx) {
 		@components.DuplicateWatch(item.ID.String(), 0)
@@ -284,12 +309,12 @@ templ itemCareRepairs(item service.Item) {
 	</section>
 }
 
-templ itemOutfits(outfits []service.Outfit) {
-	<section aria-label="Outfits with this item" class="flex flex-col gap-2">
+templ itemOutfits(itemID uuid.UUID, outfits []service.Outfit) {
+	<section aria-label="Outfits with this item" class={ itemOutfitsClass(len(outfits)) }>
 		if len(outfits) > 0 {
 			<div class="flex items-baseline justify-between gap-3">
 				<h2 class="text-foreground font-bold">{ outfitCountLabel(len(outfits)) }</h2>
-				@newOutfitLink()
+				@newOutfitLink(itemID)
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2">
 				for _, outfit := range outfits {
@@ -313,15 +338,20 @@ templ itemOutfits(outfits []service.Outfit) {
 				}
 			</div>
 		} else {
-			<div>
-				@newOutfitLink()
-			</div>
+			@newOutfitLink(itemID)
 		}
 	</section>
 }
 
-templ newOutfitLink() {
-	<a href="/outfits/new" class="text-foreground text-xs font-semibold underline">+ New outfit with this</a>
+func itemOutfitsClass(count int) string {
+	if count == 0 {
+		return "flex flex-col gap-2 md:hidden"
+	}
+	return "flex flex-col gap-2"
+}
+
+templ newOutfitLink(itemID uuid.UUID) {
+	<a href={ templ.SafeURL(newOutfitURL(itemID)) } class="text-foreground text-xs font-semibold underline md:hidden">+ New outfit with this</a>
 }
 
 templ itemDetails(item service.Item) {
@@ -372,26 +402,34 @@ templ itemDetails(item service.Item) {
 }
 
 templ itemMoreMenu(item service.Item, today string) {
-	<div class="relative" x-data="{ open: false, archive: false, collections: false }" @click.outside="open = false" @keydown.escape="open = false">
+	<div
+		class="relative"
+		x-data="{ open: false, archive: false, collections: false, trigger: null }"
+		x-init="$watch('open', value => $dispatch('item-more-state', { open: value }))"
+		@click.outside="open = false"
+		@keydown.escape.window="if (open) { open = false; trigger?.focus() }"
+		@item-more-open.window="trigger = $event.detail.trigger; open = true; $nextTick(() => $refs.firstAction.focus())"
+	>
 		<button
 			type="button"
-			@click="open = !open"
+			@click="trigger = $el; open = !open"
 			aria-label="More actions"
 			aria-haspopup="menu"
 			:aria-expanded="open.toString()"
-			class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover h-full cursor-pointer border-3 px-4 py-3 text-sm font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+			class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-3 text-sm font-bold shadow-sm"
 		>⋯</button>
+		<div x-show="open" x-cloak x-transition.opacity class="bg-ink/50 fixed inset-0 z-40 md:hidden" @click="open = false; trigger?.focus()"></div>
 		<div
 			x-show="open"
 			x-cloak
 			x-transition.opacity
 			role="menu"
 			aria-label="More actions"
-			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-48 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
+			class="border-border bg-card shadow-card pb-safe fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden rounded-t-card border-3 py-1 md:absolute md:inset-x-auto md:top-full md:right-0 md:bottom-auto md:mt-2 md:w-48 md:rounded-2xl md:pb-1"
 		>
-			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
+			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" x-ref="firstAction" @click="open = false; trigger?.focus()" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
 			<button type="button" role="menuitem" @click="open = false; collections = true; $dispatch('item-collections-open')" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Collections…</button>
-			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/wishlist", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Add to wishlist</button>
+			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/wishlist", item.ID) } hx-swap="none" @click="open = false; trigger?.focus()" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Add to wishlist</button>
 			if item.Archived {
 				<button type="button" role="menuitem" @click="open = false; archive = true" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Edit archive details</button>
 				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>

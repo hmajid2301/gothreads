@@ -1,0 +1,311 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ InsightsYear(in service.YearReview) {
+	{{ chapters := yearChapters(in) }}
+	@layouts.Base(yearTitle(in), "insights") {
+		<div
+			data-year-review
+			x-data={ yearChaptersState(chapters) }
+			if len(chapters) > 0 {
+				x-init="track()"
+				@scroll.window.throttle.100ms="track()"
+			}
+			class="flex flex-col gap-6 lg:flex-row lg:gap-10"
+		>
+			<aside class="snap-start scroll-mt-20 md:scroll-mt-24 lg:w-52 lg:shrink-0">
+				<div class="lg:sticky lg:top-24">
+					@yearHeader(in, len(chapters))
+					if len(chapters) > 0 {
+						@yearRail(chapters)
+					}
+				</div>
+			</aside>
+			if len(chapters) > 0 {
+				@yearChapterBar(chapters)
+			}
+			<div class="flex min-w-0 flex-1 flex-col gap-8">
+				if len(chapters) == 0 {
+					<section class="rounded-card border-border bg-card shadow-card flex flex-col items-center gap-3 border-3 p-8 text-center">
+						@components.Gopher(components.GopherHappy, "h-20 w-auto")
+						<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Nothing logged in %d.", in.Year) }</p>
+					</section>
+				}
+				if in.Days != nil {
+					@yearDaysChapter(in, chapterEyebrow(chapters, "days"))
+				}
+				if in.Uniform != nil {
+					@yearUniformChapter(in.Uniform, chapterEyebrow(chapters, "uniform"))
+				}
+				if in.Colour != nil {
+					@yearColourChapter(in.Colour, chapterEyebrow(chapters, "colour"))
+				}
+			</div>
+		</div>
+	}
+}
+
+templ yearHeader(in service.YearReview, chapters int) {
+	<header>
+		<a href="/insights" class="text-muted-foreground hover:text-foreground text-sm font-semibold">← Insights</a>
+		<h1 class="text-foreground mt-2 text-4xl leading-none font-bold tracking-tight lg:text-5xl"><span class="lg:block">{ yearTitleHead(in) }</span> @components.Mark(yearTitleTail(in))</h1>
+		if chapters > 0 {
+			<p class="text-muted-foreground mt-2 text-sm">{ plural(chapters, "chapter") }</p>
+		}
+		<nav aria-label="Year" class="mt-4 flex flex-wrap gap-1">
+			for _, y := range in.Years {
+				<a
+					href={ templ.SafeURL(fmt.Sprintf("/insights/%d", y)) }
+					if y == in.Year {
+						aria-current="page"
+					}
+					class={ yearPillClass(y == in.Year) }
+				>{ fmt.Sprint(y) }</a>
+			}
+		</nav>
+	</header>
+}
+
+func yearPillClass(current bool) string {
+	if current {
+		return "border-border bg-primary text-ink rounded-full border-2 px-3 py-1 text-xs font-semibold"
+	}
+	return "border-border bg-card text-foreground hover:bg-surface rounded-full border-2 px-3 py-1 text-xs font-semibold"
+}
+
+templ yearRail(chapters []yearChapter) {
+	<nav aria-label="Chapters" class="mt-8 hidden lg:block">
+		<ol class="flex flex-col gap-1 text-sm font-medium">
+			for i, c := range chapters {
+				<li>
+					<a
+						href={ templ.SafeURL(fmt.Sprintf("#%s", c.id)) }
+						:aria-current={ chapterCurrent(c.id) }
+						:class={ fmt.Sprintf("current === '%s' ? 'bg-card border-border shadow-sm' : 'border-transparent hover:bg-surface'", c.id) }
+						class="text-foreground flex items-center gap-3 rounded-xl border-2 px-2 py-1.5"
+					>
+						@components.IconTile(components.IconTileInput{Fill: c.fill, Size: components.IconTileSmall, Glyph: chapterNumber(i)})
+						<span>{ c.title }</span>
+					</a>
+				</li>
+			}
+		</ol>
+	</nav>
+}
+
+templ yearChapterBar(chapters []yearChapter) {
+	<nav aria-label="Chapters" data-chapter-bar class="bg-background sticky top-14 z-30 -mx-4 -mt-2 flex gap-1 px-4 md:top-16 lg:hidden">
+		for i, c := range chapters {
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("#%s", c.id)) }
+				aria-label={ fmt.Sprintf("%s · %s", chapterNumber(i), c.title) }
+				:aria-current={ chapterCurrent(c.id) }
+				class="flex-1 py-3"
+			>
+				<span
+					:class={ fmt.Sprintf("ids.indexOf(current) >= %d ? 'bg-foreground' : 'bg-border-soft'", i) }
+					class="block h-1.5 rounded-full"
+				></span>
+			</a>
+		}
+	</nav>
+}
+
+templ yearSlab(id string, fill string) {
+	<article id={ id } x-ref={ id } class={ yearSlabClass(fill) }>
+		{ children... }
+	</article>
+}
+
+func yearSlabClass(fill string) string {
+	switch fill {
+	case "accent":
+		return "rounded-card border-border bg-accent text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	case "highlight":
+		return "rounded-card border-border bg-highlight text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col overflow-hidden border-3 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24"
+	default:
+		return "rounded-card border-border bg-secondary text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	}
+}
+
+templ yearDaysChapter(in service.YearReview, eyebrow string) {
+	{{ d := in.Days }}
+	@yearSlab("days", "secondary") {
+		<div class="flex items-start justify-between gap-4">
+			@components.Eyebrow(eyebrow, "text-ink")
+			@components.Gopher(components.GopherHappy, "h-14 w-auto shrink-0 -rotate-6")
+		</div>
+		<div class="flex flex-1 flex-col justify-center gap-8">
+			<div class="flex flex-wrap items-end gap-x-8 gap-y-3">
+				<p data-days-logged class="text-8xl leading-none font-bold tracking-tighter lg:text-9xl">{ fmt.Sprint(d.Logged) }</p>
+				<p class="max-w-md pb-2 text-2xl leading-tight font-semibold">
+					{ daysLoggedLabel(d) }
+					if d.Run.Days > 1 {
+						{ dayRunLine(d.Run) }
+					}
+				</p>
+			</div>
+			<div class="border-border bg-card min-w-0 rounded-xl border-2 p-3">
+				<div data-heatmap class="overflow-x-auto">
+					<div class="flex gap-0.5" role="img" aria-label={ heatmapLabel(in) }>
+						for _, week := range d.Weeks {
+							<div class="flex min-w-3 flex-1 flex-col gap-0.5">
+								<span class="text-2xs text-muted-foreground h-3 leading-none whitespace-nowrap">{ weekMonthLabel(week) }</span>
+								for _, day := range week {
+									if day.Kind == service.YearDayOutside {
+										<span class={ yearCellClass(day.Kind) }></span>
+									} else {
+										<span title={ yearCellTitle(day) } class={ yearCellClass(day.Kind) }></span>
+									}
+								}
+							</div>
+						}
+					</div>
+				</div>
+				<ul class="text-foreground mt-3 flex flex-wrap gap-4 text-xs font-semibold" aria-label="Legend">
+					<li class="flex items-center gap-1.5"><span class="w-3"><span class={ yearCellClass(service.YearDayNone) }></span></span>Not logged</li>
+					<li class="flex items-center gap-1.5"><span class="w-3"><span class={ yearCellClass(service.YearDayLogged) }></span></span>Logged</li>
+					if d.HasRated {
+						<li class="flex items-center gap-1.5"><span class="w-3"><span class={ yearCellClass(service.YearDayRated) }></span></span>Rated 8+</li>
+					}
+					if d.HasTravel {
+						<li class="flex items-center gap-1.5"><span class="w-3"><span class={ yearCellClass(service.YearDayTravelling) }></span></span>Travelling</li>
+					}
+				</ul>
+			</div>
+		</div>
+	}
+}
+
+func yearCellClass(kind service.YearDayKind) string {
+	switch kind {
+	case service.YearDayFuture:
+		return "border-border-soft block aspect-square w-full rounded-sm border border-dashed"
+	case service.YearDayNone:
+		return "border-border bg-surface block aspect-square w-full rounded-sm border"
+	case service.YearDayLogged:
+		return "border-border bg-secondary block aspect-square w-full rounded-sm border"
+	case service.YearDayRated:
+		return "border-border bg-primary block aspect-square w-full rounded-sm border"
+	case service.YearDayTravelling:
+		return "border-border bg-info block aspect-square w-full rounded-sm border"
+	default:
+		return "block aspect-square w-full"
+	}
+}
+
+templ yearUniformChapter(u *service.YearUniform, eyebrow string) {
+	@yearSlab("uniform", "accent") {
+		@components.Eyebrow(eyebrow, "text-ink")
+		<div class="my-auto flex items-center justify-center gap-1.5 sm:gap-3 lg:gap-6">
+			for i, item := range u.Items {
+				if i > 0 {
+					<span class="text-2xl font-bold sm:text-4xl lg:text-6xl" aria-hidden="true">×</span>
+				}
+				@uniformTile(item, i)
+			}
+		</div>
+		<div class="flex flex-col gap-6">
+			<p data-uniform-line class="max-w-3xl text-2xl leading-tight font-bold lg:text-4xl">
+				{ uniformLine(u) }
+			</p>
+			if u.RunnerUp != nil || u.Monday != nil || u.Saturday != nil {
+				<dl class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+					if u.RunnerUp != nil {
+						@uniformFact(uniformFactView{term: "Runner-up", names: itemPlus(u.RunnerUp...), days: plural(u.RunnerUpDays, "day")})
+					}
+					if u.Monday != nil {
+						@uniformFact(uniformFactView{term: "Mondays", names: itemPlus(u.Monday.A, u.Monday.B), days: plural(u.Monday.Days, "Monday")})
+					}
+					if u.Saturday != nil {
+						@uniformFact(uniformFactView{term: "Saturdays", names: itemPlus(u.Saturday.A, u.Saturday.B), days: plural(u.Saturday.Days, "Saturday")})
+					}
+				</dl>
+			}
+		</div>
+	}
+}
+
+templ uniformTile(item service.Item, i int) {
+	<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class={ uniformTileClass(i) }>
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
+		} else {
+			<span class="text-muted-foreground flex h-full w-full items-center justify-center" role="img" aria-label={ item.Name }>
+				@components.Icon(components.CategoryIcon(item.Category), "h-12 w-12")
+			</span>
+		}
+	</a>
+}
+
+func uniformTileClass(i int) string {
+	switch i {
+	case 1:
+		return "rounded-card border-border bg-card shadow-btn block h-20 w-20 shrink-0 rotate-2 overflow-hidden border-3 sm:h-28 sm:w-28 lg:h-44 lg:w-44"
+	case 2:
+		return "rounded-card border-border bg-card shadow-btn block h-20 w-20 shrink-0 -rotate-2 overflow-hidden border-3 sm:h-28 sm:w-28 lg:h-44 lg:w-44"
+	default:
+		return "rounded-card border-border bg-card shadow-btn block h-20 w-20 shrink-0 -rotate-3 overflow-hidden border-3 sm:h-28 sm:w-28 lg:h-44 lg:w-44"
+	}
+}
+
+type uniformFactView struct {
+	term, names, days string
+}
+
+templ uniformFact(v uniformFactView) {
+	<div class="rounded-btn border-border bg-card text-foreground border-2 p-3">
+		<dt class="text-muted-foreground text-xs font-semibold">{ v.term }</dt>
+		<dd class="font-bold">{ v.names }</dd>
+		<dd class="text-muted-foreground text-xs">{ v.days }</dd>
+	</div>
+}
+
+templ yearColourChapter(c *service.YearColour, eyebrow string) {
+	@yearSlab("colour", "highlight") {
+		<div class="border-border flex h-6 shrink-0 border-b-3 lg:h-10" role="img" aria-label={ colourBarLabel(c) }>
+			for _, s := range c.Shares {
+				<span class={ "border-border h-full border-r-2 last:border-r-0", paintChipFill(s.Swatch) } style={ shareStyle("width", s.Pct) }></span>
+			}
+		</div>
+		<div class="grid flex-1 content-center gap-8 p-6 lg:grid-cols-5 lg:p-10">
+			<div class="lg:col-span-2">
+				@components.Eyebrow(eyebrow, "text-ink")
+				<p data-colour-top class="mt-4 text-8xl leading-none font-bold tracking-tighter">{ fmt.Sprintf("%d%%", c.Top.Pct) }</p>
+				<p class="mt-3 text-2xl leading-tight font-semibold">{ colourSentence(c) }</p>
+				if c.Least != nil {
+					<p class="mt-4 text-sm">{ leastWornLine(c) }</p>
+				}
+			</div>
+			<div class="lg:col-span-3">
+				<div class="flex h-56 gap-1.5 lg:gap-2" role="img" aria-label="Colour share by month">
+					for _, m := range c.Months {
+						<div data-month-bar class="flex flex-1 flex-col gap-1">
+							<div class="border-border bg-card flex flex-1 flex-col-reverse overflow-hidden rounded-xl border-2">
+								for _, s := range m.Shares {
+									<span class={ "block shrink-0", paintChipFill(s.Swatch) } style={ shareStyle("height", s.Pct) }></span>
+								}
+							</div>
+							<span class="text-center text-xs font-semibold">{ monthInitial(m.Month) }</span>
+						</div>
+					}
+				</div>
+				<ul class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
+					for _, s := range c.Shares {
+						<li class="flex items-center gap-1.5">
+							<span class={ "border-border h-3 w-3 rounded-full border", paintChipFill(s.Swatch) }></span>
+							{ fmt.Sprintf("%s %d%%", s.Swatch, s.Pct) }
+						</li>
+					}
+				</ul>
+			</div>
+		</div>
+	}
+}

@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/a-h/templ"
 
@@ -14,6 +16,7 @@ import (
 
 type InsightsPager interface {
 	Page(ctx context.Context, r service.InsightsRange) (service.Insights, error)
+	Year(ctx context.Context, year int) (service.YearReview, error)
 }
 
 type InsightsHandler struct {
@@ -58,6 +61,44 @@ func (h *InsightsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Insights(pages.InsightsView{Insights: insights, Occasions: occasions, Analysis: analysis})).ServeHTTP(w, r)
+}
+
+func (h *InsightsHandler) Year(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	year, ok := reviewYear(r.PathValue("year"))
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		templ.Handler(pages.NotFound()).ServeHTTP(w, r)
+		return
+	}
+
+	review, err := h.insights.Year(ctx, year)
+	if errors.Is(err, service.ErrNotFound) {
+		w.WriteHeader(http.StatusNotFound)
+		templ.Handler(pages.NotFound()).ServeHTTP(w, r)
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to load the yearly review", slog.Int("year", year), slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(pages.InsightsYear(review)).ServeHTTP(w, r)
+}
+
+func reviewYear(raw string) (int, bool) {
+	const digits = 4
+	if len(raw) != digits {
+		return 0, false
+	}
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+	}
+	year, err := strconv.Atoi(raw)
+	return year, err == nil
 }
 
 func RedirectToInsights(w http.ResponseWriter, r *http.Request) {

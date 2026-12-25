@@ -112,3 +112,69 @@ func (_c *MockInsightsPager_Page_Call) RunAndReturn(run func(ctx context.Context
 	_c.Call.Return(run)
 	return _c
 }
+
+// Year provides a mock function for the type MockInsightsPager
+func (_mock *MockInsightsPager) Year(ctx context.Context, year int) (service.YearReview, error) {
+	ret := _mock.Called(ctx, year)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Year")
+	}
+
+	var r0 service.YearReview
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) (service.YearReview, error)); ok {
+		return returnFunc(ctx, year)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) service.YearReview); ok {
+		r0 = returnFunc(ctx, year)
+	} else {
+		r0 = ret.Get(0).(service.YearReview)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, year)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockInsightsPager_Year_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Year'
+type MockInsightsPager_Year_Call struct {
+	*mock.Call
+}
+
+// Year is a helper method to define mock.On call
+//   - ctx context.Context
+//   - year int
+func (_e *MockInsightsPager_Expecter) Year(ctx any, year any) *MockInsightsPager_Year_Call {
+	return &MockInsightsPager_Year_Call{Call: _e.mock.On("Year", ctx, year)}
+}
+
+func (_c *MockInsightsPager_Year_Call) Run(run func(ctx context.Context, year int)) *MockInsightsPager_Year_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockInsightsPager_Year_Call) Return(yearReview service.YearReview, err error) *MockInsightsPager_Year_Call {
+	_c.Call.Return(yearReview, err)
+	return _c
+}
+
+func (_c *MockInsightsPager_Year_Call) RunAndReturn(run func(ctx context.Context, year int) (service.YearReview, error)) *MockInsightsPager_Year_Call {
+	_c.Call.Return(run)
+	return _c
+}

@@ -17,8 +17,9 @@ import (
 )
 
 type StylistService interface {
-	TakeTurn(ctx context.Context, turnID uuid.UUID) (uuid.UUID, string, error)
-	Stream(ctx context.Context, userID uuid.UUID, message string) (*ai.ChatStream, error)
+	TakeTurn(ctx context.Context, turnID uuid.UUID) (service.StylistTurn, error)
+	Stream(ctx context.Context, turn service.StylistTurn) (*ai.ChatStream, error)
+	SaveReply(ctx context.Context, in service.SaveReplyInput) error
 }
 
 type StylistItems interface {
@@ -44,7 +45,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, message, err := h.service.TakeTurn(ctx, turnID)
+	turn, err := h.service.TakeTurn(ctx, turnID)
 	if err != nil {
 		if errors.Is(err, service.ErrTurnNotFound) {
 			h.close(w)
@@ -55,7 +56,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stream, err := h.service.Stream(ctx, userID, message)
+	stream, err := h.service.Stream(ctx, turn)
 	if err != nil {
 		if errors.Is(err, service.ErrEmptyWardrobe) {
 			h.writeSingle(w, ctx, pages.AskProse("Add some items to your wardrobe before asking for outfit ideas."))
@@ -74,9 +75,14 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	SetHeaders(w)
 	flusher.Flush()
 
+	reply := &stylistReply{}
+	// The request context is gone once the client disconnects, so the partial reply is saved on a detached one.
+	defer h.saveReply(context.WithoutCancel(ctx), turn, reply)
+
 	for ev := range stream.Events {
 		switch ev.Kind {
 		case ai.ChatEventProse:
+			reply.prose(ev.Text)
 			if err := writeComponent(w, ctx, pages.AskProse(ev.Text)); err != nil {
 				return
 			}
@@ -85,6 +91,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 			if err != nil || len(items) == 0 {
 				continue
 			}
+			reply.outfit(items)
 			if err := writeComponent(w, ctx, pages.AskOutfitCard(items)); err != nil {
 				return
 			}
@@ -93,6 +100,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case ai.ChatEventDone:
+			h.saveReply(context.WithoutCancel(ctx), turn, reply)
 			if err := writeDone(w); err != nil {
 				return
 			}
@@ -104,6 +112,39 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 
 	_ = writeDone(w)
 	flusher.Flush()
+}
+
+func (h *StylistStreamHandler) saveReply(ctx context.Context, turn service.StylistTurn, reply *stylistReply) {
+	if reply.saved {
+		return
+	}
+	reply.saved = true
+	if err := h.service.SaveReply(ctx, service.SaveReplyInput{
+		UserID: turn.UserID, ConversationID: turn.ConversationID, Parts: reply.parts,
+	}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to save stylist reply", slog.Any("error", err))
+	}
+}
+
+type stylistReply struct {
+	parts []service.StylistPart
+	saved bool
+}
+
+func (r *stylistReply) prose(text string) {
+	if n := len(r.parts); n > 0 && r.parts[n-1].Kind == service.StylistPartProse {
+		r.parts[n-1].Text += text
+		return
+	}
+	r.parts = append(r.parts, service.StylistPart{Kind: service.StylistPartProse, Text: text})
+}
+
+func (r *stylistReply) outfit(items []service.Item) {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	r.parts = append(r.parts, service.StylistPart{Kind: service.StylistPartOutfit, ItemIDs: ids})
 }
 
 func (h *StylistStreamHandler) writeSingle(w http.ResponseWriter, ctx context.Context, component templ.Component) {

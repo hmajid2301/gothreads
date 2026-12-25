@@ -50,8 +50,21 @@ type ChatContext struct {
 	Gaps     []ChatGap
 }
 
+type ChatRole string
+
+const (
+	ChatRoleUser      ChatRole = "user"
+	ChatRoleAssistant ChatRole = "assistant"
+)
+
+type ChatMessage struct {
+	Role    ChatRole
+	Content string
+}
+
 type ChatInput struct {
 	Message string
+	History []ChatMessage
 	Context ChatContext
 }
 
@@ -142,11 +155,8 @@ const systemStylist = "You are a helpful fashion stylist. Answer from the user's
 
 func (c *AIClient) StreamChat(ctx context.Context, in ChatInput) (*ChatStream, error) {
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
-		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage(systemStylist),
-			openai.UserMessage(chatUserMessage(in)),
-		},
+		Model:    c.textModel,
+		Messages: chatMessages(in),
 	}
 
 	stream := c.client.Chat.Completions.NewStreaming(ctx, params)
@@ -190,6 +200,31 @@ func send(ctx context.Context, ch chan<- ChatEvent, ev ChatEvent) bool {
 	case <-ctx.Done():
 		return false
 	}
+}
+
+func OutfitMarker(ids []uuid.UUID) string {
+	raw := make([]string, 0, len(ids))
+	for _, id := range ids {
+		raw = append(raw, id.String())
+	}
+	return fmt.Sprintf("[[outfit: %s]]", strings.Join(raw, ","))
+}
+
+func chatMessages(in ChatInput) []openai.ChatCompletionMessageParamUnion {
+	messages := make([]openai.ChatCompletionMessageParamUnion, 0, len(in.History)+2)
+	messages = append(messages, openai.SystemMessage(systemStylist))
+	for _, m := range in.History {
+		if m.Content == "" {
+			continue
+		}
+		switch m.Role {
+		case ChatRoleUser:
+			messages = append(messages, openai.UserMessage(m.Content))
+		case ChatRoleAssistant:
+			messages = append(messages, openai.AssistantMessage(m.Content))
+		}
+	}
+	return append(messages, openai.UserMessage(chatUserMessage(in)))
 }
 
 func chatUserMessage(in ChatInput) string {

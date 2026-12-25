@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 
 	"github.com/gofrs/uuid/v5"
@@ -48,9 +49,66 @@ func (_m *MockStylistService) EXPECT() *MockStylistService_Expecter {
 	return &MockStylistService_Expecter{mock: &_m.Mock}
 }
 
+// SaveReply provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) SaveReply(ctx context.Context, in service.SaveReplyInput) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveReply")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SaveReplyInput) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStylistService_SaveReply_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveReply'
+type MockStylistService_SaveReply_Call struct {
+	*mock.Call
+}
+
+// SaveReply is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SaveReplyInput
+func (_e *MockStylistService_Expecter) SaveReply(ctx any, in any) *MockStylistService_SaveReply_Call {
+	return &MockStylistService_SaveReply_Call{Call: _e.mock.On("SaveReply", ctx, in)}
+}
+
+func (_c *MockStylistService_SaveReply_Call) Run(run func(ctx context.Context, in service.SaveReplyInput)) *MockStylistService_SaveReply_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SaveReplyInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SaveReplyInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_SaveReply_Call) Return(err error) *MockStylistService_SaveReply_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStylistService_SaveReply_Call) RunAndReturn(run func(ctx context.Context, in service.SaveReplyInput) error) *MockStylistService_SaveReply_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Stream provides a mock function for the type MockStylistService
-func (_mock *MockStylistService) Stream(ctx context.Context, userID uuid.UUID, message string) (*ai.ChatStream, error) {
-	ret := _mock.Called(ctx, userID, message)
+func (_mock *MockStylistService) Stream(ctx context.Context, turn service.StylistTurn) (*ai.ChatStream, error) {
+	ret := _mock.Called(ctx, turn)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Stream")
@@ -58,18 +116,18 @@ func (_mock *MockStylistService) Stream(ctx context.Context, userID uuid.UUID, m
 
 	var r0 *ai.ChatStream
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) (*ai.ChatStream, error)); ok {
-		return returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.StylistTurn) (*ai.ChatStream, error)); ok {
+		return returnFunc(ctx, turn)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) *ai.ChatStream); ok {
-		r0 = returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.StylistTurn) *ai.ChatStream); ok {
+		r0 = returnFunc(ctx, turn)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*ai.ChatStream)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.StylistTurn) error); ok {
+		r1 = returnFunc(ctx, turn)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,30 +141,24 @@ type MockStylistService_Stream_Call struct {
 
 // Stream is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-//   - message string
-func (_e *MockStylistService_Expecter) Stream(ctx any, userID any, message any) *MockStylistService_Stream_Call {
-	return &MockStylistService_Stream_Call{Call: _e.mock.On("Stream", ctx, userID, message)}
+//   - turn service.StylistTurn
+func (_e *MockStylistService_Expecter) Stream(ctx any, turn any) *MockStylistService_Stream_Call {
+	return &MockStylistService_Stream_Call{Call: _e.mock.On("Stream", ctx, turn)}
 }
 
-func (_c *MockStylistService_Stream_Call) Run(run func(ctx context.Context, userID uuid.UUID, message string)) *MockStylistService_Stream_Call {
+func (_c *MockStylistService_Stream_Call) Run(run func(ctx context.Context, turn service.StylistTurn)) *MockStylistService_Stream_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 service.StylistTurn
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg1 = args[1].(service.StylistTurn)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -117,43 +169,35 @@ func (_c *MockStylistService_Stream_Call) Return(chatStream *ai.ChatStream, err 
 	return _c
 }
 
-func (_c *MockStylistService_Stream_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, message string) (*ai.ChatStream, error)) *MockStylistService_Stream_Call {
+func (_c *MockStylistService_Stream_Call) RunAndReturn(run func(ctx context.Context, turn service.StylistTurn) (*ai.ChatStream, error)) *MockStylistService_Stream_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // TakeTurn provides a mock function for the type MockStylistService
-func (_mock *MockStylistService) TakeTurn(ctx context.Context, turnID uuid.UUID) (uuid.UUID, string, error) {
+func (_mock *MockStylistService) TakeTurn(ctx context.Context, turnID uuid.UUID) (service.StylistTurn, error) {
 	ret := _mock.Called(ctx, turnID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for TakeTurn")
 	}
 
-	var r0 uuid.UUID
-	var r1 string
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (uuid.UUID, string, error)); ok {
+	var r0 service.StylistTurn
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.StylistTurn, error)); ok {
 		return returnFunc(ctx, turnID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.StylistTurn); ok {
 		r0 = returnFunc(ctx, turnID)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
+		r0 = ret.Get(0).(service.StylistTurn)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) string); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
 		r1 = returnFunc(ctx, turnID)
 	} else {
-		r1 = ret.Get(1).(string)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID) error); ok {
-		r2 = returnFunc(ctx, turnID)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockStylistService_TakeTurn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TakeTurn'
@@ -186,12 +230,12 @@ func (_c *MockStylistService_TakeTurn_Call) Run(run func(ctx context.Context, tu
 	return _c
 }
 
-func (_c *MockStylistService_TakeTurn_Call) Return(uUID uuid.UUID, s string, err error) *MockStylistService_TakeTurn_Call {
-	_c.Call.Return(uUID, s, err)
+func (_c *MockStylistService_TakeTurn_Call) Return(stylistTurn service.StylistTurn, err error) *MockStylistService_TakeTurn_Call {
+	_c.Call.Return(stylistTurn, err)
 	return _c
 }
 
-func (_c *MockStylistService_TakeTurn_Call) RunAndReturn(run func(ctx context.Context, turnID uuid.UUID) (uuid.UUID, string, error)) *MockStylistService_TakeTurn_Call {
+func (_c *MockStylistService_TakeTurn_Call) RunAndReturn(run func(ctx context.Context, turnID uuid.UUID) (service.StylistTurn, error)) *MockStylistService_TakeTurn_Call {
 	_c.Call.Return(run)
 	return _c
 }

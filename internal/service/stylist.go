@@ -42,16 +42,44 @@ type StylistServiceInput struct {
 	Wishlist StylistWishlist
 	Gaps     StylistGaps
 	Styler   Styler
+	Store    StylistStore
 	Now      func() time.Time
 }
 
-const stylistTurnTTL = 5 * time.Minute
+const (
+	stylistTurnTTL         = 5 * time.Minute
+	stylistHistoryLimit    = 10
+	stylistTranscriptLimit = 50
+	stylistSidebarLimit    = 100
+	stylistTitleLength     = 60
+)
 
 var ErrTurnNotFound = errors.New("turn not found")
 
+type BeginTurnInput struct {
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+	Latest         bool
+	Message        string
+}
+
+type StylistTurn struct {
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	ConversationID  uuid.UUID
+	MessageID       uuid.UUID
+	Message         string
+	NewConversation bool
+}
+
+type SaveReplyInput struct {
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+	Parts          []StylistPart
+}
+
 type stylistTurn struct {
-	userID    uuid.UUID
-	message   string
+	turn      StylistTurn
 	expiresAt time.Time
 }
 
@@ -62,6 +90,7 @@ type StylistService struct {
 	wishlist StylistWishlist
 	gaps     StylistGaps
 	styler   Styler
+	store    StylistStore
 	now      func() time.Time
 
 	mu    sync.Mutex
@@ -80,6 +109,7 @@ func NewStylistService(in StylistServiceInput) *StylistService {
 		wishlist: in.Wishlist,
 		gaps:     in.Gaps,
 		styler:   in.Styler,
+		store:    in.Store,
 		now:      now,
 		turns:    make(map[uuid.UUID]stylistTurn),
 	}
@@ -159,48 +189,202 @@ func (s *StylistService) BuildContext(ctx context.Context, userID uuid.UUID) (ai
 	return ai.ChatContext{Wardrobe: wardrobe, Calendar: calendar, Weather: weather, Wishlist: wishlist, Gaps: gaps}, nil
 }
 
-func (s *StylistService) BeginTurn(ctx context.Context, userID uuid.UUID, message string) (uuid.UUID, error) {
+func (s *StylistService) BeginTurn(ctx context.Context, in BeginTurnInput) (StylistTurn, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to create stylist turn: %w", err)
+		return StylistTurn{}, fmt.Errorf("failed to create stylist turn: %w", err)
+	}
+
+	conversationID, created, err := s.resolveConversation(ctx, in)
+	if err != nil {
+		return StylistTurn{}, err
+	}
+
+	msg, err := s.store.AddMessage(ctx, AddStylistMessageInput{
+		UserID:         in.UserID,
+		ConversationID: conversationID,
+		Role:           StylistRoleUser,
+		Parts:          []StylistPart{{Kind: StylistPartProse, Text: in.Message}},
+	})
+	if err != nil {
+		return StylistTurn{}, fmt.Errorf("failed to save stylist question: %w", err)
+	}
+
+	turn := StylistTurn{
+		ID:              id,
+		UserID:          in.UserID,
+		ConversationID:  conversationID,
+		MessageID:       msg.ID,
+		Message:         in.Message,
+		NewConversation: created,
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	s.sweepExpiredLocked(now)
-	s.turns[id] = stylistTurn{userID: userID, message: message, expiresAt: now.Add(stylistTurnTTL)}
-	return id, nil
+	s.turns[id] = stylistTurn{turn: turn, expiresAt: now.Add(stylistTurnTTL)}
+	return turn, nil
 }
 
-func (s *StylistService) TakeTurn(ctx context.Context, turnID uuid.UUID) (uuid.UUID, string, error) {
+func (s *StylistService) resolveConversation(ctx context.Context, in BeginTurnInput) (uuid.UUID, bool, error) {
+	if in.ConversationID != uuid.Nil {
+		return in.ConversationID, false, nil
+	}
+	if in.Latest {
+		latest, err := s.store.LatestConversation(ctx, in.UserID)
+		if err == nil {
+			return latest.ID, false, nil
+		}
+		if !errors.Is(err, ErrConversationNotFound) {
+			return uuid.Nil, false, fmt.Errorf("failed to find latest stylist conversation: %w", err)
+		}
+	}
+	conversation, err := s.store.CreateConversation(ctx, in.UserID, conversationTitle(in.Message))
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("failed to start stylist conversation: %w", err)
+	}
+	return conversation.ID, true, nil
+}
+
+func (s *StylistService) TakeTurn(ctx context.Context, turnID uuid.UUID) (StylistTurn, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.sweepExpiredLocked(s.now())
 
-	turn, ok := s.turns[turnID]
+	pending, ok := s.turns[turnID]
 	if !ok {
-		return uuid.Nil, "", ErrTurnNotFound
+		return StylistTurn{}, ErrTurnNotFound
 	}
 	delete(s.turns, turnID)
-	return turn.userID, turn.message, nil
+	return pending.turn, nil
 }
 
 func (s *StylistService) sweepExpiredLocked(now time.Time) {
-	for id, turn := range s.turns {
-		if !turn.expiresAt.After(now) {
+	for id, pending := range s.turns {
+		if !pending.expiresAt.After(now) {
 			delete(s.turns, id)
 		}
 	}
 }
 
-func (s *StylistService) Stream(ctx context.Context, userID uuid.UUID, message string) (*ai.ChatStream, error) {
-	chatCtx, err := s.BuildContext(ctx, userID)
+func (s *StylistService) Stream(ctx context.Context, turn StylistTurn) (*ai.ChatStream, error) {
+	chatCtx, err := s.BuildContext(ctx, turn.UserID)
 	if err != nil {
 		return nil, err
 	}
-	return s.styler.StreamChat(ctx, ai.ChatInput{Message: message, Context: chatCtx})
+
+	// One extra row so the window still holds 10 prior messages once this turn's question is dropped.
+	recent, err := s.store.ListMessages(ctx, ListStylistMessagesInput{
+		UserID: turn.UserID, ConversationID: turn.ConversationID, Limit: stylistHistoryLimit + 1,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to load stylist history: %w", err)
+	}
+
+	return s.styler.StreamChat(ctx, ai.ChatInput{
+		Message: turn.Message,
+		History: chatHistory(recent, turn.MessageID),
+		Context: chatCtx,
+	})
+}
+
+func (s *StylistService) SaveReply(ctx context.Context, in SaveReplyInput) error {
+	if len(in.Parts) == 0 {
+		return nil
+	}
+	if _, err := s.store.AddMessage(ctx, AddStylistMessageInput{
+		UserID: in.UserID, ConversationID: in.ConversationID, Role: StylistRoleAssistant, Parts: in.Parts,
+	}); err != nil {
+		return fmt.Errorf("failed to save stylist reply: %w", err)
+	}
+	return nil
+}
+
+func (s *StylistService) LatestConversation(ctx context.Context, userID uuid.UUID) (StylistConversation, error) {
+	conversation, err := s.store.LatestConversation(ctx, userID)
+	if err != nil {
+		return StylistConversation{}, fmt.Errorf("failed to get latest stylist conversation: %w", err)
+	}
+	return conversation, nil
+}
+
+func (s *StylistService) Conversation(ctx context.Context, userID, id uuid.UUID) (StylistConversation, []StylistMessage, error) {
+	conversation, err := s.store.GetConversation(ctx, userID, id)
+	if err != nil {
+		return StylistConversation{}, nil, fmt.Errorf("failed to get stylist conversation: %w", err)
+	}
+	messages, err := s.store.ListMessages(ctx, ListStylistMessagesInput{UserID: userID, ConversationID: id, Limit: stylistTranscriptLimit})
+	if err != nil {
+		return StylistConversation{}, nil, fmt.Errorf("failed to list stylist messages: %w", err)
+	}
+	return conversation, messages, nil
+}
+
+func (s *StylistService) ListConversations(ctx context.Context, userID uuid.UUID, query string) ([]StylistConversation, error) {
+	conversations, err := s.store.ListConversations(ctx, ListConversationsInput{UserID: userID, Query: query, Limit: stylistSidebarLimit})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list stylist conversations: %w", err)
+	}
+	return conversations, nil
+}
+
+func (s *StylistService) RenameConversation(ctx context.Context, in RenameConversationInput) (StylistConversation, error) {
+	conversation, err := s.store.RenameConversation(ctx, in)
+	if err != nil {
+		return StylistConversation{}, fmt.Errorf("failed to rename stylist conversation: %w", err)
+	}
+	return conversation, nil
+}
+
+func (s *StylistService) DeleteConversation(ctx context.Context, userID, id uuid.UUID) error {
+	if err := s.store.DeleteConversation(ctx, userID, id); err != nil {
+		return fmt.Errorf("failed to delete stylist conversation: %w", err)
+	}
+	return nil
+}
+
+func chatHistory(messages []StylistMessage, skip uuid.UUID) []ai.ChatMessage {
+	history := make([]ai.ChatMessage, 0, len(messages))
+	for _, m := range messages {
+		if m.ID == skip {
+			continue
+		}
+		var b strings.Builder
+		for _, part := range m.Parts {
+			switch part.Kind {
+			case StylistPartProse:
+				b.WriteString(part.Text)
+			case StylistPartOutfit:
+				if len(part.ItemIDs) > 0 {
+					b.WriteString(ai.OutfitMarker(part.ItemIDs))
+				}
+			}
+		}
+		role := ai.ChatRoleUser
+		if m.Role == StylistRoleAssistant {
+			role = ai.ChatRoleAssistant
+		}
+		history = append(history, ai.ChatMessage{Role: role, Content: b.String()})
+	}
+	if len(history) > stylistHistoryLimit {
+		history = history[len(history)-stylistHistoryLimit:]
+	}
+	return history
+}
+
+func conversationTitle(message string) string {
+	title := strings.Join(strings.Fields(message), " ")
+	runes := []rune(title)
+	if len(runes) <= stylistTitleLength {
+		return title
+	}
+	cut := string(runes[:stylistTitleLength])
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,.;:!?-") + "…"
 }
 
 func mapChatDay(day OutfitDay) ai.ChatDay {

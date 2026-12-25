@@ -21,7 +21,7 @@ import (
 )
 
 type StylistService interface {
-	BeginTurn(ctx context.Context, userID uuid.UUID, message string) (uuid.UUID, error)
+	BeginTurn(ctx context.Context, in service.BeginTurnInput) (service.StylistTurn, error)
 }
 
 type StylistOutfits interface {
@@ -92,7 +92,7 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	turnID, err := h.service.BeginTurn(ctx, user.UserID, form.Message)
+	turn, err := h.service.BeginTurn(ctx, service.BeginTurnInput{UserID: user.UserID, Latest: true, Message: form.Message})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to begin stylist turn", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start")
@@ -100,10 +100,10 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if form.View == "chat" {
-		templ.Handler(pages.AskChatTurn(form.Message, turnID)).ServeHTTP(w, r)
+		templ.Handler(pages.AskChatTurn(form.Message, turn.ID)).ServeHTTP(w, r)
 		return
 	}
-	templ.Handler(pages.AskConnect(turnID)).ServeHTTP(w, r)
+	templ.Handler(pages.AskConnect(turn.ID)).ServeHTTP(w, r)
 }
 
 type wearOutfitRequest struct {

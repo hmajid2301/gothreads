@@ -66,7 +66,7 @@ func TestUnitStylistHandlerAsk(t *testing.T) {
 
 	t.Run("valid message", func(t *testing.T) {
 		svc := mocks.NewMockStylistService(t)
-		svc.EXPECT().BeginTurn(mock.Anything, userID, "dress me").Return(turnID, nil)
+		svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).Return(service.StylistTurn{ID: turnID}, nil)
 		h := newHandler(svc)
 
 		rec := do(h, "message=dress+me")
@@ -77,7 +77,7 @@ func TestUnitStylistHandlerAsk(t *testing.T) {
 
 	t.Run("begin turn error", func(t *testing.T) {
 		svc := mocks.NewMockStylistService(t)
-		svc.EXPECT().BeginTurn(mock.Anything, userID, "dress me").Return(uuid.Nil, assert.AnError)
+		svc.EXPECT().BeginTurn(mock.Anything, mock.Anything).Return(service.StylistTurn{}, assert.AnError)
 		h := newHandler(svc)
 
 		rec := do(h, "message=dress+me")
@@ -130,7 +130,7 @@ func TestUnitStylistHandlerAskViews(t *testing.T) {
 
 			svc := mocks.NewMockStylistService(t)
 			if tt.wantTurn {
-				svc.EXPECT().BeginTurn(mock.Anything, userID, "dress me").Return(turnID, nil)
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).Return(service.StylistTurn{ID: turnID}, nil)
 			}
 			h := handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),

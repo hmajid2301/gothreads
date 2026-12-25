@@ -512,20 +512,35 @@ func (q *Queries) LockCalendarDay(ctx context.Context, wornOn pgtype.Date) error
 }
 
 const markItemWashed = `-- name: MarkItemWashed :one
-UPDATE items i
-SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
-FROM users u
-WHERE i.id = $1::uuid AND u.id = i.user_id
-RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+WITH prior AS (
+    SELECT id, user_id, wears_since_wash FROM items
+    WHERE id = $1::uuid
+    FOR NO KEY UPDATE
+), logged AS (
+    INSERT INTO wash_events (user_id, item_id, washed_on, wears_before)
+    SELECT user_id, id, $2::date, wears_since_wash FROM prior
+), washed AS (
+    UPDATE items i
+    SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+    FROM prior, users u
+    WHERE i.id = prior.id AND u.id = i.user_id
+    RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+)
+SELECT wears_since_wash, laundry_threshold FROM washed
 `
+
+type MarkItemWashedParams struct {
+	ItemID   uuid.UUID   `json:"item_id"`
+	WashedOn pgtype.Date `json:"washed_on"`
+}
 
 type MarkItemWashedRow struct {
 	WearsSinceWash   int32 `json:"wears_since_wash"`
 	LaundryThreshold int32 `json:"laundry_threshold"`
 }
 
-func (q *Queries) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (MarkItemWashedRow, error) {
-	row := q.db.QueryRow(ctx, markItemWashed, itemID)
+func (q *Queries) MarkItemWashed(ctx context.Context, arg MarkItemWashedParams) (MarkItemWashedRow, error) {
+	row := q.db.QueryRow(ctx, markItemWashed, arg.ItemID, arg.WashedOn)
 	var i MarkItemWashedRow
 	err := row.Scan(&i.WearsSinceWash, &i.LaundryThreshold)
 	return i, err

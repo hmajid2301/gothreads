@@ -71,6 +71,10 @@ func TestUnitValidateExport(t *testing.T) {
 		{name: "wear with an unknown item", mutate: func(e *service.Export) { e.WearHistory[0].ItemID = unknown }, wantErr: "unknown item"},
 		{name: "wear with an unknown entry", mutate: func(e *service.Export) { e.WearHistory[0].CalendarEntryID = &unknown }, wantErr: "unknown calendar entry"},
 		{name: "unknown wear source", mutate: func(e *service.Export) { e.WearHistory[0].Source = "guess" }, wantErr: "unknown source"},
+		{name: "wash with an unknown item", mutate: func(e *service.Export) { e.WashEvents[0].ItemID = unknown }, wantErr: "unknown item"},
+		{name: "wash without a date", mutate: func(e *service.Export) { e.WashEvents[0].WashedOn = "" }, wantErr: "date is required"},
+		{name: "wash with negative wears before", mutate: func(e *service.Export) { e.WashEvents[0].WearsBefore = -1 }, wantErr: "wears before"},
+		{name: "wash id used twice", mutate: func(e *service.Export) { e.WashEvents = append(e.WashEvents, e.WashEvents[0]) }, wantErr: "used twice"},
 		{name: "calendar with an unknown outfit", mutate: func(e *service.Export) { e.Calendar[0].OutfitID = unknown }, wantErr: "unknown outfit"},
 		{name: "unknown calendar status", mutate: func(e *service.Export) { e.Calendar[0].Status = "maybe" }, wantErr: "unknown status"},
 		{name: "repair kind unknown", mutate: func(e *service.Export) { e.Repairs[0].Kind = "magic" }, wantErr: "unknown kind"},
@@ -156,6 +160,7 @@ func TestUnitRemapExport(t *testing.T) {
 	assert.Equal(t, e.Fit.Guides[0].ID, *e.Fit.Rules[0].GuideID)
 	assert.Equal(t, e.Calendar[0].ID, *e.WearHistory[0].CalendarEntryID)
 	assert.Equal(t, items[0].ID, e.WearHistory[0].ItemID)
+	assert.Equal(t, items[0].ID, e.WashEvents[0].ItemID)
 	assert.Equal(t, []service.ExportOutfitItem{{ItemID: items[2].ID, Position: 0}, {ItemID: items[0].ID, Position: 1}}, e.Outfits[0].Items)
 	assert.Equal(t, e.Outfits[0].ID, e.Trips[0].DayDrafts[0].OutfitID)
 	assert.Equal(t, e.Wishlist[0].Links[0].ID, *e.Wishlist[0].Photos[0].LinkID)

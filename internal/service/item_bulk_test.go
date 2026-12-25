@@ -102,9 +102,20 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 		{name: "seasons action without seasons", in: service.BulkItemsInput{Action: service.BulkRemoveSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"bogus"}}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "unknown category", in: service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{a}, Category: "Hats"}, wantErr: service.ErrInvalidBulkEdit},
 		{
+			name:      "washed takes today without a zone",
+			in:        service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a, b}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a, b}, WashedOn: utcDay},
+		},
+		{
+			name:      "washed takes today in the user's zone",
+			in:        service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}},
+			zone:      "Pacific/Auckland",
+			wantStore: &service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}, WashedOn: aucklandDay},
+		},
+		{
 			name:      "store failure",
 			in:        service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}},
-			wantStore: &service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}, WashedOn: utcDay},
 			storeErr:  assert.AnError,
 			anyErr:    true,
 		},

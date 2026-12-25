@@ -43,6 +43,9 @@ func (s *ExportStore) Export(ctx context.Context) (service.Export, error) {
 		if export.WearHistory, err = exportWearHistory(ctx, q); err != nil {
 			return err
 		}
+		if export.WashEvents, err = exportWashEvents(ctx, q); err != nil {
+			return err
+		}
 		if export.Calendar, err = exportCalendar(ctx, q); err != nil {
 			return err
 		}
@@ -238,6 +241,24 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 		}
 	}
 	return outfits, nil
+}
+
+func exportWashEvents(ctx context.Context, q *db.Queries) ([]service.ExportWash, error) {
+	rows, err := q.ExportWashEvents(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export wash events: %w", err)
+	}
+	washes := make([]service.ExportWash, len(rows))
+	for i, row := range rows {
+		washes[i] = service.ExportWash{
+			ID:          row.ID,
+			ItemID:      row.ItemID,
+			WashedOn:    row.WashedOn.Time.Format(time.DateOnly),
+			WearsBefore: int(row.WearsBefore),
+			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
+		}
+	}
+	return washes, nil
 }
 
 func exportWearHistory(ctx context.Context, q *db.Queries) ([]service.ExportWear, error) {

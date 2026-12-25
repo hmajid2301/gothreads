@@ -43,6 +43,7 @@ type BulkItemsInput struct {
 	Pattern      string
 	CollectionID uuid.UUID
 	LeftOn       time.Time
+	WashedOn     time.Time
 }
 
 type BulkResult struct {
@@ -80,8 +81,11 @@ func (s *ItemService) BulkUpdate(ctx context.Context, in BulkItemsInput) (BulkRe
 	if err != nil {
 		return BulkResult{}, err
 	}
-	if in.Action == BulkArchive {
+	switch in.Action {
+	case BulkArchive:
 		in.LeftOn = s.today(ctx)
+	case BulkWashed:
+		in.WashedOn = s.today(ctx)
 	}
 	res, err := s.bulk.BulkUpdateItems(ctx, in)
 	if err != nil {

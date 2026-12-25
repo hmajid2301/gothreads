@@ -684,6 +684,15 @@ type WantPhoto struct {
 	ContentType string        `json:"content_type"`
 }
 
+type WashEvent struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	ItemID      uuid.UUID          `json:"item_id"`
+	WashedOn    pgtype.Date        `json:"washed_on"`
+	WearsBefore int32              `json:"wears_before"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type WearHistory struct {
 	ID              uuid.UUID          `json:"id"`
 	UserID          uuid.UUID          `json:"user_id"`

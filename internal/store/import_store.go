@@ -226,7 +226,8 @@ func (r *replacer) run(ctx context.Context) error {
 	}{
 		{"wipe", r.wipe}, {"settings", r.settings}, {"occasions", r.occasions}, {"items", r.items},
 		{"item photos", r.itemPhotos}, {"fit", r.fit}, {"item links", r.itemLinks}, {"repairs", r.repairs},
-		{"outfits", r.outfits}, {"calendar", r.calendar}, {"wear history", r.wears}, {"colour overrides", r.colourOverrides},
+		{"outfits", r.outfits}, {"calendar", r.calendar}, {"wear history", r.wears}, {"wash events", r.washes},
+		{"colour overrides", r.colourOverrides},
 		{"collections", r.collections}, {"trips", r.trips}, {"wishlist", r.wishlist}, {"ai ratings", r.ratings},
 		{"wear counts", func(ctx context.Context) error { return r.q.RecomputeWearCounts(ctx) }},
 	}
@@ -241,7 +242,7 @@ func (r *replacer) run(ctx context.Context) error {
 func (r *replacer) wipe(ctx context.Context) error {
 	q := r.q
 	for _, wipe := range []func(context.Context) error{
-		q.WipeUserShareLinks, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
+		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
 		q.WipeUserOutfitDays, q.WipeUserTrips, q.WipeUserWants, q.WipeUserCollectionItems, q.WipeUserCollections,
 		q.WipeUserColourOverrides, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
@@ -534,6 +535,17 @@ func (r *replacer) wears(ctx context.Context) error {
 		if err := r.q.ImportWear(ctx, db.ImportWearParams{
 			ID: w.ID, ItemID: w.ItemID, WornOn: dateParam(w.WornOn), Source: w.Source, Notes: firstNonEmptyPtr(w.Notes),
 			CalendarEntryID: nullUUID(w.CalendarEntryID), CreatedAt: tsOrNow(w.CreatedAt),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *replacer) washes(ctx context.Context) error {
+	for _, w := range r.e.WashEvents {
+		if err := r.q.ImportWashEvent(ctx, db.ImportWashEventParams{
+			ID: w.ID, ItemID: w.ItemID, WashedOn: dateParam(w.WashedOn), WearsBefore: int32(w.WearsBefore), CreatedAt: tsOrNow(w.CreatedAt),
 		}); err != nil {
 			return err
 		}

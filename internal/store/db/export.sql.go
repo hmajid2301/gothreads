@@ -1116,6 +1116,44 @@ func (q *Queries) ExportWants(ctx context.Context) ([]ExportWantsRow, error) {
 	return items, nil
 }
 
+const exportWashEvents = `-- name: ExportWashEvents :many
+SELECT id, item_id, washed_on, wears_before, created_at FROM wash_events WHERE user_id = app_current_user_id() ORDER BY washed_on, created_at, id
+`
+
+type ExportWashEventsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	ItemID      uuid.UUID          `json:"item_id"`
+	WashedOn    pgtype.Date        `json:"washed_on"`
+	WearsBefore int32              `json:"wears_before"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportWashEvents(ctx context.Context) ([]ExportWashEventsRow, error) {
+	rows, err := q.db.Query(ctx, exportWashEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportWashEventsRow
+	for rows.Next() {
+		var i ExportWashEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.WashedOn,
+			&i.WearsBefore,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportWearHistory = `-- name: ExportWearHistory :many
 SELECT id, item_id, worn_on, source, notes, created_at, calendar_entry_id FROM wear_history ORDER BY worn_on, created_at, id
 `

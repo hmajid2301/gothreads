@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -178,15 +179,20 @@ func TestUnitWearService_MarkWashed(t *testing.T) {
 
 	itemID := uuid.Must(uuid.NewV7())
 	storeErr := errors.New("boom")
+	now := time.Date(2026, 12, 24, 23, 30, 0, 0, time.UTC)
+	utcDay, aucklandDay := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name     string
+		zone     string
+		wantDay  time.Time
 		storeErr error
 		wantErr  error
 	}{
-		{name: "marks washed"},
-		{name: "maps store not found to item not found", storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
-		{name: "wraps other store errors", storeErr: storeErr, wantErr: storeErr},
+		{name: "washes on the UTC day without a zone", wantDay: utcDay},
+		{name: "washes on today in the user's zone", zone: "Pacific/Auckland", wantDay: aucklandDay},
+		{name: "maps store not found to item not found", wantDay: utcDay, storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "wraps other store errors", wantDay: utcDay, storeErr: storeErr, wantErr: storeErr},
 	}
 
 	for _, tt := range tests {
@@ -195,9 +201,13 @@ func TestUnitWearService_MarkWashed(t *testing.T) {
 
 			store := mocks.NewMockWearStore(t)
 			want := service.Laundry{WearsSinceWash: 0, Threshold: 5}
-			store.EXPECT().MarkItemWashed(mock.Anything, itemID).Return(want, tt.storeErr)
+			store.EXPECT().MarkItemWashed(mock.Anything, service.MarkWashedInput{ItemID: itemID, WashedOn: tt.wantDay}).Return(want, tt.storeErr)
+			ctx := t.Context()
+			if tt.zone != "" {
+				ctx = clock.WithLocation(ctx, clock.Resolve(tt.zone))
+			}
 
-			got, err := service.NewWearService(store).MarkWashed(t.Context(), itemID)
+			got, err := service.NewWearService(store).WithNow(func() time.Time { return now }).MarkWashed(ctx, itemID)
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

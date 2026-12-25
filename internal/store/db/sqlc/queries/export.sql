@@ -24,6 +24,9 @@ ORDER BY oi.outfit_id, oi.position, oi.item_id;
 -- name: ExportWearHistory :many
 SELECT id, item_id, worn_on, source, notes, created_at, calendar_entry_id FROM wear_history ORDER BY worn_on, created_at, id;
 
+-- name: ExportWashEvents :many
+SELECT id, item_id, washed_on, wears_before, created_at FROM wash_events WHERE user_id = app_current_user_id() ORDER BY washed_on, created_at, id;
+
 -- name: ExportOutfitDays :many
 SELECT d.id, d.worn_on, d.outfit_id, d.status, d.photo_url, d.label,
     coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id), '{}')::uuid[] AS item_ids,

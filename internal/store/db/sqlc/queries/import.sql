@@ -66,6 +66,9 @@ SELECT substr(photo_url, 9)::text FROM outfit_days WHERE user_id = app_current_u
 -- name: WipeUserShareLinks :exec
 DELETE FROM share_links WHERE user_id = app_current_user_id();
 
+-- name: WipeUserWashEvents :exec
+DELETE FROM wash_events WHERE user_id = app_current_user_id();
+
 -- name: WipeUserWearHistory :exec
 DELETE FROM wear_history WHERE user_id = app_current_user_id();
 
@@ -250,6 +253,10 @@ INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id) VALUES (app_cu
 -- name: ImportWear :exec
 INSERT INTO wear_history (id, user_id, item_id, worn_on, source, notes, calendar_entry_id, created_at)
 VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(item_id), sqlc.arg(worn_on), sqlc.arg(source), sqlc.narg(notes), sqlc.narg(calendar_entry_id), sqlc.arg(created_at));
+
+-- name: ImportWashEvent :exec
+INSERT INTO wash_events (id, user_id, item_id, washed_on, wears_before, created_at)
+VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(item_id), sqlc.arg(washed_on), sqlc.arg(wears_before), sqlc.arg(created_at));
 
 -- name: ImportColourOverride :exec
 INSERT INTO colour_overrides (user_id, swatch_a, swatch_b, verdict, created_at) VALUES (app_current_user_id(), sqlc.arg(swatch_a), sqlc.arg(swatch_b), sqlc.arg(verdict), sqlc.arg(created_at));

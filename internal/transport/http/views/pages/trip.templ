@@ -508,6 +508,9 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 							<li class="border-border-soft bg-card max-w-full rounded-full border px-2.5 py-0.5 text-sm break-words">{ item.Name }</li>
 						}
 					</ul>
+					<span class="mt-1 block">
+						@components.OutfitColourBar(items)
+					</span>
 				</div>
 			</div>
 		}

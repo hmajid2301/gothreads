@@ -60,3 +60,29 @@ func TestUnitTripTimeline(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitTripDayShowsColourBar(t *testing.T) {
+	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy tee", Category: "Tops", ColorSwatch: "Navy"}
+	shoes := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes", ColorSwatch: "Brown"}
+	trip := service.Trip{
+		ID:       uuid.Must(uuid.NewV7()),
+		Settings: service.TripSettings{Depart: day, Return: day},
+		Days:     []service.TripDay{{Date: day, Title: "City walk", ItemIDs: []uuid.UUID{tee.ID, shoes.ID}}},
+		Pieces:   []service.TripPiece{{Item: tee}, {Item: shoes}},
+	}
+	var html strings.Builder
+	require.NoError(t, TripWorkspace(TripView{Trip: trip, Packing: service.BuildPacking(trip)}).Render(t.Context(), &html))
+	require.Contains(t, html.String(), "flex-1 bg-swatch-navy")
+	require.Contains(t, html.String(), "flex-1 bg-swatch-brown")
+}
+
+func TestUnitTripDayPickerShowsColourBar(t *testing.T) {
+	day := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy tee", Category: "Tops", ColorSwatch: "Navy"}
+	outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: []service.Item{tee}}
+	var html strings.Builder
+	picker := TripPicker{Date: day, Trip: service.Trip{ID: uuid.Must(uuid.NewV7())}, Options: []TripPickerOption{{Outfit: outfit, InBag: 1}}}
+	require.NoError(t, TripDayPicker(picker).Render(t.Context(), &html))
+	require.Contains(t, html.String(), "flex-1 bg-swatch-navy")
+}

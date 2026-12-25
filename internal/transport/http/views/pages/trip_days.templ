@@ -76,6 +76,9 @@ templ TripDayPicker(p TripPicker) {
 							if option.DueWash {
 								<span class="block" aria-label="Contains an item due a wash">🧺</span>
 							}
+							<span class="block">
+								@components.OutfitColourBar(option.Outfit.Items)
+							</span>
 						</span>
 					</button>
 				</form>

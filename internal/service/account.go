@@ -8,10 +8,14 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/imageprocessing"
 )
 
 const (
 	AccountPurgeStorageJobKind  = "account.purge_storage"
+	AccountPurgeKeysJobKind     = "account.purge_keys"
+	PurgeKeysBatch              = 1000
 	AccountPurgeDelay           = 5 * time.Minute
 	AccountDeleteConfirmNoEmail = "DELETE"
 )
@@ -24,6 +28,7 @@ type AccountStore interface {
 
 type ObjectPurger interface {
 	DeletePrefix(ctx context.Context, prefix string) (int, error)
+	DeleteKeys(ctx context.Context, keys []string) (int, error)
 }
 
 type AccountService struct {
@@ -54,9 +59,37 @@ func (s *AccountService) PurgeStorage(ctx context.Context, userID uuid.UUID) (in
 	if userID == uuid.Nil {
 		return 0, fmt.Errorf("failed to purge storage: user ID is empty")
 	}
-	n, err := s.purger.DeletePrefix(ctx, fmt.Sprintf("items/%s/", userID))
+	total := 0
+	for _, prefix := range []string{"items", "imports", "backups"} {
+		n, err := s.purger.DeletePrefix(ctx, fmt.Sprintf("%s/%s/", prefix, userID))
+		total += n
+		if err != nil {
+			return total, fmt.Errorf("failed to purge %s storage for user %s: %w", prefix, userID, err)
+		}
+	}
+	return total, nil
+}
+
+func (s *AccountService) PurgeKeys(ctx context.Context, keys []string) (int, error) {
+	all := make([]string, 0, len(keys)*3)
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		all = append(all, key)
+		all = append(all, imageprocessing.ThumbnailKeys(key, imageprocessing.ThumbnailWidth)...)
+	}
+	n, err := s.purger.DeleteKeys(ctx, all)
 	if err != nil {
-		return n, fmt.Errorf("failed to purge storage for user %s: %w", userID, err)
+		return n, fmt.Errorf("failed to purge %d keys: %w", len(keys), err)
 	}
 	return n, nil
+}
+
+func BatchKeys(keys []string) [][]string {
+	var batches [][]string
+	for start := 0; start < len(keys); start += PurgeKeysBatch {
+		batches = append(batches, keys[start:min(start+PurgeKeysBatch, len(keys))])
+	}
+	return batches
 }

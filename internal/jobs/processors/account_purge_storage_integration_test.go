@@ -56,6 +56,10 @@ func TestIntegrationAccountPurgeStorage_Process(t *testing.T) {
 			for _, key := range keys {
 				require.NoError(t, client.UploadImage(t.Context(), userID, []byte("x"), key, "image/png"))
 			}
+			for _, key := range []string{fmt.Sprintf("imports/%s/a.zip", userID), fmt.Sprintf("backups/%s/b.zip", userID)} {
+				require.NoError(t, client.PutImage(t.Context(), key, []byte("zip"), "application/zip"))
+				keys = append(keys, key)
+			}
 			strangerKey := s3.GenerateItemKey(strangerID, "keep.png")
 			require.NoError(t, client.UploadImage(t.Context(), strangerID, []byte("x"), strangerKey, "image/png"))
 

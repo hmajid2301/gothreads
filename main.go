@@ -385,6 +385,7 @@ func mainLogic() error {
 	handler.Register(service.FitRulesJobKind, &jobprocessors.FitRules{Svc: fitService})
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
+	handler.Register(service.AccountPurgeKeysJobKind, &jobprocessors.AccountPurgeKeys{Logger: logger, Svc: accountService})
 
 	workerConfig := jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}}
 	var visualService *visual.Service

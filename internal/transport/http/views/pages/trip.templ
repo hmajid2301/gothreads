@@ -18,9 +18,9 @@ import (
 
 const tripPanel = "min-w-0 rounded-2xl border-2 border-border bg-card p-4 shadow-sm"
 const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-background p-2 text-sm text-foreground"
-const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-surface disabled:opacity-50"
-const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-ink hover:brightness-95 disabled:opacity-50"
-const tripLink = "font-semibold underline underline-offset-4"
+const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-surface sm:py-1.5 disabled:opacity-50"
+const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-2.5 text-sm font-bold text-ink hover:brightness-95 sm:py-1.5 disabled:opacity-50"
+const tripLink = "py-2.5 font-semibold underline underline-offset-4 sm:py-0"
 
 type TripListView struct {
 	Next     *service.Trip
@@ -353,7 +353,7 @@ templ TripWorkspace(v TripView) {
 	{{ days := v.days() }}
 	<div id="trip-workspace" hx-history="false" hx-ext="ignore:json-enc" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-packing input:not([type=hidden]), #trip-packing button" class="space-y-4">
 		<header class="space-y-1">
-			<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
+			<a class={ tripLink, "inline-block text-sm" } href="/trips">← All trips</a>
 			<p class="text-muted-foreground text-sm font-bold tracking-wider uppercase">Trip planner</p>
 			<h1 class="text-3xl font-extrabold break-words">{ v.Trip.Settings.Destination }</h1>
 			<p class="text-muted-foreground">{ tripDates(v.Trip.Settings) } · { tripBagLabel(v.Trip.Settings.Bag) }</p>
@@ -425,10 +425,6 @@ templ TripWorkspace(v TripView) {
 				}
 			</div>
 			@tripBagStrip(v)
-			<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
-				@tripPackingStats(v.Packing)
-				<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
-			</section>
 			<div class="grid items-start gap-4 lg:grid-cols-5">
 				<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
 					<header class="space-y-2">
@@ -567,7 +563,7 @@ func tripLookTitle(title string) string {
 }
 
 templ tripPackingStats(p service.Packing) {
-	<div class="grid gap-2 sm:grid-cols-3" role="status">
+	<div class="grid grid-cols-3 gap-2" role="status">
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Items">
 			<p class="text-lg font-extrabold">{ strconv.Itoa(len(p.Rows)) }</p>
 			<p class="text-muted-foreground text-sm">items</p>
@@ -648,7 +644,7 @@ templ tripPacking(v TripView, emptyDays int) {
 						}
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-2">
-						<label class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+						<label class="flex cursor-pointer items-center gap-2 py-2.5 text-sm font-semibold sm:py-0">
 							<input type="checkbox" name="packed" value="yes"/>
 							Already in my bag
 						</label>
@@ -704,12 +700,12 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 		<span aria-hidden="true" class="shrink-0">
 			@components.ItemTiles([]service.Item{row.Piece.Item}, "block w-10")
 		</span>
-		<div class="min-w-24 flex-1 break-words">
+		<div class="min-w-40 flex-1 break-words">
 			if !row.Piece.Worn {
 				<form method="post" action={ packingPath } hx-post={ packingPath } hx-trigger="change, submit" hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
 					<input type="hidden" name="item_id" value={ itemID }/>
 					<input type="hidden" name="action" value="tick"/>
-					<label class="flex cursor-pointer items-center gap-2 font-semibold"><input id={ "trip-packed-" + itemID } type="checkbox" name="packed" value="yes" checked?={ row.Piece.Packed } aria-label={ "Packed " + row.Piece.Item.Name }/> { row.Piece.Item.Name }</label>
+					<label class="flex cursor-pointer items-center gap-2 py-2 font-semibold sm:py-0"><input id={ "trip-packed-" + itemID } type="checkbox" name="packed" value="yes" checked?={ row.Piece.Packed } aria-label={ "Packed " + row.Piece.Item.Name }/> { row.Piece.Item.Name }</label>
 					<noscript><button class={ tripButton } type="submit">Save packed</button></noscript>
 				</form>
 			} else {

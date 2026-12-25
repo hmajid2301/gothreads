@@ -126,7 +126,7 @@ templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
 
 templ tripCopyDay(trip service.Trip, source service.TripDay, days []service.TripDay) {
 	if tripEmptyDays(days) > 0 {
-		<form hx-post={ fmt.Sprintf("%s/look", TripURL(trip.ID)) } hx-target="#trip-workspace" hx-swap="outerHTML" class="flex flex-wrap gap-2">
+		<form hx-post={ fmt.Sprintf("%s/look", TripURL(trip.ID)) } hx-target="#trip-workspace" hx-swap="outerHTML" class="flex flex-wrap items-end gap-2">
 			@tripVersionField(trip)
 			<input type="hidden" name="action" value="copy"/>
 			<input type="hidden" name="day" value={ source.Date.Format(time.DateOnly) }/>

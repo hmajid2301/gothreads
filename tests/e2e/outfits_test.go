@@ -279,7 +279,19 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 	dock := page.Locator("#item-upload-queue-panel")
 	require.NoError(t, expect.Locator(dock).ToContainText("Rating…"))
-	require.NoError(t, dock.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Open outfit"}).Click())
+	openLink := dock.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Open outfit"})
+	_, err := openLink.Evaluate("el => { el.dataset.beforePoll = '1' }", nil)
+	require.NoError(t, err)
+	_, err = page.Evaluate(`() => new Promise((resolve) => {
+		document.body.addEventListener('htmx:afterSettle', (e) => {
+			if (e.target.id === 'item-upload-queue-panel') resolve();
+		});
+	})`)
+	require.NoError(t, err)
+	marker, err := openLink.GetAttribute("data-before-poll")
+	require.NoError(t, err)
+	require.Equal(t, "1", marker, "the dock poll replaced the link a click may be landing on")
+	require.NoError(t, openLink.Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(draftURL))
 	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rating…"})).ToBeDisabled())
 

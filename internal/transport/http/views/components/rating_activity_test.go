@@ -17,13 +17,13 @@ func TestUnitRatingActivityDock(t *testing.T) {
 	t.Parallel()
 	id := uuid.Must(uuid.NewV7())
 	for _, tc := range []struct {
-		status, label, suffix string
+		status, label, suffix, linkID string
 		draft, poll           bool
 	}{
-		{status: service.JobStatusQueued, label: "Rating queued", suffix: "/edit", draft: true, poll: true},
-		{status: service.JobStatusProcessing, label: "Rating…", poll: true},
-		{status: service.JobStatusCompleted, label: "Rating ready"},
-		{status: service.JobStatusFailed, label: "Rating failed"},
+		{status: service.JobStatusQueued, label: "Rating queued", suffix: "/edit", linkID: "rating-open-%s-draft", draft: true, poll: true},
+		{status: service.JobStatusProcessing, label: "Rating…", linkID: "rating-open-%s", poll: true},
+		{status: service.JobStatusCompleted, label: "Rating ready", linkID: "rating-open-%s"},
+		{status: service.JobStatusFailed, label: "Rating failed", linkID: "rating-open-%s"},
 	} {
 		t.Run(tc.status, func(t *testing.T) {
 			t.Parallel()
@@ -40,6 +40,7 @@ func TestUnitRatingActivityDock(t *testing.T) {
 			assert.Contains(t, html, "Weekend layers")
 			assert.Contains(t, html, tc.label)
 			assert.Contains(t, html, fmt.Sprintf(`href="/outfits/%s%s"`, id, tc.suffix))
+			assert.Contains(t, html, fmt.Sprintf(`id="`+tc.linkID+`" hx-preserve`, id), "the 2s poll must not replace the link mid-click")
 			assert.Equal(t, tc.poll, bytes.Contains(out.Bytes(), []byte("every 2s")))
 		})
 	}

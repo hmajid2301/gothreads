@@ -82,6 +82,14 @@ func ratingActivityURL(rating service.OutfitRatingActivity) string {
 	return fmt.Sprintf("/outfits/%s", rating.OutfitID)
 }
 
+// hx-preserve keeps the link node across the dock's 2s poll so a click can't straddle a swap.
+func ratingActivityLinkID(rating service.OutfitRatingActivity) string {
+	if rating.IsDraft {
+		return fmt.Sprintf("rating-open-%s-draft", rating.OutfitID)
+	}
+	return fmt.Sprintf("rating-open-%s", rating.OutfitID)
+}
+
 func rowActionClass(primary bool) string {
 	if primary {
 		return "bg-primary text-ink"

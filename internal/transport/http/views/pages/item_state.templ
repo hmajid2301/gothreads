@@ -1,0 +1,148 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type ItemStateInput struct {
+	Item       service.Item
+	OpenRepair *service.Repair
+	Today      time.Time
+}
+
+const (
+	itemStateArchived = "archived"
+	itemStateRepair   = "repair"
+	itemStateDraft    = "draft"
+)
+
+func OpenRepair(repairs []service.Repair) *service.Repair {
+	for i := range repairs {
+		if repairs[i].Open() {
+			return &repairs[i]
+		}
+	}
+	return nil
+}
+
+func itemState(in ItemStateInput) string {
+	switch {
+	case in.Item.Archived:
+		return itemStateArchived
+	case in.Item.AtRepair && in.OpenRepair != nil:
+		return itemStateRepair
+	case in.Item.IsDraft:
+		return itemStateDraft
+	}
+	return ""
+}
+
+func stateBannerClass(state string) string {
+	switch state {
+	case itemStateRepair:
+		return "bg-info text-ink"
+	case itemStateDraft:
+		return "bg-highlight text-ink"
+	}
+	return "bg-surface text-foreground"
+}
+
+templ ItemStateBanner(in ItemStateInput, oob bool) {
+	{{ state := itemState(in) }}
+	if state == "" {
+		<div
+			id="item-state-banner"
+			if oob {
+				hx-swap-oob="true"
+			}
+			hidden
+		></div>
+	} else {
+		<section
+			id="item-state-banner"
+			if oob {
+				hx-swap-oob="true"
+			}
+			aria-labelledby="item-state-title"
+			class={ "border-border rounded-card shadow-card flex flex-wrap items-center gap-3 border-3 px-4 py-3", stateBannerClass(state) }
+		>
+			switch state {
+				case itemStateArchived:
+					@archivedBanner(in.Item)
+				case itemStateRepair:
+					@repairBanner(*in.OpenRepair, in.Today)
+				case itemStateDraft:
+					@draftBanner(in.Item)
+			}
+		</section>
+	}
+}
+
+templ archivedBanner(item service.Item) {
+	<div class="min-w-0 flex-1">
+		<div id="item-state-title">
+			@components.Eyebrow("Archived", "")
+		</div>
+		<p data-archive-details class="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+			@components.ArchiveBadge(item.Archive)
+			if item.Archive.LeftOn != nil {
+				<span>· { fmt.Sprintf("Left %s", item.Archive.LeftOn.Format("2 Jan 2006")) }</span>
+			}
+			if item.Archive.Destination != "" && item.Archive.Why != "" {
+				<span>· { service.ArchiveWhyLabel(item.Archive.Why) }</span>
+			}
+		</p>
+		if item.ArchivedNote != "" {
+			<p class="text-muted-foreground mt-1 text-sm">{ item.ArchivedNote }</p>
+		}
+	</div>
+	<button
+		type="button"
+		hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) }
+		hx-swap="none"
+		hx-disabled-elt="this"
+		class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
+	>Unarchive</button>
+}
+
+templ repairBanner(repair service.Repair, today time.Time) {
+	<div class="min-w-0 flex-1">
+		<div id="item-state-title">
+			@components.Eyebrow("At repair", "text-ink")
+		</div>
+		<p class="text-ink mt-1 text-sm font-semibold">{ repairBannerLine(repair, today) }</p>
+	</div>
+	<button
+		type="button"
+		{ components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", repair.ID, components.RepairFromItem))... }
+		class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold"
+	>Mark collected</button>
+}
+
+templ draftBanner(item service.Item) {
+	<div class="min-w-0 flex-1">
+		<div id="item-state-title">
+			@components.Eyebrow("Draft", "text-ink")
+		</div>
+		<p class="text-ink mt-1 text-sm">A few details are missing before this joins your wardrobe.</p>
+	</div>
+	<a
+		href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
+		class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover border-3 px-5 py-2.5 text-sm font-semibold"
+	>Finish the details</a>
+}
+
+func repairBannerLine(repair service.Repair, today time.Time) string {
+	where := "At the repairer"
+	if repair.DoneBy != "" {
+		where = fmt.Sprintf("At %s", repair.DoneBy)
+	}
+	if repair.DroppedOn == nil {
+		return where
+	}
+	return fmt.Sprintf("%s since %s", where, shortDate(*repair.DroppedOn, today))
+}

@@ -25,6 +25,7 @@ type ItemDetailInput struct {
 	Copies       []service.Item
 	Tab          string
 	Wears        []service.WearEvent
+	OpenRepair   *service.Repair
 	LastFitCheck *service.FitCheck
 	Today        string
 }
@@ -38,66 +39,45 @@ templ ItemDetailPage(in ItemDetailInput) {
 					←
 				</a>
 				<span class="text-muted-foreground text-sm">{ fmt.Sprintf("Wardrobe / %s", orDash(item.Category)) }</span>
-				<span class="ml-auto flex shrink-0 gap-2">
+				<span class="ml-auto flex shrink-0 items-center gap-2">
 					@components.FavouriteButton("item-favourite", fmt.Sprintf("/items/%s/favourite", item.ID), item.Favourite)
+					<a
+						href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
+						class="border-border bg-card text-foreground hover:bg-surface flex h-10 items-center rounded-full border-3 px-4 text-sm font-semibold shadow-sm"
+					>Edit</a>
 					@itemMoreMenu(item, in.Today)
 				</span>
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
-				@ItemGallery(item, true)
-				<div class="flex flex-col gap-5">
+				<div class="md:self-start md:tall:sticky md:tall:top-24">
+					@ItemGallery(item, true)
+				</div>
+				<div class="flex min-w-0 flex-col gap-5">
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
 							<h1 class="text-foreground text-2xl font-bold break-words md:text-3xl">{ item.Name }</h1>
 							@ItemStatus(item, in.today(ctx), false)
 						</div>
-						if line := itemFactLine(item); line != "" {
-							<p class="text-muted-foreground mt-1 flex items-center gap-1.5 text-sm">
-								@components.SwatchDot(item.ColorSwatch, "h-3.5 w-3.5")
-								<span>{ line }</span>
-							</p>
+						@ItemChips(item, false)
+						if line := itemKindLine(item); line != "" {
+							<p class="text-muted-foreground mt-2 text-sm">{ line }</p>
 						}
-						if item.Archived {
-							<p data-archive-details class="text-muted-foreground mt-2 flex flex-wrap items-center gap-1.5 text-sm">
-								@components.ArchiveBadge(item.Archive)
-								if item.Archive.LeftOn != nil {
-									<span>· { fmt.Sprintf("Left %s", item.Archive.LeftOn.Format("2 Jan 2006")) }</span>
-								}
-								if item.Archive.Destination != "" && item.Archive.Why != "" {
-									<span>· { service.ArchiveWhyLabel(item.Archive.Why) }</span>
-								}
-							</p>
-							if item.ArchivedNote != "" {
-								<p class="text-muted-foreground mt-1 text-sm">{ item.ArchivedNote }</p>
-							}
-						}
-						<a href="#fit" class="mt-2 inline-flex items-center gap-2">
-							<span class="text-muted-foreground text-xs font-semibold">Fit on you</span>
-							@components.FitBar(item.Fit.Level)
-						</a>
 					</div>
 					@ItemSentence(ItemSentenceFor(item, in.Wears, in.today(ctx)))
 					@NetCostLine(item, item.WearCount, false)
-					<div class="flex flex-wrap gap-2">
-						<button
-							type="button"
-							hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
-							hx-swap="none"
-							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-						>
-							Wear today
-						</button>
-						if !item.Archived {
-							@WashButton(ItemLaundry(item), false)
-						}
-						<a
-							href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
-							class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Edit
-						</a>
-					</div>
+					@ItemStateBanner(ItemStateInput{Item: item, OpenRepair: in.OpenRepair, Today: in.today(ctx)}, false)
 					if !item.Archived {
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
+								hx-swap="none"
+								class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+							>
+								Wear today
+							</button>
+							@WashButton(ItemLaundry(item), false)
+						</div>
 						@LaundryCard(ItemLaundry(item), false)
 					}
 					@itemTabs(item, itemTab(in.Tab), false)
@@ -139,6 +119,40 @@ templ ItemStatus(item service.Item, today time.Time, oob bool) {
 			}
 		}
 	</span>
+}
+
+const itemChipClass = "border-border bg-card text-foreground inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold"
+
+templ ItemChips(item service.Item, oob bool) {
+	<ul
+		id="item-chips"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-label="About this item"
+		class="mt-3 flex flex-wrap items-center gap-2 empty:hidden"
+	>
+		if label := colourLabel(item); label != "" {
+			<li class={ itemChipClass }>
+				@components.SwatchDot(item.ColorSwatch, "h-3 w-3")
+				{ label }
+			</li>
+		}
+		if item.Brand != "" {
+			<li class={ itemChipClass }>{ item.Brand }</li>
+		}
+		if label := item.Size.Label(); label != "" {
+			<li class={ itemChipClass }>{ fmt.Sprintf("Size %s", label) }</li>
+		}
+		if len(item.Materials) > 0 {
+			<li class={ itemChipClass }>{ service.FormatMaterials(item.Materials) }</li>
+		}
+		if label := item.Fit.Level.Label(); label != "" {
+			<li>
+				<a href="#fit" class={ "border-border inline-flex items-center rounded-full border-2 px-3 py-1 text-xs font-semibold underline-offset-2 hover:underline", item.Fit.Level.Badge() }>{ label }</a>
+			</li>
+		}
+	</ul>
 }
 
 templ ItemTabSwap(in ItemDetailInput) {
@@ -617,14 +631,8 @@ func orDash(s string) string {
 	return s
 }
 
-func itemFactLine(item service.Item) string {
-	parts := make([]string, 0, 5)
-	if item.Brand != "" {
-		parts = append(parts, item.Brand)
-	}
-	if item.Color != "" {
-		parts = append(parts, item.Color)
-	}
+func itemKindLine(item service.Item) string {
+	parts := make([]string, 0, 3)
 	if item.Category == "Outerwear" && item.OuterwearType != "" {
 		parts = append(parts, item.OuterwearType)
 	} else if item.Category != "" {
@@ -645,6 +653,13 @@ func itemFactLine(item service.Item) string {
 		}
 	}
 	return strings.Join(parts, " · ")
+}
+
+func colourLabel(item service.Item) string {
+	if item.Color != "" {
+		return item.Color
+	}
+	return item.ColorSwatch
 }
 
 func outfitCountLabel(n int) string {

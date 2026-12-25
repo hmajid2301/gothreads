@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -69,10 +70,10 @@ func TestUnitRepairHandler(t *testing.T) {
 		},
 		{
 			name: "new away form defaults dropped to today and loads affected days", method: http.MethodGet, path: "/items/x/repairs/new?mode=away",
-			values: map[string]string{"id": itemID.String()},
-			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
-			setup:  func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
-			wantIn: []string{`name="dropped_on" value="2026-12-12"`, `name="due_on"`, "/repairs/conflicts", `name="mode" value="away"`, `<option value="GBP" selected`},
+			values:  map[string]string{"id": itemID.String()},
+			call:    func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
+			setup:   func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
+			wantIn:  []string{`name="dropped_on" value="2026-12-12"`, `name="due_on"`, "/repairs/conflicts", `name="mode" value="away"`, `<option value="GBP" selected`},
 			wantNot: []string{`name="done_on"`},
 		},
 		{
@@ -95,7 +96,8 @@ func TestUnitRepairHandler(t *testing.T) {
 				}).Return(open, nil)
 				panel(m, atRepair, open)
 			},
-			wantIn: append(slices.Clone(costOOB), `id="item-repairs"`, `id="item-status" hx-swap-oob="true"`, "At repair", "Repair logged"),
+			wantIn: append(slices.Clone(costOOB), `id="item-repairs"`, `id="item-status" hx-swap-oob="true"`, "At repair", "Repair logged",
+				`<section id="item-state-banner" hx-swap-oob="true"`, "At the repairer since 12 Dec", fmt.Sprintf(`hx-get="/repairs/%s/collect?from=item"`, repairID)),
 		},
 		{
 			name: "create done", method: http.MethodPost, path: "/items/x/repairs",
@@ -201,8 +203,8 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().CompleteRepair(mock.Anything, service.CompleteRepairInput{ID: repairID, DoneOn: &today, Cost: &service.Money{Minor: 2500, Currency: "GBP"}, DoneBy: &by}).Return(done, nil)
 				panel(m, item, done)
 			},
-			wantIn:  append(slices.Clone(costOOB), "Collected", `id="item-status" hx-swap-oob="true"`),
-			wantNot: []string{"data-at-repair"},
+			wantIn:  append(slices.Clone(costOOB), "Collected", `id="item-status" hx-swap-oob="true"`, `<div id="item-state-banner" hx-swap-oob="true" hidden></div>`),
+			wantNot: []string{"data-at-repair", "Mark collected"},
 		},
 		{
 			name: "complete from home refreshes", method: http.MethodPost, path: "/repairs/x/complete",

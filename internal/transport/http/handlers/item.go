@@ -146,12 +146,17 @@ type ItemHandler struct {
 	wants    WantGetter
 	fit      ItemFitViewer
 	wears    ItemWearLister
+	repairs  ItemRepairLister
 	ratings  RatingActivityReader
 	validate *validator.Validate
 }
 
 type ItemWearLister interface {
 	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
+}
+
+type ItemRepairLister interface {
+	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]service.Repair, error)
 }
 
 type ItemFitViewer interface {
@@ -174,6 +179,11 @@ func (h *ItemHandler) WithFit(fit ItemFitViewer) *ItemHandler {
 
 func (h *ItemHandler) WithWears(wears ItemWearLister) *ItemHandler {
 	h.wears = wears
+	return h
+}
+
+func (h *ItemHandler) WithRepairs(repairs ItemRepairLister) *ItemHandler {
+	h.repairs = repairs
 	return h
 }
 
@@ -348,6 +358,15 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
 			return
 		}
+	}
+	if item.AtRepair && h.repairs != nil {
+		repairs, err := h.repairs.ListItemRepairs(ctx, itemID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list item repairs", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+			return
+		}
+		in.OpenRepair = pages.OpenRepair(repairs)
 	}
 	tabSwap := r.Header.Get("HX-Target") == "item-tab"
 	if h.fit != nil && (!tabSwap || in.Tab != "history") {

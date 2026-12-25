@@ -125,10 +125,11 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	}
 }
 
-func TestUnitItemDetailFactLine(t *testing.T) {
+func TestUnitItemDetailFactChips(t *testing.T) {
 	t.Parallel()
 
 	itemID := uuid.Must(uuid.NewV7())
+	percent := 100
 
 	tests := []struct {
 		name    string
@@ -137,20 +138,29 @@ func TestUnitItemDetailFactLine(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "joins non-empty facts",
-			item: service.Item{ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Color: "Rust", ColorSwatch: "Orange", Category: "Outerwear", Seasons: []string{"spring", "autumn"}},
-			want: []string{"Rust Bomber Jacket", "Arket · Rust · Outerwear · Spring, Autumn", "Wardrobe / Outerwear", "bg-swatch-orange"},
+			name: "chips for colour, brand, size, material and fit",
+			item: service.Item{
+				ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Color: "Rust", ColorSwatch: "Orange", Category: "Outerwear", Seasons: []string{"spring", "autumn"},
+				Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}}, Materials: []service.Material{{Name: "Nylon", Percent: &percent}},
+				Fit: service.ItemFit{Level: service.FitWell},
+			},
+			want: []string{
+				`id="item-chips"`, "bg-swatch-orange", "Rust</li>", ">Arket</li>", ">Size M</li>", ">100% Nylon</li>",
+				`href="#fit"`, "bg-secondary text-ink ring-ink", ">Fits well</a>",
+				">Outerwear · Spring, Autumn</p>", "Wardrobe / Outerwear",
+			},
+			missing: []string{"Arket · Rust"},
 		},
 		{
-			name: "shows the outerwear type and formality",
+			name: "the kind line keeps the outerwear type and formality",
 			item: service.Item{ID: itemID, Name: "Navy Check Suit", Brand: "Suitsupply", Color: "Navy", Category: "Outerwear", OuterwearType: "Suit", Formality: "smart", Seasons: []string{"autumn", "winter"}},
-			want: []string{"Suitsupply · Navy · Suit · Smart · Autumn, Winter"},
+			want: []string{">Suit · Smart · Autumn, Winter</p>"},
 		},
 		{
-			name:    "skips empty facts",
+			name:    "a bare item has no chips",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
-			want:    []string{"Wardrobe / Tops", ">Tops<"},
-			missing: []string{" · Tops", "Tops ·", "bg-swatch-"},
+			want:    []string{"Wardrobe / Tops", ">Tops</p>"},
+			missing: []string{`<li class="border-border bg-card text-foreground inline-flex`, "bg-swatch-", `href="#fit"`},
 		},
 	}
 
@@ -159,6 +169,61 @@ func TestUnitItemDetailFactLine(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.ItemDetail(tt.item, nil))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitItemDetailHeaderAndState(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	repairID := uuid.Must(uuid.NewV7())
+	dropped := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		in      pages.ItemDetailInput
+		want    []string
+		missing []string
+	}{
+		{
+			name: "header holds back, favourite, edit and more",
+			in:   pages.ItemDetailInput{Item: service.Item{ID: itemID, Name: "Tee"}},
+			want: []string{`aria-label="Back to wardrobe"`, `id="item-favourite"`, fmt.Sprintf(`href="/items/%s/edit"`, itemID), ">Edit</a>", `aria-label="More actions"`, `<div id="item-state-banner" hidden></div>`},
+		},
+		{
+			name:    "archived swaps the actions for the banner",
+			in:      pages.ItemDetailInput{Item: service.Item{ID: itemID, Name: "Tee", Archived: true}},
+			want:    []string{`<section id="item-state-banner"`, ">Archived<", ">Unarchive</button>"},
+			missing: []string{">Wear today", `id="item-wash"`, `id="laundry-status"`},
+		},
+		{
+			name: "at repair keeps the actions",
+			in: pages.ItemDetailInput{
+				Item:       service.Item{ID: itemID, Name: "Suit", AtRepair: true, Laundry: service.Laundry{Threshold: 4}},
+				OpenRepair: &service.Repair{ID: repairID, DoneBy: "Tailor Joe", DroppedOn: &dropped},
+				Today:      "2026-12-16",
+			},
+			want: []string{"bg-info text-ink", "At Tailor Joe since 2 Dec", ">Mark collected<", "Wear today", `id="item-wash"`},
+		},
+		{
+			name: "drafts keep the actions",
+			in:   pages.ItemDetailInput{Item: service.Item{ID: itemID, Name: "New tee", IsDraft: true, Laundry: service.Laundry{Threshold: 4}}},
+			want: []string{"bg-highlight text-ink", ">Finish the details<", "Wear today"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetailPage(tt.in))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}

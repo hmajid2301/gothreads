@@ -109,7 +109,7 @@ func (h *FitHandler) SetLevel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row := pages.ItemFitRowInput{Item: view.Item, LastCheck: view.LastCheck, Today: clock.Today(r.Context())}
-	templ.Handler(templ.Join(pages.ItemFitTab(view), pages.ItemFitRow(row, true))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(pages.ItemFitTab(view), pages.ItemFitRow(row, true), pages.ItemChips(view.Item, true))).ServeHTTP(w, r)
 }
 
 func (h *FitHandler) Partial(w http.ResponseWriter, r *http.Request) {

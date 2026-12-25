@@ -59,7 +59,7 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: rated, RuleCount: 5}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Fits well", "Set by you", `id="item-fit-row" hx-swap-oob="true"`},
+			wantInBody: []string{"Fits well", "Set by you", `id="item-fit-row" hx-swap-oob="true"`, `id="item-chips" hx-swap-oob="true"`, `href="#fit"`},
 		},
 		{
 			name:   "partial renders the fit panel",
@@ -679,6 +679,67 @@ func TestUnitGetItemSentence(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantInBody)
+		})
+	}
+}
+
+func TestUnitGetItemStateBanner(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	repairID := uuid.Must(uuid.NewV7())
+	dropped := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	repairs := []service.Repair{
+		{ID: uuid.Must(uuid.NewV7()), DoneBy: "Denim Doctor", DoneOn: &dropped},
+		{ID: repairID, DoneBy: "Tailor Joe", DroppedOn: &dropped},
+	}
+
+	tests := []struct {
+		name       string
+		item       service.Item
+		listErr    error
+		wantStatus int
+		wantInBody []string
+		notInBody  []string
+	}{
+		{
+			name: "at repair shows the open repair", item: service.Item{ID: itemID, Name: "Navy Check Suit", AtRepair: true}, wantStatus: http.StatusOK,
+			wantInBody: []string{"At Tailor Joe since 2 Dec", fmt.Sprintf(`hx-get="/repairs/%s/collect?from=item"`, repairID)},
+			notInBody:  []string{"Denim Doctor"},
+		},
+		{name: "repair lookup failure fails the page", item: service.Item{ID: itemID, AtRepair: true}, listErr: errors.New("db down"), wantStatus: http.StatusInternalServerError},
+		{
+			name: "not at repair skips the lookup", item: service.Item{ID: itemID, Name: "Navy Check Suit"}, wantStatus: http.StatusOK,
+			wantInBody: []string{`<div id="item-state-banner" hidden></div>`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			items := mocks.NewMockItemService(t)
+			items.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, nil)
+			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+			lister := mocks.NewMockItemRepairLister(t)
+			if tt.item.AtRepair {
+				lister.EXPECT().ListItemRepairs(mock.Anything, itemID).Return(repairs, tt.listErr)
+			}
+			h := handlers.NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), items).WithRepairs(lister)
+
+			req := authedRequest(t, http.MethodGet, "/items/x", nil, userID)
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+			h.GetItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
 		})
 	}
 }

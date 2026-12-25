@@ -468,6 +468,7 @@ func mainLogic() error {
 		TokenRefresher: authHandler,
 	})
 
+	wearService := service.NewWearService(wearStore).WithItems(itemService)
 	httpHandlers := httptransport.Handlers{
 		Health: handlers.NewHealthHandler(handlers.NewHealthHandlerInput{
 			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
@@ -475,7 +476,7 @@ func mainLogic() error {
 		RequestMetrics: httpMetrics,
 		Timezone:       middleware.NewTimezoneMiddleware(logger, settingsStore),
 		Auth:           authHandler,
-		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWears(service.NewWearService(wearStore)).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
+		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWears(wearService).WithRepairs(repairService).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
 		Fit:            handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
 			Logger: logger, Service: itemService, Insights: insightStateService, Validate: httptransport.NewRequestValidator(),
@@ -522,7 +523,7 @@ func mainLogic() error {
 			WithLastWorn(wearStore).
 			WithShares(shareService).
 			WithCollections(collectionService),
-		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore).WithItems(itemService)),
+		Wear: handlers.NewWearHandler(logger, wearService),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
 			Trips:     tripService,
@@ -597,7 +598,7 @@ func mainLogic() error {
 		mcpHandler, err := newMCPHandler(newMCPHandlerInput{
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
-			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
+			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Visual: visualService,
 			Imports: importService, Timezones: settingsStore,
 		})

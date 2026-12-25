@@ -27,6 +27,7 @@
 }
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant tall (@media (min-height: 60rem));
 
 @theme {
   --color-background: #FFF4EC;

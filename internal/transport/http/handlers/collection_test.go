@@ -535,7 +535,7 @@ func TestUnitShowWardrobe_Collections(t *testing.T) {
 			lister.EXPECT().List(mock.Anything, "").Return(tt.collections, nil)
 			itemSvc := mocks.NewMockItemService(t)
 			if tt.query != "" {
-				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &collectionID}).Return([]service.Item{item}, nil)
+				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &collectionID, Sort: service.ItemSortCategory}).Return([]service.Item{item}, nil)
 			} else {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{item}, nil)
 			}

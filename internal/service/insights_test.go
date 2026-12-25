@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/clock"
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -722,6 +723,127 @@ func TestUnitInsightsServicePage(t *testing.T) {
 			tt.check(t, got)
 		})
 	}
+}
+
+func TestUnitInsightsServiceYear(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	now := func() time.Time { return today.Add(10 * time.Hour) }
+	owner := uuid.Must(uuid.NewV7())
+	tee := insightItem("Tee", "Tops", "pink", 3, nil)
+	tee.AcquiredOn = ptr(time.Date(2023, 4, 1, 0, 0, 0, 0, time.UTC))
+	gone := insightItem("Old coat", "Outerwear", "grey", 0, nil)
+	gone.Archived = true
+	dbErr := errors.New("db down")
+	wears := []service.ItemWear{
+		{ItemID: gone.ID, WornOn: time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)},
+		{ItemID: gone.ID, WornOn: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)},
+		{ItemID: tee.ID, WornOn: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC)},
+	}
+	loaded := func(m insightsYearMocks) {
+		m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+		m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
+		m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+		m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
+		m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+	}
+
+	tests := []struct {
+		name     string
+		year     int
+		setup    func(m insightsYearMocks)
+		wantErr  error
+		wantText string
+		check    func(t *testing.T, got service.YearReview)
+	}{
+		{
+			name: "builds the year with archived wears and trips",
+			year: 2026,
+			setup: func(m insightsYearMocks) {
+				loaded(m)
+				m.trips.EXPECT().Spans(mock.Anything, owner, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)).
+					Return([]service.TripSpan{{Depart: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC), Return: time.Date(2026, 6, 3, 0, 0, 0, 0, time.UTC)}}, nil)
+			},
+			check: func(t *testing.T, got service.YearReview) {
+				t.Helper()
+				assert.Equal(t, []int{2024, 2025, 2026}, got.Years)
+				assert.True(t, got.SoFar)
+				require.NotNil(t, got.Days)
+				assert.Equal(t, 2, got.Days.Logged)
+				assert.True(t, got.Days.HasTravel)
+			},
+		},
+		{
+			name: "a valid year with nothing logged",
+			year: 2025,
+			setup: func(m insightsYearMocks) {
+				loaded(m)
+				m.trips.EXPECT().Spans(mock.Anything, owner, mock.Anything, mock.Anything).Return(nil, nil)
+			},
+			check: func(t *testing.T, got service.YearReview) {
+				t.Helper()
+				assert.Equal(t, 2025, got.Year)
+				assert.Nil(t, got.Days)
+			},
+		},
+		{name: "before the first wear, even if an item was acquired then", year: 2023, setup: loaded, wantErr: service.ErrNotFound},
+		{name: "a future year", year: 2027, setup: loaded, wantErr: service.ErrNotFound},
+		{
+			name: "item wear error is wrapped",
+			year: 2026,
+			setup: func(m insightsYearMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, dbErr)
+			},
+			wantErr: dbErr, wantText: "failed to list item wears",
+		},
+		{
+			name: "trip error is wrapped",
+			year: 2026,
+			setup: func(m insightsYearMocks) {
+				loaded(m)
+				m.trips.EXPECT().Spans(mock.Anything, owner, mock.Anything, mock.Anything).Return(nil, dbErr)
+			},
+			wantErr: dbErr, wantText: "failed to list trips",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := insightsYearMocks{
+				store: mocks.NewMockInsightsStore(t), items: mocks.NewMockItemLister(t), archived: mocks.NewMockInsightsArchived(t),
+				outfits: mocks.NewMockInsightsOutfits(t), trips: mocks.NewMockInsightsTrips(t),
+			}
+			tt.setup(m)
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{
+				Store: m.store, Items: m.items, Archived: m.archived, Outfits: m.outfits, Trips: m.trips, Now: now,
+			})
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+
+			got, err := svc.Year(ctx, tt.year)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Contains(t, err.Error(), tt.wantText)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, got)
+		})
+	}
+}
+
+type insightsYearMocks struct {
+	store    *mocks.MockInsightsStore
+	items    *mocks.MockItemLister
+	archived *mocks.MockInsightsArchived
+	outfits  *mocks.MockInsightsOutfits
+	trips    *mocks.MockInsightsTrips
 }
 
 type insightsPageMocks struct {

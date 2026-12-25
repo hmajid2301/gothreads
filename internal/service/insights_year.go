@@ -2,12 +2,17 @@ package service
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/clock"
+	"gothreads/internal/identity"
 )
 
 const (
@@ -506,4 +511,49 @@ func pct(n, total int) int {
 		return 0
 	}
 	return int(math.Round(float64(n*percent) / float64(total)))
+}
+
+func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error) {
+	today := clock.TodayAt(s.now(), clock.Location(ctx))
+	items, err := s.items.ListItems(ctx)
+	if err != nil {
+		return YearReview{}, fmt.Errorf("failed to list items: %w", err)
+	}
+	archived, err := s.archived.ListArchivedItems(ctx)
+	if err != nil {
+		return YearReview{}, fmt.Errorf("failed to list archived items: %w", err)
+	}
+	outfits, err := s.outfits.ListOutfits(ctx)
+	if err != nil {
+		return YearReview{}, fmt.Errorf("failed to list outfits: %w", err)
+	}
+	itemWears, err := s.store.ListItemWearsSince(ctx, time.Time{})
+	if err != nil {
+		return YearReview{}, fmt.Errorf("failed to list item wears: %w", err)
+	}
+	outfitWears, err := s.store.ListOutfitWearsSince(ctx, time.Time{})
+	if err != nil {
+		return YearReview{}, fmt.Errorf("failed to list outfit wears: %w", err)
+	}
+
+	all := slices.Concat(items, archived)
+	years := ReviewYears(ReviewYearsInput{Today: today, ItemWears: itemWears, OutfitWears: outfitWears})
+	if !slices.Contains(years, year) {
+		return YearReview{}, fmt.Errorf("failed to find review year %d: %w", year, ErrNotFound)
+	}
+
+	var trips []TripSpan
+	if s.trips != nil {
+		from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
+		trips, err = s.trips.Spans(ctx, identity.GetFromContext(ctx).UserID, from, from.AddDate(1, 0, -1))
+		if err != nil {
+			return YearReview{}, fmt.Errorf("failed to list trips: %w", err)
+		}
+	}
+
+	review := BuildYearReview(BuildYearReviewInput{
+		Today: today, Year: year, Items: all, Outfits: outfits, ItemWears: itemWears, OutfitWears: outfitWears, Trips: trips,
+	})
+	review.Years = years
+	return review, nil
 }

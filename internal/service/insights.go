@@ -357,22 +357,7 @@ func streaks(days map[time.Time]bool, today time.Time) (current, best int) {
 		current++
 		cursor = cursor.AddDate(0, 0, -1)
 	}
-
-	sorted := make([]time.Time, 0, len(days))
-	for d := range days {
-		sorted = append(sorted, d)
-	}
-	slices.SortFunc(sorted, func(a, b time.Time) int { return a.Compare(b) })
-	run := 0
-	for i, d := range sorted {
-		if i > 0 && sorted[i-1].AddDate(0, 0, 1).Equal(d) {
-			run++
-		} else {
-			run = 1
-		}
-		best = max(best, run)
-	}
-	return current, best
+	return current, longestRun(days).Days
 }
 
 func rankItems(wears []ItemWear, byID map[uuid.UUID]Item) []ItemCount {

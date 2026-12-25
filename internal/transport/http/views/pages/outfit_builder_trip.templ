@@ -50,7 +50,7 @@ templ builderTripPills(trip BuilderTrip) {
 				} else {
 					@click.prevent="$dispatch('trip-nav', $el.getAttribute('href'))"
 				}
-				class={ "shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold", builderTripDayClass(day, current) }
+				class={ "shrink-0 rounded-full border-2 px-3 py-2.5 text-xs font-semibold", builderTripDayClass(day, current) }
 			>{ day.Date.Format("Mon 2") } { builderTripDayMark(day) }</a>
 		}
 	</nav>
@@ -136,8 +136,8 @@ templ builderTripBagToggle() {
 	<div class="flex items-center justify-between gap-2">
 		<p class="text-muted-foreground text-xs">Picks from All join the bag when you save.</p>
 		<div class="bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold" role="group" aria-label="Show items from">
-			<button type="button" @click="bagOnly = true" :aria-pressed="bagOnly.toString()" class="text-muted-foreground aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">🧳 Bag</button>
-			<button type="button" @click="bagOnly = false" :aria-pressed="(!bagOnly).toString()" class="text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">All</button>
+			<button type="button" @click="bagOnly = true" :aria-pressed="bagOnly.toString()" class="text-muted-foreground aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-2.5 lg:py-0.5">🧳 Bag</button>
+			<button type="button" @click="bagOnly = false" :aria-pressed="(!bagOnly).toString()" class="text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-2.5 lg:py-0.5">All</button>
 		</div>
 	</div>
 }

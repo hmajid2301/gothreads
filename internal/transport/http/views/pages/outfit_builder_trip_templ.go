@@ -287,7 +287,7 @@ func builderTripPills(trip BuilderTrip) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var14 = []any{"shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold", builderTripDayClass(day, current)}
+				var templ_7745c5c3_Var14 = []any{"shrink-0 rounded-full border-2 px-3 py-2.5 text-xs font-semibold", builderTripDayClass(day, current)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var14...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -829,7 +829,7 @@ func builderTripBagToggle() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<div class=\"flex items-center justify-between gap-2\"><p class=\"text-muted-foreground text-xs\">Picks from All join the bag when you save.</p><div class=\"bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Show items from\"><button type=\"button\" @click=\"bagOnly = true\" :aria-pressed=\"bagOnly.toString()\" class=\"text-muted-foreground aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">🧳 Bag</button> <button type=\"button\" @click=\"bagOnly = false\" :aria-pressed=\"(!bagOnly).toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">All</button></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<div class=\"flex items-center justify-between gap-2\"><p class=\"text-muted-foreground text-xs\">Picks from All join the bag when you save.</p><div class=\"bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Show items from\"><button type=\"button\" @click=\"bagOnly = true\" :aria-pressed=\"bagOnly.toString()\" class=\"text-muted-foreground aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-2.5 lg:py-0.5\">🧳 Bag</button> <button type=\"button\" @click=\"bagOnly = false\" :aria-pressed=\"(!bagOnly).toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-2.5 lg:py-0.5\">All</button></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -731,7 +731,7 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	now := func() time.Time { return today.Add(10 * time.Hour) }
 	owner := uuid.Must(uuid.NewV7())
-	tee := insightItem("Tee", "Tops", "pink", 3, nil)
+	tee := insightItem("Tee", "Tops", "pink", 3, &service.Money{Minor: 2000, Currency: "GBP"})
 	tee.AcquiredOn = ptr(time.Date(2023, 4, 1, 0, 0, 0, 0, time.UTC))
 	gone := insightItem("Old coat", "Outerwear", "grey", 0, nil)
 	gone.Archived = true
@@ -741,9 +741,12 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 		{ItemID: gone.ID, WornOn: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)},
 		{ItemID: tee.ID, WornOn: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC)},
 	}
+	tripID := uuid.Must(uuid.NewV7())
 	loaded := func(m insightsYearMocks) {
 		m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
 		m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
+		m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{withRepairCost(tee, 500)}, nil)
+		m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{gone}).Return([]service.Item{gone}, nil)
 		m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 		m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
 		m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
@@ -758,12 +761,13 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 		check    func(t *testing.T, got service.YearReview)
 	}{
 		{
-			name: "builds the year with archived wears and trips",
+			name: "builds the year with archived wears, repair costs, trips and their pieces",
 			year: 2026,
 			setup: func(m insightsYearMocks) {
 				loaded(m)
 				m.trips.EXPECT().Spans(mock.Anything, owner, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)).
-					Return([]service.TripSpan{{Depart: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC), Return: time.Date(2026, 6, 3, 0, 0, 0, 0, time.UTC)}}, nil)
+					Return([]service.TripSpan{{ID: tripID, Depart: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC), Return: time.Date(2026, 6, 3, 0, 0, 0, 0, time.UTC)}}, nil)
+				m.trips.EXPECT().PieceFlags(mock.Anything, owner, []uuid.UUID{tripID}).Return([]service.TripPieceFlag{{TripID: tripID, ItemID: tee.ID, Packed: true}}, nil)
 			},
 			check: func(t *testing.T, got service.YearReview) {
 				t.Helper()
@@ -772,6 +776,11 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 				require.NotNil(t, got.Days)
 				assert.Equal(t, 2, got.Days.Logged)
 				assert.True(t, got.Days.HasTravel)
+				require.NotNil(t, got.Road)
+				assert.Equal(t, 1, got.Road.CameAlong)
+				assert.Equal(t, 0, got.Road.NeverWorn, "worn on 2 Jun, during the trip")
+				require.NotNil(t, got.Money)
+				assert.Equal(t, service.Money{Minor: 2500, Currency: "GBP"}, got.Money.PerWear, "price plus the repair over one wear")
 			},
 		},
 		{
@@ -795,6 +804,7 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 			setup: func(m insightsYearMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, dbErr)
 			},
@@ -809,6 +819,26 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 			},
 			wantErr: dbErr, wantText: "failed to list trips",
 		},
+		{
+			name: "trip piece error is wrapped",
+			year: 2026,
+			setup: func(m insightsYearMocks) {
+				loaded(m)
+				m.trips.EXPECT().Spans(mock.Anything, owner, mock.Anything, mock.Anything).Return([]service.TripSpan{{ID: tripID}}, nil)
+				m.trips.EXPECT().PieceFlags(mock.Anything, owner, []uuid.UUID{tripID}).Return(nil, dbErr)
+			},
+			wantErr: dbErr, wantText: "failed to list trip pieces",
+		},
+		{
+			name: "repair cost error is wrapped",
+			year: 2026,
+			setup: func(m insightsYearMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return(nil, dbErr)
+			},
+			wantErr: dbErr, wantText: "failed to attach repair costs",
+		},
 	}
 
 	for _, tt := range tests {
@@ -817,11 +847,11 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 
 			m := insightsYearMocks{
 				store: mocks.NewMockInsightsStore(t), items: mocks.NewMockItemLister(t), archived: mocks.NewMockInsightsArchived(t),
-				outfits: mocks.NewMockInsightsOutfits(t), trips: mocks.NewMockInsightsTrips(t),
+				outfits: mocks.NewMockInsightsOutfits(t), trips: mocks.NewMockInsightsTrips(t), costs: mocks.NewMockRepairCostAttacher(t),
 			}
 			tt.setup(m)
 			svc := service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: m.store, Items: m.items, Archived: m.archived, Outfits: m.outfits, Trips: m.trips, Now: now,
+				Store: m.store, Items: m.items, Archived: m.archived, Outfits: m.outfits, Trips: m.trips, Costs: m.costs, Now: now,
 			})
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
 
@@ -844,6 +874,7 @@ type insightsYearMocks struct {
 	archived *mocks.MockInsightsArchived
 	outfits  *mocks.MockInsightsOutfits
 	trips    *mocks.MockInsightsTrips
+	costs    *mocks.MockRepairCostAttacher
 }
 
 type insightsPageMocks struct {

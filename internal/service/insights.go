@@ -688,6 +688,7 @@ type InsightsRepairs interface {
 
 type InsightsTrips interface {
 	Spans(ctx context.Context, owner uuid.UUID, from, to time.Time) ([]TripSpan, error)
+	PieceFlags(ctx context.Context, owner uuid.UUID, tripIDs []uuid.UUID) ([]TripPieceFlag, error)
 }
 
 type InsightsCalendar interface {

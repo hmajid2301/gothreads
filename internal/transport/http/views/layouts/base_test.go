@@ -204,6 +204,7 @@ func TestUnitNavGroups(t *testing.T) {
 		nav := section(t, render(t, "home"), `<nav class="flex items-center gap-2">`, `</nav>`)
 		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar", "/ask", "/insights", "/wardrobe?due=1", "/repairs", "/wishlist", "/trips", "/sharing", "/sizes"}, list(nav))
 		assert.Contains(t, nav, `aria-controls="more-links"`)
+		assert.Regexp(t, `<button[^>]*aria-controls="more-links"[^>]*class="[^"]*whitespace-nowrap`, nav)
 	})
 
 	t.Run("add link", func(t *testing.T) {

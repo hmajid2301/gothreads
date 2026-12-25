@@ -179,7 +179,7 @@ templ moreMenu() {
 			:aria-expanded="open.toString()"
 			aria-expanded="false"
 			:class="morePages.includes(page) ? 'border-border bg-secondary text-ink' : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-surface'"
-			class="cursor-pointer rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-colors lg:px-4"
+			class="cursor-pointer rounded-full border-2 px-2 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors lg:px-4"
 		>More <span aria-hidden="true">▾</span></button>
 		<div x-show="open" x-cloak @click="open = false" class="absolute top-full left-0 z-50 mt-2 w-48">
 			<div id="more-links" class="border-border bg-card shadow-card flex flex-col gap-1 rounded-xl border-2 p-2">

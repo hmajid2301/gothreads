@@ -227,14 +227,15 @@ templ searchButton() {
 		type="button"
 		@click="openSearch()"
 		aria-keyshortcuts="Control+K"
-		class="border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground hidden cursor-pointer items-center gap-2 rounded-full border-2 py-1 pr-1.5 pl-3 text-sm font-semibold transition-colors md:inline-flex"
+		aria-label="Search"
+		class="border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground hidden h-9 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-full border-2 text-sm font-semibold transition-colors md:inline-flex lg:pr-1.5 lg:pl-3"
 	>
 		@components.Icon("search", "h-4 w-4")
-		<span>Search</span>
-		<span class="hidden lg:inline-flex" aria-hidden="true">
+		<span class="hidden lg:inline" aria-hidden="true">Search</span>
+		<span class="hidden xl:inline-flex" aria-hidden="true">
 			@keys("/")
 		</span>
-		<span class="hidden lg:inline-flex" aria-hidden="true">
+		<span class="hidden xl:inline-flex" aria-hidden="true">
 			@keys("Ctrl K")
 		</span>
 	</button>

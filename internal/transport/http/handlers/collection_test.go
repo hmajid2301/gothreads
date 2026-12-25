@@ -539,7 +539,7 @@ func TestUnitShowWardrobe_Collections(t *testing.T) {
 			} else {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{item}, nil)
 			}
-			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
+			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 			handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: itemSvc, Collections: lister,

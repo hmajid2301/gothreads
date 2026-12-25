@@ -31,7 +31,8 @@ type ItemQueries interface {
 	ListItems(ctx context.Context, archived bool) ([]db.ListItemsRow, error)
 	ListCopies(ctx context.Context, groupID uuid.UUID) ([]db.ListCopiesRow, error)
 	SetItemGroup(ctx context.Context, input db.SetItemGroupParams) (db.Item, error)
-	CountWardrobeItems(ctx context.Context) (db.CountWardrobeItemsRow, error)
+	CountWardrobeFacets(ctx context.Context) ([]db.CountWardrobeFacetsRow, error)
+	ListLastWornDates(ctx context.Context) ([]db.ListLastWornDatesRow, error)
 	CountArchivedByDestination(ctx context.Context) ([]db.CountArchivedByDestinationRow, error)
 	SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error)
 	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
@@ -427,28 +428,6 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 	values.Swatches = colours.Ordered(values.Swatches)
 	values.Patterns = patterns.Ordered(values.Patterns)
 	return values, nil
-}
-
-type WardrobeCounts struct {
-	Archived int
-	AtRepair int
-	Fit      map[FitFilter]int
-}
-
-func (s *ItemService) CountWardrobeItems(ctx context.Context) (WardrobeCounts, error) {
-	row, err := s.queries.CountWardrobeItems(ctx)
-	if err != nil {
-		return WardrobeCounts{}, fmt.Errorf("failed to count wardrobe items: %w", err)
-	}
-	return WardrobeCounts{
-		Archived: int(row.Archived),
-		AtRepair: int(row.AtRepair),
-		Fit: map[FitFilter]int{
-			FitFilterGood:  int(row.FitGood),
-			FitFilterPoor:  int(row.FitPoor),
-			FitFilterUnset: int(row.FitUnset),
-		},
-	}, nil
 }
 
 func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {

@@ -36,15 +36,6 @@ JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY array_position(ARRAY['Outerwear','Tops','Bottoms','Dresses','Shoes','Accessories']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id;
 
--- name: CountWardrobeItems :one
-SELECT
-    count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level >= 4)::int AS fit_good,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level <= 2)::int AS fit_poor,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level IS NULL)::int AS fit_unset,
-    count(*) FILTER (WHERE archived_at IS NULL AND at_repair)::int AS at_repair
-FROM items;
-
 -- name: CountWardrobeFacets :many
 WITH active AS (
     SELECT i.*, coalesce(i.group_id, i.id) AS k FROM items i WHERE i.archived_at IS NULL

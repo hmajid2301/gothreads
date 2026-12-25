@@ -47,7 +47,7 @@ func TestUnitShowWardrobe_AtRepair(t *testing.T) {
 			} else {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 			}
-			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{AtRepair: tt.atRepair}, nil)
+			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{AtRepair: tt.atRepair}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()

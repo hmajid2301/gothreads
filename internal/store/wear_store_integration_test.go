@@ -128,7 +128,7 @@ func TestIntegrationWearStore_CategoryLaundryThreshold(t *testing.T) {
 	require.Len(t, searched, 1)
 	assert.Equal(t, 10, searched[0].Laundry.Threshold)
 
-	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: jeans.ID})
+	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: jeans.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 	require.NoError(t, err)
 	assert.Equal(t, 10, laundry.Threshold, "category override on wash")
 
@@ -138,7 +138,7 @@ func TestIntegrationWearStore_CategoryLaundryThreshold(t *testing.T) {
 
 	_, err = env.items.SetItemInWash(ctx, shirt.ID, true)
 	require.NoError(t, err)
-	washed, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: shirt.ID})
+	washed, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: shirt.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 	require.NoError(t, err)
 	assert.Equal(t, 3, washed.Threshold)
 	item, err := env.items.GetItem(ctx, shirt.ID)
@@ -196,7 +196,7 @@ func TestIntegrationWearStore_ItemLaundryThreshold(t *testing.T) {
 	require.Len(t, searched, 1)
 	assert.Equal(t, 7, searched[0].Laundry.Threshold, "item override on search")
 
-	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: jeans.ID})
+	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: jeans.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 	require.NoError(t, err)
 	assert.Equal(t, 7, laundry.Threshold, "item override on wash")
 
@@ -247,7 +247,7 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	require.Len(t, listed, 1)
 	assert.Equal(t, service.Laundry{WearsSinceWash: 2, Threshold: 2}, listed[0].Laundry)
 
-	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID})
+	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 	require.NoError(t, err)
 	assert.Equal(t, service.Laundry{WearsSinceWash: 0, Threshold: 2}, laundry)
 
@@ -277,7 +277,7 @@ func TestIntegrationWearStore_MarkItemWashedOtherUsersItem(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			strangerCtx := authContext(t.Context(), createUser(t, env.pool))
 
-			_, err := env.wear.MarkItemWashed(strangerCtx, service.MarkWashedInput{ItemID: tt.itemID})
+			_, err := env.wear.MarkItemWashed(strangerCtx, service.MarkWashedInput{ItemID: tt.itemID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 			require.ErrorIs(t, err, service.ErrNotFound)
 		})
 	}
@@ -437,7 +437,7 @@ func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
 				require.NoError(t, err)
 			}
 			if tt.washAfter {
-				_, err = env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID})
+				_, err = env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 				require.NoError(t, err)
 			}
 

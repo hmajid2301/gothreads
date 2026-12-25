@@ -21,11 +21,13 @@ func TestIntegrationWashEvents(t *testing.T) {
 	secondWash := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
-		name string
-		wash func(t *testing.T, env wearStoreEnv, in washInput) error
+		name        string
+		wash        func(t *testing.T, env wearStoreEnv, in washInput) error
+		strangerErr error
 	}{
 		{
-			name: "mark washed",
+			name:        "mark washed",
+			strangerErr: service.ErrNotFound,
 			wash: func(t *testing.T, env wearStoreEnv, in washInput) error {
 				t.Helper()
 				for _, id := range in.ids {
@@ -73,7 +75,12 @@ func TestIntegrationWashEvents(t *testing.T) {
 			assert.Equal(t, []washRow{{WashedOn: firstWash, WearsBefore: 3}, {WashedOn: secondWash, WearsBefore: 0}}, washRows(t, env, item.ID),
 				"a clean item still logs a wash")
 
-			_ = tt.wash(t, env, washInput{ctx: strangerCtx, ids: []uuid.UUID{item.ID}, on: secondWash})
+			err = tt.wash(t, env, washInput{ctx: strangerCtx, ids: []uuid.UUID{item.ID}, on: secondWash})
+			if tt.strangerErr != nil {
+				require.ErrorIs(t, err, tt.strangerErr)
+			} else {
+				require.NoError(t, err)
+			}
 
 			assert.Len(t, washRows(t, env, item.ID), 2, "a stranger can't wash someone else's item")
 			assert.Equal(t, 0, visibleWashEvents(t, strangerCtx, env), "RLS hides other users' wash events")

@@ -32,7 +32,7 @@ func TestUnitThemeTokens(t *testing.T) {
 				var bad []string
 				for _, m := range tokenUsageRe.FindAllStringSubmatch(line, -1) {
 					prefix, name := m[1], m[2]
-					if isBuiltinUtility(prefix, name) {
+					if isBuiltinUtility(prefix, name) || isCustomUtility(css, prefix, name) {
 						continue
 					}
 					ns := "color"
@@ -126,7 +126,8 @@ var (
 	neutralBgRe   = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
 	inkRe         = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
 	inkMisuseRe   = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
-	doubleQuoteRe = regexp.MustCompile(`"[^"]*"`)
+	doubleQuoteRe   = regexp.MustCompile(`"[^"]*"`)
+	customUtilityRe = regexp.MustCompile(`(?m)^@utility ([a-z][a-z0-9-]*?)(-\*)? \{`)
 	singleQuoteRe = regexp.MustCompile(`'[^']*'`)
 
 	builtinNames = map[string]bool{
@@ -153,6 +154,17 @@ func classLists(line string) []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+func isCustomUtility(css, prefix, name string) bool {
+	for _, m := range customUtilityRe.FindAllStringSubmatch(css, -1) {
+		utility, functional := m[1], m[2] != ""
+		full := fmt.Sprintf("%s-%s", prefix, name)
+		if full == utility || (functional && strings.HasPrefix(full, fmt.Sprintf("%s-", utility))) {
+			return true
+		}
+	}
+	return false
 }
 
 func isBuiltinUtility(_ string, name string) bool {

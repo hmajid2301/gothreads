@@ -33,7 +33,7 @@ func GopherVariants() []GopherVariant {
 	return append(LoginGophers(), GopherEmptyWardrobe, GopherEmptyOutfits, GopherNotFound, GopherHappy)
 }
 
-func gopherSrc(v GopherVariant) string {
+func GopherSrc(v GopherVariant) string {
 	return fmt.Sprintf("/static/img/gopher/%s.svg", v)
 }
 
@@ -63,7 +63,7 @@ func Gopher(v GopherVariant, class string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(gopherSrc(v)).ResolveURL(ctx)
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(GopherSrc(v)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/gopher.templ`, Line: 32, Col: 24}
 			}

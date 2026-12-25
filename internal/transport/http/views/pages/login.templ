@@ -1,7 +1,9 @@
 package pages
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -18,49 +20,150 @@ templ Login(in LoginInput) {
 			<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin/>
 			<link rel="stylesheet" href="/static/css/output.css"/>
 			@layouts.ThemeInit()
+			<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js"></script>
 		</head>
-		<body class="bg-background text-foreground relative min-h-screen font-sans antialiased">
-			<div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
-				<div class="sticker-float border-border bg-info shadow-card absolute top-24 right-8 h-24 w-24 -rotate-6 rounded-full border-3 opacity-50"></div>
-				<div class="sticker-float border-border bg-highlight shadow-card absolute bottom-24 left-6 h-28 w-28 rotate-12 rounded-2xl border-3 opacity-50"></div>
-				<div class="sticker-float bg-cat-dresses border-border absolute top-1/3 right-16 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">👗</div>
-				<div class="sticker-float bg-cat-shoes border-border absolute bottom-24 left-10 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">👟</div>
-				<div class="sticker-float bg-cat-tops border-border absolute top-10 left-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">👕</div>
-				<div class="sticker-float bg-secondary border-border absolute right-6 bottom-1/3 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">🧦</div>
-			</div>
-			<main class="relative z-10 mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2">
-				<div>
-					<span class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 px-4 py-1 text-2xl font-bold shadow-sm">
-						<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
-						go threads
-					</span>
-					<h1 class="text-foreground mt-5 text-5xl leading-tight font-bold">your wardrobe,<br/>your rules.</h1>
-					<p class="text-muted-foreground mt-4 max-w-sm text-base">A privacy-first digital wardrobe that remembers every fit, so you never stare at a full closet thinking “nothing to wear” again.</p>
-					<div class="mt-6 flex flex-wrap gap-2">
-						<span class="border-border bg-secondary text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold">🔒 Privacy-first</span>
-						<span class="border-border bg-info text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold">✨ AI styling</span>
-						<span class="border-border bg-accent-light text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold">🧺 Wash tracking</span>
-					</div>
-					<a
-						href="/auth/login"
-						class="group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn mt-8 inline-flex items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-					>
-						{ loginButtonText(in.Provider) }
-						<span aria-hidden="true" class="transition-transform duration-200 group-hover:translate-x-1">→</span>
-					</a>
-					<p class="text-muted-foreground mt-4 text-xs">{ in.Host }</p>
-				</div>
-				<div class="relative flex justify-center">
-					<div class="rounded-card border-border bg-card shadow-raised flex -rotate-2 flex-col items-center border-3 p-8 transition-all duration-200 hover:rotate-0">
-						@components.Gopher(loginGopher(in.GopherIndex), "h-64 w-auto")
-						<p class="text-ink border-border bg-secondary mt-2 inline-flex rounded-full border-2 px-3 py-1 text-sm font-semibold">{ loginCaptions()[loginIndex(in.GopherIndex)] } ✨</p>
-					</div>
-					<div class="border-border bg-cat-tops absolute top-2 right-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">👕</div>
-					<div class="border-border bg-highlight absolute bottom-4 left-0 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">🧢</div>
-				</div>
+		<body class="bg-background text-foreground min-h-screen font-sans antialiased">
+			<main class="grid min-h-screen md:grid-cols-11">
+				@loginStage(loginIndex(in.GopherIndex))
+				@loginSide(in)
 			</main>
 		</body>
 	</html>
+}
+
+templ loginStage(picked int) {
+	<div
+		x-data={ loginStageData(picked) }
+		class="bg-primary text-ink border-border relative isolate flex flex-col items-center justify-end overflow-hidden border-b-3 px-4 pt-5 pb-11 md:col-span-5 md:border-r-3 md:border-b-0 md:p-12 md:pb-28"
+	>
+		<div aria-hidden="true" class="border-border absolute inset-x-0 bottom-0 -z-10 h-14 overflow-hidden border-t-3 perspective-dramatic md:h-32 md:perspective-near">
+			<div class="bg-tiles-8 md:bg-tiles-16 absolute -inset-x-3/5 top-0 h-5/2 origin-top rotate-x-62"></div>
+		</div>
+		<div class="flex flex-col items-center gap-3 md:flex-row md:gap-5">
+			@loginHooks(picked)
+			@loginCubicle(picked)
+		</div>
+	</div>
+}
+
+templ loginHooks(picked int) {
+	<div role="group" aria-label="Pick the gopher's outfit" class="flex flex-row items-start gap-1.5 md:order-2 md:mt-22 md:flex-col md:items-center md:gap-2 md:self-start">
+		<p aria-hidden="true" class="bg-highlight text-ink border-border text-3xs mt-2 mr-1 rounded-lg border-2 px-1.5 py-0.5 text-center leading-tight font-bold tracking-wider uppercase shadow-sm md:m-0 md:mb-2 md:border-3 md:px-2 md:py-1 md:text-xs">Max<br/>5 items</p>
+		for i, look := range loginLooks() {
+			<button
+				type="button"
+				aria-label={ look.Name }
+				aria-pressed={ fmt.Sprintf("%t", i == picked) }
+				:aria-pressed={ fmt.Sprintf("g === %d", i) }
+				@click={ fmt.Sprintf("g = %d; n++", i) }
+				class="group text-ink flex cursor-pointer flex-col items-center focus-visible:outline-none"
+			>
+				<span aria-hidden="true" class="bg-ink size-2.5 rounded-full md:size-3.5"></span>
+				<svg viewBox="0 0 48 24" aria-hidden="true" class="-mt-1 h-4 w-9 overflow-visible md:-mt-1.5 md:h-6 md:w-12"><path d="M20 6a4 4 0 1 1 5.5 3.7L24 12 3 22h42L24 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				<span class="border-border bg-card group-aria-pressed:bg-secondary group-aria-pressed:shadow-btn group-focus-visible:outline-ink -mt-1 size-11 rounded-xl border-2 p-0.5 transition duration-150 ease-out group-hover:-translate-y-0.5 group-hover:shadow-sm group-focus-visible:outline-3 group-focus-visible:outline-offset-3 motion-reduce:transition-none md:size-16 md:border-3 md:p-1">
+					@components.Gopher(look.Variant, "h-full w-full object-contain")
+				</span>
+			</button>
+		}
+	</div>
+}
+
+templ loginCubicle(picked int) {
+	<div class="bg-card text-foreground border-border shadow-card md:shadow-raised relative w-60 rounded-t-card border-3 md:w-88">
+		<div aria-hidden="true" class="border-border flex items-center justify-between border-b-3 py-1.5 pr-2 pl-3.5 md:py-3 md:pr-4 md:pl-6">
+			@components.Eyebrow("Fitting room", "text-foreground")
+			<span class="bg-highlight text-ink border-border grid size-8 place-items-center rounded-full border-2 font-bold shadow-sm md:size-11 md:border-3 md:text-xl">3</span>
+		</div>
+		<div class="bg-surface border-border relative mx-3 h-48 border-x-3 md:mx-5 md:h-128">
+			<div aria-hidden="true" class="border-border bg-tiles-4 md:bg-tiles-6 absolute inset-x-0 bottom-0 h-5 border-t-3 md:h-10"></div>
+			<span aria-hidden="true" class="bg-border absolute inset-x-0 top-2 z-10 h-1.5 rounded-full md:h-2">
+				<i class="border-border absolute top-1/2 left-1/12 size-3 -translate-y-1/2 rounded-full border-2 md:size-4 md:border-3"></i>
+				<i class="border-border absolute top-1/2 left-2/9 size-3 -translate-y-1/2 rounded-full border-2 md:size-4 md:border-3"></i>
+			</span>
+			<span
+				aria-hidden="true"
+				class="absolute top-3 right-0 bottom-6 z-10 flex w-4/9 animate-curtain-tug motion-reduce:animate-none"
+				:class="n % 2 ? 'animate-curtain-tug-again' : 'animate-curtain-tug'"
+			>
+				for i := range 7 {
+					<i class={ "border-border relative min-w-0 flex-1 rounded-b-lg border-2 border-t-0 not-first:-ml-0.5 md:rounded-b-xl md:border-3 md:border-t-0 md:not-first:-ml-0.75", loginPleatFill(i) }>
+						<span class="border-border absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full border-2 md:-top-2 md:size-4 md:border-3"></span>
+					</i>
+				}
+			</span>
+			<img
+				src={ components.GopherSrc(loginLooks()[picked].Variant) }
+				alt={ loginAlt(loginLooks()[picked].Name) }
+				:src="looks[g].src"
+				:alt="looks[g].alt"
+				:class="n % 2 ? 'animate-step-out-again' : 'animate-step-out'"
+				class="absolute -bottom-7 left-0 z-20 h-38 w-auto max-w-none animate-step-out motion-reduce:animate-none md:-bottom-12 md:left-1 md:h-68"
+			/>
+		</div>
+	</div>
+}
+
+templ loginSide(in LoginInput) {
+	<div class="flex max-w-176 flex-col justify-center px-6 pt-6 pb-8 md:col-span-6 md:px-24 md:py-16">
+		<span class="bg-primary text-ink border-border mb-4 inline-flex items-center gap-2 self-start rounded-full border-3 py-1 pr-4 pl-1.5 text-base font-bold whitespace-nowrap shadow-sm md:mb-0 md:text-lg">
+			<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
+			go threads
+		</span>
+		<h1 class="text-foreground text-4xl leading-10 font-bold tracking-tight md:mt-8 md:text-6xl md:leading-16">your wardrobe,<br/>your @templ.Join(components.Mark("rules"), templ.Raw("."))</h1>
+		<p class="text-muted-foreground mt-3 max-w-md text-base md:mt-4 md:text-lg">Snap each piece once. go threads keeps track of what you own, what you wear and what goes with what.</p>
+		<ul class="order-1 mt-8 grid gap-4 md:order-none">
+			for _, r := range loginReasons() {
+				<li class="flex items-start gap-4">
+					<span class="shrink-0">
+						@components.IconTile(components.IconTileInput{Fill: r.Fill, Size: components.IconTileMedium, Glyph: r.Glyph})
+					</span>
+					<span>
+						<b class="block font-bold">{ r.Title }</b>
+						<span class="text-muted-foreground">{ r.Body }</span>
+					</span>
+				</li>
+			}
+		</ul>
+		<div class="mt-6 flex flex-wrap items-center gap-5 md:mt-10">
+			<a
+				href="/auth/login"
+				class="group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn inline-flex w-full items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold whitespace-nowrap transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:w-auto"
+			>
+				{ loginButtonText(in.Provider) }
+				<span aria-hidden="true" class="transition-transform duration-200 group-hover:translate-x-1">→</span>
+			</a>
+			<span class="text-muted-foreground border-border-soft rounded-full border-2 px-3 py-1 text-sm">{ in.Host }</span>
+		</div>
+	</div>
+}
+
+type loginLook struct {
+	Variant components.GopherVariant
+	Name    string
+}
+
+func loginLooks() []loginLook {
+	names := []string{"Blazer", "Hoodie", "Beanie and scarf", "Bucket hat", "Tape measure"}
+	looks := make([]loginLook, 0, len(names))
+	for i, v := range components.LoginGophers() {
+		looks = append(looks, loginLook{Variant: v, Name: names[i]})
+	}
+	return looks
+}
+
+type loginReason struct {
+	Fill  components.IconTileFill
+	Glyph string
+	Title string
+	Body  string
+}
+
+func loginReasons() []loginReason {
+	return []loginReason{
+		{Fill: components.IconTileSecondary, Glyph: "⌂", Title: "Runs on your server", Body: "Photos never leave this machine."},
+		{Fill: components.IconTileInfo, Glyph: "☁", Title: "Dresses for the weather", Body: "Suggestions use today's forecast."},
+		{Fill: components.IconTileAccent, Glyph: "✦", Title: "Plans what to wear", Body: "Outfits, a wear calendar and a stylist that only picks from your closet."},
+	}
 }
 
 func loginIndex(i int) int {
@@ -70,8 +173,28 @@ func loginIndex(i int) int {
 	return i
 }
 
-func loginGopher(i int) components.GopherVariant {
-	return components.LoginGophers()[loginIndex(i)]
+func loginAlt(name string) string {
+	return fmt.Sprintf("The gopher stepping out of fitting room 3 in a %s", strings.ToLower(name))
+}
+
+func loginStageData(picked int) string {
+	type look struct {
+		Src string `json:"src"`
+		Alt string `json:"alt"`
+	}
+	looks := make([]look, 0, len(loginLooks()))
+	for _, l := range loginLooks() {
+		looks = append(looks, look{Src: components.GopherSrc(l.Variant), Alt: loginAlt(l.Name)})
+	}
+	b, _ := json.Marshal(looks)
+	return fmt.Sprintf("{ g: %d, n: 0, looks: %s }", picked, b)
+}
+
+func loginPleatFill(i int) string {
+	if i%2 == 1 {
+		return "bg-curtain-fold"
+	}
+	return "bg-info"
 }
 
 func loginButtonText(provider string) string {
@@ -79,14 +202,4 @@ func loginButtonText(provider string) string {
 		return "Continue"
 	}
 	return fmt.Sprintf("Continue with %s", provider)
-}
-
-func loginCaptions() []string {
-	return []string{
-		`Suit up.`,
-		`Cozy mode.`,
-		`Keep it chill.`,
-		`Sun’s out, fits out.`,
-		`Made to measure.`,
-	}
 }

@@ -10,7 +10,9 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -49,59 +51,406 @@ func Login(in LoginInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</head><body class=\"bg-background text-foreground relative min-h-screen font-sans antialiased\"><div aria-hidden=\"true\" class=\"pointer-events-none fixed inset-0 overflow-hidden\"><div class=\"sticker-float border-border bg-info shadow-card absolute top-24 right-8 h-24 w-24 -rotate-6 rounded-full border-3 opacity-50\"></div><div class=\"sticker-float border-border bg-highlight shadow-card absolute bottom-24 left-6 h-28 w-28 rotate-12 rounded-2xl border-3 opacity-50\"></div><div class=\"sticker-float bg-cat-dresses border-border absolute top-1/3 right-16 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👗</div><div class=\"sticker-float bg-cat-shoes border-border absolute bottom-24 left-10 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👟</div><div class=\"sticker-float bg-cat-tops border-border absolute top-10 left-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👕</div><div class=\"sticker-float bg-secondary border-border absolute right-6 bottom-1/3 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">🧦</div></div><main class=\"relative z-10 mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2\"><div><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 px-4 py-1 text-2xl font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><h1 class=\"text-foreground mt-5 text-5xl leading-tight font-bold\">your wardrobe,<br>your rules.</h1><p class=\"text-muted-foreground mt-4 max-w-sm text-base\">A privacy-first digital wardrobe that remembers every fit, so you never stare at a full closet thinking “nothing to wear” again.</p><div class=\"mt-6 flex flex-wrap gap-2\"><span class=\"border-border bg-secondary text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">🔒 Privacy-first</span> <span class=\"border-border bg-info text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">✨ AI styling</span> <span class=\"border-border bg-accent-light text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">🧺 Wash tracking</span></div><a href=\"/auth/login\" class=\"group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn mt-8 inline-flex items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<script defer src=\"/static/vendor/alpinejs@3.17.6/dist/cdn.min.js\"></script></head><body class=\"bg-background text-foreground min-h-screen font-sans antialiased\"><main class=\"grid min-h-screen md:grid-cols-11\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(loginButtonText(in.Provider))
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 48, Col: 36}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		templ_7745c5c3_Err = loginStage(loginIndex(in.GopherIndex)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " <span aria-hidden=\"true\" class=\"transition-transform duration-200 group-hover:translate-x-1\">→</span></a><p class=\"text-muted-foreground mt-4 text-xs\">")
+		templ_7745c5c3_Err = loginSide(in).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var3 string
-		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(in.Host)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 51, Col: 60}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</p></div><div class=\"relative flex justify-center\"><div class=\"rounded-card border-border bg-card shadow-raised flex -rotate-2 flex-col items-center border-3 p-8 transition-all duration-200 hover:rotate-0\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = components.Gopher(loginGopher(in.GopherIndex), "h-64 w-auto").Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p class=\"text-ink border-border bg-secondary mt-2 inline-flex rounded-full border-2 px-3 py-1 text-sm font-semibold\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var4 string
-		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(loginCaptions()[loginIndex(in.GopherIndex)])
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 56, Col: 169}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " ✨</p></div><div class=\"border-border bg-cat-tops absolute top-2 right-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👕</div><div class=\"border-border bg-highlight absolute bottom-4 left-0 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">🧢</div></div></main></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</main></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		return nil
 	})
+}
+
+func loginStage(picked int) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div x-data=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(loginStageData(picked)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 36, Col: 33}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"bg-primary text-ink border-border relative isolate flex flex-col items-center justify-end overflow-hidden border-b-3 px-4 pt-5 pb-11 md:col-span-5 md:border-r-3 md:border-b-0 md:p-12 md:pb-28\"><div aria-hidden=\"true\" class=\"border-border absolute inset-x-0 bottom-0 -z-10 h-14 overflow-hidden border-t-3 perspective-dramatic md:h-32 md:perspective-near\"><div class=\"bg-tiles-8 md:bg-tiles-16 absolute -inset-x-3/5 top-0 h-5/2 origin-top rotate-x-62\"></div></div><div class=\"flex flex-col items-center gap-3 md:flex-row md:gap-5\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = loginHooks(picked).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = loginCubicle(picked).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func loginHooks(picked int) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div role=\"group\" aria-label=\"Pick the gopher's outfit\" class=\"flex flex-row items-start gap-1.5 md:order-2 md:mt-22 md:flex-col md:items-center md:gap-2 md:self-start\"><p aria-hidden=\"true\" class=\"bg-highlight text-ink border-border text-3xs mt-2 mr-1 rounded-lg border-2 px-1.5 py-0.5 text-center leading-tight font-bold tracking-wider uppercase shadow-sm md:m-0 md:mb-2 md:border-3 md:px-2 md:py-1 md:text-xs\">Max<br>5 items</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for i, look := range loginLooks() {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button type=\"button\" aria-label=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(look.Name).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 55, Col: 26}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" aria-pressed=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("%t", i == picked)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 56, Col: 49}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" :aria-pressed=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("g === %d", i)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 57, Col: 46}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" @click=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("g = %d; n++", i)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 58, Col: 42}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"group text-ink flex cursor-pointer flex-col items-center focus-visible:outline-none\"><span aria-hidden=\"true\" class=\"bg-ink size-2.5 rounded-full md:size-3.5\"></span> <svg viewBox=\"0 0 48 24\" aria-hidden=\"true\" class=\"-mt-1 h-4 w-9 overflow-visible md:-mt-1.5 md:h-6 md:w-12\"><path d=\"M20 6a4 4 0 1 1 5.5 3.7L24 12 3 22h42L24 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg> <span class=\"border-border bg-card group-aria-pressed:bg-secondary group-aria-pressed:shadow-btn group-focus-visible:outline-ink -mt-1 size-11 rounded-xl border-2 p-0.5 transition duration-150 ease-out group-hover:-translate-y-0.5 group-hover:shadow-sm group-focus-visible:outline-3 group-focus-visible:outline-offset-3 motion-reduce:transition-none md:size-16 md:border-3 md:p-1\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.Gopher(look.Variant, "h-full w-full object-contain").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span></button>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func loginCubicle(picked int) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div class=\"bg-card text-foreground border-border shadow-card md:shadow-raised relative w-60 rounded-t-card border-3 md:w-88\"><div aria-hidden=\"true\" class=\"border-border flex items-center justify-between border-b-3 py-1.5 pr-2 pl-3.5 md:py-3 md:pr-4 md:pl-6\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = components.Eyebrow("Fitting room", "text-foreground").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"bg-highlight text-ink border-border grid size-8 place-items-center rounded-full border-2 font-bold shadow-sm md:size-11 md:border-3 md:text-xl\">3</span></div><div class=\"bg-surface border-border relative mx-3 h-48 border-x-3 md:mx-5 md:h-128\"><div aria-hidden=\"true\" class=\"border-border bg-tiles-4 md:bg-tiles-6 absolute inset-x-0 bottom-0 h-5 border-t-3 md:h-10\"></div><span aria-hidden=\"true\" class=\"bg-border absolute inset-x-0 top-2 z-10 h-1.5 rounded-full md:h-2\"><i class=\"border-border absolute top-1/2 left-1/12 size-3 -translate-y-1/2 rounded-full border-2 md:size-4 md:border-3\"></i> <i class=\"border-border absolute top-1/2 left-2/9 size-3 -translate-y-1/2 rounded-full border-2 md:size-4 md:border-3\"></i></span> <span aria-hidden=\"true\" class=\"absolute top-3 right-0 bottom-6 z-10 flex w-4/9 animate-curtain-tug motion-reduce:animate-none\" :class=\"n % 2 ? 'animate-curtain-tug-again' : 'animate-curtain-tug'\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for i := range 7 {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<i class=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var10 = []any{"border-border relative min-w-0 flex-1 rounded-b-lg border-2 border-t-0 not-first:-ml-0.5 md:rounded-b-xl md:border-3 md:border-t-0 md:not-first:-ml-0.75", loginPleatFill(i)}
+				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var10...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var11 string
+				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var10).String()).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 1, Col: 0}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "><span class=\"border-border absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full border-2 md:-top-2 md:size-4 md:border-3\"></span></i>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</span> <img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var12 string
+		templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(components.GopherSrc(loginLooks()[picked].Variant)).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 95, Col: 60}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" alt=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var13 string
+		templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(loginAlt(loginLooks()[picked].Name)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 96, Col: 45}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" :src=\"looks[g].src\" :alt=\"looks[g].alt\" :class=\"n % 2 ? 'animate-step-out-again' : 'animate-step-out'\" class=\"absolute -bottom-7 left-0 z-20 h-38 w-auto max-w-none animate-step-out motion-reduce:animate-none md:-bottom-12 md:left-1 md:h-68\"></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func loginSide(in LoginInput) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div class=\"flex max-w-176 flex-col justify-center px-6 pt-6 pb-8 md:col-span-6 md:px-24 md:py-16\"><span class=\"bg-primary text-ink border-border mb-4 inline-flex items-center gap-2 self-start rounded-full border-3 py-1 pr-4 pl-1.5 text-base font-bold whitespace-nowrap shadow-sm md:mb-0 md:text-lg\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><h1 class=\"text-foreground text-4xl leading-10 font-bold tracking-tight md:mt-8 md:text-6xl md:leading-16\">your wardrobe,<br>your ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templ.Join(components.Mark("rules"), templ.Raw(".")).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</h1><p class=\"text-muted-foreground mt-3 max-w-md text-base md:mt-4 md:text-lg\">Snap each piece once. go threads keeps track of what you own, what you wear and what goes with what.</p><ul class=\"order-1 mt-8 grid gap-4 md:order-none\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, r := range loginReasons() {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<li class=\"flex items-start gap-4\"><span class=\"shrink-0\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.IconTile(components.IconTileInput{Fill: r.Fill, Size: components.IconTileMedium, Glyph: r.Glyph}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</span> <span><b class=\"block font-bold\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var15 string
+			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(r.Title)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 121, Col: 42}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</b> <span class=\"text-muted-foreground\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var16 string
+			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(r.Body)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 122, Col: 50}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</span></span></li>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</ul><div class=\"mt-6 flex flex-wrap items-center gap-5 md:mt-10\"><a href=\"/auth/login\" class=\"group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn inline-flex w-full items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold whitespace-nowrap transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:w-auto\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var17 string
+		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(loginButtonText(in.Provider))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 132, Col: 34}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, " <span aria-hidden=\"true\" class=\"transition-transform duration-200 group-hover:translate-x-1\">→</span></a> <span class=\"text-muted-foreground border-border-soft rounded-full border-2 px-3 py-1 text-sm\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var18 string
+		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(in.Host)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 135, Col: 107}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+type loginLook struct {
+	Variant components.GopherVariant
+	Name    string
+}
+
+func loginLooks() []loginLook {
+	names := []string{"Blazer", "Hoodie", "Beanie and scarf", "Bucket hat", "Tape measure"}
+	looks := make([]loginLook, 0, len(names))
+	for i, v := range components.LoginGophers() {
+		looks = append(looks, loginLook{Variant: v, Name: names[i]})
+	}
+	return looks
+}
+
+type loginReason struct {
+	Fill  components.IconTileFill
+	Glyph string
+	Title string
+	Body  string
+}
+
+func loginReasons() []loginReason {
+	return []loginReason{
+		{Fill: components.IconTileSecondary, Glyph: "⌂", Title: "Runs on your server", Body: "Photos never leave this machine."},
+		{Fill: components.IconTileInfo, Glyph: "☁", Title: "Dresses for the weather", Body: "Suggestions use today's forecast."},
+		{Fill: components.IconTileAccent, Glyph: "✦", Title: "Plans what to wear", Body: "Outfits, a wear calendar and a stylist that only picks from your closet."},
+	}
 }
 
 func loginIndex(i int) int {
@@ -111,8 +460,28 @@ func loginIndex(i int) int {
 	return i
 }
 
-func loginGopher(i int) components.GopherVariant {
-	return components.LoginGophers()[loginIndex(i)]
+func loginAlt(name string) string {
+	return fmt.Sprintf("The gopher stepping out of fitting room 3 in a %s", strings.ToLower(name))
+}
+
+func loginStageData(picked int) string {
+	type look struct {
+		Src string `json:"src"`
+		Alt string `json:"alt"`
+	}
+	looks := make([]look, 0, len(loginLooks()))
+	for _, l := range loginLooks() {
+		looks = append(looks, look{Src: components.GopherSrc(l.Variant), Alt: loginAlt(l.Name)})
+	}
+	b, _ := json.Marshal(looks)
+	return fmt.Sprintf("{ g: %d, n: 0, looks: %s }", picked, b)
+}
+
+func loginPleatFill(i int) string {
+	if i%2 == 1 {
+		return "bg-curtain-fold"
+	}
+	return "bg-info"
 }
 
 func loginButtonText(provider string) string {
@@ -120,16 +489,6 @@ func loginButtonText(provider string) string {
 		return "Continue"
 	}
 	return fmt.Sprintf("Continue with %s", provider)
-}
-
-func loginCaptions() []string {
-	return []string{
-		`Suit up.`,
-		`Cozy mode.`,
-		`Keep it chill.`,
-		`Sun’s out, fits out.`,
-		`Made to measure.`,
-	}
 }
 
 var _ = templruntime.GeneratedTemplate

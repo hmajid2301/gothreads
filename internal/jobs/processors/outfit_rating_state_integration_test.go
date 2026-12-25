@@ -219,8 +219,13 @@ func TestIntegrationOutfitRatingPhotos(t *testing.T) {
 	job, err := svc.EnqueueRateOutfit(ctx, service.RateOutfitRequest{UserID: owner, OutfitID: outfit.ID, ItemIDs: []uuid.UUID{item.ID, missing.ID, item.ID}})
 	require.NoError(t, err)
 	rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
-		return len(in.Items) == 2 && len(in.Photos) == 3 && in.Photos[0].Label == "Outfit photo 1" && in.Photos[1].Label == "Outfit photo 2" && in.Photos[2].Label == "Cover of Tee" && in.Photos[2].ContentType == "image/jpeg" && in.Photos[2].Base64 != ""
-	})).Return(ai.OutfitRating{Score: 0, Feedback: "Try different shoes"}, nil).Once()
+		if len(in.Items) != 2 || len(in.Photos) != 3 || in.Photos[0].ItemRef < 1 || in.Photos[0].ItemRef > 2 {
+			return false
+		}
+		cover := in.Photos[0]
+		return in.Items[cover.ItemRef-1].Name == "Tee" && cover.Label == fmt.Sprintf("#%d cover: Tee", cover.ItemRef) && cover.ContentType == "image/jpeg" && cover.Base64 != "" &&
+			in.Photos[1].Label == "Outfit photo 1" && in.Photos[2].Label == "Outfit photo 2"
+	})).Return(ai.OutfitRating{Score: 0, Feedback: "Try different shoes", Harmony: &ai.RatingHarmony{Score: 6, Scheme: "neutral", Reason: "Calm neutrals"}}, nil).Once()
 
 	processor := processors.OutfitRate{Svc: svc}
 	require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.OutfitRateJob{JobID: job, ItemIDs: []uuid.UUID{strangerItem.ID}})))
@@ -231,4 +236,5 @@ func TestIntegrationOutfitRatingPhotos(t *testing.T) {
 	require.ElementsMatch(t, []uuid.UUID{item.ID, missing.ID}, state.Rating.ItemIDs)
 	require.Equal(t, 3, state.Rating.PhotoCount)
 	require.Equal(t, "Try different shoes", state.Rating.Feedback)
+	require.Equal(t, &service.OutfitHarmony{Score: 6, Source: service.HarmonySourcePhotos, Scheme: "neutral", Reason: "Calm neutrals"}, state.Rating.Harmony)
 }

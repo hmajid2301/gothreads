@@ -72,6 +72,55 @@ func TestUnitRateOutfitRequest(t *testing.T) {
 	}
 }
 
+func TestUnitRateOutfitPrompt(t *testing.T) {
+	t.Parallel()
+
+	items := []ItemSummary{
+		{Name: "Navy Blazer", Category: "Outerwear", Color: "Navy"},
+		{Name: "Rust Tee", Category: "Tops", Color: "Rust"},
+		{Name: "Grey Chinos", Category: "Bottoms", Color: "Grey"},
+	}
+	tests := []struct {
+		name    string
+		photos  []RatingPhoto
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "text only has refs but no rubric",
+			want:    []string{"- #1 Navy Blazer (Outerwear, Navy)\n- #2 Rust Tee (Tops, Rust)\n- #3 Grey Chinos (Bottoms, Grey)\n"},
+			notWant: []string{"COLOUR HARMONY", "no photo", `"harmony"`},
+		},
+		{
+			name: "photos add the rubric, labels and no-photo lines",
+			photos: []RatingPhoto{
+				{Label: "#1 cover: Navy Blazer", ItemRef: 1},
+				{Label: "#3 cover: Grey Chinos", ItemRef: 3},
+				{Label: "Outfit photo 1"},
+			},
+			want: []string{
+				"- #1 Navy Blazer (Outerwear, Navy)\n- #2 Rust Tee (Tops, Rust) — no photo\n- #3 Grey Chinos (Bottoms, Grey)\n",
+				"COLOUR HARMONY", "Ignore neutrals", "split_complementary", "At most one loud colour", "at most 2 swap hints", "tends to",
+				"\n1. #1 cover: Navy Blazer\n2. #3 cover: Grey Chinos\n3. Outfit photo 1", `"harmony"`,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			prompt := rateOutfitRequestPrompt(RateOutfitInput{Items: items, Photos: tt.photos})
+
+			for _, s := range tt.want {
+				assert.Contains(t, prompt, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, prompt, s)
+			}
+		})
+	}
+}
+
 func TestUnitRateOutfitRejectsIncompleteResult(t *testing.T) {
 	t.Parallel()
 	for _, reply := range []string{`{}`, `{"feedback":"Try different shoes"}`, `{"score":"seven","feedback":"Try different shoes"}`, `{"score":2,"feedback":" "}`} {

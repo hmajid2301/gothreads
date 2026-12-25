@@ -32,17 +32,24 @@ func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitR
 		return OutfitRatingResult{}, err
 	}
 	var in ai.RateOutfitInput
-	var batch aiPhotoBatch
+	batch := aiPhotoBatch{limit: maxRatingPhotos}
+	for i, item := range items {
+		in.Items = append(in.Items, ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color})
+		if batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, req.UserID), Label: fmt.Sprintf("#%d cover: %s", i+1, item.Name)}) {
+			batch.photos[len(batch.photos)-1].ItemRef = i + 1
+		}
+	}
 	outfitPrefix := fmt.Sprintf("outfit-photos/%s/", req.OutfitID)
 	for i, photo := range photos {
 		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: aiPhotoKey(photo.ImageURL, outfitPrefix), Label: fmt.Sprintf("Outfit photo %d", i+1)})
 	}
-	for _, item := range items {
-		in.Items = append(in.Items, ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color})
-		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, req.UserID), Label: fmt.Sprintf("Cover of %s", item.Name)})
-	}
 	in.Photos = batch.photos
 	result, err := s.rater.RateOutfit(ctx, in)
+	if err != nil && len(in.Photos) > 0 && ctx.Err() == nil {
+		s.logger.WarnContext(ctx, "vision outfit rating failed, retrying from item details", "error", err)
+		in.Photos = nil
+		result, err = s.rater.RateOutfit(ctx, in)
+	}
 	if err != nil {
 		return OutfitRatingResult{}, fmt.Errorf("failed to rate outfit: %w", err)
 	}
@@ -50,6 +57,12 @@ func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitR
 	rating.V = outfitRatingVersion
 	rating.ItemIDs = state.ItemIDs
 	rating.PhotoCount = len(in.Photos)
+	if rating.PhotoCount > 0 {
+		rating.Harmony = photoHarmony(result.Harmony, items)
+	}
+	if rating.Harmony == nil {
+		rating.Harmony = rulesHarmony(items, s.colourHarmonies(ctx))
+	}
 	return rating, nil
 }
 

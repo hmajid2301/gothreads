@@ -476,6 +476,36 @@ func TestParseOutfitRating(t *testing.T) {
 				Improvements: []string{},
 			},
 		},
+		{
+			name:  "harmony with mixed ref forms",
+			input: `{"score": 7, "feedback": "ok", "harmony": {"score": 12.4, "scheme": "Split-Complementary", "reason": " Calm ", "palette": [{"ref": 1, "colour": "navy"}, {"ref": "#2", "colour": "rust"}, {"ref": "x", "colour": "red"}], "swaps": [{"ref": "3", "hint": "Try white"}]}}`,
+			want: OutfitRating{
+				Score: 7, Feedback: "ok", Strengths: []string{}, Improvements: []string{},
+				Harmony: &RatingHarmony{
+					Score: 10, Scheme: "split_complementary", Reason: "Calm",
+					Palette: []HarmonyColour{{Ref: 1, Colour: "navy"}, {Ref: 2, Colour: "rust"}, {Ref: 0, Colour: "red"}},
+					Swaps:   []HarmonySwap{{Ref: 3, Hint: "Try white"}},
+				},
+			},
+		},
+		{
+			name:  "unknown scheme maps to none and negative harmony clamps",
+			input: `{"score": 4, "feedback": "ok", "harmony": {"score": -2, "scheme": "rainbow"}}`,
+			want: OutfitRating{
+				Score: 4, Feedback: "ok", Strengths: []string{}, Improvements: []string{},
+				Harmony: &RatingHarmony{Score: 0, Scheme: "none"},
+			},
+		},
+		{
+			name:  "harmony without a score is dropped",
+			input: `{"score": 4, "feedback": "ok", "harmony": {"scheme": "analogous"}}`,
+			want:  OutfitRating{Score: 4, Feedback: "ok", Strengths: []string{}, Improvements: []string{}},
+		},
+		{
+			name:  "malformed harmony keeps the rating",
+			input: `{"score": 4, "feedback": "ok", "harmony": "lovely"}`,
+			want:  OutfitRating{Score: 4, Feedback: "ok", Strengths: []string{}, Improvements: []string{}},
+		},
 	}
 
 	for _, tt := range tests {

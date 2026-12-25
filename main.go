@@ -295,7 +295,8 @@ func mainLogic() error {
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
 		WithNamer(aiClient).
-		WithMinFit(settingsService)
+		WithMinFit(settingsService).
+		WithColourOverrides(store.NewColourOverrideStore(pool))
 
 	collectionService := service.NewCollectionService(service.NewCollectionServiceInput{
 		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,

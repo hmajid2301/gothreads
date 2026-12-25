@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -40,6 +41,11 @@ type aiPhotoBatch struct {
 	photos []ai.RatingPhoto
 	seen   map[string]bool
 	bytes  int
+	limit  int
+}
+
+func (b *aiPhotoBatch) full() bool {
+	return len(b.photos) >= cmp.Or(b.limit, maxAIPhotos)
 }
 
 func itemCoverKey(item Item, owner uuid.UUID) string {
@@ -65,7 +71,7 @@ func aiPhotoKey(url, prefix string) string {
 }
 
 func (b *aiPhotoBatch) appendImage(ctx context.Context, in storedAIPhoto) bool {
-	if in.Key == "" || in.Reader == nil || b.seen[in.Key] || len(b.photos) >= maxAIPhotos || ctx.Err() != nil {
+	if in.Key == "" || in.Reader == nil || b.seen[in.Key] || b.full() || ctx.Err() != nil {
 		return false
 	}
 	if b.seen == nil {
@@ -77,7 +83,7 @@ func (b *aiPhotoBatch) appendImage(ctx context.Context, in storedAIPhoto) bool {
 }
 
 func (b *aiPhotoBatch) appendData(data []byte, label string) bool {
-	if len(b.photos) >= maxAIPhotos || len(data) > 15<<20 {
+	if b.full() || len(data) > 15<<20 {
 		return false
 	}
 	resized, err := imageprocessing.RatingImage(data)

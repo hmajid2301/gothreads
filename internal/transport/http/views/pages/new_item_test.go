@@ -150,3 +150,31 @@ func TestUnitNewItem(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitNewItemShareTargetPrefill(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		urls string
+	}{
+		{
+			name: "shared url renders inside the links textarea",
+			urls: "https://shop.example/shirt",
+		},
+		{
+			name: "multiple lines stay intact",
+			urls: "https://shop.example/one\nhttps://shop.example/two",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.NewItem(pages.NewItemInput{ImportURLs: tt.urls}))
+
+			assert.Contains(t, html, ">"+tt.urls+"</textarea>")
+		})
+	}
+}

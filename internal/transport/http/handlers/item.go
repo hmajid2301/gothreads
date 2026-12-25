@@ -199,6 +199,11 @@ func (h *ItemHandler) ShowNewItem(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if shared := strings.TrimSpace(r.URL.Query().Get("url")); shared != "" {
+		input.ImportURLs = shared
+	} else if shared := strings.TrimSpace(r.URL.Query().Get("text")); shared != "" {
+		input.ImportURLs = shared
+	}
 	templ.Handler(pages.NewItem(input)).ServeHTTP(w, r)
 }
 

@@ -1592,6 +1592,61 @@ func TestUnitItemHandler_ShowNewItemPrefill(t *testing.T) {
 	assert.Contains(t, body, "byHand: true")
 }
 
+func TestUnitItemHandler_ShowNewItemShareTarget(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	handler := handlers.NewItemHandler(logger, mocks.NewMockItemService(t))
+
+	tests := []struct {
+		name    string
+		query   string
+		want    string
+		missing string
+	}{
+		{
+			name:  "shared url pre-fills the import links box",
+			query: "?url=https%3A%2F%2Fshop.example%2Fshirt",
+			want:  ">https://shop.example/shirt</textarea>",
+		},
+		{
+			name:  "shared text falls back when there is no url",
+			query: "?text=https%3A%2F%2Fshop.example%2Fshoes",
+			want:  ">https://shop.example/shoes</textarea>",
+		},
+		{
+			name:  "url wins over text when both are shared",
+			query: "?url=https%3A%2F%2Fshop.example%2Fshirt&text=ignore%20me",
+			want:  ">https://shop.example/shirt</textarea>",
+		},
+		{
+			name:    "no share params leaves the box empty",
+			query:   "",
+			missing: "shop.example",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := authedRequest(t, http.MethodGet, "/items/new"+tt.query, nil, userID)
+			w := httptest.NewRecorder()
+
+			handler.ShowNewItem(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			if tt.want != "" {
+				assert.Contains(t, w.Body.String(), tt.want)
+			}
+			if tt.missing != "" {
+				assert.NotContains(t, w.Body.String(), tt.missing)
+			}
+		})
+	}
+}
+
 func assertFlash(t *testing.T, w *httptest.ResponseRecorder, want flash.Kind, id uuid.UUID) {
 	t.Helper()
 

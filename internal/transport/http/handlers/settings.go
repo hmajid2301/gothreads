@@ -62,6 +62,10 @@ type ColourPairLister interface {
 	List(ctx context.Context) ([]service.ColourOverride, error)
 }
 
+type VisualProgressReader interface {
+	Progress(ctx context.Context) (indexed, total int, err error)
+}
+
 type deleteAccountRequest struct {
 	Confirm string `json:"confirm" validate:"required,max=320"`
 }
@@ -85,6 +89,7 @@ type SettingsHandler struct {
 	shares    ShareLinkLister
 	occasions OccasionLister
 	colours   ColourPairLister
+	visual    VisualProgressReader
 	validate  *validator.Validate
 }
 
@@ -98,6 +103,11 @@ type NewSettingsHandlerInput struct {
 	Shares    ShareLinkLister
 	Occasions OccasionLister
 	Colours   ColourPairLister
+}
+
+func (h *SettingsHandler) WithVisual(progress VisualProgressReader) *SettingsHandler {
+	h.visual = progress
+	return h
 }
 
 func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
@@ -215,12 +225,21 @@ func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.Settings(pages.SettingsView{
+	view := pages.SettingsView{
 		Settings:       settings,
 		ShareLinkCount: countActiveShareLinks(links, time.Now()),
 		OccasionCount:  countActiveOccasions(occasions),
 		ColourPairs:    len(colourPairs),
-	})).ServeHTTP(w, r)
+	}
+	if h.visual != nil {
+		indexed, total, err := h.visual.Progress(ctx)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to count visual search progress", slog.Any("error", err))
+		} else {
+			view.VisualSearch = &pages.VisualSearchProgress{Indexed: indexed, Total: total}
+		}
+	}
+	templ.Handler(pages.Settings(view)).ServeHTTP(w, r)
 }
 
 func countActiveShareLinks(links []service.ShareLink, now time.Time) int {

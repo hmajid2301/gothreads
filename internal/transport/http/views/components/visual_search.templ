@@ -1,0 +1,140 @@
+package components
+
+import (
+	"fmt"
+	"net/url"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/visual"
+)
+
+const (
+	ItemSimilarID     = "item-similar"
+	ItemDuplicatesID  = "item-duplicates"
+	MaxDuplicatePolls = 15
+	LooksLikeMinQuery = 3
+)
+
+templ ItemSimilarPlaceholder(itemID string) {
+	<section id={ ItemSimilarID } hx-get={ fmt.Sprintf("/items/%s/similar", itemID) } hx-trigger="revealed" hx-swap="outerHTML" aria-label="Looks similar"></section>
+}
+
+templ LooksSimilar(hits []visual.Hit) {
+	<section id={ ItemSimilarID } aria-labelledby="item-similar-title" class="flex flex-col gap-3">
+		<h2 id="item-similar-title" class="text-foreground font-bold">Looks similar</h2>
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+			for i, hit := range hits {
+				@ItemThumb(ThumbFromItem(hit.Item), i+eagerThumbCount)
+			}
+		</div>
+	</section>
+}
+
+templ DuplicateWatch(itemID string, poll int) {
+	<div
+		id={ ItemDuplicatesID }
+		hx-get={ fmt.Sprintf("/items/%s/duplicates?n=%d", itemID, poll) }
+		if poll == 0 {
+			hx-trigger="load"
+		} else {
+			hx-trigger="load delay:2s"
+		}
+		hx-swap="outerHTML"
+	></div>
+}
+
+templ DuplicateBanner(itemID string, hits []visual.Hit) {
+	{{ top := hits[0].Item }}
+	<div id={ ItemDuplicatesID } x-data="{ open: true }" x-show="open" x-cloak role="status" class="border-border bg-highlight text-ink rounded-card shadow-card flex flex-col gap-3 border-3 p-4">
+		<p class="text-sm">
+			Looks like your <strong>{ top.Name }</strong>
+			if len(hits) > 1 {
+				{ fmt.Sprintf(" and %d more", len(hits)-1) }
+			}
+		</p>
+		<ul class="flex flex-wrap gap-2" aria-label="Look-alikes">
+			for _, hit := range hits {
+				<li>
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", hit.Item.ID)) } class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-1 pr-3 text-xs font-semibold shadow-sm">
+						<span class="bg-surface flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg">
+							if hit.Item.ImageURL != "" {
+								<img src={ Thumb(hit.Item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover"/>
+							} else {
+								@Icon(CategoryIcon(hit.Item.Category), "h-5 w-5")
+							}
+						</span>
+						{ hit.Item.Name }
+					</a>
+				</li>
+			}
+		</ul>
+		<div class="flex flex-wrap gap-2">
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/mark-copy", itemID) }
+				hx-vals={ templ.JSONString(map[string]string{"of_item_id": top.ID.String()}) }
+				hx-target={ fmt.Sprintf("#%s", ItemDuplicatesID) }
+				hx-swap="outerHTML"
+				hx-disabled-elt="this"
+				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+			>Mark as copy</button>
+			<button type="button" @click="open = false" class="rounded-btn border-border bg-card text-foreground shadow-btn cursor-pointer border-3 px-4 py-2 text-xs font-semibold">Keep both</button>
+		</div>
+	</div>
+}
+
+templ DuplicateMarked(match service.Item) {
+	<div id={ ItemDuplicatesID } role="status" class="border-border bg-secondary text-ink rounded-card border-3 p-4 text-sm font-semibold">
+		{ fmt.Sprintf("Marked as a copy of %s", match.Name) }
+	</div>
+}
+
+templ PhotoSearchButton(target string) {
+	<form
+		hx-post="/search/photo"
+		hx-encoding="multipart/form-data"
+		hx-ext="ignore:json-enc"
+		hx-trigger="change"
+		hx-target={ target }
+		hx-swap="innerHTML"
+		hx-disabled-elt="find input"
+		class="shrink-0"
+	>
+		<label title="Search by photo" class="border-border bg-card text-foreground hover:bg-surface focus-within:ring-primary flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 focus-within:ring-3">
+			@Icon("camera", "h-4 w-4")
+			<input type="file" name="photo" accept="image/*" capture="environment" class="sr-only" aria-label="Search by photo"/>
+		</label>
+	</form>
+}
+
+templ PhotoSearchResults(groups []visual.HitGroup) {
+	<div data-photo-results role="listbox" aria-label="Photo search results">
+		if len(groups) == 0 {
+			<p class="text-muted-foreground px-3 py-6 text-center text-sm">No look-alikes found</p>
+		} else {
+			{{ offset := 0 }}
+			for _, group := range groups {
+				@searchGroup(group.Category, itemRows(hitsAsSearch(group.Hits)), offset)
+				{{ offset += len(group.Hits) }}
+			}
+		}
+	</div>
+}
+
+templ LooksLikePlaceholder(query string, offset int) {
+	<div hx-get={ fmt.Sprintf("/search/looks-like?q=%s&offset=%d", url.QueryEscape(query), offset) } hx-trigger="load" hx-swap="outerHTML"></div>
+}
+
+templ LooksLikeGroup(hits []visual.Hit, offset int) {
+	<div data-looks-like>
+		@searchGroup("Looks like", itemRows(hitsAsSearch(hits)), offset)
+	</div>
+}
+
+func hitsAsSearch(hits []visual.Hit) []SearchHit[service.Item] {
+	out := make([]SearchHit[service.Item], len(hits))
+	for i, hit := range hits {
+		out[i] = SearchHit[service.Item]{Value: hit.Item}
+	}
+	return out
+}

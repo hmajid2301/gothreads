@@ -301,23 +301,33 @@ templ Wardrobe(view WardrobeView) {
 						</a>
 					</div>
 				</header>
-				<div class="relative mb-6 min-w-48" role="search" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
-					<input
-						type="search"
-						name="q"
-						id="wardrobe-search"
-						x-ref="q"
-						form="wardrobe-filters"
-						value={ view.Filter.Query }
-						placeholder="Search name, brand, colour, material…"
-						aria-label="Search wardrobe"
-						aria-keyshortcuts="/"
-						autocomplete="off"
-						class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-					/>
-					<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
-						<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-					</span>
+				<div class="mb-6" role="search" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
+					<div class="flex items-center gap-2">
+						<div class="relative min-w-48 flex-1">
+							<input
+								type="search"
+								name="q"
+								id="wardrobe-search"
+								x-ref="q"
+								form="wardrobe-filters"
+								value={ view.Filter.Query }
+								placeholder="Search name, brand, colour, material…"
+								aria-label="Search wardrobe"
+								aria-keyshortcuts="/"
+								autocomplete="off"
+								class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+							/>
+							<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
+								<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+							</span>
+						</div>
+						if components.VisualSearchOn(ctx) {
+							@components.PhotoSearchButton("#wardrobe-photo-results")
+						}
+					</div>
+					if components.VisualSearchOn(ctx) {
+						<div id="wardrobe-photo-results" x-data="{ active: -1 }" aria-live="polite" class="border-border bg-card rounded-card mt-3 border-3 p-2 empty:hidden"></div>
+					}
 				</div>
 				if view.showFormalityNudge() {
 					@formalityNudge(view.MissingFormality)

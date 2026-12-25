@@ -535,6 +535,7 @@ func mainLogic() error {
 		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{
 			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),
+		Visual: handlers.NewVisualHandler(handlers.NewVisualHandlerInput{Logger: logger, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 	}
 
 	if conf.MCP.Enabled {

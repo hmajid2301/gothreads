@@ -41,6 +41,9 @@ templ SearchResults(data SearchResultsData) {
 				@searchGroup("Outfits", outfitRows(data.Outfits), len(data.Items))
 			}
 		}
+		if VisualSearchOn(ctx) && len([]rune(data.Query)) >= LooksLikeMinQuery {
+			@LooksLikePlaceholder(data.Query, len(data.Items)+len(data.Outfits))
+		}
 	</div>
 }
 

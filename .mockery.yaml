@@ -165,6 +165,9 @@ packages:
       StylistService:
       StylistOutfits:
       StylistCalendar:
+      VisualSearcher:
+      VisualItems:
+      VisualProgressReader:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

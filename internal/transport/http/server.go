@@ -60,6 +60,7 @@ type Handlers struct {
 	OutfitGaps          *handlers.OutfitGapsHandler
 	Repair              *handlers.RepairHandler
 	Collection          *handlers.CollectionHandler
+	Visual              *handlers.VisualHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 	Formality           *handlers.FormalityHandler
 	SSEFormality        *transport_sse.FormalityBackfillHandler
@@ -210,6 +211,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
 	authed.Use(flash.Middleware(s.logger))
+	authed.Use(s.handlers.Visual.Middleware)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
@@ -227,6 +229,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /ask/stream", s.handlers.SSEStylist.Stream)
 
 	authed.HandleFunc("GET /search", s.handlers.Search.Search)
+	authed.HandleFunc("GET /search/looks-like", s.handlers.Visual.LooksLike)
+	authed.HandleFunc("POST /search/photo", s.handlers.Visual.SearchPhoto)
 	registerWishlistRoutes(authed, s.handlers.Wishlist)
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)
@@ -308,6 +312,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/formality/suggest", s.handlers.Item.SuggestFormality)
 	authed.HandleFunc("POST /items/{id}/care-icons", s.handlers.Item.SuggestCareIcons)
 	authed.HandleFunc("POST /items/{id}/style-matches", s.handlers.Item.StyleMatches)
+	authed.HandleFunc("GET /items/{id}/similar", s.handlers.Visual.Similar)
+	authed.HandleFunc("GET /items/{id}/duplicates", s.handlers.Visual.Duplicates)
+	authed.HandleFunc("POST /items/{id}/mark-copy", s.handlers.Visual.MarkCopy)
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 	authed.HandleFunc("GET /items/{id}/wears", s.handlers.Wear.ListItemWear)

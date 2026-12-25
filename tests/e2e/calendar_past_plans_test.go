@@ -23,7 +23,7 @@ func TestE2ECalendar_PastPlanIsNotConfirmedUntilMarkedWorn(t *testing.T) {
 	day := utcDay(-2)
 	planPastDay(t, email, "Market Layers", day)
 
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, webappURL+"/insights/stats")
 	ghost := page.Locator("#closet-ghosts li").Filter(playwright.LocatorFilterOptions{HasText: "White Crew Tee"})
 	require.NoError(t, expect.Locator(ghost).ToHaveCount(1))
 
@@ -39,7 +39,7 @@ func TestE2ECalendar_PastPlanIsNotConfirmedUntilMarkedWorn(t *testing.T) {
 	require.NoError(t, expect.Locator(entry).ToContainText("Worn"))
 
 	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "1×"))
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, webappURL+"/insights/stats")
 	require.NoError(t, expect.Locator(ghost).ToHaveCount(0))
 }
 

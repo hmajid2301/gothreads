@@ -38,7 +38,6 @@ templ Insights(view InsightsView) {
 				@avgOutfitCard(in)
 				@costPerWearCard(in.Spend, in.Money)
 			</section>
-			@worthALook(in)
 			<h2 class="text-foreground mb-3 text-xl font-bold">Top rotation 🏆</h2>
 			<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 				@mostWornItems(in)
@@ -79,8 +78,8 @@ templ insightsRangeSwitch(current service.InsightsRange) {
 	<nav aria-label="Time range" class="border-border flex w-fit overflow-hidden rounded-full border-2 text-sm font-semibold">
 		for _, r := range service.InsightsRanges {
 			<a
-				href={ templ.SafeURL(fmt.Sprintf("/insights?range=%s", r)) }
-				hx-get={ fmt.Sprintf("/insights?range=%s", r) }
+				href={ templ.SafeURL(fmt.Sprintf("/insights/stats?range=%s", r)) }
+				hx-get={ fmt.Sprintf("/insights/stats?range=%s", r) }
 				hx-select="#insights"
 				hx-target="#insights"
 				hx-swap="outerHTML show:none"
@@ -223,48 +222,6 @@ templ costPerWearCard(spend *service.CurrencySpend, money *service.CurrencyMoney
 			<p class="text-foreground mt-1.5 text-3xl font-bold">—</p>
 			<p class="text-muted-foreground mt-1 text-xs">{ fmt.Sprintf("%s, wear your priced items to see this", moneySubline(spend, money)) }</p>
 		}
-	}
-}
-
-templ worthALook(in service.Insights) {
-	if in.DueCount > 0 || len(in.Ghosts) > 0 || in.Neglected != nil {
-		<section id="worth-a-look" aria-labelledby="worth-a-look-heading" class="mb-6">
-			<h2 id="worth-a-look-heading" class="text-foreground mb-3 text-xl font-bold">Worth a look</h2>
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-				if in.DueCount > 0 {
-					<a href="/wardrobe?due=1" class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover group flex items-center gap-4 border-3 p-4 transition-all">
-						<span class="bg-info border-border text-ink flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-3 text-2xl" aria-hidden="true">🧺</span>
-						<span class="min-w-0">
-							<span class="text-foreground block font-bold group-hover:underline">{ plural(in.DueCount, "item") } due a wash</span>
-							if in.MostOverdue != nil {
-								<span class="text-muted-foreground block truncate text-sm">{ in.MostOverdue.Name } is most overdue</span>
-							}
-						</span>
-					</a>
-				}
-				if len(in.Ghosts) > 0 {
-					<a href="#closet-ghosts" class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover group flex items-center gap-4 border-3 p-4 transition-all">
-						<span class="bg-accent border-border text-ink flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-3 text-2xl" aria-hidden="true">👻</span>
-						<span class="min-w-0">
-							<span class="text-foreground block font-bold group-hover:underline">{ plural(len(in.Ghosts), "closet ghost") }</span>
-							<span class="text-muted-foreground block text-sm">{ ghostTeaser(in.NeverWorn) }</span>
-						</span>
-					</a>
-				}
-				if in.Neglected != nil {
-					<div class="rounded-card border-border bg-card shadow-card flex items-center gap-4 border-3 p-4">
-						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", in.Neglected.Item.ID)) } class="border-border flex h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-3 grayscale">
-							@awardThumb(in.Neglected.Item, "flex-1")
-						</a>
-						<span class="min-w-0 flex-1">
-							<span class="text-foreground block truncate font-bold">{ in.Neglected.Item.Name }</span>
-							<span class="text-muted-foreground block text-sm">{ fmt.Sprintf("%s %s · %s", in.Neglected.Item.Price.Decimal(), in.Neglected.Item.Price.Currency, ghostWornLabel(in.Neglected.LastWorn)) }</span>
-						</span>
-						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/new?items=%s", in.Neglected.Item.ID)) } class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover shrink-0 border-3 px-3 py-1.5 text-sm font-semibold transition-all">✨ Style it</a>
-					</div>
-				}
-			</div>
-		</section>
 	}
 }
 

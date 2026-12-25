@@ -23,7 +23,7 @@ func TestE2EOutfitGapsLiveOnWishlistOnly(t *testing.T) {
 	page := setupTestWithLogin(t, email)
 	seedUser(t, email)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/stats", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("#by-category")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("li[data-gap]")).ToHaveCount(0))
 

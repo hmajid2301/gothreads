@@ -37,7 +37,7 @@ func NewInsightsHandler(in NewInsightsHandlerInput) *InsightsHandler {
 	return &InsightsHandler{logger: in.Logger, insights: in.Insights, analysis: in.Analysis, occasions: in.Occasions}
 }
 
-func (h *InsightsHandler) Show(w http.ResponseWriter, r *http.Request) {
+func (h *InsightsHandler) Stats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
@@ -102,5 +102,5 @@ func reviewYear(raw string) (int, bool) {
 }
 
 func RedirectToInsights(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/insights", http.StatusMovedPermanently)
+	http.Redirect(w, r, "/insights/stats", http.StatusMovedPermanently)
 }

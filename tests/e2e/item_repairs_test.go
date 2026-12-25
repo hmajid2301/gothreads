@@ -103,7 +103,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/repairs?status=done")
 	require.NoError(t, expect.Locator(page.Locator("[data-repair-row]")).ToContainText(suit))
 
-	gotoAndWait(t, page, webappURL+"/insights?range=30d")
+	gotoAndWait(t, page, webappURL+"/insights/stats?range=30d")
 	card := page.Locator("#repairs-insight")
 	require.NoError(t, expect.Locator(card).ToContainText("1 repair"))
 	require.NoError(t, expect.Locator(card).ToContainText("£25"))

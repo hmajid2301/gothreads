@@ -18,6 +18,7 @@ func TestUnitHomeSentence(t *testing.T) {
 
 	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	outfitID := uuid.Must(uuid.NewV7())
+	entryID := uuid.Must(uuid.NewV7())
 	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", Color: "Orange", ImageURL: "/images/bomber.png"}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans"}
@@ -38,15 +39,18 @@ func TestUnitHomeSentence(t *testing.T) {
 			open: true,
 			sentence: service.HomeSentence{
 				Today: today, Location: "London", Weather: weather,
-				Outfit:  service.SentenceOutfit{State: service.SentenceWorn, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
+				Outfit:  service.SentenceOutfit{State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
 				Wash:    wash,
 				NotWorn: notWorn,
 			},
 			want: []string{
 				"Friday 25 December · London", "It&#39;s", "☁️ 12–14°C", "and grey out.",
 				"Today you&#39;re", `wearing</span> your`,
-				fmt.Sprintf(`href="/items/%s"`, bomber.ID), `title="Rust Bomber Jacket"`, "rust bomber jacket</span></a>, ",
-				"white crew tee</span></a> and ", "dark jeans</span></a>.",
+				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, bomber.ID),
+				fmt.Sprintf(`id="sentence-swap-chip-%s"`, bomber.ID), `data-day-editor-fallback="home-sentence"`,
+				`aria-label="Swap Rust Bomber Jacket"`, `title="Rust Bomber Jacket"`, "rust bomber jacket</span></button>, ",
+				"white crew tee</span></button> and ", "dark jeans</span></button>.",
+				fmt.Sprintf(`href="/items/%s"`, jeans.ID), `@click="swapping = !swapping"`, "Tap a piece to swap it for today.",
 				`src="/images/bomber.png?w=480"`, "bg-secondary text-ink", "bg-cat-tops text-ink", "bg-swatch-orange",
 				"↻ Swap a piece", "Change outfit", "✨ Surprise me", `hx-post="/calendar/days/2026-12-25/surprise"`,
 				`hx-get="/calendar/days/2026-12-25/edit"`, `hx-target="#day-editor"`,
@@ -60,9 +64,9 @@ func TestUnitHomeSentence(t *testing.T) {
 			open: true,
 			sentence: service.HomeSentence{
 				Today:  today,
-				Outfit: service.SentenceOutfit{State: service.SentencePlanned, OutfitID: outfitID, Name: "City Commute", Pieces: pieces[:1], More: 3},
+				Outfit: service.SentenceOutfit{State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces[:1], More: 3},
 			},
-			want:    []string{"Today you&#39;ve", `planned</span> your`, "rust bomber jacket</span></a> and 3 more."},
+			want:    []string{"Today you&#39;ve", `planned</span> your`, "rust bomber jacket</span></button> and 3 more."},
 			missing: []string{"wearing</span>", "It&#39;s", " · "},
 		},
 		{
@@ -72,7 +76,8 @@ func TestUnitHomeSentence(t *testing.T) {
 				Today:  today,
 				Outfit: service.SentenceOutfit{State: service.SentencePlanned, OutfitID: outfitID, Name: "Gig Night"},
 			},
-			want: []string{fmt.Sprintf(`href="/outfits/%s"`, outfitID), ">Gig Night</a>."},
+			want:    []string{fmt.Sprintf(`href="/outfits/%s"`, outfitID), ">Gig Night</a>.", "Change outfit"},
+			missing: []string{"↻ Swap a piece"},
 		},
 		{
 			name:     "nothing planned invites a pick",

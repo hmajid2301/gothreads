@@ -109,7 +109,7 @@ func (h *VisualHandler) Duplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, ok := h.lazyItem(w, r)
-	if !ok || !item.IsDraft {
+	if !ok || item.Archived {
 		return
 	}
 	state, err := h.visual.Duplicates(ctx, item.ID)

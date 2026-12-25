@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"gothreads/internal/identity"
 	jobprocessors "gothreads/internal/jobs/processors"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/seed"
 	"gothreads/internal/service"
 	"gothreads/internal/store/queue"
@@ -23,7 +25,7 @@ const analyzeChambrayMock = `
     path: /v1/chat/completions
     body:
       matcher: ShouldContainSubstring
-      value: Look at this clothing item. Tell me
+      value: "%s"
   response:
     status: 200
     headers:
@@ -54,7 +56,7 @@ func TestE2EVisualDuplicateUpload(t *testing.T) {
 	email := uniqueEmail("visual-duplicate@example.com")
 	page := setupVisualLogin(t, base, email)
 	ids := seedEmbeddedItems(t, email, "chambray")
-	registerSmockerMocks(t, analyzeChambrayMock)
+	registerSmockerMocks(t, fmt.Sprintf(analyzeChambrayMock, uploadFingerprint(t, seedPhoto(t, "chambray.jpg"))))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/new", base))
 	// Keep the photo as uploaded so a local rembg can't change it; CI has no rembg.
@@ -63,10 +65,13 @@ func TestE2EVisualDuplicateUpload(t *testing.T) {
 	require.NoError(t, page.Locator("input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
 		{Name: "chambray.jpg", MimeType: "image/jpeg", Buffer: seedPhoto(t, "chambray.jpg")},
 	}))
+	require.NoError(t, expect.Locator(page.Locator("#upload-form").GetByText("chambray.jpg")).ToBeVisible())
 	require.NoError(t, page.Locator("#upload-form button[type=submit]").Click())
-	draftID := awaitDraft(t, email)
+	review := page.Locator("#item-upload-queue-card a:has-text('Review')")
+	require.NoError(t, expect.Locator(review).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
+	require.NoError(t, review.Click())
+	require.NoError(t, page.WaitForURL("**/edit?source=ai"))
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", base, draftID))
 	banner := page.Locator("#item-duplicates")
 	require.NoError(t, expect.Locator(banner).ToContainText("Looks like your Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
 	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark as copy"}).Click())
@@ -124,11 +129,11 @@ func TestE2EVisualSearchHiddenWhenOff(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", webappURL, ids["cat-tee"]))
 	require.NoError(t, expect.Locator(page.GetByText("Find style matches")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#item-similar")).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.Locator("input[name='photo']")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("input[type='file'][name='photo']")).ToHaveCount(0))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("#wardrobe-search")).ToBeVisible())
-	require.NoError(t, expect.Locator(page.Locator("input[name='photo']")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("input[type='file'][name='photo']")).ToHaveCount(0))
 	require.NoError(t, page.Locator("header button:has-text('Search')").Click())
 	require.NoError(t, page.Locator("#global-search input[name='q']").Fill("graphic cat"))
 	require.NoError(t, expect.Locator(page.Locator("#search-results")).ToContainText("Graphic Cat Tee"))
@@ -183,16 +188,15 @@ func seedEmbeddedItems(t *testing.T, email string, keys ...string) map[string]uu
 	return ids
 }
 
-func awaitDraft(t *testing.T, email string) uuid.UUID {
+// uploadFingerprint is a slice of the base64 the server sends to the AI for this photo, so the
+// analyze mock only answers this test's upload and not other tests' uploads on the shared smocker.
+func uploadFingerprint(t *testing.T, photo []byte) string {
 	t.Helper()
-	userID := resolveUser(t, email).ID
-	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
-	var id uuid.UUID
-	require.Eventually(t, func() bool {
-		err := seedPool.QueryRow(ctx, `SELECT id FROM items WHERE is_draft AND name = 'Mystery Blue Shirt'`).Scan(&id)
-		return err == nil
-	}, 90*time.Second, 500*time.Millisecond, "the upload should become a draft")
-	return id
+	processed, err := imageprocessing.ProcessImage(photo)
+	require.NoError(t, err)
+	encoded := base64.StdEncoding.EncodeToString(processed)
+	mid := len(encoded) / 2
+	return encoded[mid : mid+96]
 }
 
 func seedPhoto(t *testing.T, name string) []byte {

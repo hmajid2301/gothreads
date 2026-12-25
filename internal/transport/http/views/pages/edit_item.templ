@@ -64,6 +64,9 @@ templ EditItem(input EditItemInput) {
 					</button>
 				</div>
 			}
+			if components.VisualSearchOn(ctx) && !item.Archived && (item.IsDraft || aiSource) {
+				@components.DuplicateWatch(item.ID.String(), 0)
+			}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-3">
 					@ItemPhoto(item)

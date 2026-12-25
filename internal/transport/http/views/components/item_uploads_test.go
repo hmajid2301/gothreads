@@ -46,7 +46,7 @@ func TestUnitItemUploadDock(t *testing.T) {
 		{
 			name:    "finished uploads stop polling and offer review and clear",
 			uploads: []service.ItemUpload{done},
-			want:    []string{"Uploads · 1 item ready", "Oxford Shirt", `href="/items/` + itemID.String() + `/edit"`, "Review", `src="/images/oxford.png?w=480"`, "Clear finished uploads"},
+			want:    []string{"Uploads · 1 item ready", "Oxford Shirt", `href="/items/` + itemID.String() + `/edit?source=ai"`, "Review", `src="/images/oxford.png?w=480"`, "Clear finished uploads"},
 			missing: []string{"every 2s"},
 		},
 		{
@@ -148,7 +148,7 @@ func TestUnitUploadDock(t *testing.T) {
 		{
 			name:    "done row offers review and draft chip",
 			uploads: []service.ItemUpload{done},
-			want:    []string{"Navy Chinos", "Done", `href="/items/` + itemID.String() + `/edit"`, "Review", "Draft"},
+			want:    []string{"Navy Chinos", "Done", `href="/items/` + itemID.String() + `/edit?source=ai"`, "Review", "Draft"},
 			missing: []string{"every 2s"},
 		},
 		{
@@ -364,7 +364,7 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 			uploads: []service.ItemUpload{done},
 			want: []string{
 				`id="item-upload-queue-card"`, "Uploads · 1 item ready", "Oxford Shirt",
-				`href="/items/` + itemID.String() + `/edit"`, "Review",
+				`href="/items/` + itemID.String() + `/edit?source=ai"`, "Review",
 			},
 			missing: []string{"Nothing added yet"},
 		},

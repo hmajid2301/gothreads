@@ -92,6 +92,14 @@ func TestUnitVisualHandler(t *testing.T) {
 			wantBody: []string{"Looks like your <strong>Navy Crew Tee</strong>", "and 1 more", "bg-highlight text-ink", "Mark as copy", "Keep both", matchID.String()},
 		},
 		{
+			name: "duplicates skip archived items", route: duplicates, target: "/items/%s/duplicates?n=0", wantStatus: http.StatusOK, wantEmpty: true,
+			setup: func(_ *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
+				archived := published
+				archived.Archived = true
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(archived, nil)
+			},
+		},
+		{
 			name: "mark copy validates the body", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",
 			body: jsonBody(`{"of_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`role="alert"`, "of_item_id"},
 		},

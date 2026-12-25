@@ -55,6 +55,7 @@ func TestUnitAskPageRenders(t *testing.T) {
 				`data-prompt="Plan an outfit for tomorrow"`,
 				`id="ask-conversation-id" name="conversation_id" value=""`,
 				`id="ask-heading" class="text-foreground min-w-0 flex-1 truncate text-lg font-bold">New chat</h1>`,
+				`x-data="{ message: &#34;&#34;, drawer: false }"`,
 				"No chats yet",
 				`href="/ask/new"`,
 				`hx-get="/ask/conversations"`,

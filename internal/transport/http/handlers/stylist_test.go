@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -258,6 +259,17 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			},
 			wantCode: http.StatusOK,
 			contains: []string{"Ask me what to wear and I", `id="ask-thread"`, `name="view" value="chat"`, "No chats yet"},
+		},
+		{
+			name:   "q prefills the composer",
+			path:   "/ask?q=" + url.QueryEscape(`Which "jumper" do I wear least?`),
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
+			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(service.StylistConversation{}, service.ErrConversationNotFound)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+			},
+			wantCode: http.StatusOK,
+			contains: []string{`x-data="{ message: &#34;Which \&#34;jumper\&#34; do I wear least?&#34;, drawer: false }"`},
 		},
 		{
 			name:   "greeting date is today in the user's zone",

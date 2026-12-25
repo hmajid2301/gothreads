@@ -522,6 +522,8 @@ func mainLogic() error {
 			Outfits:   outfitService,
 			Weather:   weatherService,
 			Occasions: occasionService,
+			Items:     itemService,
+			LastWorn:  wearStore,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
 		Sharing:        handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),

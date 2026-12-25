@@ -437,6 +437,74 @@ func (_c *MockCalendarService_GetEntries_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// GetEntry provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error) {
+	ret := _mock.Called(ctx, ref)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetEntry")
+	}
+
+	var r0 *service.OutfitDay
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) (*service.OutfitDay, error)); ok {
+		return returnFunc(ctx, ref)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) *service.OutfitDay); ok {
+		r0 = returnFunc(ctx, ref)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*service.OutfitDay)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EntryRef) error); ok {
+		r1 = returnFunc(ctx, ref)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarService_GetEntry_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEntry'
+type MockCalendarService_GetEntry_Call struct {
+	*mock.Call
+}
+
+// GetEntry is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ref service.EntryRef
+func (_e *MockCalendarService_Expecter) GetEntry(ctx any, ref any) *MockCalendarService_GetEntry_Call {
+	return &MockCalendarService_GetEntry_Call{Call: _e.mock.On("GetEntry", ctx, ref)}
+}
+
+func (_c *MockCalendarService_GetEntry_Call) Run(run func(ctx context.Context, ref service.EntryRef)) *MockCalendarService_GetEntry_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.EntryRef
+		if args[1] != nil {
+			arg1 = args[1].(service.EntryRef)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_GetEntry_Call) Return(outfitDay *service.OutfitDay, err error) *MockCalendarService_GetEntry_Call {
+	_c.Call.Return(outfitDay, err)
+	return _c
+}
+
+func (_c *MockCalendarService_GetEntry_Call) RunAndReturn(run func(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)) *MockCalendarService_GetEntry_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRange provides a mock function for the type MockCalendarService
 func (_mock *MockCalendarService) ListRange(ctx context.Context, from time.Time, to time.Time) ([]service.OutfitDay, error) {
 	ret := _mock.Called(ctx, from, to)
@@ -573,6 +641,72 @@ func (_c *MockCalendarService_SetEntry_Call) Return(outfitDay service.OutfitDay,
 }
 
 func (_c *MockCalendarService_SetEntry_Call) RunAndReturn(run func(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)) *MockCalendarService_SetEntry_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetEntryItems provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetEntryItems")
+	}
+
+	var r0 service.OutfitDay
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetCalendarEntryItemsInput) (service.OutfitDay, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetCalendarEntryItemsInput) service.OutfitDay); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.OutfitDay)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SetCalendarEntryItemsInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarService_SetEntryItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetEntryItems'
+type MockCalendarService_SetEntryItems_Call struct {
+	*mock.Call
+}
+
+// SetEntryItems is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SetCalendarEntryItemsInput
+func (_e *MockCalendarService_Expecter) SetEntryItems(ctx any, in any) *MockCalendarService_SetEntryItems_Call {
+	return &MockCalendarService_SetEntryItems_Call{Call: _e.mock.On("SetEntryItems", ctx, in)}
+}
+
+func (_c *MockCalendarService_SetEntryItems_Call) Run(run func(ctx context.Context, in service.SetCalendarEntryItemsInput)) *MockCalendarService_SetEntryItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetCalendarEntryItemsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SetCalendarEntryItemsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_SetEntryItems_Call) Return(outfitDay service.OutfitDay, err error) *MockCalendarService_SetEntryItems_Call {
+	_c.Call.Return(outfitDay, err)
+	return _c
+}
+
+func (_c *MockCalendarService_SetEntryItems_Call) RunAndReturn(run func(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)) *MockCalendarService_SetEntryItems_Call {
 	_c.Call.Return(run)
 	return _c
 }

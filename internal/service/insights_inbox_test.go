@@ -1,0 +1,254 @@
+package service_test
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitInboxStrip(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	day := func(daysAgo int) time.Time { return inboxToday.AddDate(0, 0, -daysAgo) }
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Coat", Price: gbp(10000), WearCount: 10, CreatedAt: day(300), AtRepair: true}
+	knit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Knit", Price: gbp(5000), AcquiredOn: ptr(day(15)), CreatedAt: day(15)}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", CreatedAt: day(300), InWash: true, WearCount: 1}
+	gone := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Gone", Archived: true, InWash: true}
+
+	var wears []service.ItemWear
+	for _, d := range []int{0, 1, 5, 7, 20, 40, 50, 60, 70, 80} {
+		wears = append(wears, service.ItemWear{ItemID: coat.ID, WornOn: day(d)})
+	}
+	wears = append(wears, service.ItemWear{ItemID: tee.ID, WornOn: day(30)}, service.ItemWear{ItemID: gone.ID, WornOn: day(2)})
+	outfitWears := []service.OutfitWear{{WornOn: day(3)}}
+
+	tests := []struct {
+		name  string
+		in    service.BuildInboxInput
+		want  service.InboxStrip
+		wears bool
+	}{
+		{
+			name: "full strip",
+			in:   service.BuildInboxInput{Today: inboxToday, Items: []service.Item{coat, knit, tee, gone}, ItemWears: wears, OutfitWears: outfitWears},
+			want: service.InboxStrip{
+				LoggedThisWeek: 4, WornThisMonth: 1, TotalItems: 3, Streak: 2, Washing: 1, AtRepair: 1,
+				CostPerWear: gbp(1500), CostPerWearDelta: gbp(-500),
+			},
+			wears: true,
+		},
+		{
+			name: "no wears",
+			in:   service.BuildInboxInput{Today: inboxToday, Items: []service.Item{knit}},
+			want: service.InboxStrip{TotalItems: 1},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := service.BuildInbox(tt.in)
+
+			assert.Equal(t, tt.want, view.Strip)
+			assert.Equal(t, tt.wears, view.HasWears)
+		})
+	}
+}
+
+func TestUnitInboxCleared(t *testing.T) {
+	t.Parallel()
+
+	knit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cable Knit", CreatedAt: inboxToday.AddDate(0, 0, -60)}
+	suit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Suit", WearCount: 5}
+	unknown := uuid.Must(uuid.NewV7())
+	states := []service.InsightState{
+		{Key: "stuck_wash:2026-12-02", Rule: "stuck_wash", State: "cleared", Action: "marked_washed"},
+		{Key: fmt.Sprintf("never_worn:%s", knit.ID), Rule: "never_worn", State: "cleared", Action: "styled"},
+		{Key: fmt.Sprintf("high_cpw:%s:2026-12", suit.ID), Rule: "high_cpw", State: "cleared", Action: "planned"},
+		{Key: fmt.Sprintf("never_worn:%s", knit.ID), Rule: "never_worn", State: "cleared"},
+		{Key: fmt.Sprintf("high_cpw:%s:2026-11", suit.ID), Rule: "high_cpw", State: "cleared"},
+		{Key: fmt.Sprintf("never_worn:%s", unknown), Rule: "never_worn", State: "cleared"},
+	}
+
+	view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: []service.Item{knit, suit}, Cleared: states, ClearedLastWeek: 4})
+
+	var labels []string
+	for _, c := range view.Cleared {
+		labels = append(labels, c.Label)
+	}
+	assert.Equal(t, []string{
+		"Marked the wash done",
+		"Styled the Cable Knit",
+		"Planned the Navy Suit",
+		"Cable Knit hasn't been worn yet",
+		"Cost per wear: Navy Suit",
+		"Never worn",
+	}, labels)
+	assert.Equal(t, 4, view.ClearedLastWeek)
+	assert.Equal(t, inboxToday, view.Today)
+}
+
+func TestUnitInsightsServiceInbox(t *testing.T) {
+	t.Parallel()
+
+	now := func() time.Time { return inboxToday.Add(15 * time.Hour) }
+	tee := washing("Tee", 6)
+	dbErr := errors.New("db down")
+	cleared := []service.InsightState{{Key: "stuck_wash:2026-12-02", Rule: "stuck_wash", State: "cleared", Action: "marked_washed"}}
+
+	loads := func(m inboxMocks) {
+		m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+		m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{tee}, nil)
+		m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: inboxToday}}, nil)
+		m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+		m.calendar.EXPECT().ListOutfitDays(mock.Anything, inboxToday, inboxToday.AddDate(0, 0, 13)).Return(nil, nil)
+	}
+
+	tests := []struct {
+		name    string
+		setup   func(m inboxMocks)
+		wantErr string
+		check   func(t *testing.T, got service.InboxView)
+	}{
+		{
+			name: "builds the inbox",
+			setup: func(m inboxMocks) {
+				loads(m)
+				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(map[string]bool{}, nil)
+				m.states.EXPECT().ClearedSince(mock.Anything, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)).Return(cleared, nil)
+				m.states.EXPECT().ClearedSince(mock.Anything, inboxToday.AddDate(0, 0, -7)).Return(append(cleared, cleared...), nil)
+			},
+			check: func(t *testing.T, got service.InboxView) {
+				t.Helper()
+				require.Len(t, got.Cards, 1)
+				assert.Equal(t, "stuck_wash:2026-12-19", got.Cards[0].Key)
+				assert.Equal(t, []service.ClearedInsight{{Key: "stuck_wash:2026-12-02", Label: "Marked the wash done"}}, got.Cleared)
+				assert.Equal(t, 2, got.ClearedLastWeek)
+				assert.True(t, got.HasWears)
+				assert.Equal(t, 1, got.Strip.Washing)
+			},
+		},
+		{
+			name: "suppressed cards are dropped",
+			setup: func(m inboxMocks) {
+				loads(m)
+				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(map[string]bool{"stuck_wash:2026-12-19": true}, nil)
+				m.states.EXPECT().ClearedSince(mock.Anything, mock.Anything).Return(nil, nil).Times(2)
+			},
+			check: func(t *testing.T, got service.InboxView) {
+				t.Helper()
+				assert.Empty(t, got.Cards)
+			},
+		},
+		{
+			name: "state error is wrapped",
+			setup: func(m inboxMocks) {
+				loads(m)
+				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(nil, dbErr)
+			},
+			wantErr: "failed to load suppressed insights",
+		},
+		{
+			name: "calendar error is wrapped",
+			setup: func(m inboxMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, dbErr)
+			},
+			wantErr: "failed to list planned days",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := newInboxMocks(t)
+			tt.setup(m)
+
+			got, err := m.service(now).Inbox(t.Context())
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, err, dbErr)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, got)
+		})
+	}
+}
+
+func TestUnitInsightsServiceCard(t *testing.T) {
+	t.Parallel()
+
+	now := func() time.Time { return inboxToday.Add(15 * time.Hour) }
+	tee := washing("Tee", 6)
+
+	tests := []struct {
+		name     string
+		key      string
+		loads    bool
+		wantErr  error
+		wantHead string
+	}{
+		{name: "finds a card", key: "stuck_wash:2026-12-19", loads: true, wantHead: "Tee has been in the wash for 6 days"},
+		{name: "unknown subject", key: "stuck_wash:2026-12-01", loads: true, wantErr: service.ErrInsightNotFound},
+		{name: "unknown rule", key: "weather:2026-12-01", wantErr: service.ErrInvalidInsightKey},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := newInboxMocks(t)
+			if tt.loads {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{tee}, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+			}
+
+			got, err := m.service(now).Card(t.Context(), tt.key)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantHead, got.Headline)
+		})
+	}
+}
+
+type inboxMocks struct {
+	store    *mocks.MockInsightsStore
+	items    *mocks.MockItemLister
+	costs    *mocks.MockRepairCostAttacher
+	calendar *mocks.MockInsightsCalendar
+	states   *mocks.MockInsightsStates
+}
+
+func newInboxMocks(t *testing.T) inboxMocks {
+	return inboxMocks{
+		store: mocks.NewMockInsightsStore(t), items: mocks.NewMockItemLister(t), costs: mocks.NewMockRepairCostAttacher(t),
+		calendar: mocks.NewMockInsightsCalendar(t), states: mocks.NewMockInsightsStates(t),
+	}
+}
+
+func (m inboxMocks) service(now func() time.Time) *service.InsightsService {
+	return service.NewInsightsService(service.NewInsightsServiceInput{
+		Store: m.store, Items: m.items, Costs: m.costs, Calendar: m.calendar, States: m.states, Now: now,
+	})
+}

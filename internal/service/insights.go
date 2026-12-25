@@ -692,6 +692,15 @@ type InsightsTrips interface {
 	Spans(ctx context.Context, owner uuid.UUID, from, to time.Time) ([]TripSpan, error)
 }
 
+type InsightsCalendar interface {
+	ListOutfitDays(ctx context.Context, from, to time.Time) ([]OutfitDay, error)
+}
+
+type InsightsStates interface {
+	Suppressed(ctx context.Context, today time.Time) (map[string]bool, error)
+	ClearedSince(ctx context.Context, from time.Time) ([]InsightState, error)
+}
+
 type NewInsightsServiceInput struct {
 	Store    InsightsStore
 	Items    ItemLister
@@ -700,6 +709,8 @@ type NewInsightsServiceInput struct {
 	Repairs  InsightsRepairs
 	Costs    RepairCostAttacher
 	Trips    InsightsTrips
+	Calendar InsightsCalendar
+	States   InsightsStates
 	Now      func() time.Time
 }
 
@@ -711,6 +722,8 @@ type InsightsService struct {
 	repairs  InsightsRepairs
 	costs    RepairCostAttacher
 	trips    InsightsTrips
+	calendar InsightsCalendar
+	states   InsightsStates
 	now      func() time.Time
 }
 
@@ -719,7 +732,10 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
-	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs, trips: in.Trips, now: now}
+	return &InsightsService{
+		store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs,
+		trips: in.Trips, calendar: in.Calendar, states: in.States, now: now,
+	}
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {

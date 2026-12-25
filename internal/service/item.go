@@ -232,6 +232,7 @@ type ItemFilter struct {
 	Formality   string
 	Pattern     string
 	Collection  *uuid.UUID
+	Sort        ItemSort
 }
 
 func (f ItemFilter) Active() bool {

@@ -34,7 +34,7 @@ SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM cat
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-ORDER BY array_position(ARRAY['Outerwear','Tops','Bottoms','Dresses','Shoes','Accessories']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id;
+ORDER BY array_position(ARRAY['Tops','Bottoms','Shoes','Outerwear','Accessories','Dresses']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id;
 
 -- name: CountWardrobeFacets :many
 WITH active AS (

@@ -360,25 +360,33 @@ func draftOutfitCard(outfit service.Outfit) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<span class=\"aspect-square h-full\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.OutfitPreview(components.OutfitPreviewInput{Items: outfit.Items, Photo: outfit.Cover, Size: components.PreviewLarge}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</div><div class=\"flex items-center gap-2 p-4\"><h2 class=\"text-foreground min-w-0 flex-1 truncate text-lg font-semibold group-hover:underline\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</div><div class=\"flex items-center gap-2 p-4\"><h2 class=\"text-foreground min-w-0 flex-1 truncate text-lg font-semibold group-hover:underline\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var13 string
 		templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(draftOutfitName(outfit))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 105, Col: 125}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 107, Col: 125}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -386,33 +394,33 @@ func draftOutfitCard(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</div></a><div class=\"flex items-center justify-between gap-2 px-4 pb-4\"><span class=\"text-muted-foreground text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</div></a><div class=\"flex items-center justify-between gap-2 px-4 pb-4\"><span class=\"text-muted-foreground text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d items", len(outfit.Items)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 110, Col: 91}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 112, Col: 91}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</span> <button type=\"button\" hx-delete=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</span> <button type=\"button\" hx-delete=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var15 string
 		templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/outfits/%s/draft", outfit.ID.String())).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 113, Col: 68}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 115, Col: 68}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" hx-confirm=\"Delete this draft?\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-foreground hover:text-error hover:border-error cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm\">Delete</button></div></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" hx-confirm=\"Delete this draft?\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-foreground hover:text-error hover:border-error cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm\">Delete</button></div></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -449,7 +457,7 @@ func OutfitDrafts(drafts []service.Outfit, season string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -507,7 +515,7 @@ func OutfitDrafts(drafts []service.Outfit, season string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<ul class=\"grid gap-5 sm:grid-cols-2 lg:grid-cols-3\" aria-label=\"Outfit drafts\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<ul class=\"grid gap-5 sm:grid-cols-2 lg:grid-cols-3\" aria-label=\"Outfit drafts\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -517,12 +525,12 @@ func OutfitDrafts(drafts []service.Outfit, season string) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</ul>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</ul>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -553,56 +561,56 @@ func BuilderAddMissing(outfitID string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<button type=\"button\" @click=\"startAdd(firstEmptyRow())\" class=\"rounded-card border-border bg-highlight text-ink flex w-full cursor-pointer items-center gap-3 border-3 border-dashed p-3 text-left hover:shadow-sm\"><span aria-hidden=\"true\" class=\"border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 text-xl\">🛍️</span> <span class=\"min-w-0 flex-1\"><span class=\"block font-semibold\">Missing something?</span> <span class=\"block text-xs\">Paste a shop link or snap a photo. It goes straight into this outfit.</span></span> <span class=\"border-border bg-card text-foreground shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold\">+ Add item</span></button><div x-show=\"addOpen\" x-cloak @click.self=\"addOpen = false\" @keydown.escape.window=\"addOpen = false\" class=\"bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"builder-add-title\" class=\"rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5\"><div class=\"mb-3 flex items-center\"><h2 id=\"builder-add-title\" class=\"text-foreground text-lg font-bold\">Add a missing item</h2><button type=\"button\" @click=\"addOpen = false\" aria-label=\"Close\" class=\"border-border text-foreground hover:bg-surface ml-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div><p id=\"builder-add-cat-label\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Goes in</p><div role=\"group\" aria-labelledby=\"builder-add-cat-label\" class=\"mb-3 flex flex-wrap gap-1.5 text-xs font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<button type=\"button\" @click=\"startAdd(firstEmptyRow())\" class=\"rounded-card border-border bg-highlight text-ink flex w-full cursor-pointer items-center gap-3 border-3 border-dashed p-3 text-left hover:shadow-sm\"><span aria-hidden=\"true\" class=\"border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 text-xl\">🛍️</span> <span class=\"min-w-0 flex-1\"><span class=\"block font-semibold\">Missing something?</span> <span class=\"block text-xs\">Paste a shop link or snap a photo. It goes straight into this outfit.</span></span> <span class=\"border-border bg-card text-foreground shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold\">+ Add item</span></button><div x-show=\"addOpen\" x-cloak @click.self=\"addOpen = false\" @keydown.escape.window=\"addOpen = false\" class=\"bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"builder-add-title\" class=\"rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5\"><div class=\"mb-3 flex items-center\"><h2 id=\"builder-add-title\" class=\"text-foreground text-lg font-bold\">Add a missing item</h2><button type=\"button\" @click=\"addOpen = false\" aria-label=\"Close\" class=\"border-border text-foreground hover:bg-surface ml-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div><p id=\"builder-add-cat-label\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Goes in</p><div role=\"group\" aria-labelledby=\"builder-add-cat-label\" class=\"mb-3 flex flex-wrap gap-1.5 text-xs font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, c := range builderAddChoices {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<button type=\"button\" @click=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<button type=\"button\" @click=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var21 string
 			templ_7745c5c3_Var21, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("addCat = '%s'", c)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 179, Col: 46}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 181, Col: 46}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" :aria-pressed=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\" :aria-pressed=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var22 string
 			templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("(addCat === '%s').toString()", c)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 180, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 182, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\" aria-pressed=\"false\" class=\"border-border-soft text-muted-foreground aria-pressed:bg-secondary aria-pressed:border-border aria-pressed:text-ink cursor-pointer rounded-full border-2 px-2.5 py-0.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "\" aria-pressed=\"false\" class=\"border-border-soft text-muted-foreground aria-pressed:bg-secondary aria-pressed:border-border aria-pressed:text-ink cursor-pointer rounded-full border-2 px-2.5 py-0.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(builderRowLabel(c))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 183, Col: 26}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 185, Col: 26}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</div><div class=\"bg-surface border-border mb-3 inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Add item from\"><button type=\"button\" @click=\"addTab = 'link'\" :aria-pressed=\"(addTab === 'link').toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">🔗 Shop link</button> <button type=\"button\" @click=\"addTab = 'photo'\" :aria-pressed=\"(addTab === 'photo').toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">📷 Photo</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</div><div class=\"bg-surface border-border mb-3 inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Add item from\"><button type=\"button\" @click=\"addTab = 'link'\" :aria-pressed=\"(addTab === 'link').toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">🔗 Shop link</button> <button type=\"button\" @click=\"addTab = 'photo'\" :aria-pressed=\"(addTab === 'photo').toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">📷 Photo</button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -610,7 +618,7 @@ func BuilderAddMissing(outfitID string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -635,27 +643,27 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<div id=\"builder-add-item-forms\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<div id=\"builder-add-item-forms\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if oob {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, " hx-swap-oob=\"true\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, " hx-swap-oob=\"true\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if outfitID == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<p class=\"text-muted-foreground text-xs\">Pick an item first so we can save your draft, then add anything that's missing.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<p class=\"text-muted-foreground text-xs\">Pick an item first so we can save your draft, then add anything that's missing.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<input type=\"url\" id=\"builder-add-link-url\" name=\"url\" x-ref=\"addLink\" x-show=\"addTab === 'link'\" x-cloak placeholder=\"https://shop.example/product\" aria-label=\"Product link\" autocomplete=\"off\" @keydown.enter.prevent=\"$refs.addLinkButton.click()\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> <label x-show=\"addTab === 'photo'\" x-cloak class=\"border-border bg-surface text-foreground hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-6 text-sm font-semibold\"><span aria-hidden=\"true\">📷</span> <span x-text=\"addFile || 'Choose or take a photo'\">Choose or take a photo</span> <input type=\"file\" id=\"builder-add-photo\" name=\"image\" x-ref=\"addPhoto\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" @change=\"addFile = $el.files[0]?.name ?? ''\" class=\"sr-only\"></label><p class=\"text-muted-foreground mt-2 text-xs\">We'll save it to your wardrobe and put it in <b x-text=\"rowLabels[addCat]\"></b>. You stay on this page.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<input type=\"url\" id=\"builder-add-link-url\" name=\"url\" x-ref=\"addLink\" x-show=\"addTab === 'link'\" x-cloak placeholder=\"https://shop.example/product\" aria-label=\"Product link\" autocomplete=\"off\" @keydown.enter.prevent=\"$refs.addLinkButton.click()\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> <label x-show=\"addTab === 'photo'\" x-cloak class=\"border-border bg-surface text-foreground hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-6 text-sm font-semibold\"><span aria-hidden=\"true\">📷</span> <span x-text=\"addFile || 'Choose or take a photo'\">Choose or take a photo</span> <input type=\"file\" id=\"builder-add-photo\" name=\"image\" x-ref=\"addPhoto\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" @change=\"addFile = $el.files[0]?.name ?? ''\" class=\"sr-only\"></label><p class=\"text-muted-foreground mt-2 text-xs\">We'll save it to your wardrobe and put it in <b x-text=\"rowLabels[addCat]\"></b>. You stay on this page.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -663,20 +671,20 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<button type=\"button\" x-ref=\"addLinkButton\" x-show=\"addTab === 'link'\" x-cloak hx-post=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<button type=\"button\" x-ref=\"addLinkButton\" x-show=\"addTab === 'link'\" x-cloak hx-post=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var25 string
 				templ_7745c5c3_Var25, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/outfits/%s/add-item/link", outfitID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 237, Col: 64}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 239, Col: 64}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var25)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "\" hx-params=\"url,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addLink.value = ''; addOpen = false }\" class=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" hx-params=\"url,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addLink.value = ''; addOpen = false }\" class=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -694,7 +702,7 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -708,7 +716,7 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, ">Add to outfit</button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ">Add to outfit</button> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -716,20 +724,20 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<button type=\"button\" x-show=\"addTab === 'photo'\" x-cloak hx-post=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<button type=\"button\" x-show=\"addTab === 'photo'\" x-cloak hx-post=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var28 string
 				templ_7745c5c3_Var28, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/outfits/%s/add-item/photo", outfitID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 250, Col: 65}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 252, Col: 65}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var28)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "\" hx-encoding=\"multipart/form-data\" hx-include=\"#builder-add-photo\" hx-params=\"image,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" :disabled=\"!addFile\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addPhoto.value = ''; addFile = ''; addOpen = false }\" class=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "\" hx-encoding=\"multipart/form-data\" hx-include=\"#builder-add-photo\" hx-params=\"image,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" :disabled=\"!addFile\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addPhoto.value = ''; addFile = ''; addOpen = false }\" class=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -747,7 +755,7 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -761,12 +769,12 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, ">Add to outfit</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, ">Add to outfit</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -1,6 +1,9 @@
 package pages
 
-import "gothreads/internal/transport/http/views/components"
+import (
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
 
 templ Login(gopher components.GopherVariant) {
 	<!DOCTYPE html>
@@ -12,6 +15,7 @@ templ Login(gopher components.GopherVariant) {
 			@components.AppHead()
 			<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin/>
 			<link rel="stylesheet" href="/static/css/output.css"/>
+			@layouts.ThemeInit()
 		</head>
 		<body class="bg-background text-foreground relative min-h-screen font-sans antialiased">
 			<div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">

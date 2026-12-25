@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
 )
 
@@ -54,6 +55,22 @@ func TestUnitSeedData(t *testing.T) {
 			for _, key := range outfit.ItemKeys {
 				assert.True(t, itemKeys[key], "outfit %q references unknown item %q", outfit.Key, key)
 			}
+		}
+	})
+
+	t.Run("accessory types match the category", func(t *testing.T) {
+		seeds := slices.Clone(Items)
+		for _, archived := range Archived {
+			seeds = append(seeds, archived.Item)
+		}
+		for _, item := range seeds {
+			t.Run(item.Key, func(t *testing.T) {
+				if item.Category == "Accessories" {
+					assert.Contains(t, service.AccessoryTypes, item.Accessory)
+					return
+				}
+				assert.Empty(t, item.Accessory)
+			})
 		}
 	})
 

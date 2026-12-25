@@ -39,6 +39,7 @@ type ItemSeed struct {
 	Seasons   []string
 	Favourite bool
 	Outerwear string
+	Accessory string
 	Formality string
 	Swatch    string
 	Pattern   string
@@ -77,8 +78,8 @@ var Items = []ItemSeed{
 	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "White"},
 	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
 	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Brown"},
-	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold, Formality: "smart", Swatch: "Red"},
-	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold, Accessory: "Bag", Formality: "smart", Swatch: "Red"},
+	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Accessory: "Hat", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
 }
 
 type ArchivedSeed struct {
@@ -110,7 +111,7 @@ var Archived = []ArchivedSeed{
 		Destination: "returned", Why: "doesnt_fit", Amount: "£69", KeptDays: 9, LeftDaysAgo: 45, Wears: 0,
 	},
 	{
-		Item: ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold},
+		Item: ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold, Accessory: "Hat"},
 		Why:  "damaged", KeptDays: 300, LeftDaysAgo: 60, Wears: 22,
 	},
 	{

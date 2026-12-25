@@ -207,43 +207,25 @@ func occasionSharePercent(count int, counts []service.OccasionCount) int {
 	return categoryBarPercent(count, total)
 }
 
-type swatchSegment struct {
-	Stroke string
-	Dash   string
-	Offset string
+var paintChipWidths = []string{"basis-20", "basis-24", "basis-28", "basis-32", "basis-40"}
+
+func paintChipWidth(items int, swatches []service.SwatchCount) string {
+	most := 0
+	for _, s := range swatches {
+		most = max(most, s.Items)
+	}
+	if most == 0 {
+		return paintChipWidths[0]
+	}
+	step := (items*len(paintChipWidths) + most - 1) / most
+	return paintChipWidths[min(max(step, 1), len(paintChipWidths))-1]
 }
 
-func swatchStroke(name string) string {
-	if class := components.SwatchClass(name); class != "" && strings.HasPrefix(class, "bg-") {
-		return "stroke-" + strings.TrimPrefix(class, "bg-")
+func paintChipFill(name string) string {
+	if class := components.SwatchClass(name); class != "" {
+		return class
 	}
-	switch name {
-	case "Pattern":
-		return "stroke-swatch-pattern"
-	case "Stripes":
-		return "stroke-swatch-stripes"
-	default:
-		return "stroke-swatch-grey"
-	}
-}
-
-func swatchSegments(swatches []service.SwatchCount) []swatchSegment {
-	total := 0
-	for _, s := range swatches {
-		total += s.Items
-	}
-	segs := make([]swatchSegment, 0, len(swatches))
-	cum := 0.0
-	for _, s := range swatches {
-		pct := float64(s.Items) / float64(total) * 100
-		segs = append(segs, swatchSegment{
-			Stroke: swatchStroke(s.Swatch),
-			Dash:   fmt.Sprintf("%.2f %.2f", pct, 100-pct),
-			Offset: fmt.Sprintf("%.2f", 25-cum),
-		})
-		cum += pct
-	}
-	return segs
+	return "bg-swatch-grey"
 }
 
 func swatchTotal(swatches []service.SwatchCount) int {

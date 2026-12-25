@@ -44,15 +44,12 @@ templ Insights(view InsightsView) {
 			@seasonFavourites(in)
 			@costPerWearTable(in.CostPerWear, in.BestValue, in.Spend)
 			<h2 class="text-foreground mb-3 text-xl font-bold">Closet health</h2>
-			<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+			<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
 				@categoryBreakdown(in.Categories)
-				<div class="space-y-5">
-					@occasionWears(view.Occasions)
-					@colourBreakdown(in.Swatches)
-					@funFacts(in.Facts)
-				</div>
+				@occasionWears(view.Occasions)
+				@colourBreakdown(in.Swatches)
+				@funFacts(in.Facts)
 			</div>
-			@gapsCard()
 			@closetGhosts(in)
 			@leavingCard(in.Leaving, in.Range)
 			@repairsCard(in.Repairs, in.Range)
@@ -555,7 +552,7 @@ templ paidOffProgress(row service.CostPerWearRow, best bool) {
 }
 
 templ categoryBreakdown(categories []service.CategoryCount) {
-	<section id="by-category" aria-label="Category utilisation" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-2">
+	<section id="by-category" aria-label="Category utilisation" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-3">
 		<div class="mb-3 flex items-baseline justify-between gap-2">
 			<h3 class="text-foreground font-bold">Category utilisation</h3>
 			<span class="text-muted-foreground text-xs">pieces worn / owned</span>
@@ -585,32 +582,24 @@ templ colourBreakdown(swatches []service.SwatchCount) {
 	<section id="by-colour" aria-label="Wardrobe colours" class="rounded-card border-border bg-card shadow-card border-3 p-5">
 		<div class="mb-3 flex items-baseline justify-between gap-2">
 			<h3 class="text-foreground font-bold">Colours</h3>
-			<span class="text-muted-foreground text-xs">pieces per colour</span>
+			if len(swatches) > 0 {
+				<span class="text-muted-foreground text-xs">{ fmt.Sprintf("%d pieces", swatchTotal(swatches)) }</span>
+			}
 		</div>
 		if len(swatches) == 0 {
 			<p class="text-muted-foreground text-sm">Add items to see your colour breakdown.</p>
 		} else {
-			<div class="flex items-center gap-5">
-				<div class="relative h-28 w-28 shrink-0">
-					<svg viewBox="0 0 42 42" class="h-full w-full" role="img" aria-label="Colour distribution">
-						for _, s := range swatchSegments(swatches) {
-							<circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="5" class={ s.Stroke } stroke-dasharray={ s.Dash } stroke-dashoffset={ s.Offset }></circle>
-						}
-					</svg>
-					<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-						<span class="text-foreground text-lg font-bold">{ swatchTotal(swatches) }</span>
-						<span class="text-muted-foreground text-xs">pieces</span>
-					</div>
-				</div>
-				<ul class="text-muted-foreground grid flex-1 grid-cols-1 gap-x-3 gap-y-1 text-xs">
-					for _, s := range swatches {
-						<li class="flex items-center gap-1.5">
-							@components.SwatchDot(s.Swatch, "h-2.5 w-2.5")
-							<span class="truncate">{ fmt.Sprintf("%s · %d", s.Swatch, s.Items) }</span>
-						</li>
-					}
-				</ul>
-			</div>
+			<ul class="flex flex-wrap gap-2" aria-label="Pieces per colour">
+				for _, s := range swatches {
+					<li data-paint-chip class={ "border-border shadow-sm flex grow flex-col overflow-hidden rounded-xl border-2", paintChipWidth(s.Items, swatches) }>
+						<span aria-hidden="true" class={ "border-border h-12 border-b-2", paintChipFill(s.Swatch) }></span>
+						<span class="bg-card px-2 py-1">
+							<b class="text-foreground block text-sm">{ fmt.Sprint(s.Items) }</b>
+							<span class="text-muted-foreground block truncate text-xs">{ s.Swatch }</span>
+						</span>
+					</li>
+				}
+			</ul>
 		}
 	</section>
 }
@@ -670,16 +659,6 @@ templ funFacts(f service.Facts) {
 			</div>
 		</section>
 	}
-}
-
-templ gapsCard() {
-	<section id="gaps" aria-label="Gaps" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
-		<div class="mb-4">
-			<h2 class="text-foreground font-bold">What would add the most outfits</h2>
-			<p class="text-muted-foreground text-xs">One piece you don’t own yet, and how many new outfits it would unlock.</p>
-		</div>
-		@GapsLoader(nil)
-	</section>
 }
 
 templ closetGhosts(in service.Insights) {

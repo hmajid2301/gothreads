@@ -403,6 +403,7 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			OuterwearType:    stringPtr(seedItem.Outerwear),
 			Formality:        stringPtr(seedItem.Formality),
 			ColorSwatch:      stringPtr(seedItem.Swatch),
+			Pattern:          stringPtr(seedItem.Pattern),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create item %q: %w", seedItem.Key, err)

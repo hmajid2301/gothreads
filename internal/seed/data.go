@@ -41,6 +41,7 @@ type ItemSeed struct {
 	Outerwear string
 	Formality string
 	Swatch    string
+	Pattern   string
 }
 
 type OutfitSeed struct {
@@ -64,8 +65,8 @@ type CalendarDaySeed struct {
 var Items = []ItemSeed{
 	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange"},
 	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Threshold: 11, Formality: "smart_casual", Swatch: "Black"},
-	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy"},
-	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Beige"},
+	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy", Pattern: "check"},
+	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Beige", Pattern: "knit"},
 	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
 	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
 	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
@@ -97,7 +98,7 @@ var Archived = []ArchivedSeed{
 		Destination: "sold", Why: "doesnt_fit", Amount: "£35", Note: "Sold on Vinted", KeptDays: 820, LeftDaysAgo: 21, Wears: 18,
 	},
 	{
-		Item:        ItemSeed{Key: "striped-tee", Name: "Breton Striped Tee", Category: "Tops", Brand: "Saint James", Price: "£55", Image: "images/grey-tee.jpg", Threshold: defaultThreshold},
+		Item:        ItemSeed{Key: "striped-tee", Name: "Breton Striped Tee", Category: "Tops", Brand: "Saint James", Price: "£55", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Pattern: "stripes"},
 		Destination: "donated", Why: "not_my_style", KeptDays: 400, LeftDaysAgo: 30, Wears: 6,
 	},
 	{

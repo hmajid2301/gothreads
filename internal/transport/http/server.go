@@ -319,6 +319,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/care", s.handlers.Item.SuggestCare)
 	authed.HandleFunc("POST /items/{id}/swatch", s.handlers.Item.SuggestSwatch)
 	authed.HandleFunc("POST /items/{id}/formality/suggest", s.handlers.Item.SuggestFormality)
+	authed.HandleFunc("POST /items/{id}/pattern", s.handlers.Item.SuggestPattern)
 	authed.HandleFunc("POST /items/{id}/care-icons", s.handlers.Item.SuggestCareIcons)
 	authed.HandleFunc("POST /items/{id}/style-matches", s.handlers.Item.StyleMatches)
 	authed.HandleFunc("GET /items/{id}/similar", s.handlers.Visual.Similar)

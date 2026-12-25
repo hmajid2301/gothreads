@@ -20,9 +20,9 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 }
 
 type ItemDetailInput struct {
-	Item    service.Item
-	Outfits []service.Outfit
-	Copies  []service.Item
+	Item         service.Item
+	Outfits      []service.Outfit
+	Copies       []service.Item
 	Tab          string
 	LastFitCheck *service.FitCheck
 	Today        string
@@ -75,7 +75,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							@components.FitBar(item.Fit.Level)
 						</a>
 					</div>
-					<div class="border-border bg-card divide-border-soft grid grid-cols-3 divide-x rounded-2xl border-2 text-center">
+					<div class="border-border bg-card divide-border-soft grid grid-cols-2 divide-x rounded-2xl border-2 text-center">
 						<div class="p-3">
 							@WearCount(item.WearCount, item.Price, false)
 							<p class="text-muted-foreground text-xs">worn</p>
@@ -83,10 +83,6 @@ templ ItemDetailPage(in ItemDetailInput) {
 						<div class="p-3">
 							@WearPerWear(item.WearCount, netCost(item), false)
 							<p class="text-muted-foreground text-xs">per wear</p>
-						</div>
-						<div class="p-3">
-							@LaundryStatus(item.Laundry, false)
-							<p class="text-muted-foreground text-xs">until wash</p>
 						</div>
 					</div>
 					@NetCostLine(item, item.WearCount, false)
@@ -100,14 +96,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							Wear today
 						</button>
 						if !item.Archived {
-							<button
-								type="button"
-								hx-post={ fmt.Sprintf("/items/%s/wash", item.ID) }
-								hx-swap="none"
-								hx-disabled-elt="this"
-								class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
-							>Mark washed</button>
-							@InWashButton(item)
+							@WashButton(ItemLaundry(item), false)
 						}
 						<a
 							href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
@@ -116,6 +105,9 @@ templ ItemDetailPage(in ItemDetailInput) {
 							Edit
 						</a>
 					</div>
+					if !item.Archived {
+						@LaundryCard(ItemLaundry(item), false)
+					}
 					@itemTabs(item, itemTab(in.Tab), false)
 					<div id="item-tab" class="flex flex-col gap-5">
 						@ItemTabPanel(in)
@@ -663,13 +655,6 @@ func itemFactLine(item service.Item) string {
 	return strings.Join(parts, " · ")
 }
 
-func untilWashValue(laundry service.Laundry) string {
-	if laundry.Threshold == service.NeverWashThreshold {
-		return "—"
-	}
-	return fmt.Sprintf("%d left", max(laundry.Threshold-laundry.WearsSinceWash, 0))
-}
-
 func outfitCountLabel(n int) string {
 	if n == 1 {
 		return "In 1 outfit"
@@ -748,16 +733,6 @@ templ WearCount(count int, price *service.Money, oob bool) {
 	>{ fmt.Sprintf("%d×", count) }</p>
 }
 
-templ LaundryStatus(laundry service.Laundry, oob bool) {
-	<p
-		id="laundry-status"
-		if oob {
-			hx-swap-oob="true"
-		}
-		class="text-foreground text-xl font-bold"
-	>{ untilWashValue(laundry) }</p>
-}
-
 var itemTabNames = [][2]string{{"overview", "Overview"}, {"history", "History"}}
 
 func itemTab(tab string) string {
@@ -808,30 +783,4 @@ func shortDate(day, today time.Time) string {
 		return day.Format("2 Jan 2006")
 	}
 	return day.Format("2 Jan")
-}
-
-templ InWashButton(item service.Item) {
-	if item.InWash {
-		<button
-			type="button"
-			id="item-in-wash"
-			hx-delete={ fmt.Sprintf("/items/%s/in-wash", item.ID) }
-			hx-target="#item-in-wash"
-			hx-swap="outerHTML"
-			hx-disabled-elt="this"
-			aria-pressed="true"
-			class="rounded-btn border-border bg-info text-ink shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
-		>In the wash</button>
-	} else {
-		<button
-			type="button"
-			id="item-in-wash"
-			hx-put={ fmt.Sprintf("/items/%s/in-wash", item.ID) }
-			hx-target="#item-in-wash"
-			hx-swap="outerHTML"
-			hx-disabled-elt="this"
-			aria-pressed="false"
-			class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
-		>Put in wash</button>
-	}
 }

@@ -21,12 +21,13 @@ func TestE2EItemInWash(t *testing.T) {
 	openItem := func() {
 		gotoAndWait(t, page, webappURL+"/wardrobe?q=Graphic+Cat+Tee")
 		require.NoError(t, grid.GetByText("Graphic Cat Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
-		require.NoError(t, expect.Locator(page.Locator("#item-in-wash")).ToBeVisible())
+		require.NoError(t, expect.Locator(page.Locator("#item-wash")).ToBeVisible())
 	}
 
 	openItem()
 	require.NoError(t, button("Put in wash").Click())
-	require.NoError(t, expect.Locator(button("In the wash")).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(button("Mark washed")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("In the wash"))
 
 	gotoAndWait(t, page, webappURL+"/wardrobe?wash=1")
 	require.NoError(t, expect.Locator(grid.Locator("a")).ToHaveCount(1))

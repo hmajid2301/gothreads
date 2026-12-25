@@ -37,6 +37,7 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 		itemID        string
 		body          string
 		zone          *time.Location
+		page          string
 		setupMock     func(*mocks.MockWearService)
 		wantStatus    int
 		wantInBody    []string
@@ -54,9 +55,33 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`id="wear-count"`, `<div id="wear-per-wear" hx-swap-oob="true">`, `<div id="item-net-cost" hx-swap-oob="true"`, `id="laundry-status"`,
-				">3×<", ">£15.00<", "net £45</b> · £15.00/wear", ">0 left<", "Logged wear #3", "toast-container",
+				">3×<", ">£15.00<", "net £45</b> · £15.00/wear", ">Due a wash<", "Logged wear #3", "toast-container",
 			},
 			wantNotInBody: []string{"Mark washed", "Laundry time", "3 times"},
+		},
+		{
+			name:   "a copy's wear on another item's page only toasts",
+			itemID: itemID.String(),
+			body:   `{"worn_on":"` + today + `"}`,
+			page:   fmt.Sprintf("http://localhost/items/%s", uuid.Must(uuid.NewV7())),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 2, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}}, nil)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Logged wear #2"},
+			wantNotInBody: []string{`id="laundry-status"`, `id="wear-count"`, `id="wear-per-wear"`},
+		},
+		{
+			name:   "wear on its own page swaps the laundry card",
+			itemID: itemID.String(),
+			body:   `{"worn_on":"` + today + `"}`,
+			page:   fmt.Sprintf("http://localhost/items/%s?tab=history", itemID),
+			setupMock: func(svc *mocks.MockWearService) {
+				item := service.Item{ID: itemID, InWash: true}
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 2, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}, Item: &item}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="laundry-status" hx-swap-oob="true"`, ">In the wash<"},
 		},
 		{
 			name:   "item not found",
@@ -132,6 +157,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			req := authedRequest(t, http.MethodPost, "/items/"+id+"/wear?"+query, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", id)
 			req.Header.Set("Content-Type", "application/json")
+			if tt.page != "" {
+				req.Header.Set("HX-Current-URL", tt.page)
+			}
 			if tt.zone != nil {
 				req = req.WithContext(clock.WithLocation(req.Context(), tt.zone))
 			}
@@ -256,7 +284,7 @@ func TestUnitWearHandler_DeleteWear(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`id="wear-count"`, `<div id="wear-per-wear" hx-swap-oob="true">`, `<div id="item-net-cost" hx-swap-oob="true"`, `id="laundry-status"`,
-				">1×<", ">£20.00<", "− sold £10 = ", ">4 left<", "Wear removed",
+				">1×<", ">£20.00<", "− sold £10 = ", "Clean · 4 wears left", "Wear removed",
 			},
 			wantNotInBody: []string{"Mark washed", "1/5 wears"},
 			wantTrigger:   "wear-changed",
@@ -335,6 +363,7 @@ func TestUnitWearHandler_MarkWashed(t *testing.T) {
 	tests := []struct {
 		name       string
 		itemID     string
+		page       string
 		setupMock  func(*mocks.MockWearService)
 		wantStatus int
 		wantInBody []string
@@ -347,8 +376,22 @@ func TestUnitWearHandler_MarkWashed(t *testing.T) {
 				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{WearsSinceWash: 0, Threshold: 5}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="laundry-status"`, `hx-swap-oob="true"`, ">5 left<", "Marked as washed"},
-			notInBody:  []string{"Mark washed", "0/5 wears"},
+			wantInBody: []string{
+				`id="laundry-status" hx-swap-oob="true"`, "Clean · 5 wears left", "Marked as washed",
+				`id="item-wash" hx-swap-oob="true"`, fmt.Sprintf(`hx-put="/items/%s/in-wash"`, itemID), ">Put in wash<",
+			},
+			notInBody: []string{"Mark washed", "0/5 wears", "Already washed it"},
+		},
+		{
+			name:   "washing a copy from another page only toasts",
+			itemID: itemID.String(),
+			page:   "http://localhost/wardrobe?due=1",
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{Threshold: 5}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Marked as washed"},
+			notInBody:  []string{`id="laundry-status"`, `id="item-wash"`},
 		},
 		{
 			name:   "item not found",
@@ -383,6 +426,9 @@ func TestUnitWearHandler_MarkWashed(t *testing.T) {
 
 			req := authedRequest(t, http.MethodPost, "/items/"+tt.itemID+"/wash", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.itemID)
+			if tt.page != "" {
+				req.Header.Set("HX-Current-URL", tt.page)
+			}
 			w := httptest.NewRecorder()
 
 			handler.MarkWashed(w, req)

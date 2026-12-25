@@ -184,30 +184,30 @@ func TestUnitItemDetailStats(t *testing.T) {
 		{
 			name: "worn, per wear and until wash",
 			item: service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
-			want: []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, "4×", ">£30.00<", "worn", "per wear", "4 left", "until wash"},
+			want: []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, "4×", ">£30.00<", "worn", "per wear", "Clean · 4 wears left"},
 		},
 		{
 			name:    "until wash clamps at zero",
 			item:    service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 9, Threshold: 5}},
-			want:    []string{">0 left<", "until wash"},
-			missing: []string{">-4 left<"},
+			want:    []string{">Due a wash<"},
+			missing: []string{"-4 wears left"},
 		},
 		{
 			name:    "never wash shows a dash",
 			item:    service.Item{ID: itemID, Name: "Belt", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 4, Threshold: service.NeverWashThreshold}},
-			want:    []string{">£30.00<", ">—<", "until wash"},
-			missing: []string{">-4 left<", ">0 left<"},
+			want:    []string{">£30.00<"},
+			missing: []string{`id="laundry-status"`, "Put in wash", "wears left"},
 		},
 		{
 			name:    "no price shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 4, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
-			want:    []string{"4×", ">—<", ">4 left<"},
+			want:    []string{"4×", ">—<", "Clean · 4 wears left"},
 			missing: []string{" GBP", ".00 ", "£"},
 		},
 		{
 			name:    "unworn item shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 0, Price: price, Laundry: service.Laundry{WearsSinceWash: 0, Threshold: 5}},
-			want:    []string{"0×", ">—<", ">5 left<"},
+			want:    []string{"0×", ">—<", "Clean · 5 wears left"},
 			missing: []string{`<p class="text-foreground text-xl font-bold">120.00`},
 		},
 	}
@@ -483,7 +483,8 @@ func TestUnitItemDetailActions(t *testing.T) {
 				"Wear today",
 				fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID),
 				fmt.Sprintf(`hx-post="/items/%s/wash"`, itemID),
-				"Mark washed",
+				fmt.Sprintf(`hx-put="/items/%s/in-wash"`, itemID),
+				">Put in wash<", ">Already washed it<", "Clean · 3 wears left",
 				fmt.Sprintf(`href="/items/%s/edit"`, itemID),
 				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
@@ -497,13 +498,13 @@ func TestUnitItemDetailActions(t *testing.T) {
 				`name="note"`,
 				fmt.Sprintf(`href="/items/%s?tab=history"`, itemID),
 			},
-			missing: []string{"/unarchive", "Wear It Today", "Ask AI for care tips", "Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID)},
+			missing: []string{"/unarchive", "Wear It Today", "Ask AI for care tips", "Remove", ">Mark washed<", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID)},
 		},
 		{
 			name:    "archived item offers unarchive in the menu",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
 			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID), "Edit archive details", fmt.Sprintf(`hx-post="/items/%s/wishlist"`, itemID)},
-			missing: []string{`>Archive</button>`},
+			missing: []string{`>Archive</button>`, `id="laundry-status"`, `id="item-wash"`},
 		},
 	}
 

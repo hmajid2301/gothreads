@@ -880,8 +880,7 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
-	item, err := h.service.SetItemInWash(ctx, itemID, r.Method == http.MethodPut)
-	if err != nil {
+	if _, err := h.service.SetItemInWash(ctx, itemID, r.Method == http.MethodPut); err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return
@@ -890,7 +889,14 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return
 	}
-	templ.Handler(pages.InWashButton(item)).ServeHTTP(w, r)
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload item after wash change", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return
+	}
+	laundry := pages.ItemLaundry(item)
+	templ.Handler(templ.Join(pages.WashButton(laundry, true), pages.LaundryCard(laundry, true))).ServeHTTP(w, r)
 }
 
 type archiveItemRequest struct {

@@ -89,9 +89,9 @@ func TestE2ELaundry(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+"/wardrobe?q=Grey+Everyday+Tee")
 	require.NoError(t, grid.GetByText("Grey Everyday Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("1 left"))
-	require.NoError(t, button("Mark washed").Click())
-	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("5 left"))
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Clean · 1 wear left"))
+	require.NoError(t, button("Already washed it").Click())
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Clean · 5 wears left"))
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("4×"))
 }
 

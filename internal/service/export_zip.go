@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -21,26 +22,16 @@ type WriteExportZipInput struct {
 	Export Export
 	Images ExportImageReader
 	Logger *slog.Logger
+	// Strict fails on any read error except a missing object, so a backup
+	// never silently drops a photo that is about to be purged.
+	Strict bool
 }
 
 func WriteExportZip(ctx context.Context, w io.Writer, input WriteExportZipInput) error {
 	export := input.Export
 	zw := zip.NewWriter(w)
 
-	writePhoto := func(img *ExportImage, file string) error {
-		if img == nil || img.Key == "" {
-			return nil
-		}
-		img.File = file
-		data, _, err := input.Images.GetImage(ctx, img.Key)
-		if err != nil {
-			if input.Logger != nil {
-				input.Logger.WarnContext(ctx, "export photo missing", slog.String("key", img.Key), slog.Any("error", err))
-			}
-			export.MissingFiles = append(export.MissingFiles, file)
-			img.File = ""
-			return nil
-		}
+	writeFile := func(file string, data []byte) error {
 		f, err := zw.CreateHeader(&zip.FileHeader{Name: file, Method: zip.Store})
 		if err != nil {
 			return fmt.Errorf("failed to add %s to export zip: %w", file, err)
@@ -49,6 +40,32 @@ func WriteExportZip(ctx context.Context, w io.Writer, input WriteExportZipInput)
 			return fmt.Errorf("failed to write %s to export zip: %w", file, err)
 		}
 		return nil
+	}
+	writeData := func(img *ExportImage, file string) error {
+		if img == nil || len(img.Data) == 0 {
+			return nil
+		}
+		img.File = file
+		return writeFile(file, img.Data)
+	}
+	writePhoto := func(img *ExportImage, file string) error {
+		if img == nil || img.Key == "" {
+			return nil
+		}
+		img.File = file
+		data, _, err := input.Images.GetImage(ctx, img.Key)
+		if err != nil {
+			if input.Strict && !errors.Is(err, ErrNotFound) {
+				return fmt.Errorf("failed to read %s: %w", img.Key, err)
+			}
+			if input.Logger != nil {
+				input.Logger.WarnContext(ctx, "export photo missing", slog.String("key", img.Key), slog.Any("error", err))
+			}
+			export.MissingFiles = append(export.MissingFiles, file)
+			img.File = ""
+			return nil
+		}
+		return writeFile(file, data)
 	}
 
 	for i := range export.Items {
@@ -83,8 +100,41 @@ func WriteExportZip(ctx context.Context, w io.Writer, input WriteExportZipInput)
 	}
 	for i := range export.Calendar {
 		day := &export.Calendar[i]
-		if err := writePhoto(day.Photo, fmt.Sprintf("photos/calendar/%s%s", day.Date, keyExt(day.Photo))); err != nil {
+		if err := writePhoto(day.Photo, fmt.Sprintf("photos/calendar/%s%s", day.ID, keyExt(day.Photo))); err != nil {
 			return err
+		}
+	}
+	for i := range export.Fit.Guides {
+		guide := &export.Fit.Guides[i]
+		if err := writePhoto(guide.Image, fmt.Sprintf("photos/fit-guides/%s%s", guide.ID, keyExt(guide.Image))); err != nil {
+			return err
+		}
+	}
+	for i := range export.Repairs {
+		repair := &export.Repairs[i]
+		for j := range repair.Photos {
+			p := &repair.Photos[j].Image
+			if err := writePhoto(p, fmt.Sprintf("photos/repairs/%s/%s%s", repair.ID, photoName(p), keyExt(p))); err != nil {
+				return err
+			}
+		}
+	}
+	for i := range export.Wishlist {
+		want := &export.Wishlist[i]
+		for j := range want.Photos {
+			p := &want.Photos[j].Image
+			if err := writeData(p, fmt.Sprintf("photos/wishlist/%s/%s%s", want.ID, p.ID, contentTypeExt(p.ContentType))); err != nil {
+				return err
+			}
+		}
+		for j := range want.Links {
+			link := &want.Links[j]
+			if link.PreviewImage == nil {
+				continue
+			}
+			if err := writeData(link.PreviewImage, fmt.Sprintf("photos/wishlist/links/%s/preview%s", link.ID, contentTypeExt(link.PreviewImage.ContentType))); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -115,4 +165,17 @@ func photoName(img *ExportImage) string {
 		return strings.TrimSuffix(path.Base(img.Key), path.Ext(img.Key))
 	}
 	return img.ID.String()
+}
+
+func contentTypeExt(contentType string) string {
+	switch contentType {
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/avif":
+		return ".avif"
+	default:
+		return ".jpg"
+	}
 }

@@ -46,8 +46,10 @@ func (s *ExportStore) Export(ctx context.Context) (service.Export, error) {
 		if export.Calendar, err = exportCalendar(ctx, q); err != nil {
 			return err
 		}
-		export.Occasions, err = exportOccasions(ctx, q)
-		return err
+		if export.Occasions, err = exportOccasions(ctx, q); err != nil {
+			return err
+		}
+		return exportSections(ctx, q, &export)
 	})
 	if err != nil {
 		return service.Export{}, err
@@ -135,6 +137,7 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			archived := row.ArchivedAt.Time
 			item.ArchivedAt = &archived
 		}
+		exportItemLifecycle(&item, row)
 		if fit := service.ItemFromRow(row).Fit; fit.Level.Valid() {
 			item.Fit = &service.ExportFit{Level: int(fit.Level), Label: fit.Level.Label(), SetBy: string(fit.SetBy), SetAt: fit.SetAt}
 		}
@@ -191,19 +194,38 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 			Favourite:    row.Favourite,
 			ManualRating: optionalInt(row.ManualRating),
 			Seasons:      service.NormalizeSeasons(row.Seasons),
-			ItemIDs:      row.ItemIds,
 			IsDraft:      row.IsDraft,
 			CreatedAt:    timeFromTimestamptz(row.CreatedAt),
+		}
+	}
+
+	index := make(map[uuid.UUID]int, len(outfits))
+	for i, o := range outfits {
+		index[o.ID] = i
+		outfits[i].Items = []service.ExportOutfitItem{}
+	}
+	outfitItems, err := q.ExportOutfitItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export outfit items: %w", err)
+	}
+	for _, oi := range outfitItems {
+		if i, ok := index[oi.OutfitID]; ok {
+			outfits[i].Items = append(outfits[i].Items, service.ExportOutfitItem{ItemID: oi.ItemID, Position: int(oi.Position)})
+		}
+	}
+	ratings, err := q.ExportOutfitRatings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export outfit ratings: %w", err)
+	}
+	for _, r := range ratings {
+		if i, ok := index[r.ResourceID.UUID]; ok && r.ResourceID.Valid {
+			outfits[i].AIRating = r.Result
 		}
 	}
 
 	photos, err := q.ExportOutfitPhotos(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to export outfit photos: %w", err)
-	}
-	index := make(map[uuid.UUID]int, len(outfits))
-	for i, o := range outfits {
-		index[o.ID] = i
 	}
 	for _, p := range photos {
 		if i, ok := index[p.OutfitID]; ok {
@@ -223,11 +245,13 @@ func exportWearHistory(ctx context.Context, q *db.Queries) ([]service.ExportWear
 	wears := make([]service.ExportWear, len(rows))
 	for i, row := range rows {
 		wears[i] = service.ExportWear{
-			ItemID:    row.ItemID,
-			WornOn:    row.WornOn.Time.Format(time.DateOnly),
-			Source:    row.Source,
-			Notes:     ptrToString(row.Notes),
-			CreatedAt: timeFromTimestamptz(row.CreatedAt),
+			ID:              row.ID,
+			CalendarEntryID: uuidPtr(row.CalendarEntryID),
+			ItemID:          row.ItemID,
+			WornOn:          row.WornOn.Time.Format(time.DateOnly),
+			Source:          row.Source,
+			Notes:           ptrToString(row.Notes),
+			CreatedAt:       timeFromTimestamptz(row.CreatedAt),
 		}
 	}
 	return wears, nil

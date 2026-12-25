@@ -47,6 +47,7 @@ packages:
       CollectionOutfitReader:
       SettingsStore:
       ColourOverrideStore:
+      InsightStateStore:
       ExportStore:
       ExportImageReader:
       AccountStore:

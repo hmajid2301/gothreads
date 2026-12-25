@@ -230,6 +230,17 @@ type Import struct {
 	BackupExpiresAt pgtype.Timestamptz `json:"backup_expires_at"`
 }
 
+type InsightState struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	InsightKey  string             `json:"insight_key"`
+	Rule        string             `json:"rule"`
+	State       string             `json:"state"`
+	Action      *string            `json:"action"`
+	SnoozeUntil pgtype.Date        `json:"snooze_until"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Item struct {
 	ID                  uuid.UUID          `json:"id"`
 	UserID              uuid.UUID          `json:"user_id"`

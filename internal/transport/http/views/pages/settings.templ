@@ -37,7 +37,7 @@ var laundryPresets = []int{1, 3, 5, 7}
 templ Settings(view SettingsView) {
 	@layouts.Base("Settings", "settings") {
 		<div class="lg:flex lg:items-start lg:gap-8">
-			@settingsNav()
+			@settingsNav(view.VisualSearch != nil)
 			<div class="flex flex-col gap-3 lg:min-w-0 lg:flex-1">
 				@components.PageHeader("Settings", "Preferences for your wardrobe.") {
 				}
@@ -59,7 +59,7 @@ templ Settings(view SettingsView) {
 	}
 }
 
-templ settingsNav() {
+templ settingsNav(visualSearch bool) {
 	<nav aria-label="Settings" class="hidden lg:sticky lg:top-24 lg:block lg:w-56 lg:shrink-0">
 		<ul class="flex flex-col gap-1">
 			@navItem("#weather", "Weather location")
@@ -67,6 +67,9 @@ templ settingsNav() {
 			@navItem("#occasions", "Occasions")
 			@navItem("#suggestions", "Suggestions")
 			@navItem("#colour-pairs", "Colour pairs")
+			if visualSearch {
+				@navItem("#visual-search", "Visual search")
+			}
 			@navItem("#appearance", "Appearance")
 			@navItem("#sharing", "Share links")
 			@navItem("#data", "Your data")

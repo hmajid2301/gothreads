@@ -48,6 +48,13 @@ func TestE2EVisualSimilarItems(t *testing.T) {
 	require.NoError(t, expect.Locator(similar.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Looks similar"})).ToBeVisible())
 	require.NoError(t, expect.Locator(similar.GetByText("Chambray Shirt")).ToBeVisible())
 	require.NoError(t, expect.Locator(similar.GetByText("Graphic Cat Tee")).ToHaveCount(0))
+
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", base))
+	require.NoError(t, page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Settings"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Visual search"}).Click())
+	require.NoError(t, page.WaitForURL("**/settings#visual-search"))
+	require.NoError(t, expect.Locator(page.Locator("#visual-search")).ToBeInViewport())
+	require.NoError(t, expect.Locator(page.Locator("#visual-search")).ToContainText("items indexed"))
 }
 
 func TestE2EVisualDuplicateUpload(t *testing.T) {
@@ -141,6 +148,7 @@ func TestE2EVisualSearchHiddenWhenOff(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("#visual-search")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("a[href='#visual-search']")).ToHaveCount(0))
 }
 
 func visualURL(t *testing.T) string {

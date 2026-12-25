@@ -11,14 +11,15 @@ import (
 var categories = service.ItemCategories
 
 type NewItemInput struct {
-	Prefill   bool
-	Name      string
-	Category  string
-	Brand     string
-	Size      service.ItemSize
-	Price     string
-	Currency  string
-	SourceURL string
+	Prefill    bool
+	Name       string
+	Category   string
+	Brand      string
+	Size       service.ItemSize
+	Price      string
+	Currency   string
+	SourceURL  string
+	ImportURLs string
 }
 
 templ NewItem(input NewItemInput) {
@@ -152,7 +153,7 @@ templ NewItem(input NewItemInput) {
 							placeholder="One per line, up to 10"
 							autocomplete="off"
 							class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-						></textarea>
+						>{ input.ImportURLs }</textarea>
 						<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
 							<span class="text-muted-foreground text-xs">Fills in name, brand, price and photo</span>
 							@components.ButtonPrimary("Import", templ.Attributes{"type": "submit"})

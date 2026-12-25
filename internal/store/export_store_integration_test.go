@@ -54,7 +54,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: shirt.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual, Notes: "gym"})
 	require.NoError(t, err)
-	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
+	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}))
 	require.NoError(t, store.NewSettingsStore(queries).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Outerwear": 20}}))
 	require.NoError(t, store.NewSettingsStore(queries).SetBuilderHideAccessories(ctx, userID, false))
 	require.NoError(t, store.NewSettingsStore(queries).SetMinFit(ctx, userID, service.FitWell))
@@ -97,7 +97,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, service.ExportUser{Email: userID.String() + "@test.com", Name: "Test User"}, got.User)
-	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12}, BuilderHideAccessories: false, MinFit: 4}, got.Settings)
+	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}, BuilderHideAccessories: false, MinFit: 4}, got.Settings)
 
 	assert.Equal(t, "imperial", got.Sizes.Units)
 	require.Len(t, got.Sizes.Measurements, 2)

@@ -18,16 +18,18 @@ func TestUnitClient_Forecast(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		status  int
-		body    string
-		want    []service.DayWeather
-		wantErr bool
+		name         string
+		status       int
+		body         string
+		want         []service.DayWeather
+		wantTimezone string
+		wantErr      bool
 	}{
 		{
-			name:   "daily forecast",
-			status: http.StatusOK,
-			body:   `{"daily":{"time":["2026-12-08","2026-12-09"],"weather_code":[61,0],"temperature_2m_max":[9.9,12],"temperature_2m_min":[6.8,4],"precipitation_probability_max":[45,5]}}`,
+			name:         "daily forecast",
+			status:       http.StatusOK,
+			wantTimezone: "Europe/London",
+			body:         `{"timezone":"Europe/London","daily":{"time":["2026-12-08","2026-12-09"],"weather_code":[61,0],"temperature_2m_max":[9.9,12],"temperature_2m_min":[6.8,4],"precipitation_probability_max":[45,5]}}`,
 			want: []service.DayWeather{
 				{Day: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), Weather: service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45}},
 				{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: service.Weather{Code: 0, TempMin: 4, TempMax: 12, PrecipChance: 5}},
@@ -107,7 +109,8 @@ func TestUnitClient_Forecast(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want, got.Days)
+			assert.Equal(t, tt.wantTimezone, got.Timezone)
 		})
 	}
 }

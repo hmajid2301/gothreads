@@ -876,14 +876,15 @@ func (q *Queries) ImportUserLaundryThreshold(ctx context.Context, laundryThresho
 }
 
 const importUserSettings = `-- name: ImportUserSettings :exec
-INSERT INTO user_settings (user_id, location_name, latitude, longitude, builder_hide_accessories, units, min_fit)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6)
+INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone, builder_hide_accessories, units, min_fit)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7)
 `
 
 type ImportUserSettingsParams struct {
 	LocationName           *string  `json:"location_name"`
 	Latitude               *float64 `json:"latitude"`
 	Longitude              *float64 `json:"longitude"`
+	LocationTimezone       *string  `json:"location_timezone"`
 	BuilderHideAccessories bool     `json:"builder_hide_accessories"`
 	Units                  string   `json:"units"`
 	MinFit                 int16    `json:"min_fit"`
@@ -894,6 +895,7 @@ func (q *Queries) ImportUserSettings(ctx context.Context, arg ImportUserSettings
 		arg.LocationName,
 		arg.Latitude,
 		arg.Longitude,
+		arg.LocationTimezone,
 		arg.BuilderHideAccessories,
 		arg.Units,
 		arg.MinFit,

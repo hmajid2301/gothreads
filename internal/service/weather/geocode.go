@@ -53,6 +53,7 @@ type geocodeResponse struct {
 		Longitude float64 `json:"longitude"`
 		Admin1    string  `json:"admin1"`
 		Country   string  `json:"country"`
+		Timezone  string  `json:"timezone"`
 	} `json:"results"`
 }
 
@@ -91,6 +92,7 @@ func (c *Client) Geocode(ctx context.Context, query string) (service.Location, e
 		Name:      joinNonEmpty(top.Name, top.Admin1, top.Country),
 		Latitude:  top.Latitude,
 		Longitude: top.Longitude,
+		Timezone:  top.Timezone,
 	}, nil
 }
 

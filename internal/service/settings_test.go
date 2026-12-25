@@ -16,7 +16,7 @@ func TestUnitSettingsService_SetLocation(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	london := service.Location{Name: "London, England, United Kingdom", Latitude: 51.5, Longitude: -0.12}
+	london := service.Location{Name: "London, England, United Kingdom", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}
 
 	tests := []struct {
 		name    string

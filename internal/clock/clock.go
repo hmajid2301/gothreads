@@ -48,6 +48,11 @@ func Resolve(names ...string) *time.Location {
 	return time.UTC
 }
 
+func Valid(name string) bool {
+	_, ok := load(name)
+	return ok
+}
+
 func Today(ctx context.Context) time.Time {
 	return TodayAt(time.Now(), Location(ctx))
 }

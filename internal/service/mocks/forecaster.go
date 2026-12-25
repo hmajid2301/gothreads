@@ -48,24 +48,22 @@ func (_m *MockForecaster) EXPECT() *MockForecaster_Expecter {
 }
 
 // Forecast provides a mock function for the type MockForecaster
-func (_mock *MockForecaster) Forecast(ctx context.Context, lat float64, lon float64) ([]service.DayWeather, error) {
+func (_mock *MockForecaster) Forecast(ctx context.Context, lat float64, lon float64) (service.Forecast, error) {
 	ret := _mock.Called(ctx, lat, lon)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Forecast")
 	}
 
-	var r0 []service.DayWeather
+	var r0 service.Forecast
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) ([]service.DayWeather, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) (service.Forecast, error)); ok {
 		return returnFunc(ctx, lat, lon)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) []service.DayWeather); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) service.Forecast); ok {
 		r0 = returnFunc(ctx, lat, lon)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]service.DayWeather)
-		}
+		r0 = ret.Get(0).(service.Forecast)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, float64, float64) error); ok {
 		r1 = returnFunc(ctx, lat, lon)
@@ -111,12 +109,12 @@ func (_c *MockForecaster_Forecast_Call) Run(run func(ctx context.Context, lat fl
 	return _c
 }
 
-func (_c *MockForecaster_Forecast_Call) Return(dayWeathers []service.DayWeather, err error) *MockForecaster_Forecast_Call {
-	_c.Call.Return(dayWeathers, err)
+func (_c *MockForecaster_Forecast_Call) Return(forecast service.Forecast, err error) *MockForecaster_Forecast_Call {
+	_c.Call.Return(forecast, err)
 	return _c
 }
 
-func (_c *MockForecaster_Forecast_Call) RunAndReturn(run func(ctx context.Context, lat float64, lon float64) ([]service.DayWeather, error)) *MockForecaster_Forecast_Call {
+func (_c *MockForecaster_Forecast_Call) RunAndReturn(run func(ctx context.Context, lat float64, lon float64) (service.Forecast, error)) *MockForecaster_Forecast_Call {
 	_c.Call.Return(run)
 	return _c
 }

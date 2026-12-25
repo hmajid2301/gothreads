@@ -26,8 +26,8 @@ func TestUnitClient_Geocode(t *testing.T) {
 		{
 			name:   "top match with region and country",
 			status: http.StatusOK,
-			body:   `{"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"admin1":"England","country":"United Kingdom"}]}`,
-			want:   service.Location{Name: "London, England, United Kingdom", Latitude: 51.50853, Longitude: -0.12574},
+			body:   `{"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"admin1":"England","country":"United Kingdom","timezone":"Europe/London"}]}`,
+			want:   service.Location{Name: "London, England, United Kingdom", Latitude: 51.50853, Longitude: -0.12574, Timezone: "Europe/London"},
 		},
 		{
 			name:   "duplicate parts collapsed",

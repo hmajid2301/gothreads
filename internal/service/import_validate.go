@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service/colours"
 	"gothreads/internal/service/formality"
 )
@@ -85,6 +86,9 @@ func (v *importValidator) settings(e *Export) {
 	}
 	if s.Location != nil && strings.TrimSpace(s.Location.Name) == "" {
 		v.errf("Settings: location has no name.")
+	}
+	if s.Location != nil && s.Location.Timezone != "" && !clock.Valid(s.Location.Timezone) {
+		v.errf("Settings: location timezone %q is not a known timezone.", s.Location.Timezone)
 	}
 	if u := e.Sizes.Units; u != "" && u != string(UnitsMetric) && u != string(UnitsImperial) {
 		v.errf("Sizes: unknown units %q.", u)

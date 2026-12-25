@@ -52,9 +52,7 @@ templ insightsLead(in service.InboxView, oob bool) {
 		}
 		class="text-muted-foreground mt-1 text-lg"
 	>
-		if len(in.Cards) == 0 {
-			Nothing worth a look this week.
-		} else {
+		if len(in.Cards) > 0 {
 			<b class="text-foreground">{ plural(len(in.Cards), "thing") }</b> worth a look this week.
 		}
 		if in.ClearedLastWeek > 0 {
@@ -292,7 +290,7 @@ templ insightsAsk() {
 			type="text"
 			maxlength="2000"
 			autocomplete="off"
-			placeholder="Which jumper do I wear least when it's cold?"
+			placeholder="Which jumper do I wear least?"
 			class="border-border bg-card text-foreground placeholder:text-muted-foreground w-full min-w-0 flex-1 rounded-xl border-2 px-4 py-3"
 		/>
 		<button type="submit" class={ insightButtonClass }>Ask the stylist</button>

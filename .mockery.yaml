@@ -49,6 +49,9 @@ packages:
       ExportImageReader:
       AccountStore:
       ObjectPurger:
+      ImportStore:
+      ImportObjects:
+      ImportExporter:
       Geocoder:
       Forecaster:
       TodayWeather:

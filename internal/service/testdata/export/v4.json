@@ -1,0 +1,38 @@
+{
+  "version": 4,
+  "exported_at": "2026-12-25T10:00:00Z",
+  "user": {"email": "me@example.com", "name": "Me"},
+  "settings": {"laundry_threshold": 5, "category_laundry_thresholds": {}, "location": null, "builder_hide_accessories": true, "min_fit": 3},
+  "sizes": {"units": "metric", "measurements": [], "my_sizes": []},
+  "items": [
+    {"id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "category": "Tops", "price": null, "wear_count": 1, "wears_since_wash": 1, "image": {"key": "items/u/shirt.jpg", "url": "/images/items/u/shirt.jpg", "file": "photos/items/01890000-0000-7000-8000-000000000001/cover.jpg"}, "archived_at": null, "in_wash": true, "group_id": "01890000-0000-7000-8000-0000000000aa", "fit_check_id": "01890000-0000-7000-8000-000000000050", "formality": "smart_casual", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"},
+    {"id": "01890000-0000-7000-8000-000000000002", "name": "Oxford shirt", "category": "Tops", "price": null, "wear_count": 0, "wears_since_wash": 0, "image": null, "archived_at": null, "group_id": "01890000-0000-7000-8000-0000000000aa", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"},
+    {"id": "01890000-0000-7000-8000-000000000003", "name": "Wool coat", "category": "Outerwear", "price": null, "wear_count": 0, "wears_since_wash": 0, "image": null, "archived_at": "2026-11-30T09:00:00Z", "archive_destination": "sold", "archive_why": "upgraded", "archive_amount": {"minor": 4000, "currency": "GBP"}, "left_on": "2026-11-30", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"}
+  ],
+  "outfits": [
+    {"id": "01890000-0000-7000-8000-000000000010", "name": "Office", "items": [{"item_id": "01890000-0000-7000-8000-000000000003", "position": 0}, {"item_id": "01890000-0000-7000-8000-000000000001", "position": 1}],
+     "ai_rating": {"v": 2, "score": 8, "feedback": "Sharp", "strengths": [], "improvements": [], "item_ids": ["01890000-0000-7000-8000-000000000001"], "harmony": {"score": 7, "source": "rules", "palette": [{"item_id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "colour": "white"}], "swaps": [{"item_id": "01890000-0000-7000-8000-000000000003", "name": "Wool coat", "hint": "Try navy"}]}},
+     "created_at": "2026-01-03T09:00:00Z"}
+  ],
+  "wear_history": [
+    {"id": "01890000-0000-7000-8000-000000000040", "calendar_entry_id": "01890000-0000-7000-8000-000000000020", "item_id": "01890000-0000-7000-8000-000000000001", "worn_on": "2026-01-05", "source": "calendar", "created_at": "2026-01-05T20:00:00Z"}
+  ],
+  "calendar": [
+    {"id": "01890000-0000-7000-8000-000000000020", "date": "2026-01-05", "outfit_id": "01890000-0000-7000-8000-000000000010", "status": "worn", "photo": {"key": "outfit-days/2026-01-05/a.jpg", "url": "/images/outfit-days/2026-01-05/a.jpg", "file": "photos/calendar/01890000-0000-7000-8000-000000000020.jpg"}},
+    {"id": "01890000-0000-7000-8000-000000000021", "date": "2026-01-05", "outfit_id": "01890000-0000-7000-8000-000000000010", "status": "worn"}
+  ],
+  "occasions": [],
+  "repairs": [
+    {"id": "01890000-0000-7000-8000-000000000060", "item_id": "01890000-0000-7000-8000-000000000001", "kind": "alteration", "description": "Take in sides", "dropped_on": "2026-11-01", "photos": [{"stage": "before", "image": {"id": "01890000-0000-7000-8000-000000000061", "key": "items/u/repairs/r/p.jpg", "file": "photos/repairs/01890000-0000-7000-8000-000000000060/01890000-0000-7000-8000-000000000061.jpg"}}], "created_at": "2026-11-01T09:00:00Z", "updated_at": "2026-11-01T09:00:00Z"}
+  ],
+  "colour_overrides": [{"swatch_a": "Navy", "swatch_b": "Black", "verdict": "fine", "created_at": "2026-11-01T09:00:00Z"}],
+  "collections": [{"id": "01890000-0000-7000-8000-000000000070", "name": "Capsule", "items": [{"item_id": "01890000-0000-7000-8000-000000000001", "added_at": "2026-11-01T09:00:00Z"}], "created_at": "2026-11-01T09:00:00Z", "updated_at": "2026-11-01T09:00:00Z"}],
+  "wishlist": [{"id": "01890000-0000-7000-8000-000000000080", "kind": "product", "name": "Navy blazer", "links": [{"id": "01890000-0000-7000-8000-000000000081", "url": "https://shop.example/blazer", "created_at": "2026-11-01T09:00:00Z"}], "photos": [{"link_id": "01890000-0000-7000-8000-000000000081", "image": {"id": "01890000-0000-7000-8000-000000000082", "content_type": "image/png", "file": "photos/wishlist/01890000-0000-7000-8000-000000000080/01890000-0000-7000-8000-000000000082.png"}}], "created_at": "2026-11-01T09:00:00Z"}],
+  "trips": [{"id": "01890000-0000-7000-8000-000000000090", "destination": "Lisbon", "depart_on": "2026-12-10", "return_on": "2026-12-12", "bag": "carry_on", "plan_version": 1, "items": [{"item_id": "01890000-0000-7000-8000-000000000001", "packed": true}], "looks": [{"date": "2026-12-10", "title": "Dinner", "item_ids": ["01890000-0000-7000-8000-000000000001"]}], "day_drafts": [{"day": "2026-12-11", "outfit_id": "01890000-0000-7000-8000-000000000010"}]}],
+  "fit": {
+    "guides": [{"id": "01890000-0000-7000-8000-0000000000b0", "category": "Tops", "kind": "link", "url": "https://brand.example/size", "title": "Size guide", "created_at": "2026-11-01T09:00:00Z"}],
+    "rules": [{"id": "01890000-0000-7000-8000-0000000000b1", "category": "Tops", "position": 0, "name": "Shoulders", "rule": "Seam on the shoulder", "guide_id": "01890000-0000-7000-8000-0000000000b0", "created_at": "2026-11-01T09:00:00Z"}],
+    "checks": [{"id": "01890000-0000-7000-8000-000000000050", "item_id": "01890000-0000-7000-8000-000000000001", "status": "saved", "level": 4, "saved_level": 4, "created_at": "2026-11-01T09:00:00Z"}],
+    "events": [{"id": "01890000-0000-7000-8000-0000000000b2", "item_id": "01890000-0000-7000-8000-000000000001", "level": 4, "set_by": "ai", "check_id": "01890000-0000-7000-8000-000000000050", "created_at": "2026-11-01T09:00:00Z"}]
+  }
+}

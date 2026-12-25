@@ -138,7 +138,7 @@ templ Base(title string, activePage string) {
 						@accountMenu()
 					</div>
 				</header>
-				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24 transition-opacity duration-150", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar") } :class="{ 'opacity-60': navLoading }">
+				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24 transition-opacity duration-150 data-nav-loading:opacity-60", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar") } :data-nav-loading="navLoading">
 					{ children... }
 				</main>
 				if activePage != "add" {

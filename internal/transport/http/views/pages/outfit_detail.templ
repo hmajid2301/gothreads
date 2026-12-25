@@ -13,7 +13,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
 		<div x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(shareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
 			<div class="mb-4 flex items-center gap-3">
-				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
+				<a href="/outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←
 				</a>
 				if outfit.IsDraft {
@@ -26,7 +26,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 							type="button"
 							@click="shareOpen = true"
 							aria-haspopup="dialog"
-							class="border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+							class="border-border rounded-btn bg-card text-foreground hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
 						>
 							Share
 						</button>
@@ -40,20 +40,20 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 				</div>
 				<div class="space-y-5">
 					<div>
-						<h1 class="text-text text-2xl font-bold break-words md:text-3xl">{ draftOutfitName(outfit) }</h1>
+						<h1 class="text-foreground text-2xl font-bold break-words md:text-3xl">{ draftOutfitName(outfit) }</h1>
 						if outfit.Description != "" {
-							<p class="text-text mt-1 text-sm">{ outfit.Description }</p>
+							<p class="text-foreground mt-1 text-sm">{ outfit.Description }</p>
 						}
 						<div class="mt-2 flex flex-wrap gap-1.5">
 							for _, tag := range outfit.Tags {
 								@components.ChipTag(tag)
 							}
 							for _, season := range outfit.Seasons {
-								<span class="border-border bg-surface text-text rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
+								<span class="border-border bg-surface text-foreground rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
 							}
 						</div>
 						if fit := service.OutfitFit(outfit.Items); fit != service.FitNone {
-							<p class="text-muted mt-2 flex items-center gap-2 text-xs font-semibold">
+							<p class="text-muted-foreground mt-2 flex items-center gap-2 text-xs font-semibold">
 								Fit on you
 								@components.FitBadge(fit)
 							</p>
@@ -81,7 +81,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 								hx-put={ dayURL(today, "", false) }
 								hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
 								hx-swap="none"
-								class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+								class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
 							>
 								Wear today
 							</button>
@@ -89,7 +89,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 								type="button"
 								@click="planOpen = !planOpen"
 								:aria-expanded="planOpen.toString()"
-								class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+								class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
 							>
 								Plan a day
 							</button>
@@ -99,7 +99,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 								type="date"
 								x-model="planDate"
 								aria-label="Plan for date"
-								class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+								class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							/>
 							<button
 								type="button"
@@ -124,7 +124,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 					@outfitDetailItems(outfit)
 					@outfitWearHistory(outfit, today)
 					<section>
-						<h2 class="text-text mb-2 font-bold">You in this</h2>
+						<h2 class="text-foreground mb-2 font-bold">You in this</h2>
 						@OutfitPhotos(outfit)
 					</section>
 					if !outfit.IsDraft {
@@ -145,19 +145,19 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 
 templ outfitWearHistory(outfit service.Outfit, today time.Time) {
 	<section aria-label="Wear history" class="flex flex-col gap-2">
-		<h2 class="text-text font-bold">Wear history</h2>
+		<h2 class="text-foreground font-bold">Wear history</h2>
 		@components.WearCalendar(components.WearCalendarInput{Dates: outfit.WornDates, Today: today, Weeks: 52})
 		if len(outfit.WornDates) == 0 {
-			<p class="text-muted text-xs">Not worn yet</p>
+			<p class="text-muted-foreground text-xs">Not worn yet</p>
 		} else {
-			<p class="text-muted text-xs">{ fmt.Sprintf("Last 12 months · worn %d× · last worn %s", outfit.WornCount, outfit.LastWorn.Format("2 Jan 2006")) }</p>
+			<p class="text-muted-foreground text-xs">{ fmt.Sprintf("Last 12 months · worn %d× · last worn %s", outfit.WornCount, outfit.LastWorn.Format("2 Jan 2006")) }</p>
 		}
 	</section>
 }
 
 templ outfitShareLinks(rows []ShareLinkView) {
 	<section aria-labelledby="outfit-share-links-heading" x-show="hasLinks" x-cloak>
-		<h2 id="outfit-share-links-heading" class="text-text mb-2 font-bold">Shared links</h2>
+		<h2 id="outfit-share-links-heading" class="text-foreground mb-2 font-bold">Shared links</h2>
 		<ul id="share-links" x-ref="shareLinks" class="flex flex-col gap-3">
 			for _, row := range rows {
 				@ShareLinkRow(row)
@@ -182,14 +182,14 @@ templ outfitShareModal(outfit service.Outfit) {
 			class="border-border bg-card shadow-card rounded-card max-h-11/12 w-full max-w-lg overflow-y-auto border-3 p-5"
 		>
 			<div class="mb-1 flex items-start justify-between gap-3">
-				<h2 id="share-outfit-heading" class="text-text text-lg font-semibold">Share this outfit</h2>
-				<button type="button" @click="shareOpen = false" aria-label="Close" class="text-muted hover:text-text cursor-pointer">
+				<h2 id="share-outfit-heading" class="text-foreground text-lg font-semibold">Share this outfit</h2>
+				<button type="button" @click="shareOpen = false" aria-label="Close" class="text-muted-foreground hover:text-foreground cursor-pointer">
 					✕
 				</button>
 			</div>
-			<p class="text-muted mb-4 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
+			<p class="text-muted-foreground mb-4 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
 			@ShareLinkForm(outfit)
-			<p x-show="hasLinks" x-cloak class="text-muted text-sm">Your links are listed at the bottom of this page.</p>
+			<p x-show="hasLinks" x-cloak class="text-muted-foreground text-sm">Your links are listed at the bottom of this page.</p>
 		</div>
 	</div>
 }
@@ -221,7 +221,7 @@ templ outfitFlatLay(outfit service.Outfit) {
 
 templ outfitDetailItems(outfit service.Outfit) {
 	<section>
-		<h2 class="text-text mb-2 font-bold">Items</h2>
+		<h2 class="text-foreground mb-2 font-bold">Items</h2>
 		<ul class="space-y-2">
 			for _, item := range outfit.Items {
 				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
@@ -242,19 +242,19 @@ templ outfitDetailItem(item service.Item) {
 			</div>
 		}
 		<div class="min-w-0 flex-1">
-			<p class="text-text truncate text-sm font-bold">{ item.Name }</p>
+			<p class="text-foreground truncate text-sm font-bold">{ item.Name }</p>
 			if item.IsDraft {
 				<div class="mt-0.5">
 					@components.DraftBadge()
 				</div>
 			} else if item.Brand != "" {
-				<p class="text-muted truncate text-xs">{ item.Brand }</p>
+				<p class="text-muted-foreground truncate text-xs">{ item.Brand }</p>
 			}
 		</div>
 		if itemDueForWash(item) {
 			<span class="bg-accent text-ink border-border rounded-full border-2 px-2.5 py-0.5 text-xs font-bold">wash me</span>
 		}
-		<span class="text-muted" aria-hidden="true">›</span>
+		<span class="text-muted-foreground" aria-hidden="true">›</span>
 	</div>
 }
 
@@ -266,7 +266,7 @@ templ outfitMoreMenu(outfit service.Outfit) {
 			aria-label="More actions"
 			aria-haspopup="menu"
 			:aria-expanded="open.toString()"
-			class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 cursor-pointer place-items-center rounded-full border-2 shadow-sm"
+			class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 cursor-pointer place-items-center rounded-full border-2 shadow-sm"
 		>⋯</button>
 		<div
 			x-show="open"
@@ -281,7 +281,7 @@ templ outfitMoreMenu(outfit service.Outfit) {
 					type="button"
 					role="menuitem"
 					@click={ fmt.Sprintf("open = false; %s", collectionCreateDetail(outfit.Name, []string{}, "from_outfit_id", outfit.ID.String())) }
-					class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+					class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
 				>Make a collection</button>
 			}
 			<button

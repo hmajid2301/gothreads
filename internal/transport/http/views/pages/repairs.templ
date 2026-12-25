@@ -35,7 +35,7 @@ func repairCardClass(r service.Repair, today time.Time) string {
 	if r.Overdue(today) {
 		return "border-border bg-highlight text-ink"
 	}
-	return "border-border bg-card text-text"
+	return "border-border bg-card text-foreground"
 }
 
 templ RepairsPanel(in RepairsPanelInput) {
@@ -50,11 +50,11 @@ templ RepairsPanel(in RepairsPanelInput) {
 		if !in.Item.Archived {
 			<div class="flex flex-wrap gap-2">
 				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/items/%s/repairs/new?mode=away", in.Item.ID))... } class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold">It's away now</button>
-				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/items/%s/repairs/new?mode=done", in.Item.ID))... } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Already done</button>
+				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/items/%s/repairs/new?mode=done", in.Item.ID))... } class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Already done</button>
 			</div>
 		}
 		if len(in.Repairs) == 0 {
-			<p class="text-muted text-sm">No repairs, alterations or care logged yet.</p>
+			<p class="text-muted-foreground text-sm">No repairs, alterations or care logged yet.</p>
 		}
 		for _, r := range sortedRepairs(in.Repairs) {
 			@repairCard(in.Item, r, in.Today)
@@ -80,9 +80,9 @@ templ repairCard(item service.Item, r service.Repair, today time.Time) {
 			if r.Open() {
 				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", r.ID, components.RepairFromItem))... } class="rounded-btn border-border bg-primary text-ink cursor-pointer border-2 px-3 py-1 shadow-sm">Mark collected</button>
 			} else {
-				<button type="button" hx-post={ fmt.Sprintf("/repairs/%s/reopen", r.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Reopen this repair? The item will show as at repair again." class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Reopen</button>
+				<button type="button" hx-post={ fmt.Sprintf("/repairs/%s/reopen", r.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Reopen this repair? The item will show as at repair again." class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Reopen</button>
 			}
-			<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/edit", r.ID))... } class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Edit</button>
+			<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/edit", r.ID))... } class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Edit</button>
 			<button type="button" hx-delete={ fmt.Sprintf("/repairs/%s", r.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Delete this repair and its photos?" class="text-error border-border bg-card hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Delete</button>
 		</div>
 	</article>
@@ -121,7 +121,7 @@ templ repairPhotos(r service.Repair) {
 							</label>
 						}
 					</fieldset>
-					<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3">
+					<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted-foreground flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3">
 						<span class="text-lg" aria-hidden="true">＋</span>
 						Photo
 						<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only" aria-label="Add repair photo"/>
@@ -167,7 +167,7 @@ func repairsForPage(in RepairsPageInput) []service.Repair {
 templ RepairsPage(in RepairsPageInput) {
 	@layouts.Base("Repairs", "repairs") {
 		<div class="mx-auto flex max-w-3xl flex-col gap-5">
-			<h1 class="text-text text-3xl font-bold">Repairs</h1>
+			<h1 class="text-foreground text-3xl font-bold">Repairs</h1>
 			<nav aria-label="Repair status" class="border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold">
 				for _, tab := range repairStatusTabs {
 					<a
@@ -175,7 +175,7 @@ templ RepairsPage(in RepairsPageInput) {
 						if tab[0] == in.Status {
 							aria-current="page"
 						}
-						class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted hover:text-text", tab[0] != in.Status) }
+						class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != in.Status) }
 					>{ tab[1] }</a>
 				}
 			</nav>

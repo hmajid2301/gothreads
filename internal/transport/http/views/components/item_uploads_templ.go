@@ -170,7 +170,7 @@ func uploadCard(visible []service.ItemUpload, oob bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\"><div class=\"flex flex-col gap-1 px-4 py-5\"><p class=\"text-text text-sm font-semibold\">Nothing added yet</p><p class=\"text-muted text-xs\">Photos and links you add will show up here.</p></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\"><div class=\"flex flex-col gap-1 px-4 py-5\"><p class=\"text-foreground text-sm font-semibold\">Nothing added yet</p><p class=\"text-muted-foreground text-xs\">Photos and links you add will show up here.</p></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -205,7 +205,7 @@ func uploadCard(visible []service.ItemUpload, oob bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-text min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-foreground min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -400,7 +400,7 @@ func uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActi
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" x-data=\"{ minimized: false, dismissedAt: Number(localStorage.getItem('uploadsDismissedAt') || 0) }\" x-show=\"Number($el.dataset.latest) > dismissedAt\" x-cloak class=\"border-border bg-card shadow-card fixed right-4 bottom-6 left-4 z-40 flex flex-col overflow-hidden rounded-2xl border-3 sm:right-6 sm:left-auto sm:w-80\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-text min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" x-data=\"{ minimized: false, dismissedAt: Number(localStorage.getItem('uploadsDismissedAt') || 0) }\" x-show=\"Number($el.dataset.latest) > dismissedAt\" x-cloak class=\"border-border bg-card shadow-card fixed right-4 bottom-6 left-4 z-40 flex flex-col overflow-hidden rounded-2xl border-3 sm:right-6 sm:left-auto sm:w-80\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-foreground min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -433,12 +433,12 @@ func uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActi
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</p><button type=\"button\" @click=\"minimized = !minimized\" :aria-label=\"minimized ? 'Expand uploads' : 'Minimise uploads'\" :aria-expanded=\"(!minimized).toString()\" class=\"text-muted hover:text-text hover:bg-card flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\"><span x-text=\"minimized ? '▴' : '▾'\" aria-hidden=\"true\">▾</span></button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</p><button type=\"button\" @click=\"minimized = !minimized\" :aria-label=\"minimized ? 'Expand uploads' : 'Minimise uploads'\" :aria-expanded=\"(!minimized).toString()\" class=\"text-muted-foreground hover:text-foreground hover:bg-card flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\"><span x-text=\"minimized ? '▴' : '▾'\" aria-hidden=\"true\">▾</span></button> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if !active {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<button type=\"button\" @click=\"dismissedAt = Number($root.dataset.latest); localStorage.setItem('uploadsDismissedAt', dismissedAt)\" aria-label=\"Clear finished uploads\" title=\"Clear\" class=\"text-muted hover:text-text hover:bg-card flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\">✕</button>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<button type=\"button\" @click=\"dismissedAt = Number($root.dataset.latest); localStorage.setItem('uploadsDismissedAt', dismissedAt)\" aria-label=\"Clear finished uploads\" title=\"Clear\" class=\"text-muted-foreground hover:text-foreground hover:bg-card flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\">✕</button>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -524,27 +524,27 @@ func uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActi
 				return templ_7745c5c3_Err
 			}
 			for _, rating := range ratings {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<li class=\"flex items-center justify-between gap-2 px-4 py-2.5\"><div class=\"min-w-0\"><p class=\"text-text truncate text-sm font-medium\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<li class=\"flex items-center justify-between gap-2 px-4 py-2.5\"><div class=\"min-w-0\"><p class=\"text-foreground truncate text-sm font-medium\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var24 string
 				templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(rating.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 143, Col: 70}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 143, Col: 76}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</p><p class=\"text-muted text-xs\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</p><p class=\"text-muted-foreground text-xs\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var25 string
 				templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(ratingActivityStatus(rating.Status))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 144, Col: 74}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 144, Col: 85}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 				if templ_7745c5c3_Err != nil {
@@ -682,7 +682,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if isActiveUpload(upload.Status) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<svg class=\"text-text h-4 w-4 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle><path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z\"></path></svg>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<svg class=\"text-foreground h-4 w-4 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle><path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z\"></path></svg>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -702,14 +702,14 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<div class=\"min-w-0 flex-1\"><p class=\"text-text truncate text-sm font-medium\" title=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<div class=\"min-w-0 flex-1\"><p class=\"text-foreground truncate text-sm font-medium\" title=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var33 string
 		templ_7745c5c3_Var33, templ_7745c5c3_Err = templruntime.NewAttributeExpression(upload.SourceURL).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 174, Col: 78}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 174, Col: 84}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var33)
 		if templ_7745c5c3_Err != nil {
@@ -722,7 +722,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		var templ_7745c5c3_Var34 string
 		templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(uploadTitle(upload))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 174, Col: 102}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 174, Col: 108}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 		if templ_7745c5c3_Err != nil {
@@ -764,14 +764,14 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<p class=\"text-muted truncate text-xs\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<p class=\"text-muted-foreground truncate text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var37 string
 			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(uploadDescription(upload, time.Now()))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 178, Col: 83}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 178, Col: 94}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
 			if templ_7745c5c3_Err != nil {
@@ -1182,7 +1182,7 @@ func pasteForm(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" hx-disabled-elt=\"find button\" class=\"border-border-soft flex flex-col gap-2 border-t-2 pt-2\"><ol class=\"text-muted list-decimal space-y-0.5 pl-4 text-xs\"><li><a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" hx-disabled-elt=\"find button\" class=\"border-border-soft flex flex-col gap-2 border-t-2 pt-2\"><ol class=\"text-muted-foreground list-decimal space-y-0.5 pl-4 text-xs\"><li><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1195,7 +1195,7 @@ func pasteForm(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-text font-semibold underline\">Open the product page ↗</a></li><li>View the source: <kbd class=\"font-semibold\">Ctrl+U</kbd> or <kbd class=\"font-semibold\">⌘⌥U</kbd> on a Mac</li><li>Select all and copy: <kbd class=\"font-semibold\">Ctrl+A</kbd>, <kbd class=\"font-semibold\">Ctrl+C</kbd></li><li>Paste it below</li></ol><p class=\"text-muted text-xs\">Needs a desktop browser. Phones can't show page source.</p><textarea name=\"page_html\" required rows=\"4\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Page source\" placeholder=\"<!doctype html>…\" @input=\"size = new Blob([$el.value]).size; html = $el.value.trim() === '' || /<(html|head|body|!doctype)/i.test($el.value)\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 font-mono text-xs focus:ring-3 focus:outline-none\"></textarea><p x-show=\"size > 0\" x-cloak class=\"text-xs\" :class=\"size > max ? 'text-error font-semibold' : 'text-muted'\" x-text=\"(size / 1048576).toFixed(1) + ' MB of 2 MB' + (size > max ? ', too large' : '')\"></p><p x-show=\"!html\" x-cloak class=\"text-error text-xs\">This doesn't look like page source. Copy from the view-source tab, not the page itself.</p><div><button type=\"submit\" :disabled=\"size === 0 || size > max\" class=\"text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50\">Read pasted page</button></div></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-foreground font-semibold underline\">Open the product page ↗</a></li><li>View the source: <kbd class=\"font-semibold\">Ctrl+U</kbd> or <kbd class=\"font-semibold\">⌘⌥U</kbd> on a Mac</li><li>Select all and copy: <kbd class=\"font-semibold\">Ctrl+A</kbd>, <kbd class=\"font-semibold\">Ctrl+C</kbd></li><li>Paste it below</li></ol><p class=\"text-muted-foreground text-xs\">Needs a desktop browser. Phones can't show page source.</p><textarea name=\"page_html\" required rows=\"4\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Page source\" placeholder=\"<!doctype html>…\" @input=\"size = new Blob([$el.value]).size; html = $el.value.trim() === '' || /<(html|head|body|!doctype)/i.test($el.value)\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 font-mono text-xs focus:ring-3 focus:outline-none\"></textarea><p x-show=\"size > 0\" x-cloak class=\"text-xs\" :class=\"size > max ? 'text-error font-semibold' : 'text-muted-foreground'\" x-text=\"(size / 1048576).toFixed(1) + ' MB of 2 MB' + (size > max ? ', too large' : '')\"></p><p x-show=\"!html\" x-cloak class=\"text-error text-xs\">This doesn't look like page source. Copy from the view-source tab, not the page itself.</p><div><button type=\"submit\" :disabled=\"size === 0 || size > max\" class=\"text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50\">Read pasted page</button></div></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1296,7 +1296,7 @@ func statusPillClass(status service.ItemUploadStatus) string {
 	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
 		return "bg-primary/20 text-primary"
 	default:
-		return "bg-surface text-muted"
+		return "bg-surface text-muted-foreground"
 	}
 }
 

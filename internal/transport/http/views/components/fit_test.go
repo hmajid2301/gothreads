@@ -27,13 +27,13 @@ func TestUnitFitComponents(t *testing.T) {
 			name:      "bar shows the word and filled segments",
 			component: components.FitBar(service.FitBadly),
 			want:      []string{"Fits badly", `aria-label="Fit on you: Fits badly"`},
-			count:     map[string]int{"bg-text": 2, "bg-border-soft": 3},
+			count:     map[string]int{"bg-foreground": 2, "bg-border-soft": 3},
 		},
 		{
 			name:      "bar for unset level",
 			component: components.FitBar(service.FitNone),
 			want:      []string{"Not checked yet"},
-			count:     map[string]int{"bg-text": 0, "bg-border-soft": 5},
+			count:     map[string]int{"bg-foreground": 0, "bg-border-soft": 5},
 		},
 		{
 			name:      "badge uses pastel with ink text",
@@ -43,7 +43,7 @@ func TestUnitFitComponents(t *testing.T) {
 		{
 			name:      "unset badge stays readable in dark mode",
 			component: components.FitBadge(service.FitNone),
-			want:      []string{"bg-surface text-text ring-border"},
+			want:      []string{"bg-surface text-foreground ring-border"},
 			notWant:   []string{"text-ink", "ring-ink"},
 		},
 		{

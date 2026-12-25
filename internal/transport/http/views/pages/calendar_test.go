@@ -231,7 +231,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "out of month days cannot be selected",
 			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
-			want:    []string{"text-muted", "Going out"},
+			want:    []string{"text-muted-foreground", "Going out"},
 			missing: []string{`aria-label="Show Tuesday 1 December"`},
 		},
 		{

@@ -99,33 +99,33 @@ func FitPhotosPanel(in FitPhotosPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" aria-label=\"Back to item\" class=\"border-border bg-card text-text flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a> <span class=\"text-muted truncate text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" aria-label=\"Back to item\" class=\"border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a> <span class=\"text-muted-foreground truncate text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%s / Fit photos", item.Name))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 30, Col: 88}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 30, Col: 99}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span></div><section class=\"border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4\"><div class=\"flex items-baseline justify-between gap-2\"><h1 class=\"text-text text-xl font-bold\">Fit photos</h1><span class=\"text-text text-sm font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span></div><section class=\"border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4\"><div class=\"flex items-baseline justify-between gap-2\"><h1 class=\"text-foreground text-xl font-bold\">Fit photos</h1><span class=\"text-foreground text-sm font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d of %d poses", len(in.Photos), len(service.FitPoses)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 35, Col: 120}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 35, Col: 126}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span></div><p class=\"text-muted text-sm\">Mirror photos only for judging fit. They never show up as item or outfit photos, or on share links.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span></div><p class=\"text-muted-foreground text-sm\">Mirror photos only for judging fit. They never show up as item or outfit photos, or on share links.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -183,7 +183,7 @@ func FitPhotosPanel(in FitPhotosPageInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</ul><p class=\"border-border bg-surface text-text rounded-2xl border-2 p-3 text-sm\"><b>Arms up</b> shows if the hem rides up. <b>Sitting</b> shows pulling across the back and thighs.</p><div class=\"flex flex-wrap items-center gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</ul><p class=\"border-border bg-surface text-foreground rounded-2xl border-2 p-3 text-sm\"><b>Arms up</b> shows if the hem rides up. <b>Sitting</b> shows pulling across the back and thighs.</p><div class=\"flex flex-wrap items-center gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -219,7 +219,7 @@ func FitPhotosPanel(in FitPhotosPageInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"text-muted text-sm\">Add at least one photo to check the fit.</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"text-muted-foreground text-sm\">Add at least one photo to check the fit.</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -237,7 +237,7 @@ func FitPhotosPanel(in FitPhotosPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"rounded-btn border-border bg-card text-text border-3 px-4 py-2 text-sm font-semibold\">Back to item</a></div></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"rounded-btn border-border bg-card text-foreground border-3 px-4 py-2 text-sm font-semibold\">Back to item</a></div></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -306,12 +306,12 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"absolute inset-0 h-full w-full object-cover\"> <span class=\"bg-card text-text ring-border absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2\">Retake</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"absolute inset-0 h-full w-full object-cover\"> <span class=\"bg-card text-foreground ring-border absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2\">Retake</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-muted text-xs font-semibold\">Add photo</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-muted-foreground text-xs font-semibold\">Add photo</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -341,7 +341,7 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var17 = []any{"text-sm", templ.KV("text-text font-bold", photo != nil), templ.KV("text-muted", photo == nil)}
+			var templ_7745c5c3_Var17 = []any{"text-sm", templ.KV("text-foreground font-bold", photo != nil), templ.KV("text-muted-foreground", photo == nil)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var17...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -376,7 +376,7 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(pose.Label())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 85, Col: 125}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 85, Col: 142}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 		if templ_7745c5c3_Err != nil {
@@ -400,7 +400,7 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" hx-target=\"#fit-photos\" hx-swap=\"outerHTML\" class=\"text-muted cursor-pointer text-xs underline\">Remove</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" hx-target=\"#fit-photos\" hx-swap=\"outerHTML\" class=\"text-muted-foreground cursor-pointer text-xs underline\">Remove</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -498,14 +498,14 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" aria-label=\"Back to item\" class=\"border-border bg-card text-text flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a> <span class=\"text-muted truncate text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" aria-label=\"Back to item\" class=\"border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a> <span class=\"text-muted-foreground truncate text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var25 string
 			templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%s / Fit rules", in.Item.Name))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 111, Col: 91}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 111, Col: 102}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 			if templ_7745c5c3_Err != nil {
@@ -516,25 +516,25 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<span class=\"text-muted truncate text-sm\">Fit rules</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<span class=\"text-muted-foreground truncate text-sm\">Fit rules</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div><section class=\"border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4\"><div><h1 class=\"text-text text-xl font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div><section class=\"border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4\"><div><h1 class=\"text-foreground text-xl font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var26 string
 		templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("What the check looks for · %s", in.Category))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 118, Col: 104}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 118, Col: 110}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</h1><p class=\"text-muted text-sm\">The fit check judges every photo against these rules. Edit them, or add a guide and let AI suggest more.</p></div><ol class=\"flex flex-col gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</h1><p class=\"text-muted-foreground text-sm\">The fit check judges every photo against these rules. Edit them, or add a guide and let AI suggest more.</p></div><ol class=\"flex flex-col gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -565,7 +565,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<input name=\"name\" required maxlength=\"32\" placeholder=\"Name, e.g. Collar\" aria-label=\"Rule name\" class=\"border-border bg-card text-text rounded-xl border-2 px-3 py-1 text-sm md:w-36\"> <input name=\"rule\" required maxlength=\"160\" placeholder=\"How it should sit\" aria-label=\"Rule\" class=\"border-border bg-card text-text flex-1 rounded-xl border-2 px-3 py-1 text-sm\"> <button type=\"submit\" class=\"rounded-btn border-border bg-card text-text cursor-pointer border-3 px-3 py-1 text-sm font-semibold\">+ Add rule</button></form></section><section class=\"border-border bg-card flex flex-col gap-3 rounded-2xl border-2 p-4\"><h2 class=\"text-text font-bold\">Guides</h2><p class=\"text-muted text-sm\">Fit articles or reference photos you trust. Links are read by the fit check, and any guide can suggest new rules.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<input name=\"name\" required maxlength=\"32\" placeholder=\"Name, e.g. Collar\" aria-label=\"Rule name\" class=\"border-border bg-card text-foreground rounded-xl border-2 px-3 py-1 text-sm md:w-36\"> <input name=\"rule\" required maxlength=\"160\" placeholder=\"How it should sit\" aria-label=\"Rule\" class=\"border-border bg-card text-foreground flex-1 rounded-xl border-2 px-3 py-1 text-sm\"> <button type=\"submit\" class=\"rounded-btn border-border bg-card text-foreground cursor-pointer border-3 px-3 py-1 text-sm font-semibold\">+ Add rule</button></form></section><section class=\"border-border bg-card flex flex-col gap-3 rounded-2xl border-2 p-4\"><h2 class=\"text-foreground font-bold\">Guides</h2><p class=\"text-muted-foreground text-sm\">Fit articles or reference photos you trust. Links are read by the fit check, and any guide can suggest new rules.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -598,7 +598,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\"> <input name=\"url\" type=\"url\" required placeholder=\"Paste a link to a fit article\" aria-label=\"Guide link\" class=\"border-border bg-card text-text flex-1 rounded-xl border-2 px-3 py-2 text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\"> <input name=\"url\" type=\"url\" required placeholder=\"Paste a link to a fit article\" aria-label=\"Guide link\" class=\"border-border bg-card text-foreground flex-1 rounded-xl border-2 px-3 py-2 text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -606,7 +606,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<button type=\"submit\" class=\"rounded-btn border-border bg-card text-text cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Add link</button></form><form hx-post=\"/fit/guides/photo\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change from:find input[type=file]\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" hx-disabled-elt=\"find input\" class=\"flex flex-col gap-2 md:flex-row md:items-center\"><input type=\"hidden\" name=\"category\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<button type=\"submit\" class=\"rounded-btn border-border bg-card text-foreground cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Add link</button></form><form hx-post=\"/fit/guides/photo\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change from:find input[type=file]\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" hx-disabled-elt=\"find input\" class=\"flex flex-col gap-2 md:flex-row md:items-center\"><input type=\"hidden\" name=\"category\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -619,7 +619,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\"> <input name=\"title\" maxlength=\"200\" placeholder=\"Reference photo title\" aria-label=\"Photo title\" class=\"border-border bg-card text-text flex-1 rounded-xl border-2 px-3 py-2 text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\"> <input name=\"title\" maxlength=\"200\" placeholder=\"Reference photo title\" aria-label=\"Photo title\" class=\"border-border bg-card text-foreground flex-1 rounded-xl border-2 px-3 py-2 text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -627,7 +627,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<label class=\"rounded-btn border-border bg-card text-text cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Add reference photo <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\"></label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<label class=\"rounded-btn border-border bg-card text-foreground cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Add reference photo <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\"></label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -653,7 +653,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"text-text text-sm font-semibold underline\">Back to item</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"text-foreground text-sm font-semibold underline\">Back to item</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -717,7 +717,7 @@ func fitRuleRow(in FitRulesPageInput, r service.FitRule, i int) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\" required maxlength=\"32\" aria-label=\"Rule name\" class=\"border-border bg-card text-text rounded-xl border-2 px-3 py-1 text-sm font-bold md:w-36\"> <input name=\"rule\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\" required maxlength=\"32\" aria-label=\"Rule name\" class=\"border-border bg-card text-foreground rounded-xl border-2 px-3 py-1 text-sm font-bold md:w-36\"> <input name=\"rule\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -730,24 +730,24 @@ func fitRuleRow(in FitRulesPageInput, r service.FitRule, i int) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" required maxlength=\"160\" aria-label=\"Rule\" class=\"border-border bg-card text-text flex-1 rounded-xl border-2 px-3 py-1 text-sm\"></form><div class=\"flex items-center gap-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" required maxlength=\"160\" aria-label=\"Rule\" class=\"border-border bg-card text-foreground flex-1 rounded-xl border-2 px-3 py-1 text-sm\"></form><div class=\"flex items-center gap-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if r.BuiltIn {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<span class=\"text-muted text-xs\">built-in</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<span class=\"text-muted-foreground text-xs\">built-in</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else if guide := guideTitle(in.Guides, r.GuideID); guide != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<span class=\"text-muted text-xs\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<span class=\"text-muted-foreground text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("from %s", guide))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 177, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 177, Col: 79}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 			if templ_7745c5c3_Err != nil {
@@ -796,7 +796,7 @@ func fitRuleRow(in FitRulesPageInput, r service.FitRule, i int) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" aria-label=\"Remove rule\" class=\"border-border bg-card text-text cursor-pointer rounded-full border-2 px-2 text-xs\">✕</button></div></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" aria-label=\"Remove rule\" class=\"border-border bg-card text-foreground cursor-pointer rounded-full border-2 px-2 text-xs\">✕</button></div></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -862,7 +862,7 @@ func fitRuleMove(in FitRulesPageInput, r service.FitRule, delta int) templ.Compo
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, " class=\"border-border bg-card text-text cursor-pointer rounded-full border-2 px-2 text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, " class=\"border-border bg-card text-foreground cursor-pointer rounded-full border-2 px-2 text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -948,14 +948,14 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-text block truncate text-sm font-semibold underline\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-foreground block truncate text-sm font-semibold underline\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var44 string
 			templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(g.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 222, Col: 154}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 222, Col: 160}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 			if templ_7745c5c3_Err != nil {
@@ -966,14 +966,14 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<p class=\"text-text truncate text-sm font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<p class=\"text-foreground truncate text-sm font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var45 string
 			templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinStringErrs(g.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 224, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 224, Col: 72}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var45))
 			if templ_7745c5c3_Err != nil {
@@ -985,7 +985,7 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 			}
 		}
 		if g.ItemID != uuid.Nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-muted text-xs\">Only for this item</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-muted-foreground text-xs\">Only for this item</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1029,7 +1029,7 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "\" class=\"text-text cursor-pointer text-xs font-semibold underline\">✨ Suggest rules</button> <button type=\"button\" hx-delete=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "\" class=\"text-foreground cursor-pointer text-xs font-semibold underline\">✨ Suggest rules</button> <button type=\"button\" hx-delete=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1055,7 +1055,7 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" aria-label=\"Remove guide\" class=\"border-border bg-card text-text cursor-pointer rounded-full border-2 px-2 text-xs\">✕</button></div><div id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" aria-label=\"Remove guide\" class=\"border-border bg-card text-foreground cursor-pointer rounded-full border-2 px-2 text-xs\">✕</button></div><div id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1134,7 +1134,7 @@ func fitOnlyForItem(in FitRulesPageInput) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if in.Item != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<label class=\"text-text flex items-center gap-2 text-sm\"><input type=\"checkbox\" name=\"item_id\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<label class=\"text-foreground flex items-center gap-2 text-sm\"><input type=\"checkbox\" name=\"item_id\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1198,7 +1198,7 @@ func FitRuleSuggestions(in FitRuleSuggestionsInput) templ.Component {
 		switch in.Status {
 		case service.JobStatusCompleted:
 			if len(in.Suggestions) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "<p class=\"text-muted text-xs\">No new rules in this guide.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "<p class=\"text-muted-foreground text-xs\">No new rules in this guide.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1208,14 +1208,14 @@ func FitRuleSuggestions(in FitRuleSuggestionsInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, s := range in.Suggestions {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, "<li x-data=\"{ open: true }\" x-show=\"open\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2\"><p class=\"text-text min-w-0 flex-1 text-sm\"><b>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, "<li x-data=\"{ open: true }\" x-show=\"open\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2\"><p class=\"text-foreground min-w-0 flex-1 text-sm\"><b>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var58 string
 				templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(s.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 270, Col: 61}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 270, Col: 67}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
 				if templ_7745c5c3_Err != nil {
@@ -1228,7 +1228,7 @@ func FitRuleSuggestions(in FitRuleSuggestionsInput) templ.Component {
 				var templ_7745c5c3_Var59 string
 				templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinStringErrs(s.Rule)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 270, Col: 79}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/fit_pages.templ`, Line: 270, Col: 85}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var59))
 				if templ_7745c5c3_Err != nil {
@@ -1260,7 +1260,7 @@ func FitRuleSuggestions(in FitRuleSuggestionsInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" class=\"rounded-btn border-border bg-primary text-ink cursor-pointer border-2 px-3 py-1 text-xs font-semibold\">Add</button> <button type=\"button\" @click=\"open = false\" class=\"text-muted cursor-pointer text-xs underline\">Dismiss</button></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "\" hx-target=\"#fit-rules\" hx-swap=\"outerHTML\" class=\"rounded-btn border-border bg-primary text-ink cursor-pointer border-2 px-3 py-1 text-xs font-semibold\">Add</button> <button type=\"button\" @click=\"open = false\" class=\"text-muted-foreground cursor-pointer text-xs underline\">Dismiss</button></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1270,12 +1270,12 @@ func FitRuleSuggestions(in FitRuleSuggestionsInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		case service.JobStatusFailed:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<p class=\"text-muted text-xs\">Couldn't suggest rules from this guide right now.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<p class=\"text-muted-foreground text-xs\">Couldn't suggest rules from this guide right now.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		default:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "<p class=\"text-muted text-xs\" hx-get=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "<p class=\"text-muted-foreground text-xs\" hx-get=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

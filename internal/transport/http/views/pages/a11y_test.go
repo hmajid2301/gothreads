@@ -82,5 +82,5 @@ func TestUnitCalendarOutOfMonthDaysKeepContrast(t *testing.T) {
 	html := buf.String()
 
 	assert.NotContains(t, html, "opacity-40")
-	assert.Regexp(t, `<span class=[^>]*\btext-muted\b[^>]*>30</span>`, html)
+	assert.Regexp(t, `<span class=[^>]*\btext-muted-foreground\b[^>]*>30</span>`, html)
 }

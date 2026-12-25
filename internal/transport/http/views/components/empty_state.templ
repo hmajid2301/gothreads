@@ -3,8 +3,8 @@ package components
 templ EmptyState(v GopherVariant, title, description string) {
 	<div class="rounded-card border-border bg-card shadow-card flex flex-col items-center justify-center border-3 border-dashed px-6 py-12 text-center">
 		@Gopher(v, "mb-4 h-40 w-auto")
-		<h2 class="text-text mb-2 text-xl font-semibold">{ title }</h2>
-		<p class="text-muted mb-6 max-w-sm text-sm">{ description }</p>
+		<h2 class="text-foreground mb-2 text-xl font-semibold">{ title }</h2>
+		<p class="text-muted-foreground mb-6 max-w-sm text-sm">{ description }</p>
 		<div class="flex flex-wrap justify-center gap-3">
 			{ children... }
 		</div>
@@ -12,15 +12,15 @@ templ EmptyState(v GopherVariant, title, description string) {
 }
 
 templ SectionLabel(label string) {
-	<h2 class="text-muted mb-3 text-xs font-bold tracking-wider uppercase">{ label }</h2>
+	<h2 class="text-muted-foreground mb-3 text-xs font-bold tracking-wider uppercase">{ label }</h2>
 }
 
 templ PageHeader(title, subtitle string) {
 	<header class="mb-8 flex flex-wrap items-start justify-between gap-4">
 		<div>
-			<h1 class="text-text text-3xl font-bold md:text-4xl">{ title }</h1>
+			<h1 class="text-foreground text-3xl font-bold md:text-4xl">{ title }</h1>
 			if subtitle != "" {
-				<p class="text-muted mt-2 text-sm">{ subtitle }</p>
+				<p class="text-muted-foreground mt-2 text-sm">{ subtitle }</p>
 			}
 		</div>
 		<div class="flex flex-wrap gap-2">
@@ -31,10 +31,10 @@ templ PageHeader(title, subtitle string) {
 
 templ StatCard(label, value, hint string) {
 	<div class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover border-3 p-5 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5">
-		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>
-		<p class="text-text mt-1.5 text-3xl font-bold">{ value }</p>
+		<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ label }</p>
+		<p class="text-foreground mt-1.5 text-3xl font-bold">{ value }</p>
 		if hint != "" {
-			<p class="text-muted mt-1 text-xs">{ hint }</p>
+			<p class="text-muted-foreground mt-1 text-xs">{ hint }</p>
 		}
 	</div>
 }

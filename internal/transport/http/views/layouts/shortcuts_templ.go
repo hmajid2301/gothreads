@@ -239,14 +239,14 @@ func keys(combo string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, key := range strings.Fields(combo) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<kbd class=\"border-border bg-card text-text inline-flex min-w-6 items-center justify-center rounded-md border-2 px-1.5 font-sans text-xs font-semibold shadow-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<kbd class=\"border-border bg-card text-foreground inline-flex min-w-6 items-center justify-center rounded-md border-2 px-1.5 font-sans text-xs font-semibold shadow-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(key)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 214, Col: 170}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 214, Col: 176}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 			if templ_7745c5c3_Err != nil {
@@ -307,7 +307,7 @@ func searchButton() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button type=\"button\" @click=\"openSearch()\" aria-keyshortcuts=\"Control+K\" class=\"border-border bg-card text-muted hover:bg-surface hover:text-text hidden cursor-pointer items-center gap-2 rounded-full border-2 py-1 pr-1.5 pl-3 text-sm font-semibold transition-colors md:inline-flex\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button type=\"button\" @click=\"openSearch()\" aria-keyshortcuts=\"Control+K\" class=\"border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground hidden cursor-pointer items-center gap-2 rounded-full border-2 py-1 pr-1.5 pl-3 text-sm font-semibold transition-colors md:inline-flex\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -389,15 +389,15 @@ func shortcutsUI() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<dialog id=\"global-search\" x-ref=\"search\" aria-label=\"Search items and outfits\" @click.self=\"$refs.search.close()\" @htmx:after-settle=\"resultsSwapped()\" @close=\"pendingEnter = null; restoreFocus($el)\" class=\"backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-20 w-full max-w-xl border-3 p-0\"><div class=\"border-border flex items-center gap-2 border-b-3 px-4 py-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<dialog id=\"global-search\" x-ref=\"search\" aria-label=\"Search items and outfits\" @click.self=\"$refs.search.close()\" @htmx:after-settle=\"resultsSwapped()\" @close=\"pendingEnter = null; restoreFocus($el)\" class=\"backdrop:bg-ink/50 border-border bg-card text-foreground shadow-raised rounded-card mx-auto mt-20 w-full max-w-xl border-3 p-0\"><div class=\"border-border flex items-center gap-2 border-b-3 px-4 py-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = components.Icon("search", "text-muted h-5 w-5").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Icon("search", "text-muted-foreground h-5 w-5").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<input type=\"text\" name=\"q\" x-ref=\"q\" role=\"combobox\" aria-label=\"Search items and outfits\" aria-controls=\"search-results\" aria-expanded=\"true\" aria-autocomplete=\"list\" :aria-activedescendant=\"'search-result-' + active\" placeholder=\"Search items and outfits…\" autocomplete=\"off\" hx-get=\"/search\" hx-trigger=\"input changed delay:150ms, refresh-search\" hx-target=\"#search-results-box\" hx-swap=\"innerHTML\" hx-sync=\"this:replace\" @input=\"if (pendingEnter !== $el.value.trim()) pendingEnter = null\" @keydown.down.prevent=\"move(1)\" @keydown.up.prevent=\"move(-1)\" @keydown.ctrl.j.prevent=\"move(1)\" @keydown.ctrl.k.prevent=\"move(-1)\" @keydown.ctrl.n.prevent=\"move(1)\" @keydown.ctrl.p.prevent=\"move(-1)\" @keydown.enter.prevent=\"submit()\" @keydown.escape.prevent=\"$refs.search.close()\" class=\"text-text placeholder:text-muted w-full bg-transparent text-base focus:outline-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<input type=\"text\" name=\"q\" x-ref=\"q\" role=\"combobox\" aria-label=\"Search items and outfits\" aria-controls=\"search-results\" aria-expanded=\"true\" aria-autocomplete=\"list\" :aria-activedescendant=\"'search-result-' + active\" placeholder=\"Search items and outfits…\" autocomplete=\"off\" hx-get=\"/search\" hx-trigger=\"input changed delay:150ms, refresh-search\" hx-target=\"#search-results-box\" hx-swap=\"innerHTML\" hx-sync=\"this:replace\" @input=\"if (pendingEnter !== $el.value.trim()) pendingEnter = null\" @keydown.down.prevent=\"move(1)\" @keydown.up.prevent=\"move(-1)\" @keydown.ctrl.j.prevent=\"move(1)\" @keydown.ctrl.k.prevent=\"move(-1)\" @keydown.ctrl.n.prevent=\"move(1)\" @keydown.ctrl.p.prevent=\"move(-1)\" @keydown.enter.prevent=\"submit()\" @keydown.escape.prevent=\"$refs.search.close()\" class=\"text-foreground placeholder:text-muted-foreground w-full bg-transparent text-base focus:outline-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -413,7 +413,7 @@ func shortcutsUI() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><p class=\"text-muted border-border-soft flex flex-wrap items-center gap-x-4 gap-y-1 border-t-2 px-4 py-2 text-xs\"><span class=\"inline-flex items-center gap-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><p class=\"text-muted-foreground border-border-soft flex flex-wrap items-center gap-x-4 gap-y-1 border-t-2 px-4 py-2 text-xs\"><span class=\"inline-flex items-center gap-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -437,7 +437,7 @@ func shortcutsUI() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " all shortcuts</span></p></dialog> <dialog id=\"shortcut-help\" x-ref=\"help\" aria-labelledby=\"shortcut-help-title\" @close=\"restoreFocus($el)\" @click.self=\"$refs.help.close()\" class=\"backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-16 w-full max-w-2xl overflow-y-auto border-3 p-0\"><div class=\"border-border flex items-center justify-between gap-2 border-b-3 px-5 py-3\"><h2 id=\"shortcut-help-title\" class=\"flex items-center gap-2 text-lg font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " all shortcuts</span></p></dialog> <dialog id=\"shortcut-help\" x-ref=\"help\" aria-labelledby=\"shortcut-help-title\" @close=\"restoreFocus($el)\" @click.self=\"$refs.help.close()\" class=\"backdrop:bg-ink/50 border-border bg-card text-foreground shadow-raised rounded-card mx-auto mt-16 w-full max-w-2xl overflow-y-auto border-3 p-0\"><div class=\"border-border flex items-center justify-between gap-2 border-b-3 px-5 py-3\"><h2 id=\"shortcut-help-title\" class=\"flex items-center gap-2 text-lg font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -445,7 +445,7 @@ func shortcutsUI() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, " Keyboard shortcuts</h2><button type=\"button\" @click=\"$refs.help.close()\" aria-label=\"Close shortcuts\" class=\"text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, " Keyboard shortcuts</h2><button type=\"button\" @click=\"$refs.help.close()\" aria-label=\"Close shortcuts\" class=\"text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -458,14 +458,14 @@ func shortcutsUI() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, group := range shortcutGroups {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<section><p class=\"text-muted mb-2 text-xs font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<section><p class=\"text-muted-foreground mb-2 text-xs font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(group.title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 318, Col: 67}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 318, Col: 78}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
@@ -507,7 +507,7 @@ func shortcutsUI() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</div></dialog><div x-show=\"prefix\" x-cloak role=\"status\" class=\"border-border bg-card text-text shadow-card fixed bottom-4 left-1/2 z-50 w-64 -translate-x-1/2 rounded-xl border-2 p-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</div></dialog><div x-show=\"prefix\" x-cloak role=\"status\" class=\"border-border bg-card text-foreground shadow-card fixed bottom-4 left-1/2 z-50 w-64 -translate-x-1/2 rounded-xl border-2 p-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -534,14 +534,14 @@ func shortcutsUI() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<span class=\"text-muted\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<span class=\"text-muted-foreground\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(group.title)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 344, Col: 44}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shortcuts.templ`, Line: 344, Col: 55}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 				if templ_7745c5c3_Err != nil {

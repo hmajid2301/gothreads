@@ -85,14 +85,14 @@ func formalityChip(name string, opt service.Option, checked bool) templ.Componen
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(opt.Label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_picker.templ`, Line: 29, Col: 277}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_picker.templ`, Line: 29, Col: 288}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
@@ -136,7 +136,7 @@ func FormalityPicker(in FormalityPickerInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"flex flex-col gap-2\"><legend class=\"text-text mb-1.5 flex items-center gap-2 text-sm font-medium\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"flex flex-col gap-2\"><legend class=\"text-foreground mb-1.5 flex items-center gap-2 text-sm font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -192,19 +192,19 @@ func FormalityPicker(in FormalityPickerInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" hx-target=\"#formality-picker\" hx-swap=\"outerHTML\" hx-ext=\"ignore:json-enc\" hx-indicator=\"this\" hx-disabled-elt=\"this\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60\">Suggest</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" hx-target=\"#formality-picker\" hx-swap=\"outerHTML\" hx-ext=\"ignore:json-enc\" hx-indicator=\"this\" hx-disabled-elt=\"this\" class=\"border-border rounded-btn bg-card text-foreground hover:shadow-btn cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60\">Suggest</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p class=\"text-muted text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p class=\"text-muted-foreground text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(cmp.Or(in.Help, "Used by outfit counts and filters. Nothing changes until you save."))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_picker.templ`, Line: 62, Col: 119}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_picker.templ`, Line: 62, Col: 130}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {

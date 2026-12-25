@@ -44,7 +44,7 @@ func repairCardClass(r service.Repair, today time.Time) string {
 	if r.Overdue(today) {
 		return "border-border bg-highlight text-ink"
 	}
-	return "border-border bg-card text-text"
+	return "border-border bg-card text-foreground"
 }
 
 func RepairsPanel(in RepairsPanelInput) templ.Component {
@@ -138,7 +138,7 @@ func RepairsPanel(in RepairsPanelInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " class=\"rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " class=\"rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -158,7 +158,7 @@ func RepairsPanel(in RepairsPanelInput) templ.Component {
 			}
 		}
 		if len(in.Repairs) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-muted text-sm\">No repairs, alterations or care logged yet.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-muted-foreground text-sm\">No repairs, alterations or care logged yet.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -372,7 +372,7 @@ func repairCard(item service.Item, r service.Repair, today time.Time) templ.Comp
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" hx-swap=\"outerHTML\" hx-confirm=\"Reopen this repair? The item will show as at repair again.\" class=\"border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1\">Reopen</button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" hx-swap=\"outerHTML\" hx-confirm=\"Reopen this repair? The item will show as at repair again.\" class=\"border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1\">Reopen</button> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -389,7 +389,7 @@ func repairCard(item service.Item, r service.Repair, today time.Time) templ.Comp
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, " class=\"border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, " class=\"border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -615,7 +615,7 @@ func repairPhotos(r service.Repair) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</fieldset><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Photo <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\" aria-label=\"Add repair photo\"></label></form></li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</fieldset><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted-foreground flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Photo <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\" aria-label=\"Add repair photo\"></label></form></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -689,7 +689,7 @@ func RepairsPage(in RepairsPageInput) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"mx-auto flex max-w-3xl flex-col gap-5\"><h1 class=\"text-text text-3xl font-bold\">Repairs</h1><nav aria-label=\"Repair status\" class=\"border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"mx-auto flex max-w-3xl flex-col gap-5\"><h1 class=\"text-foreground text-3xl font-bold\">Repairs</h1><nav aria-label=\"Repair status\" class=\"border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -725,7 +725,7 @@ func RepairsPage(in RepairsPageInput) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var28 = []any{"rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted hover:text-text", tab[0] != in.Status)}
+					var templ_7745c5c3_Var28 = []any{"rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != in.Status)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var28...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

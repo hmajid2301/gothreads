@@ -75,13 +75,13 @@ const dayPaneTarget = "closest [data-day-pane]"
 templ DayPane(in DayPaneInput) {
 	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-5">
 		<header class="pr-10">
-			<p class="text-muted text-sm">
+			<p class="text-muted-foreground text-sm">
 				{ in.when() }
 				if in.Forecast != nil {
 					· <span title={ in.Forecast.Summary() } aria-label={ "Forecast: " + in.Forecast.Summary() }>{ in.Forecast.Badge() }</span>
 				}
 			</p>
-			<h3 id="day-editor-title" class="text-text text-2xl font-bold">{ in.Day.Format("Monday 2 January") }</h3>
+			<h3 id="day-editor-title" class="text-foreground text-2xl font-bold">{ in.Day.Format("Monday 2 January") }</h3>
 			if in.Trip != nil {
 				<div class="mt-2">
 					@calendarTripLine(in.Trip)
@@ -98,7 +98,7 @@ templ DayPane(in DayPaneInput) {
 				@dayPaneEntry(in, entry)
 			}
 			if len(in.Entries) == 0 {
-				<p class="text-muted border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">Nothing on this day yet</p>
+				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">Nothing on this day yet</p>
 			}
 		</section>
 		@dayPaneAdd(in)
@@ -112,11 +112,11 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				@components.OutfitPreview(components.OutfitPreviewInput{Items: entry.Items, Photo: calendarCover(entry), Size: components.PreviewMedium})
 			</span>
 			<div class="min-w-0 flex-1">
-				<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-text hover:text-primary line-clamp-2 font-bold">{ entry.OutfitName } →</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-foreground hover:text-primary line-clamp-2 font-bold">{ entry.OutfitName } →</a>
 				<span class="my-1 block w-24">
 					@components.OutfitColourBar(entry.Items)
 				</span>
-				<p class="text-muted text-xs">
+				<p class="text-muted-foreground text-xs">
 					if entry.Status == service.OutfitDayPlanned {
 						Planned
 					} else {
@@ -142,7 +142,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				hx-target={ dayPaneTarget }
 				hx-swap="innerHTML"
 				aria-label={ fmt.Sprintf("Remove %s from this day", entry.OutfitName) }
-				class="text-muted hover:text-error hover:bg-surface grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
+				class="text-muted-foreground hover:text-error hover:bg-surface grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
 			>✕</button>
 		</div>
 		@dayPaneOccasions(in, entry)
@@ -167,14 +167,14 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 				x-data={ fmt.Sprintf("{ on: %t }", on) }
 				x-show="on || open"
 				x-cloak
-				class="border-border-soft bg-card text-text hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-semibold has-focus-visible:ring-2"
+				class="border-border-soft bg-card text-foreground hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-semibold has-focus-visible:ring-2"
 			>
 				<input type="checkbox" name="occasion_ids" value={ o.ID.String() } checked?={ on } @change="on = $el.checked" class="occasion-toggle sr-only"/>
 				{ o.Name }
 				<span x-show="on" x-cloak aria-hidden="true">✕</span>
 			</label>
 		}
-		<button type="button" x-show="!open" @click="open = true" class="text-muted hover:text-text border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-0.5 text-xs font-semibold">+ occasion (optional)</button>
+		<button type="button" x-show="!open" @click="open = true" class="text-muted-foreground hover:text-foreground border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-0.5 text-xs font-semibold">+ occasion (optional)</button>
 		<span x-show="open" x-cloak class="flex items-center gap-1.5">
 			<input
 				type="text"
@@ -183,9 +183,9 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 				placeholder="New occasion"
 				aria-label="New occasion"
 				@keydown.enter.prevent="htmx.process($el.form); $el.form.requestSubmit()"
-				class="border-border-soft bg-card text-text focus:border-border w-32 rounded-full border-2 px-2 py-0.5 text-xs focus:outline-none"
+				class="border-border-soft bg-card text-foreground focus:border-border w-32 rounded-full border-2 px-2 py-0.5 text-xs focus:outline-none"
 			/>
-			<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer text-xs font-semibold underline">Done</button>
+			<button type="button" @click="open = false" class="text-muted-foreground hover:text-foreground cursor-pointer text-xs font-semibold underline">Done</button>
 		</span>
 	</form>
 }
@@ -193,18 +193,18 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 templ dayPaneAdd(in DayPaneInput) {
 	{{ options := in.options() }}
 	<section aria-labelledby="day-add-title" x-data="{ q: '', picked: [] }">
-		<h4 id="day-add-title" class="text-text mb-2 text-sm font-bold">Add outfits</h4>
+		<h4 id="day-add-title" class="text-foreground mb-2 text-sm font-bold">Add outfits</h4>
 		if len(in.Outfits) == 0 && len(in.Suggestions) == 0 {
-			<p class="text-muted mb-3 text-sm">You have no outfits yet.</p>
+			<p class="text-muted-foreground mb-3 text-sm">You have no outfits yet.</p>
 		} else {
 			<input
 				type="search"
 				x-model="q"
 				placeholder="Search outfits"
 				aria-label="Search outfits"
-				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 			/>
-			<p class="text-muted text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase">Tick one or more</p>
+			<p class="text-muted-foreground text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase">Tick one or more</p>
 			<ul role="list" class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5">
 				for _, opt := range options {
 					{{ id := opt.Outfit.ID.String() }}
@@ -242,7 +242,7 @@ templ dayPaneAdd(in DayPaneInput) {
 			}
 			<a
 				href={ templ.SafeURL(fmt.Sprintf("/outfits/new?date=%s", in.Day.Format(time.DateOnly))) }
-				class="border-border bg-card text-text hover:bg-surface rounded-btn border-3 px-4 py-2.5 text-sm font-semibold shadow-sm"
+				class="border-border bg-card text-foreground hover:bg-surface rounded-btn border-3 px-4 py-2.5 text-sm font-semibold shadow-sm"
 			>+ Build new</a>
 		</div>
 	</section>

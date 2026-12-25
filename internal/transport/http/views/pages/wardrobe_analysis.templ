@@ -17,11 +17,11 @@ templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 				class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5"
 			>
 				@analysisHeading()
-				<p class="text-muted flex items-center gap-2 text-sm" role="status">
+				<p class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
 					@components.Gopher(components.GopherHappy, "h-5 w-auto animate-pulse")
 					Analysing your wardrobe…
 				</p>
-				<p class="text-muted mt-1 text-xs">AI is looking for gaps, strengths and tips. This usually takes under a minute, and you can leave this page.</p>
+				<p class="text-muted-foreground mt-1 text-xs">AI is looking for gaps, strengths and tips. This usually takes under a minute, and you can leave this page.</p>
 			</div>
 		case service.WardrobeAnalysisDone:
 			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
@@ -29,31 +29,31 @@ templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 					@analysisHeading()
 					@analyseButton("Re-analyse")
 				</div>
-				<p class="text-text text-sm">{ state.Result.Summary }</p>
+				<p class="text-foreground text-sm">{ state.Result.Summary }</p>
 				<div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
 					@analysisList("Missing items", state.Result.MissingItems)
 					@analysisList("Strengths", state.Result.Strengths)
 					@analysisList("Tips", state.Result.Tips)
 				</div>
-				<p class="text-muted mt-3 text-xs">Analysed { state.UpdatedAt.Format("2 Jan 2006 15:04") }</p>
+				<p class="text-muted-foreground mt-3 text-xs">Analysed { state.UpdatedAt.Format("2 Jan 2006 15:04") }</p>
 			</div>
 		case service.WardrobeAnalysisFailed:
 			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
 				@analysisHeading()
-				<p class="text-muted mb-3 text-sm">{ analysisFailure(state.Message) }</p>
+				<p class="text-muted-foreground mb-3 text-sm">{ analysisFailure(state.Message) }</p>
 				@analyseButton("Try again")
 			</div>
 		default:
 			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
 				@analysisHeading()
-				<p class="text-muted mb-3 text-sm">Find gaps, strengths and next steps for your wardrobe.</p>
+				<p class="text-muted-foreground mb-3 text-sm">Find gaps, strengths and next steps for your wardrobe.</p>
 				@analyseButton("Analyse my wardrobe")
 			</div>
 	}
 }
 
 templ analysisHeading() {
-	<h2 class="text-text mb-3 flex items-center gap-2 text-lg font-bold">
+	<h2 class="text-foreground mb-3 flex items-center gap-2 text-lg font-bold">
 		Ask the stylist
 		<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold">AI</span>
 	</h2>
@@ -74,11 +74,11 @@ templ analyseButton(label string) {
 
 templ analysisList(title string, entries []string) {
 	<div>
-		<h3 class="text-text mb-1.5 text-sm font-semibold">{ title }</h3>
+		<h3 class="text-foreground mb-1.5 text-sm font-semibold">{ title }</h3>
 		if len(entries) == 0 {
-			<p class="text-muted text-sm">Nothing to add.</p>
+			<p class="text-muted-foreground text-sm">Nothing to add.</p>
 		} else {
-			<ul class="text-text list-disc space-y-1 pl-5 text-sm">
+			<ul class="text-foreground list-disc space-y-1 pl-5 text-sm">
 				for _, entry := range entries {
 					<li>{ entry }</li>
 				}

@@ -45,7 +45,7 @@ func TestUnitColourOverrideHandler(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`id="colour-pairs-settings"`, "Black + Navy", "Built-in: OK", "bg-secondary text-ink", `hx-delete="/settings/colour-pairs?a=Black&amp;b=Navy"`,
-				`name="swatch_a"`, `name="swatch_b"`, `value="Light blue"`, `name="verdict"`, `id="colour-pairs-value" class="text-muted text-sm" hx-swap-oob="true"`, "1 custom pair",
+				`name="swatch_a"`, `name="swatch_b"`, `value="Light blue"`, `name="verdict"`, `id="colour-pairs-value" class="text-muted-foreground text-sm" hx-swap-oob="true"`, "1 custom pair",
 			},
 			wantNotBody: []string{"toast"},
 		},

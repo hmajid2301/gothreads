@@ -394,7 +394,7 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 		{
 			name: "builder shows each reason in its row",
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
-			want: []string{`<span x-show="item.reason && !item.ai" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>`, "✨ AI pick", `x-show="item.ai"`},
+			want: []string{`<span x-show="item.reason && !item.ai" x-cloak class="text-muted-foreground block text-xs" x-text="item.reason"></span>`, "✨ AI pick", `x-show="item.ai"`},
 		},
 	}
 

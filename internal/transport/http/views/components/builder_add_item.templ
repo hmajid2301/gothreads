@@ -27,10 +27,10 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 			<li id={ builderPendingID(upload) } x-init="donePending($el.id)" class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2">
 				<span class="bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">⚠️</span>
 				<div class="min-w-0 flex-1">
-					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
+					<p class="text-foreground truncate text-sm font-medium">{ uploadTitle(upload) }</p>
 					<p class="text-error truncate text-xs">{ firstNonEmptyString(upload.ErrorMessage, "Couldn't add that item") }</p>
 				</div>
-				<button type="button" @click="forgetPending($el.closest('li').id); $el.closest('li').remove()" aria-label="Dismiss" class="text-muted hover:text-text flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
+				<button type="button" @click="forgetPending($el.closest('li').id); $el.closest('li').remove()" aria-label="Dismiss" class="text-muted-foreground hover:text-foreground flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
 			</li>
 		default:
 			<li
@@ -44,11 +44,11 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 				class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 border-dashed p-2"
 			>
 				<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">
-					<svg class="text-text h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+					<svg class="text-foreground h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 				</span>
 				<div class="min-w-0 flex-1">
-					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
-					<p class="text-muted truncate text-xs">{ uploadDescription(upload, time.Now()) }</p>
+					<p class="text-foreground truncate text-sm font-medium">{ uploadTitle(upload) }</p>
+					<p class="text-muted-foreground truncate text-xs">{ uploadDescription(upload, time.Now()) }</p>
 				</div>
 			</li>
 	}

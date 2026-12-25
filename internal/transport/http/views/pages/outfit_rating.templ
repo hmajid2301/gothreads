@@ -76,7 +76,7 @@ templ LoadOutfitRating(in OutfitRatingPanelInput, oob bool) {
 		}
 	>
 		if in.OutfitID == uuid.Nil {
-			<button type="button" disabled class="border-border rounded-btn bg-card text-muted border-2 px-3 py-2 text-sm" x-show="selectedItems.length" x-cloak>Saving draft…</button>
+			<button type="button" disabled class="border-border rounded-btn bg-card text-muted-foreground border-2 px-3 py-2 text-sm" x-show="selectedItems.length" x-cloak>Saving draft…</button>
 		}
 	</div>
 }
@@ -106,7 +106,7 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 				if in.Builder {
 					<span hidden data-rated-selection={ ratingSelectionKey(rating.ItemIDs) } x-init="$dispatch('outfit-rating-selection', $el.dataset.ratedSelection)"></span>
 				} else if ratingSelectionKey(in.ItemIDs) != ratingSelectionKey(rating.ItemIDs) {
-					<p role="status" class="text-muted text-xs">Rated before your latest changes.</p>
+					<p role="status" class="text-muted-foreground text-xs">Rated before your latest changes.</p>
 				}
 			}
 		} else {
@@ -150,7 +150,7 @@ templ rateButton(in OutfitRatingPanelInput) {
 		} else {
 			hx-include="#outfit-rating-panel input[name='item_ids']"
 		}
-		class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+		class="border-border rounded-btn bg-card text-foreground shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
 	>
 		switch  {
 			case in.status() == service.JobStatusPending, in.status() == service.JobStatusQueued:
@@ -166,11 +166,11 @@ templ rateButton(in OutfitRatingPanelInput) {
 }
 
 templ ratingPrivacyNote() {
-	<p class="text-muted min-w-0 flex-1 basis-48 text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
+	<p class="text-muted-foreground min-w-0 flex-1 basis-48 text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
 }
 
 templ ratingRowLabel(label string) {
-	<h3 class="text-muted w-7 shrink-0 text-xs font-bold tracking-wide uppercase">{ label }</h3>
+	<h3 class="text-muted-foreground w-7 shrink-0 text-xs font-bold tracking-wide uppercase">{ label }</h3>
 }
 
 templ scoreChip(in scoreChipInput) {
@@ -198,7 +198,7 @@ func manualScoreButtonClass(selected bool) string {
 	if selected {
 		return base + " bg-secondary text-ink"
 	}
-	return base + " bg-card text-text hover:bg-canvas"
+	return base + " bg-card text-foreground hover:bg-background"
 }
 
 templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
@@ -229,7 +229,7 @@ templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
 						hx-target="#manual-outfit-rating"
 						hx-swap="outerHTML"
 						hx-disabled-elt="#manual-outfit-rating button"
-						class="text-muted hover:text-text ml-1 cursor-pointer text-xs font-semibold underline"
+						class="text-muted-foreground hover:text-foreground ml-1 cursor-pointer text-xs font-semibold underline"
 					>
 						Clear
 					</button>
@@ -242,7 +242,7 @@ templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
 
 templ outfitRatings(outfit service.Outfit) {
 	<section aria-labelledby="ratings-heading" class="border-border bg-card shadow-card rounded-card flex min-w-0 flex-col gap-3 border-3 p-4">
-		<h2 id="ratings-heading" class="text-text font-bold">Ratings</h2>
+		<h2 id="ratings-heading" class="text-foreground font-bold">Ratings</h2>
 		if !outfit.IsDraft {
 			@ManualOutfitRating(outfit.ID, outfit.ManualRating)
 		}

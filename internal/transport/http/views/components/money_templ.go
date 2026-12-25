@@ -66,7 +66,7 @@ func CurrencySelect(in CurrencySelectInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " class=\"border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

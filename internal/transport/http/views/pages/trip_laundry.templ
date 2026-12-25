@@ -48,7 +48,7 @@ templ tripLaundry(v TripView) {
 			if len(v.Laundry.WashFirst) > 0 {
 				<div class="space-y-2">
 					<h3 class="font-bold">{ fmt.Sprintf("Wash before you go by %s", v.Trip.Settings.Depart.AddDate(0, 0, -1).Format("Mon 2 Jan")) }</h3>
-					<p class="text-muted text-sm">Planned for the trip and at their wash limit by departure, counting planned calendar days before you leave.</p>
+					<p class="text-muted-foreground text-sm">Planned for the trip and at their wash limit by departure, counting planned calendar days before you leave.</p>
 					<ul class="space-y-2">
 						for _, wash := range v.Laundry.WashFirst {
 							<li class="bg-surface flex flex-wrap items-center gap-2 rounded-lg p-2">
@@ -56,7 +56,7 @@ templ tripLaundry(v TripView) {
 									@components.ItemTiles([]service.Item{wash.Item}, "block w-10")
 								</span>
 								<span class="min-w-24 flex-1 font-semibold break-words">{ wash.Item.Name }</span>
-								<span class="text-muted text-sm">{ tripWashCount(wash) }</span>
+								<span class="text-muted-foreground text-sm">{ tripWashCount(wash) }</span>
 								<form hx-post={ washURL } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
 									<input type="hidden" name="item_ids" value={ wash.Item.ID.String() }/>
 									<button class={ tripButton } type="submit">Mark washed</button>
@@ -77,7 +77,7 @@ templ tripLaundry(v TripView) {
 			if len(v.Laundry.OverLimit) > 0 {
 				<div class="border-border-soft space-y-2 border-t-2 pt-3">
 					<h3 class="font-bold">{ fmt.Sprintf("During the trip %s", tripDates(v.Trip.Settings)) }</h3>
-					<p class="text-muted text-sm">Wears added up day by day, starting from each item’s count at departure.</p>
+					<p class="text-muted-foreground text-sm">Wears added up day by day, starting from each item’s count at departure.</p>
 					<ul class="space-y-2">
 						for _, over := range v.Laundry.OverLimit {
 							<li class="bg-surface space-y-2 rounded-lg p-2">
@@ -86,10 +86,10 @@ templ tripLaundry(v TripView) {
 										@components.ItemTiles([]service.Item{over.Item}, "block w-10")
 									</span>
 									<span class="min-w-24 flex-1 font-semibold break-words">{ fmt.Sprintf("%s over limit on %s", over.Item.Name, over.Day.Format("Mon 2 Jan")) }</span>
-									<span class="text-muted text-sm">{ fmt.Sprintf("%d wears, limit %d", over.Wears, over.Limit) }</span>
+									<span class="text-muted-foreground text-sm">{ fmt.Sprintf("%d wears, limit %d", over.Wears, over.Limit) }</span>
 								</div>
 								<div class="flex flex-wrap items-center gap-2 text-sm">
-									<span class="text-muted">Fix it:</span>
+									<span class="text-muted-foreground">Fix it:</span>
 									<a class={ tripButton } hx-boost="false" href={ templ.SafeURL(tripExtraURL(v, over.Item.Category)) }>+ Pack a second one</a>
 									<a class={ tripButton } href={ templ.SafeURL(tripSwapURL(over.Day)) }>Swap on that day</a>
 									<form hx-post={ fmt.Sprintf("%s/laundry/ignore", TripURL(v.Trip.ID)) } hx-target="#trip-workspace" hx-swap="outerHTML show:none">

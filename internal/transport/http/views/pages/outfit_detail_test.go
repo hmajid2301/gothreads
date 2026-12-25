@@ -111,7 +111,7 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 			assert.Contains(t, html, `@htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0"`)
 			assert.Contains(t, html, `<section aria-labelledby="outfit-share-links-heading" x-show="hasLinks" x-cloak>`)
 			assert.Contains(t, html, `<ul id="share-links" x-ref="shareLinks"`)
-			assert.Contains(t, html, `<p x-show="hasLinks" x-cloak class="text-muted text-sm">Your links are listed at the bottom of this page.</p>`)
+			assert.Contains(t, html, `<p x-show="hasLinks" x-cloak class="text-muted-foreground text-sm">Your links are listed at the bottom of this page.</p>`)
 			assert.NotContains(t, html, "has-share-links")
 			assert.Contains(t, html, `@share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url)`)
 			assert.Contains(t, html, `hx-post="/sharing/links" hx-swap="none"`)

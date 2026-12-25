@@ -65,9 +65,9 @@ func builderTripDayClass(day service.TripDay, current bool) string {
 	case day.Proposed:
 		return "bg-highlight text-ink border-border border-dashed"
 	case day.OutfitID != uuid.Nil:
-		return "bg-card text-text border-border"
+		return "bg-card text-foreground border-border"
 	default:
-		return "bg-transparent text-muted border-border-soft border-dashed"
+		return "bg-transparent text-muted-foreground border-border-soft border-dashed"
 	}
 }
 

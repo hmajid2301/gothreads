@@ -98,7 +98,7 @@ func DayPane(in DayPaneInput) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div x-data=\"{ today: new Date().toLocaleDateString('en-CA') }\" class=\"flex flex-col gap-5\"><header class=\"pr-10\"><p class=\"text-muted text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div x-data=\"{ today: new Date().toLocaleDateString('en-CA') }\" class=\"flex flex-col gap-5\"><header class=\"pr-10\"><p class=\"text-muted-foreground text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -160,14 +160,14 @@ func DayPane(in DayPaneInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><h3 id=\"day-editor-title\" class=\"text-text text-2xl font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><h3 id=\"day-editor-title\" class=\"text-foreground text-2xl font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(in.Day.Format("Monday 2 January"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar_pane.templ`, Line: 84, Col: 101}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar_pane.templ`, Line: 84, Col: 107}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -216,7 +216,7 @@ func DayPane(in DayPaneInput) templ.Component {
 			}
 		}
 		if len(in.Entries) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p class=\"text-muted border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm\">Nothing on this day yet</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p class=\"text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm\">Nothing on this day yet</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -275,14 +275,14 @@ func dayPaneEntry(in DayPaneInput, entry service.OutfitDay) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"text-text hover:text-primary line-clamp-2 font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"text-foreground hover:text-primary line-clamp-2 font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(entry.OutfitName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar_pane.templ`, Line: 115, Col: 152}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar_pane.templ`, Line: 115, Col: 158}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
@@ -296,7 +296,7 @@ func dayPaneEntry(in DayPaneInput, entry service.OutfitDay) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</span><p class=\"text-muted text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</span><p class=\"text-muted-foreground text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -420,7 +420,7 @@ func dayPaneEntry(in DayPaneInput, entry service.OutfitDay) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"text-muted hover:text-error hover:bg-surface grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full\">✕</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"text-muted-foreground hover:text-error hover:bg-surface grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full\">✕</button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -524,7 +524,7 @@ func dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "\" x-show=\"on || open\" x-cloak class=\"border-border-soft bg-card text-text hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-semibold has-focus-visible:ring-2\"><input type=\"checkbox\" name=\"occasion_ids\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "\" x-show=\"on || open\" x-cloak class=\"border-border-soft bg-card text-foreground hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-semibold has-focus-visible:ring-2\"><input type=\"checkbox\" name=\"occasion_ids\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -565,7 +565,7 @@ func dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) templ.Component 
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<button type=\"button\" x-show=\"!open\" @click=\"open = true\" class=\"text-muted hover:text-text border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-0.5 text-xs font-semibold\">+ occasion (optional)</button> <span x-show=\"open\" x-cloak class=\"flex items-center gap-1.5\"><input type=\"text\" name=\"new\" maxlength=\"32\" placeholder=\"New occasion\" aria-label=\"New occasion\" @keydown.enter.prevent=\"htmx.process($el.form); $el.form.requestSubmit()\" class=\"border-border-soft bg-card text-text focus:border-border w-32 rounded-full border-2 px-2 py-0.5 text-xs focus:outline-none\"> <button type=\"button\" @click=\"open = false\" class=\"text-muted hover:text-text cursor-pointer text-xs font-semibold underline\">Done</button></span></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<button type=\"button\" x-show=\"!open\" @click=\"open = true\" class=\"text-muted-foreground hover:text-foreground border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-0.5 text-xs font-semibold\">+ occasion (optional)</button> <span x-show=\"open\" x-cloak class=\"flex items-center gap-1.5\"><input type=\"text\" name=\"new\" maxlength=\"32\" placeholder=\"New occasion\" aria-label=\"New occasion\" @keydown.enter.prevent=\"htmx.process($el.form); $el.form.requestSubmit()\" class=\"border-border-soft bg-card text-foreground focus:border-border w-32 rounded-full border-2 px-2 py-0.5 text-xs focus:outline-none\"> <button type=\"button\" @click=\"open = false\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-xs font-semibold underline\">Done</button></span></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -591,17 +591,17 @@ func dayPaneAdd(in DayPaneInput) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		options := in.options()
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<section aria-labelledby=\"day-add-title\" x-data=\"{ q: '', picked: [] }\"><h4 id=\"day-add-title\" class=\"text-text mb-2 text-sm font-bold\">Add outfits</h4>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<section aria-labelledby=\"day-add-title\" x-data=\"{ q: '', picked: [] }\"><h4 id=\"day-add-title\" class=\"text-foreground mb-2 text-sm font-bold\">Add outfits</h4>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(in.Outfits) == 0 && len(in.Suggestions) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<p class=\"text-muted mb-3 text-sm\">You have no outfits yet.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<p class=\"text-muted-foreground mb-3 text-sm\">You have no outfits yet.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<input type=\"search\" x-model=\"q\" placeholder=\"Search outfits\" aria-label=\"Search outfits\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"><p class=\"text-muted text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase\">Tick one or more</p><ul role=\"list\" class=\"grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<input type=\"search\" x-model=\"q\" placeholder=\"Search outfits\" aria-label=\"Search outfits\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"><p class=\"text-muted-foreground text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase\">Tick one or more</p><ul role=\"list\" class=\"grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -799,7 +799,7 @@ func dayPaneAdd(in DayPaneInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "\" class=\"border-border bg-card text-text hover:bg-surface rounded-btn border-3 px-4 py-2.5 text-sm font-semibold shadow-sm\">+ Build new</a></div></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "\" class=\"border-border bg-card text-foreground hover:bg-surface rounded-btn border-3 px-4 py-2.5 text-sm font-semibold shadow-sm\">+ Build new</a></div></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

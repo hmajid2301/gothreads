@@ -76,7 +76,7 @@ func Sharing(rows []ShareLinkView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-muted mb-6 text-sm\">Share an outfit or a collection from its page.</p><ul id=\"share-links\" class=\"flex flex-col gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-muted-foreground mb-6 text-sm\">Share an outfit or a collection from its page.</p><ul id=\"share-links\" class=\"flex flex-col gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -91,7 +91,7 @@ func Sharing(rows []ShareLinkView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(rows) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p id=\"share-links-empty\" class=\"text-muted text-sm\">No share links yet.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p id=\"share-links-empty\" class=\"text-muted-foreground text-sm\">No share links yet.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -178,7 +178,7 @@ func ShareLinkFormFor(field string, id uuid.UUID) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"> <input type=\"hidden\" name=\"expiry\" :value=\"expiry\" value=\"7d\"><fieldset><legend class=\"text-text mb-1.5 text-sm font-medium\">Expires</legend><div class=\"flex flex-wrap gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"> <input type=\"hidden\" name=\"expiry\" :value=\"expiry\" value=\"7d\"><fieldset><legend class=\"text-foreground mb-1.5 text-sm font-medium\">Expires</legend><div class=\"flex flex-wrap gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -188,7 +188,7 @@ func ShareLinkFormFor(field string, id uuid.UUID) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div></fieldset><div class=\"flex flex-col gap-1\"><label class=\"text-text flex cursor-pointer items-center gap-2 text-sm font-medium\"><input type=\"checkbox\" name=\"show_sizes\" class=\"accent-primary h-4 w-4\"> Show item sizes</label><p class=\"text-muted text-xs\">Your saved sizes and measurements are never shared.</p></div><div class=\"flex flex-wrap items-center gap-3\"><label class=\"text-text flex cursor-pointer items-center gap-2 text-sm font-medium\"><input type=\"checkbox\" x-model=\"protect\" class=\"accent-primary h-4 w-4\"> Require a password</label> <label x-show=\"protect\" x-cloak class=\"min-w-0 flex-1\"><span class=\"sr-only\">Password</span> <input type=\"password\" name=\"password\" :disabled=\"!protect\" :required=\"protect\" minlength=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div></fieldset><div class=\"flex flex-col gap-1\"><label class=\"text-foreground flex cursor-pointer items-center gap-2 text-sm font-medium\"><input type=\"checkbox\" name=\"show_sizes\" class=\"accent-primary h-4 w-4\"> Show item sizes</label><p class=\"text-muted-foreground text-xs\">Your saved sizes and measurements are never shared.</p></div><div class=\"flex flex-wrap items-center gap-3\"><label class=\"text-foreground flex cursor-pointer items-center gap-2 text-sm font-medium\"><input type=\"checkbox\" x-model=\"protect\" class=\"accent-primary h-4 w-4\"> Require a password</label> <label x-show=\"protect\" x-cloak class=\"min-w-0 flex-1\"><span class=\"sr-only\">Password</span> <input type=\"password\" name=\"password\" :disabled=\"!protect\" :required=\"protect\" minlength=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -214,7 +214,7 @@ func ShareLinkFormFor(field string, id uuid.UUID) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" autocomplete=\"new-password\" placeholder=\"Password for viewers\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label></div><div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" autocomplete=\"new-password\" placeholder=\"Password for viewers\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label></div><div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -284,7 +284,7 @@ func shareExpiryChip(option shareExpiryOption) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium\" :class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium\" :class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -376,33 +376,33 @@ func ShareLinkRow(row ShareLinkView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div class=\"min-w-0 flex-1\"><p class=\"text-text truncate font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div class=\"min-w-0 flex-1\"><p class=\"text-foreground truncate font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
 		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(row.Link.Title())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 125, Col: 65}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 125, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</p><p class=\"text-muted text-xs font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</p><p class=\"text-muted-foreground text-xs font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(row.Link.Kind())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 126, Col: 64}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 126, Col: 75}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</p><p class=\"text-muted mt-0.5 text-xs\">Created ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</p><p class=\"text-muted-foreground mt-0.5 text-xs\">Created ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -467,7 +467,7 @@ func ShareLinkRow(row ShareLinkView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" hx-confirm=\"Revoke this link? Anyone using it loses access.\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out\">Revoke</button><div class=\"w-full\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" hx-confirm=\"Revoke this link? Anyone using it loses access.\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-foreground hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out\">Revoke</button><div class=\"w-full\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -513,7 +513,7 @@ func CopyLink(url string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-1.5 pl-3\"><input type=\"text\" readonly :value=\"url\" @focus=\"$el.select()\" aria-label=\"Share link\" class=\"text-text min-w-0 flex-1 bg-transparent font-mono text-xs focus:outline-none\"> <button type=\"button\" @click=\"navigator.clipboard.writeText(url).then(() => { copied = true; setTimeout(() => copied = false, 2000) })\" class=\"bg-primary text-ink border-border rounded-btn shrink-0 cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold\" :class=\"{ 'bg-secondary': copied }\"><span x-text=\"copied ? 'Copied ✓' : 'Copy link'\"></span></button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-1.5 pl-3\"><input type=\"text\" readonly :value=\"url\" @focus=\"$el.select()\" aria-label=\"Share link\" class=\"text-foreground min-w-0 flex-1 bg-transparent font-mono text-xs focus:outline-none\"> <button type=\"button\" @click=\"navigator.clipboard.writeText(url).then(() => { copied = true; setTimeout(() => copied = false, 2000) })\" class=\"bg-primary text-ink border-border rounded-btn shrink-0 cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold\" :class=\"{ 'bg-secondary': copied }\"><span x-text=\"copied ? 'Copied ✓' : 'Copy link'\"></span></button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

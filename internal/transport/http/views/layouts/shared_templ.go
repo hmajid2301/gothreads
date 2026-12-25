@@ -35,7 +35,7 @@ func Shared(title string, view ShareView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<body hx-boost=\"true\" class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><header class=\"border-border bg-card border-b-3 px-4 py-3 md:px-6\"><div class=\"mx-auto flex max-w-6xl flex-wrap items-center gap-3\"><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><p class=\"text-text text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<body hx-boost=\"true\" class=\"bg-background text-foreground min-h-screen font-sans antialiased\"><header class=\"border-border bg-card border-b-3 px-4 py-3 md:px-6\"><div class=\"mx-auto flex max-w-6xl flex-wrap items-center gap-3\"><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><p class=\"text-foreground text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -139,7 +139,7 @@ func Bare(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<body class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><main class=\"mx-auto max-w-6xl px-4 py-6\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<body class=\"bg-background text-foreground min-h-screen font-sans antialiased\"><main class=\"mx-auto max-w-6xl px-4 py-6\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -193,12 +193,12 @@ func TestUnitUploadDock(t *testing.T) {
 		{
 			name:    "blocked shop leads with paste",
 			uploads: []service.ItemUpload{blocked},
-			want:    []string{`font-semibold bg-primary text-ink">Paste page source</button>`, `font-semibold bg-card text-text">Retry</button>`},
+			want:    []string{`font-semibold bg-primary text-ink">Paste page source</button>`, `font-semibold bg-card text-foreground">Retry</button>`},
 		},
 		{
 			name:    "missing page does not push retry",
 			uploads: []service.ItemUpload{missing},
-			want:    []string{`font-semibold bg-card text-text">Retry</button>`, `font-semibold bg-card text-text">Paste page source</button>`},
+			want:    []string{`font-semibold bg-card text-foreground">Retry</button>`, `font-semibold bg-card text-foreground">Paste page source</button>`},
 			missing: []string{"bg-primary text-ink\">Retry"},
 		},
 		{

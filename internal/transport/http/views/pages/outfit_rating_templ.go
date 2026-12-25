@@ -122,7 +122,7 @@ func LoadOutfitRating(in OutfitRatingPanelInput, oob bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if in.OutfitID == uuid.Nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button type=\"button\" disabled class=\"border-border rounded-btn bg-card text-muted border-2 px-3 py-2 text-sm\" x-show=\"selectedItems.length\" x-cloak>Saving draft…</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button type=\"button\" disabled class=\"border-border rounded-btn bg-card text-muted-foreground border-2 px-3 py-2 text-sm\" x-show=\"selectedItems.length\" x-cloak>Saving draft…</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -233,7 +233,7 @@ func OutfitRatingPanel(in OutfitRatingPanelInput) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				} else if ratingSelectionKey(in.ItemIDs) != ratingSelectionKey(rating.ItemIDs) {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<p role=\"status\" class=\"text-muted text-xs\">Rated before your latest changes.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<p role=\"status\" class=\"text-muted-foreground text-xs\">Rated before your latest changes.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -375,7 +375,7 @@ func rateButton(in OutfitRatingPanelInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, " class=\"border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, " class=\"border-border rounded-btn bg-card text-foreground shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -426,7 +426,7 @@ func ratingPrivacyNote() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<p class=\"text-muted min-w-0 flex-1 basis-48 text-xs\">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<p class=\"text-muted-foreground min-w-0 flex-1 basis-48 text-xs\">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -451,14 +451,14 @@ func ratingRowLabel(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<h3 class=\"text-muted w-7 shrink-0 text-xs font-bold tracking-wide uppercase\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<h3 class=\"text-muted-foreground w-7 shrink-0 text-xs font-bold tracking-wide uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var12 string
 		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_rating.templ`, Line: 173, Col: 86}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_rating.templ`, Line: 173, Col: 97}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 		if templ_7745c5c3_Err != nil {
@@ -587,7 +587,7 @@ func manualScoreButtonClass(selected bool) string {
 	if selected {
 		return base + " bg-secondary text-ink"
 	}
-	return base + " bg-card text-text hover:bg-canvas"
+	return base + " bg-card text-foreground hover:bg-background"
 }
 
 func ManualOutfitRating(outfitID uuid.UUID, score *int) templ.Component {
@@ -744,7 +744,7 @@ func ManualOutfitRating(outfitID uuid.UUID, score *int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" hx-disabled-elt=\"#manual-outfit-rating button\" class=\"text-muted hover:text-text ml-1 cursor-pointer text-xs font-semibold underline\">Clear</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" hx-disabled-elt=\"#manual-outfit-rating button\" class=\"text-muted-foreground hover:text-foreground ml-1 cursor-pointer text-xs font-semibold underline\">Clear</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -774,7 +774,7 @@ func outfitRatings(outfit service.Outfit) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<section aria-labelledby=\"ratings-heading\" class=\"border-border bg-card shadow-card rounded-card flex min-w-0 flex-col gap-3 border-3 p-4\"><h2 id=\"ratings-heading\" class=\"text-text font-bold\">Ratings</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<section aria-labelledby=\"ratings-heading\" class=\"border-border bg-card shadow-card rounded-card flex min-w-0 flex-col gap-3 border-3 p-4\"><h2 id=\"ratings-heading\" class=\"text-foreground font-bold\">Ratings</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

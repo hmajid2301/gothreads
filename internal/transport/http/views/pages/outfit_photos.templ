@@ -34,7 +34,7 @@ templ OutfitPhotos(outfit service.Outfit) {
 		>
 			<label class="border-border bg-surface hover:bg-card focus-within:ring-primary flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3">
 				<span class="text-xl" aria-hidden="true">📸</span>
-				<span class="text-text font-semibold">+ Photo</span>
+				<span class="text-foreground font-semibold">+ Photo</span>
 				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
 			</label>
 			@components.UploadingIndicator("", "Uploading…")

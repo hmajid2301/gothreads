@@ -51,7 +51,7 @@ func NotFound() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1 class=\"text-text mb-2 text-3xl font-bold\">Lost a thread</h1><p class=\"text-muted mb-8 max-w-sm text-sm\">We couldn't find that page. It may have been moved or deleted.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1 class=\"text-foreground mb-2 text-3xl font-bold\">Lost a thread</h1><p class=\"text-muted-foreground mb-8 max-w-sm text-sm\">We couldn't find that page. It may have been moved or deleted.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

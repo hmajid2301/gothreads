@@ -21,7 +21,7 @@ func (in scoreChipInput) class() string {
 	base := "border-border flex h-10 min-w-12 shrink-0 items-center justify-center rounded-xl border-2 px-2 leading-none shadow-sm"
 	switch {
 	case in.Score == nil:
-		return base + " bg-surface text-muted"
+		return base + " bg-surface text-muted-foreground"
 	case in.AI:
 		return base + " bg-primary text-ink"
 	default:

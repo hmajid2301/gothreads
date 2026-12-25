@@ -149,7 +149,7 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.NotContains(t, html, "text-muted mt-0.5 truncate text-xs")
+				assert.NotContains(t, html, "text-muted-foreground mt-0.5 truncate text-xs")
 			},
 		},
 		{

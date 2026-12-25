@@ -48,17 +48,17 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:   "worn long ago is bold",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, WornCount: 1, LastWorn: today.AddDate(0, 0, -63)},
-			want:   []string{`text-text font-semibold">Last worn 63d ago · 1×`},
+			want:   []string{`text-foreground font-semibold">Last worn 63d ago · 1×`},
 		},
 		{
 			name:   "recently worn is muted",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, WornCount: 2, LastWorn: today.AddDate(0, 0, -3)},
-			want:   []string{`text-muted">Last worn 3d ago · 2×`},
+			want:   []string{`text-muted-foreground">Last worn 3d ago · 2×`},
 		},
 		{
 			name:   "never worn is bold",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}},
-			want:   []string{`text-text font-semibold">Never worn`},
+			want:   []string{`text-foreground font-semibold">Never worn`},
 		},
 		{
 			name:    "manual score sticker names its source for assistive tech",

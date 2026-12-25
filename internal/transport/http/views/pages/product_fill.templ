@@ -58,7 +58,7 @@ templ ProductFillFields(f ProductFill) {
 			placeholder="79.99"
 			value={ f.Price.Decimal() }
 			hx-swap-oob="true"
-			class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		/>
 		@currencySelect(f.Price.Currency, true)
 	}
@@ -76,7 +76,7 @@ templ filledInput(name, value string) {
 		id={ name }
 		value={ value }
 		hx-swap-oob="true"
-		class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+		class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 	/>
 }
 

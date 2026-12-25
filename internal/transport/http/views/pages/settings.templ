@@ -17,7 +17,7 @@ type SettingsView struct {
 	ColourPairs    int
 }
 
-const settingsField = "border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+const settingsField = "border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 
 var laundryPresets = []int{1, 3, 5, 7}
 
@@ -62,13 +62,13 @@ templ settingsNav() {
 
 templ navItem(href, label string) {
 	<li>
-		<a href={ templ.SafeURL(href) } class="text-muted hover:text-text hover:bg-surface block rounded-xl px-3 py-2 text-sm font-semibold transition-colors">{ label }</a>
+		<a href={ templ.SafeURL(href) } class="text-muted-foreground hover:text-foreground hover:bg-surface block rounded-xl px-3 py-2 text-sm font-semibold transition-colors">{ label }</a>
 	</li>
 }
 
 templ settingRow(id, label string, value templ.Component) {
 	<details id={ id } class="group rounded-card border-border bg-card shadow-card scroll-mt-24 border-3">
-		<summary class="text-text flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+		<summary class="text-foreground flex cursor-pointer list-none items-center justify-between gap-3 p-5">
 			<span class="text-base font-semibold">{ label }</span>
 			<span class="flex items-center gap-2">
 				@value
@@ -82,7 +82,7 @@ templ settingRow(id, label string, value templ.Component) {
 }
 
 templ chevron() {
-	<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180">
+	<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180">
 		<path d="m6 9 6 6 6-6"></path>
 	</svg>
 }
@@ -90,7 +90,7 @@ templ chevron() {
 templ weatherRow(loc *service.Location) {
 	@settingRow("weather", "Weather location", WeatherValue(loc, false)) {
 		<div class="flex flex-col gap-4">
-			<p class="text-muted text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
+			<p class="text-muted-foreground text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
 			@WeatherLocation(loc)
 			<form
 				hx-put="/settings/location"
@@ -101,7 +101,7 @@ templ weatherRow(loc *service.Location) {
 				class="flex flex-wrap items-end gap-3"
 			>
 				<label class="min-w-0 flex-1">
-					<span class="text-text mb-1.5 block text-sm font-medium">City</span>
+					<span class="text-foreground mb-1.5 block text-sm font-medium">City</span>
 					<input
 						type="text"
 						name="location"
@@ -121,7 +121,7 @@ templ weatherRow(loc *service.Location) {
 templ WeatherValue(loc *service.Location, oob bool) {
 	<span
 		id="weather-value"
-		class="text-muted text-sm"
+		class="text-muted-foreground text-sm"
 		if oob {
 			hx-swap-oob="true"
 		}
@@ -143,7 +143,7 @@ templ laundryRow(t service.LaundryThresholds) {
 templ LaundryValue(defaultWears int, oob bool) {
 	<span
 		id="laundry-value"
-		class="text-muted text-sm"
+		class="text-muted-foreground text-sm"
 		if oob {
 			hx-swap-oob="true"
 		}
@@ -154,9 +154,9 @@ templ LaundryValue(defaultWears int, oob bool) {
 
 templ occasionsRow(count int) {
 	@settingRow("occasions", "Occasions", occasionsValue(count, false)) {
-		<p class="text-muted mb-4 text-sm">Where you wear your outfits, like Work, Date or Friday prayer. Tag calendar days with them to see how each outfit gets used.</p>
+		<p class="text-muted-foreground mb-4 text-sm">Where you wear your outfits, like Work, Date or Friday prayer. Tag calendar days with them to see how each outfit gets used.</p>
 		<div hx-get="/settings/occasions" hx-trigger="load" hx-swap="outerHTML">
-			<p class="text-muted text-sm">Loading…</p>
+			<p class="text-muted-foreground text-sm">Loading…</p>
 		</div>
 	}
 }
@@ -164,7 +164,7 @@ templ occasionsRow(count int) {
 templ occasionsValue(count int, oob bool) {
 	<span
 		id="occasions-value"
-		class="text-muted text-sm"
+		class="text-muted-foreground text-sm"
 		if oob {
 			hx-swap-oob="true"
 		}
@@ -187,14 +187,14 @@ func occasionSummary(count int) string {
 templ suggestionsRow(minimum service.FitLevel) {
 	@settingRow("suggestions", "Suggestions", MinFitValue(minimum, false)) {
 		<form hx-put="/settings/min-fit" hx-trigger="change" hx-swap="none" class="flex flex-col gap-3">
-			<p class="text-muted text-sm">Outfits with a main piece that fits worse than this are left out of suggestions. Accessories and pieces you haven't checked don't count.</p>
+			<p class="text-muted-foreground text-sm">Outfits with a main piece that fits worse than this are left out of suggestions. Accessories and pieces you haven't checked don't count.</p>
 			<div role="radiogroup" aria-label="Only suggest outfits that fit at least" class="flex flex-col gap-2">
-				<span class="text-text text-sm font-medium">Only suggest outfits that fit at least</span>
+				<span class="text-foreground text-sm font-medium">Only suggest outfits that fit at least</span>
 				<div class="flex flex-wrap gap-2">
 					for _, level := range service.MinFitChoices {
 						<label class="relative cursor-pointer">
 							<input type="radio" name="min_fit" value={ strconv.Itoa(int(level)) } checked?={ level == minimum } class="peer sr-only"/>
-							<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ service.MinFitLabel(level) }</span>
+							<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ service.MinFitLabel(level) }</span>
 						</label>
 					}
 				</div>
@@ -206,7 +206,7 @@ templ suggestionsRow(minimum service.FitLevel) {
 templ MinFitValue(level service.FitLevel, oob bool) {
 	<span
 		id="min-fit-value"
-		class="text-muted text-sm"
+		class="text-muted-foreground text-sm"
 		if oob {
 			hx-swap-oob="true"
 		}
@@ -224,7 +224,7 @@ func minFitSummary(level service.FitLevel) string {
 
 templ appearanceRow() {
 	@settingRow("appearance", "Appearance", themeValue()) {
-		<p class="text-muted mb-3 text-sm">Auto follows your device's light or dark setting.</p>
+		<p class="text-muted-foreground mb-3 text-sm">Auto follows your device's light or dark setting.</p>
 		<div role="radiogroup" aria-label="Theme" class="flex flex-wrap gap-2">
 			@themeOption("light", "☀️ Light")
 			@themeOption("dark", "🌙 Dark")
@@ -234,13 +234,13 @@ templ appearanceRow() {
 }
 
 templ themeValue() {
-	<span class="text-muted text-sm" x-text="theme === 'auto' ? 'Auto' : theme === 'light' ? 'Light' : 'Dark'"></span>
+	<span class="text-muted-foreground text-sm" x-text="theme === 'auto' ? 'Auto' : theme === 'light' ? 'Light' : 'Dark'"></span>
 }
 
 templ shareLinksRow(count int) {
 	<a id="sharing" href="/sharing" class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5 transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5">
-		<span class="text-text text-base font-semibold">Share links</span>
-		<span id="share-value" class="text-muted text-sm">{ shareLinksSummary(count) }</span>
+		<span class="text-foreground text-base font-semibold">Share links</span>
+		<span id="share-value" class="text-muted-foreground text-sm">{ shareLinksSummary(count) }</span>
 	</a>
 }
 
@@ -257,7 +257,7 @@ func shareLinksSummary(count int) string {
 
 templ dataRow() {
 	<div id="data" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-wrap items-center justify-between gap-3 border-3 p-5">
-		<span class="text-text text-base font-semibold">Your data</span>
+		<span class="text-foreground text-base font-semibold">Your data</span>
 		<a
 			href="/settings/export"
 			download
@@ -271,8 +271,8 @@ templ dataRow() {
 
 templ accountRow() {
 	<div id="account" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5">
-		<span class="text-text text-base font-semibold">Account</span>
-		<a href="/logout" hx-boost="false" class="text-muted hover:text-text cursor-pointer text-sm font-semibold underline">Log out</a>
+		<span class="text-foreground text-base font-semibold">Account</span>
+		<a href="/logout" hx-boost="false" class="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-semibold underline">Log out</a>
 	</div>
 }
 
@@ -282,7 +282,7 @@ templ deleteRow(phrase string) {
 		class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5"
 		x-data={ templ.JSONString(map[string]any{"open": false, "typed": "", "phrase": phrase}) }
 	>
-		<span class="text-text text-base font-semibold">Delete account</span>
+		<span class="text-foreground text-base font-semibold">Delete account</span>
 		<button type="button" @click="open = true; typed = ''; $nextTick(() => $refs.confirm.focus())" class="text-error cursor-pointer text-sm font-semibold underline">
 			Delete account…
 		</button>
@@ -302,11 +302,11 @@ templ deleteRow(phrase string) {
 				@keydown.escape.window="open = false"
 				class="rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5"
 			>
-				<h3 id="delete-account-title" class="text-text mb-2 text-lg font-semibold">Delete your account?</h3>
-				<p class="text-muted mb-2 text-sm">All your data and photos will be permanently deleted and you'll be signed out.</p>
-				<p class="text-muted mb-4 text-sm">Signing in again later creates a fresh, empty account.</p>
+				<h3 id="delete-account-title" class="text-foreground mb-2 text-lg font-semibold">Delete your account?</h3>
+				<p class="text-muted-foreground mb-2 text-sm">All your data and photos will be permanently deleted and you'll be signed out.</p>
+				<p class="text-muted-foreground mb-4 text-sm">Signing in again later creates a fresh, empty account.</p>
 				<label class="mb-4 block">
-					<span class="text-text mb-1.5 block text-sm font-medium">
+					<span class="text-foreground mb-1.5 block text-sm font-medium">
 						Type <span class="font-semibold" x-text="phrase"></span> to confirm
 					</span>
 					<input
@@ -346,13 +346,13 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 		class="flex flex-col gap-4"
 	>
 		<div>
-			<span class="text-text mb-1.5 block text-sm font-medium">Wears per wash</span>
+			<span class="text-foreground mb-1.5 block text-sm font-medium">Wears per wash</span>
 			<div class="flex flex-wrap items-center gap-2">
 				for _, n := range laundryPresets {
 					<button
 						type="button"
 						@click={ fmt.Sprintf("wears = %d", n) }
-						class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+						class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
 						:class={ fmt.Sprintf("{ 'bg-primary text-ink border-primary': wears === %d }", n) }
 					>
 						{ n } wears
@@ -378,7 +378,7 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 			<button
 				type="button"
 				@click="drawer = true"
-				class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-semibold"
+				class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-semibold"
 			>
 				Per category
 			</button>
@@ -388,14 +388,14 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 			<div class="absolute inset-0 bg-black/50" @click="drawer = false"></div>
 			<div class="border-border bg-card shadow-raised absolute inset-y-0 right-0 w-full max-w-sm overflow-y-auto border-l-3 p-5">
 				<div class="mb-4 flex items-center justify-between gap-3">
-					<h3 class="text-text text-lg font-semibold">Per category</h3>
-					<button type="button" @click="drawer = false" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full" aria-label="Close per category">✕</button>
+					<h3 class="text-foreground text-lg font-semibold">Per category</h3>
+					<button type="button" @click="drawer = false" class="text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full" aria-label="Close per category">✕</button>
 				</div>
-				<p class="text-muted mb-3 text-xs">Blank means it inherits the default.</p>
+				<p class="text-muted-foreground mb-3 text-xs">Blank means it inherits the default.</p>
 				<div class="grid grid-cols-2 gap-3">
 					for _, category := range service.ItemCategories {
 						<label>
-							<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
+							<span class="text-muted-foreground mb-1 block text-xs font-medium">{ category }</span>
 							@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold)
 						</label>
 					}
@@ -437,7 +437,7 @@ func categoryThresholdValue(t service.LaundryThresholds, category string) string
 templ WeatherLocation(loc *service.Location) {
 	<div id="weather-location" class="bg-surface border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3">
 		if loc != nil {
-			<p class="text-text text-sm">
+			<p class="text-foreground text-sm">
 				<span aria-hidden="true">📍</span>
 				<span class="font-semibold">{ loc.Name }</span>
 			</p>
@@ -446,12 +446,12 @@ templ WeatherLocation(loc *service.Location) {
 				hx-delete="/settings/location"
 				hx-target="#weather-location"
 				hx-swap="outerHTML"
-				class="text-muted hover:text-error cursor-pointer text-sm font-medium underline"
+				class="text-muted-foreground hover:text-error cursor-pointer text-sm font-medium underline"
 			>
 				Clear
 			</button>
 		} else {
-			<p class="text-muted text-sm">No location set. Outfit suggestions won't use the weather.</p>
+			<p class="text-muted-foreground text-sm">No location set. Outfit suggestions won't use the weather.</p>
 		}
 	</div>
 }
@@ -459,6 +459,6 @@ templ WeatherLocation(loc *service.Location) {
 templ themeOption(value, label string) {
 	<label class="relative cursor-pointer">
 		<input type="radio" name="theme" value={ value } x-model="theme" class="peer sr-only"/>
-		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
+		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
 	</label>
 }

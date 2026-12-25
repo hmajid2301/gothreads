@@ -18,7 +18,7 @@ templ CurrencySelect(in CurrencySelectInput) {
 			hx-swap-oob="true"
 		}
 		{ in.Attrs... }
-		class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+		class="border-border bg-card text-foreground shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 	>
 		for _, c := range Currencies {
 			<option value={ c } selected?={ c == in.Selected }>{ c }</option>

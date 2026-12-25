@@ -86,7 +86,7 @@ func rowActionClass(primary bool) string {
 	if primary {
 		return "bg-primary text-ink"
 	}
-	return "bg-card text-text"
+	return "bg-card text-foreground"
 }
 
 func suggestPaste(u service.ItemUpload) bool {

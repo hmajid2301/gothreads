@@ -56,7 +56,7 @@ templ DraftStatus(text string, oob bool) {
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="text-muted text-xs font-semibold empty:hidden"
+		class="text-muted-foreground text-xs font-semibold empty:hidden"
 	>{ text }</span>
 }
 
@@ -102,19 +102,19 @@ templ draftOutfitCard(outfit service.Outfit) {
 				}
 			</div>
 			<div class="flex items-center gap-2 p-4">
-				<h2 class="text-text min-w-0 flex-1 truncate text-lg font-semibold group-hover:underline">{ draftOutfitName(outfit) }</h2>
+				<h2 class="text-foreground min-w-0 flex-1 truncate text-lg font-semibold group-hover:underline">{ draftOutfitName(outfit) }</h2>
 				@components.DraftBadge()
 			</div>
 		</a>
 		<div class="flex items-center justify-between gap-2 px-4 pb-4">
-			<span class="text-muted text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
+			<span class="text-muted-foreground text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
 			<button
 				type="button"
 				hx-delete={ fmt.Sprintf("/outfits/%s/draft", outfit.ID.String()) }
 				hx-confirm="Delete this draft?"
 				hx-target="closest li"
 				hx-swap="outerHTML"
-				class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm"
+				class="border-border rounded-btn bg-card text-foreground hover:text-error hover:border-error cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm"
 			>Delete</button>
 		</div>
 	</li>
@@ -157,7 +157,7 @@ templ BuilderAddMissing(outfitID string) {
 			<span class="block font-semibold">Missing something?</span>
 			<span class="block text-xs">Paste a shop link or snap a photo. It goes straight into this outfit.</span>
 		</span>
-		<span class="border-border bg-card text-text shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">+ Add item</span>
+		<span class="border-border bg-card text-foreground shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">+ Add item</span>
 	</button>
 	<div
 		x-show="addOpen"
@@ -168,10 +168,10 @@ templ BuilderAddMissing(outfitID string) {
 	>
 		<div role="dialog" aria-modal="true" aria-labelledby="builder-add-title" class="rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5">
 			<div class="mb-3 flex items-center">
-				<h2 id="builder-add-title" class="text-text text-lg font-bold">Add a missing item</h2>
-				<button type="button" @click="addOpen = false" aria-label="Close" class="border-border text-text hover:bg-surface ml-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
+				<h2 id="builder-add-title" class="text-foreground text-lg font-bold">Add a missing item</h2>
+				<button type="button" @click="addOpen = false" aria-label="Close" class="border-border text-foreground hover:bg-surface ml-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
 			</div>
-			<p id="builder-add-cat-label" class="text-muted mb-1 block text-xs font-medium">Goes in</p>
+			<p id="builder-add-cat-label" class="text-muted-foreground mb-1 block text-xs font-medium">Goes in</p>
 			<div role="group" aria-labelledby="builder-add-cat-label" class="mb-3 flex flex-wrap gap-1.5 text-xs font-semibold">
 				for _, c := range builderAddChoices {
 					<button
@@ -179,13 +179,13 @@ templ BuilderAddMissing(outfitID string) {
 						@click={ fmt.Sprintf("addCat = '%s'", c) }
 						:aria-pressed={ fmt.Sprintf("(addCat === '%s').toString()", c) }
 						aria-pressed="false"
-						class="border-border-soft text-muted aria-pressed:bg-secondary aria-pressed:border-border aria-pressed:text-ink cursor-pointer rounded-full border-2 px-2.5 py-0.5"
+						class="border-border-soft text-muted-foreground aria-pressed:bg-secondary aria-pressed:border-border aria-pressed:text-ink cursor-pointer rounded-full border-2 px-2.5 py-0.5"
 					>{ builderRowLabel(c) }</button>
 				}
 			</div>
 			<div class="bg-surface border-border mb-3 inline-flex rounded-full border-2 p-0.5 text-xs font-semibold" role="group" aria-label="Add item from">
-				<button type="button" @click="addTab = 'link'" :aria-pressed="(addTab === 'link').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">🔗 Shop link</button>
-				<button type="button" @click="addTab = 'photo'" :aria-pressed="(addTab === 'photo').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">📷 Photo</button>
+				<button type="button" @click="addTab = 'link'" :aria-pressed="(addTab === 'link').toString()" class="text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">🔗 Shop link</button>
+				<button type="button" @click="addTab = 'photo'" :aria-pressed="(addTab === 'photo').toString()" class="text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">📷 Photo</button>
 			</div>
 			@BuilderAddItemForms(outfitID, false)
 		</div>
@@ -200,7 +200,7 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 		}
 	>
 		if outfitID == "" {
-			<p class="text-muted text-xs">Pick an item first so we can save your draft, then add anything that's missing.</p>
+			<p class="text-muted-foreground text-xs">Pick an item first so we can save your draft, then add anything that's missing.</p>
 		} else {
 			<input
 				type="url"
@@ -213,9 +213,9 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 				aria-label="Product link"
 				autocomplete="off"
 				@keydown.enter.prevent="$refs.addLinkButton.click()"
-				class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 			/>
-			<label x-show="addTab === 'photo'" x-cloak class="border-border bg-surface text-text hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-6 text-sm font-semibold">
+			<label x-show="addTab === 'photo'" x-cloak class="border-border bg-surface text-foreground hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-6 text-sm font-semibold">
 				<span aria-hidden="true">📷</span>
 				<span x-text="addFile || 'Choose or take a photo'">Choose or take a photo</span>
 				<input
@@ -228,7 +228,7 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 					class="sr-only"
 				/>
 			</label>
-			<p class="text-muted mt-2 text-xs">We'll save it to your wardrobe and put it in <b x-text="rowLabels[addCat]"></b>. You stay on this page.</p>
+			<p class="text-muted-foreground mt-2 text-xs">We'll save it to your wardrobe and put it in <b x-text="rowLabels[addCat]"></b>. You stay on this page.</p>
 			<button
 				type="button"
 				x-ref="addLinkButton"

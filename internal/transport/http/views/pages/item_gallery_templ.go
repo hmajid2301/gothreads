@@ -81,7 +81,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span><p class=\"text-muted mt-2 text-sm\">No photo</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span><p class=\"text-muted-foreground mt-2 text-sm\">No photo</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -117,14 +117,14 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(images) > 1 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" @click=\"prev()\" aria-label=\"Previous photo\" class=\"border-border bg-card text-text absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm\">‹</button> <button type=\"button\" @click=\"next()\" aria-label=\"Next photo\" class=\"border-border bg-card text-text absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm\">›</button> <span class=\"border-border bg-card text-text absolute bottom-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" x-text=\"`${active + 1} / ${images.length}`\">1 / ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" @click=\"prev()\" aria-label=\"Previous photo\" class=\"border-border bg-card text-foreground absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm\">‹</button> <button type=\"button\" @click=\"next()\" aria-label=\"Next photo\" class=\"border-border bg-card text-foreground absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm\">›</button> <span class=\"border-border bg-card text-foreground absolute bottom-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" x-text=\"`${active + 1} / ${images.length}`\">1 / ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(len(images)))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/item_gallery.templ`, Line: 48, Col: 205}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/item_gallery.templ`, Line: 48, Col: 211}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -259,7 +259,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#item-gallery\" hx-swap=\"outerHTML\" hx-indicator=\"#gallery-upload-indicator\" hx-disabled-elt=\"find input\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\" title=\"Add a photo, e.g. the back or a detail\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Add <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\" aria-label=\"Add photo\"></label></form></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#item-gallery\" hx-swap=\"outerHTML\" hx-indicator=\"#gallery-upload-indicator\" hx-disabled-elt=\"find input\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted-foreground flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\" title=\"Add a photo, e.g. the back or a detail\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Add <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\" aria-label=\"Add photo\"></label></form></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -287,7 +287,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" class=\"border-border bg-photo max-h-full max-w-full rounded-2xl border-3 object-contain dark:brightness-90\"> <button type=\"button\" @click=\"zoom = false\" aria-label=\"Close\" class=\"border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" class=\"border-border bg-photo max-h-full max-w-full rounded-2xl border-3 object-contain dark:brightness-90\"> <button type=\"button\" @click=\"zoom = false\" aria-label=\"Close\" class=\"border-border bg-card text-foreground absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

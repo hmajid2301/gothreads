@@ -18,7 +18,7 @@ templ MaterialSuggestionList(names []string) {
 
 templ MaterialsField(materials []service.Material) {
 	<fieldset x-data={ materialsState(materials) } class="flex min-w-0 flex-col gap-2">
-		<legend class="text-text mb-1.5 text-sm font-medium">Materials</legend>
+		<legend class="text-foreground mb-1.5 text-sm font-medium">Materials</legend>
 		<datalist id="material-part-suggestions">
 			for _, name := range service.CommonMaterialParts {
 				<option value={ name }></option>
@@ -36,7 +36,7 @@ templ MaterialsField(materials []service.Material) {
 					maxlength={ strconv.Itoa(service.MaxMaterialPartLength) }
 					placeholder="Part"
 					:aria-label="`Material ${i + 1} part`"
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28 lg:w-36"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28 lg:w-36"
 				/>
 				<input
 					type="text"
@@ -46,7 +46,7 @@ templ MaterialsField(materials []service.Material) {
 					maxlength="50"
 					placeholder="e.g. Cotton"
 					:aria-label="`Material ${i + 1}`"
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 				<input
 					type="number"
@@ -56,13 +56,13 @@ templ MaterialsField(materials []service.Material) {
 					max="100"
 					placeholder="%"
 					:aria-label="`Material ${i + 1} percent`"
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20"
 				/>
 				<button
 					type="button"
 					@click="rows.splice(i, 1); if (!rows.length) add()"
 					:aria-label="`Remove material ${i + 1}`"
-					class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+					class="text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg"
 				>✕</button>
 			</div>
 		</template>
@@ -72,13 +72,13 @@ templ MaterialsField(materials []service.Material) {
 				x-show="rows.length < max"
 				x-cloak
 				@click="add()"
-				class="text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium"
+				class="text-foreground hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium"
 			>+ Add material</button>
 			<button
 				type="button"
 				@click="parts = !parts"
 				:aria-expanded="parts"
-				class="text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium"
+				class="text-foreground hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium"
 				x-text="parts ? 'Hide material parts' : '+ Add material parts'"
 			></button>
 			<p x-show="over()" x-cloak class="text-error text-sm font-medium">Percentages add up to more than 100%</p>

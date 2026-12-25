@@ -89,7 +89,7 @@ templ OutfitLayout(items []service.Item) {
 		</div>
 		if len(g.outdoor) > 0 {
 			<div class="border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
-				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
+				<p class="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
 				for _, item := range g.outdoor {
 					@outfitLayoutTile(item)
 				}
@@ -97,7 +97,7 @@ templ OutfitLayout(items []service.Item) {
 		}
 		if len(g.outdoorAcc) > 0 {
 			<div class="border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
-				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor accessories</p>
+				<p class="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Outdoor accessories</p>
 				for _, item := range g.outdoorAcc {
 					@outfitLayoutTile(item)
 				}
@@ -122,6 +122,6 @@ templ outfitLayoutTile(item service.Item) {
 				<span class="text-ink bg-accent border-border text-2xs absolute top-1.5 right-1.5 -rotate-6 rounded-full border-2 px-1.5 font-bold shadow-sm">wash me</span>
 			}
 		</span>
-		<span class="text-text line-clamp-2 text-center text-xs leading-tight font-semibold group-hover:underline">{ item.Name }</span>
+		<span class="text-foreground line-clamp-2 text-center text-xs leading-tight font-semibold group-hover:underline">{ item.Name }</span>
 	</a>
 }

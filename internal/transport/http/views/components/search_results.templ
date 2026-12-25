@@ -30,9 +30,9 @@ type searchRow struct {
 templ SearchResults(data SearchResultsData) {
 	<div id="search-results" data-query={ data.Query } role="listbox" aria-label="Search results">
 		if data.Query == "" {
-			<p class="text-muted px-3 py-6 text-center text-sm">Type to search your wardrobe and outfits</p>
+			<p class="text-muted-foreground px-3 py-6 text-center text-sm">Type to search your wardrobe and outfits</p>
 		} else if len(data.Items) == 0 && len(data.Outfits) == 0 {
-			<p class="text-muted px-3 py-6 text-center text-sm">Nothing matches “{ data.Query }”</p>
+			<p class="text-muted-foreground px-3 py-6 text-center text-sm">Nothing matches “{ data.Query }”</p>
 		} else {
 			if len(data.Items) > 0 {
 				@searchGroup("Items", itemRows(data.Items), 0)
@@ -45,7 +45,7 @@ templ SearchResults(data SearchResultsData) {
 }
 
 templ searchGroup(label string, rows []searchRow, offset int) {
-	<p class="text-muted px-3 pt-3 pb-1 text-xs font-semibold">{ label }</p>
+	<p class="text-muted-foreground px-3 pt-3 pb-1 text-xs font-semibold">{ label }</p>
 	for i, row := range rows {
 		<a
 			data-search-result
@@ -56,19 +56,19 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 			:aria-selected={ fmt.Sprintf("(active === %d).toString()", offset+i) }
 			:class={ fmt.Sprintf("active === %d && 'bg-surface border-border'", offset+i) }
 			@mouseenter={ fmt.Sprintf("active = %d", offset+i) }
-			class="text-text hover:bg-surface flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2"
+			class="text-foreground hover:bg-surface flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2"
 		>
 			<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
 				if row.image != "" {
 					<img src={ Thumb(row.image) } alt="" class="dark:bg-photo h-full w-full object-cover"/>
 				} else {
-					@Icon(row.icon, "text-muted h-5 w-5")
+					@Icon(row.icon, "text-muted-foreground h-5 w-5")
 				}
 			</span>
 			<span class="min-w-0 flex-1">
 				<span class="block truncate text-sm font-semibold">{ row.name }</span>
 				if row.subtitle != "" {
-					<span class="text-muted block truncate text-xs">{ row.subtitle }</span>
+					<span class="text-muted-foreground block truncate text-xs">{ row.subtitle }</span>
 				}
 			</span>
 			if row.exact {

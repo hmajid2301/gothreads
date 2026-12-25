@@ -47,14 +47,14 @@ templ Home(view HomeView) {
 		<div class="mx-auto max-w-xl">
 			<div class="mb-6">
 				{{ location := view.shortLocation() }}
-				<p class="text-muted text-xs font-semibold tracking-widest uppercase">
+				<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
 					if location != "" {
 						{ view.Today.Format("Mon 2 Jan") } · { location }
 					} else {
 						{ view.Today.Format("Mon 2 Jan") }
 					}
 				</p>
-				<h1 class="text-text mt-1 text-3xl font-bold">{ view.question() }</h1>
+				<h1 class="text-foreground mt-1 text-3xl font-bold">{ view.question() }</h1>
 			</div>
 			if view.TripWash != nil {
 				@TripWashPromptCard(view.TripWash)
@@ -65,7 +65,7 @@ templ Home(view HomeView) {
 			if len(view.Chips) > 0 {
 				<div class="flex flex-wrap gap-2">
 					for _, chip := range view.Chips {
-						<a href={ templ.SafeURL(chip.Href) } class="border-border bg-card text-text hover:bg-surface inline-flex items-center rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">{ chip.Label }</a>
+						<a href={ templ.SafeURL(chip.Href) } class="border-border bg-card text-foreground hover:bg-surface inline-flex items-center rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">{ chip.Label }</a>
 					}
 				</div>
 			}
@@ -89,7 +89,7 @@ templ TodayCard(view HomeView) {
 	>
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			if od != nil {
-				<h2 id="today-heading" class="text-muted text-xs font-semibold tracking-widest uppercase">
+				<h2 id="today-heading" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
 					if od.Status == service.OutfitDayWorn {
 						Worn today ✓
 					} else {
@@ -97,7 +97,7 @@ templ TodayCard(view HomeView) {
 					}
 				</h2>
 			} else {
-				<h2 id="today-heading" class="text-muted text-xs font-semibold tracking-widest uppercase">Today</h2>
+				<h2 id="today-heading" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">Today</h2>
 			}
 			@components.WeatherBadgeLoader()
 		</div>
@@ -107,11 +107,11 @@ templ TodayCard(view HomeView) {
 					@homePreview(od.Items, calendarCover(*od))
 				</div>
 				<div class="min-w-0 flex-1">
-					<p class="text-text text-lg font-semibold">{ od.OutfitName }</p>
+					<p class="text-foreground text-lg font-semibold">{ od.OutfitName }</p>
 					<span class="mt-1 block max-w-40">
 						@components.OutfitColourBar(od.Items)
 					</span>
-					<p class="text-muted mt-1 text-sm">{ fmt.Sprintf("Worn %d×", view.WornCount) }</p>
+					<p class="text-muted-foreground mt-1 text-sm">{ fmt.Sprintf("Worn %d×", view.WornCount) }</p>
 					<div class="mt-4 flex flex-wrap gap-2">
 						if od.Status == service.OutfitDayPlanned {
 							<button
@@ -126,7 +126,7 @@ templ TodayCard(view HomeView) {
 							hx-get={ dayURL(view.Today, "/edit", false) }
 							hx-target="#day-editor"
 							hx-swap="innerHTML"
-							class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+							class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
 							id="home-today-change"
 							hx-sync="#day-editor:replace"
 						>Change outfit</button>
@@ -135,7 +135,7 @@ templ TodayCard(view HomeView) {
 			</div>
 		} else if view.HasOutfits {
 			if len(view.Alternatives) > 0 {
-				<h3 class="text-muted mb-2 text-xs font-semibold tracking-widest uppercase">Or change to</h3>
+				<h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">Or change to</h3>
 				<div role="group" aria-label="Outfit alternatives" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
 					for _, alt := range view.Alternatives {
 						<button
@@ -143,12 +143,12 @@ templ TodayCard(view HomeView) {
 							hx-put={ dayURL(view.Today, "", false) }
 							hx-vals={ outfitVals(alt.Outfit.ID) }
 							hx-swap="none"
-							class="border-border bg-card text-text hover:border-primary hover:shadow-card rounded-card flex w-full cursor-pointer flex-col gap-2 border-3 p-3 text-left shadow-sm transition-all duration-150 ease-out"
+							class="border-border bg-card text-foreground hover:border-primary hover:shadow-card rounded-card flex w-full cursor-pointer flex-col gap-2 border-3 p-3 text-left shadow-sm transition-all duration-150 ease-out"
 						>
 							@homePreview(alt.Outfit.Items, alt.Outfit.Cover)
-							<span class="text-text block text-sm font-semibold">{ alt.Outfit.Name }</span>
+							<span class="text-foreground block text-sm font-semibold">{ alt.Outfit.Name }</span>
 							@components.OutfitColourBar(alt.Outfit.Items)
-							<span class="text-muted block text-xs">{ alt.Reason }</span>
+							<span class="text-muted-foreground block text-xs">{ alt.Reason }</span>
 						</button>
 					}
 				</div>
@@ -160,7 +160,7 @@ templ TodayCard(view HomeView) {
 				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover w-full cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
 			>✨ Suggest an outfit for today</button>
 		} else {
-			<p class="text-muted mb-3 text-sm">Put a few items together and you can log them here in one tap.</p>
+			<p class="text-muted-foreground mb-3 text-sm">Put a few items together and you can log them here in one tap.</p>
 			<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">Build your first outfit</a>
 		}
 	</section>
@@ -170,6 +170,6 @@ templ homePreview(items []service.Item, photo string) {
 	if len(items) > 0 || photo != "" {
 		@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Photo: photo, Size: components.PreviewLarge})
 	} else {
-		<span class="border-border bg-card text-muted flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
+		<span class="border-border bg-card text-muted-foreground flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
 	}
 }

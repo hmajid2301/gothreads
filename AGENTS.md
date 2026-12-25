@@ -70,7 +70,7 @@ These rules ensure maintainability, safety, and developer velocity.
 
 ### Tailwind CSS
 - **TW-1 (MUST)** Use Tailwind utility classes for all styling.
-- **TW-2 (MUST)** All CSS custom properties must be registered in the `@theme {}` block in `static/css/input.css`. Use the resulting utility names (e.g. `bg-background`, `text-foreground`, `bg-primary`) — **never** use arbitrary value syntax (`bg-[#fff]`, `bg-[var(--color-canvas)]`, `p-[13px]`, etc.). If a value isn't a standard Tailwind scale and isn't in `@theme {}`, add it to `@theme {}` first.
+- **TW-2 (MUST)** All CSS custom properties must be registered in the `@theme {}` block in `static/css/input.css`. Use the resulting utility names (e.g. `bg-background`, `text-foreground`, `bg-primary`) — **never** use arbitrary value syntax (`bg-[#fff]`, `bg-[var(--color-background)]`, `p-[13px]`, etc.). If a value isn't a standard Tailwind scale and isn't in `@theme {}`, add it to `@theme {}` first.
 
 ### Request Validation
 - **VAL-1 (MUST)** Use `go-playground/validator/v10` in handlers to validate decoded request bodies. Validation is the handler's responsibility — services receive already-valid data.
@@ -83,18 +83,18 @@ These rules ensure maintainability, safety, and developer velocity.
 ### Color Palette — "Sherbet"
 - Primary: Sherbet orange `#FF9A4D` (primary buttons, logo chip, active tab)
 - Ink: Deep plum `#3A1F3D` (text, outlines, hard shadows in light mode)
-- Background: Canvas `#FFF4EC` light / `#221726` dark; cards `#FFFFFF` / `#2F2134`
+- Background: `#FFF4EC` light / `#221726` dark; cards `#FFFFFF` / `#2F2134`
 - Accent: Bubblegum `#FFA3CF` (stickers, AI badge)
 - Secondary: Mint `#B4EBC4` (active nav pill, "fresh" fills)
 - Info: Periwinkle `#A9C1FF`
 - Highlight: Butter `#FFE380` (fact tiles, empty-state stickers)
 - Font: Fredoka (loaded from Google Fonts in the base layout)
 - **Rules:**
-  - Text on any pastel fill (`primary`, `accent`, `secondary`, `info`, `highlight`, `cat-*`) uses `text-ink`, which stays dark in both themes. Never `text-white` on orange; never `text-text` on a pastel (it turns cream in dark mode).
+  - Text on any pastel fill (`primary`, `accent`, `secondary`, `info`, `highlight`, `cat-*`) uses `text-ink`, which stays dark in both themes. Never `text-white` on orange; never `text-foreground` on a pastel (it turns cream in dark mode).
   - Shadows are hard offsets with no blur (`shadow-card`, `shadow-btn`, `shadow-sm`, …), coloured by `--color-shadow` so dark mode can recolour them.
   - Card tilt only through the `.card-tilt` grid class (wardrobe, home, outfits grids); never on forms, modals or item detail. Tilt stops under `prefers-reduced-motion`.
   - `TestUnitThemeTokens` (`internal/transport/http/views/theme_test.go`) fails on undefined colour tokens, arbitrary values, inline colour styles, raw palette colours and light text on pastels.
-- **Current utility names:** `bg-canvas`, `bg-card`, `bg-surface`, `text-text`, `text-muted`, `text-ink`, `border-border`, `bg-primary`, `bg-accent`, `bg-secondary`, `bg-highlight`. Renaming them to semantic names (`background`, `foreground`, …) is a planned follow-up.
+- **Utility names:** `bg-background`, `bg-card`, `bg-surface`, `text-foreground`, `text-muted-foreground`, `text-ink`, `border-border`, `bg-primary`, `bg-accent`, `bg-secondary`, `bg-highlight`.
 
 ---
 

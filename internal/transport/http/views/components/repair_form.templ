@@ -18,7 +18,7 @@ const (
 	RepairModalID      = "repair-modal"
 )
 
-const repairInputClass = "border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const repairInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 type RepairFormInput struct {
 	Item   service.Item
@@ -152,22 +152,22 @@ templ RepairForm(in RepairFormInput) {
 		if in.Repair == nil {
 			<input type="hidden" name="mode" value={ in.Mode }/>
 		}
-		<h2 class="text-text text-lg font-bold">{ in.title() }</h2>
+		<h2 class="text-foreground text-lg font-bold">{ in.title() }</h2>
 		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-text mb-1.5 text-sm font-semibold">What kind?</legend>
+			<legend class="text-foreground mb-1.5 text-sm font-semibold">What kind?</legend>
 			for _, k := range service.RepairKinds {
 				<label class="relative flex-shrink-0 cursor-pointer">
 					<input type="radio" name="kind" value={ k.Value } checked?={ k.Value == in.value().Kind } required class="peer sr-only"/>
-					<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ k.Label }</span>
+					<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ k.Label }</span>
 				</label>
 			}
 		</fieldset>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-text text-sm font-semibold">What's being done?</span>
+			<span class="text-foreground text-sm font-semibold">What's being done?</span>
 			<input type="text" name="description" value={ in.value().Description } maxlength="200" required placeholder="Take up the hem 2cm" class={ repairInputClass }/>
 		</label>
 		<div class="flex flex-col gap-1.5">
-			<label for={ in.id("cost") } class="text-text text-sm font-semibold">Cost (optional)</label>
+			<label for={ in.id("cost") } class="text-foreground text-sm font-semibold">Cost (optional)</label>
 			<div class="flex gap-2">
 				<input type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" name="cost" id={ in.id("cost") } value={ in.cost() } placeholder="25.00" class={ repairInputClass }/>
 				@CurrencySelect(CurrencySelectInput{ID: in.id("currency"), Selected: RepairCurrency(in.Item, in.Repair)})
@@ -177,11 +177,11 @@ templ RepairForm(in RepairFormInput) {
 		if in.away() {
 			<div class="grid grid-cols-2 gap-3">
 				<label class="flex flex-col gap-1.5">
-					<span class="text-text text-sm font-semibold">Dropped off</span>
+					<span class="text-foreground text-sm font-semibold">Dropped off</span>
 					<input type="date" name="dropped_on" value={ in.droppedOn() } max={ in.maxDate() } required class={ repairInputClass }/>
 				</label>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-text text-sm font-semibold">Due back</span>
+					<span class="text-foreground text-sm font-semibold">Due back</span>
 					<input type="date" name="due_on" value={ in.dueOn() } class={ repairInputClass }/>
 				</label>
 			</div>
@@ -196,11 +196,11 @@ templ RepairForm(in RepairFormInput) {
 		} else {
 			<div class="grid grid-cols-2 gap-3">
 				<label class="flex flex-col gap-1.5">
-					<span class="text-text text-sm font-semibold">Done on</span>
+					<span class="text-foreground text-sm font-semibold">Done on</span>
 					<input type="date" name="done_on" value={ in.doneOn() } max={ in.maxDate() } required class={ repairInputClass }/>
 				</label>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-text text-sm font-semibold">Dropped off (optional)</span>
+					<span class="text-foreground text-sm font-semibold">Dropped off (optional)</span>
 					<input type="date" name="dropped_on" value={ in.droppedOn() } max={ in.maxDate() } class={ repairInputClass }/>
 				</label>
 			</div>
@@ -212,17 +212,17 @@ templ RepairForm(in RepairFormInput) {
 
 templ repairWho(id string, who string) {
 	<div class="flex flex-col gap-1.5" x-data={ repairWhoData(who) }>
-		<label for={ id } class="text-text text-sm font-semibold">Who (optional)</label>
+		<label for={ id } class="text-foreground text-sm font-semibold">Who (optional)</label>
 		<div class="flex gap-2">
 			<input type="text" name="done_by" id={ id } x-model="who" value={ who } maxlength="100" placeholder="Tailor Joe" class={ repairInputClass }/>
-			<button type="button" @click="who = 'Me'" class="border-border bg-card text-text hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold">Me</button>
+			<button type="button" @click="who = 'Me'" class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold">Me</button>
 		</div>
 	</div>
 }
 
 templ repairFormButtons(label string) {
 	<div class="flex justify-end gap-2">
-		<button type="button" @click="$dispatch('close-repair-form')" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
+		<button type="button" @click="$dispatch('close-repair-form')" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
 		<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">{ label }</button>
 	</div>
 }
@@ -243,14 +243,14 @@ templ RepairCollectForm(in RepairCollectInput) {
 		data-repair-collect
 	>
 		<input type="hidden" name="from" value={ in.From }/>
-		<h2 class="text-text text-lg font-bold">Collect</h2>
-		<p class="text-muted text-sm">{ in.Repair.Description }</p>
+		<h2 class="text-foreground text-lg font-bold">Collect</h2>
+		<p class="text-muted-foreground text-sm">{ in.Repair.Description }</p>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-text text-sm font-semibold">Done on</span>
+			<span class="text-foreground text-sm font-semibold">Done on</span>
 			<input type="date" name="done_on" value={ in.Today.Format(time.DateOnly) } max={ in.Today.AddDate(0, 0, 1).Format(time.DateOnly) } required class={ repairInputClass }/>
 		</label>
 		<div class="flex flex-col gap-1.5">
-			<label for="repair-collect-cost" class="text-text text-sm font-semibold">Cost</label>
+			<label for="repair-collect-cost" class="text-foreground text-sm font-semibold">Cost</label>
 			<div class="flex gap-2">
 				<input type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" name="cost" id="repair-collect-cost" value={ repairCostValue(in.Repair) } placeholder="25.00" class={ repairInputClass }/>
 				@CurrencySelect(CurrencySelectInput{ID: "repair-collect-currency", Selected: in.Currency})

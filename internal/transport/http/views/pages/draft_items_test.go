@@ -110,7 +110,7 @@ func TestUnitDraftItemPages(t *testing.T) {
 			page: func(i service.Item) templ.Component {
 				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{}, nil)
 			},
-			item: noCategory, want: []string{"Imported Tee"}, missing: []string{"text-text\"></span>"},
+			item: noCategory, want: []string{"Imported Tee"}, missing: []string{"text-foreground\"></span>"},
 		},
 		{
 			name: "calendar peek draft",

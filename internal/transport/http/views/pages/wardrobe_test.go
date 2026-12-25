@@ -211,7 +211,7 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 		`@keydown.escape.window="sheetOpen = false"`,
 		`x-show="sheetOpen"`,
 		">Done</button>",
-		`<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">Brand</legend>`,
+		`<legend class="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase">Brand</legend>`,
 		`name="brand" value="Uniqlo"`,
 		`name="season" value="winter"`,
 	} {

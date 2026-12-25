@@ -50,8 +50,8 @@ templ Outfits(v OutfitsView) {
 					if v.Collection != nil {
 						<input type="hidden" name="collection" value={ v.Collection.ID.String() }/>
 					}
-					<label class="text-muted text-xs font-semibold" for="outfit-sort">Sort</label>
-					<select id="outfit-sort" name="sort" class="border-border bg-card text-text rounded-full border-2 px-3 py-1.5 text-xs font-semibold">
+					<label class="text-muted-foreground text-xs font-semibold" for="outfit-sort">Sort</label>
+					<select id="outfit-sort" name="sort" class="border-border bg-card text-foreground rounded-full border-2 px-3 py-1.5 text-xs font-semibold">
 						<option value="longest" selected?={ v.Sort == service.SortLongestWorn }>Longest since worn</option>
 						<option value="worn" selected?={ v.Sort == service.SortMostWorn }>Most worn</option>
 						<option value="newest" selected?={ v.Sort == service.SortNewest }>Newest</option>
@@ -143,7 +143,7 @@ templ outfitSegment(href, label string, active, partial bool) {
 			if active {
 				aria-current="page"
 			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active) }
 		>{ label }</a>
 	} else {
 		<a
@@ -151,7 +151,7 @@ templ outfitSegment(href, label string, active, partial bool) {
 			if active {
 				aria-current="page"
 			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active) }
 		>{ label }</a>
 	}
 }
@@ -169,8 +169,8 @@ templ outfitFilterChip(href, label string, active bool) {
 		}
 		class={
 			"border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
-			templ.KV("bg-text text-canvas shadow-sm", active),
-			templ.KV("bg-card text-text hover:bg-surface", !active),
+			templ.KV("bg-foreground text-background shadow-sm", active),
+			templ.KV("bg-card text-foreground hover:bg-surface", !active),
 		}
 	>
 		{ label }
@@ -188,7 +188,7 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 					</span>
 				}
 				if outfit.Cover == "" && len(outfit.Items) == 0 {
-					<span class="text-muted">
+					<span class="text-muted-foreground">
 						@components.Icon("basket", "h-10 w-10")
 					</span>
 				} else {
@@ -198,7 +198,7 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 				}
 			</div>
 			<div class="flex flex-1 flex-col p-3">
-				<h2 class="text-text leading-tight font-bold">
+				<h2 class="text-foreground leading-tight font-bold">
 					if outfit.Favourite {
 						<span class="text-primary mr-1" aria-label="Favourite" role="img">★</span>
 					}
@@ -207,11 +207,11 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 				<span class="mt-1.5 block">
 					@components.OutfitColourBar(outfit.Items)
 				</span>
-				<p class={ "mt-1 text-xs", templ.KV("text-text font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today)) }>
+				<p class={ "mt-1 text-xs", templ.KV("text-foreground font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted-foreground", !outfitCardStale(outfit, today)) }>
 					{ outfitCardLine(outfit, today) }
 				</p>
 				if len(outfit.Tags) > 0 {
-					<p class="text-muted mt-1 truncate text-xs">{ outfitTagLine(outfit.Tags) }</p>
+					<p class="text-muted-foreground mt-1 truncate text-xs">{ outfitTagLine(outfit.Tags) }</p>
 				}
 			</div>
 		</div>

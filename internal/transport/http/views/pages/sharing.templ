@@ -21,14 +21,14 @@ templ Sharing(rows []ShareLinkView) {
 		<div>
 			@components.PageHeader("Sharing", "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything.") {
 			}
-			<p class="text-muted mb-6 text-sm">Share an outfit or a collection from its page.</p>
+			<p class="text-muted-foreground mb-6 text-sm">Share an outfit or a collection from its page.</p>
 			<ul id="share-links" class="flex flex-col gap-3">
 				for _, row := range rows {
 					@ShareLinkRow(row)
 				}
 			</ul>
 			if len(rows) == 0 {
-				<p id="share-links-empty" class="text-muted text-sm">No share links yet.</p>
+				<p id="share-links-empty" class="text-muted-foreground text-sm">No share links yet.</p>
 			}
 		</div>
 	}
@@ -49,7 +49,7 @@ templ ShareLinkFormFor(field string, id uuid.UUID) {
 		<input type="hidden" name={ field } value={ id.String() }/>
 		<input type="hidden" name="expiry" :value="expiry" value="7d"/>
 		<fieldset>
-			<legend class="text-text mb-1.5 text-sm font-medium">Expires</legend>
+			<legend class="text-foreground mb-1.5 text-sm font-medium">Expires</legend>
 			<div class="flex flex-wrap gap-2">
 				for _, option := range shareExpiryOptions {
 					@shareExpiryChip(option)
@@ -57,14 +57,14 @@ templ ShareLinkFormFor(field string, id uuid.UUID) {
 			</div>
 		</fieldset>
 		<div class="flex flex-col gap-1">
-			<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
+			<label class="text-foreground flex cursor-pointer items-center gap-2 text-sm font-medium">
 				<input type="checkbox" name="show_sizes" class="accent-primary h-4 w-4"/>
 				Show item sizes
 			</label>
-			<p class="text-muted text-xs">Your saved sizes and measurements are never shared.</p>
+			<p class="text-muted-foreground text-xs">Your saved sizes and measurements are never shared.</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-3">
-			<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
+			<label class="text-foreground flex cursor-pointer items-center gap-2 text-sm font-medium">
 				<input type="checkbox" x-model="protect" class="accent-primary h-4 w-4"/>
 				Require a password
 			</label>
@@ -79,7 +79,7 @@ templ ShareLinkFormFor(field string, id uuid.UUID) {
 					maxlength={ fmt.Sprint(service.MaxSharePasswordLength) }
 					autocomplete="new-password"
 					placeholder="Password for viewers"
-					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 			</label>
 		</div>
@@ -105,7 +105,7 @@ templ shareExpiryChip(option shareExpiryOption) {
 		type="button"
 		@click={ fmt.Sprintf("expiry = '%s'", option.Value) }
 		:aria-pressed={ fmt.Sprintf("(expiry === '%s').toString()", option.Value) }
-		class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+		class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
 		:class={ fmt.Sprintf("{ 'bg-primary text-ink': expiry === '%s' }", option.Value) }
 	>
 		{ option.Label }
@@ -122,9 +122,9 @@ templ ShareLinkRow(row ShareLinkView) {
 	<li class="rounded-card border-border bg-card flex flex-wrap items-center gap-4 border-3 p-4 shadow-sm">
 		@shareCollage(row.Link.Collage)
 		<div class="min-w-0 flex-1">
-			<p class="text-text truncate font-semibold">{ row.Link.Title() }</p>
-			<p class="text-muted text-xs font-semibold">{ row.Link.Kind() }</p>
-			<p class="text-muted mt-0.5 text-xs">
+			<p class="text-foreground truncate font-semibold">{ row.Link.Title() }</p>
+			<p class="text-muted-foreground text-xs font-semibold">{ row.Link.Kind() }</p>
+			<p class="text-muted-foreground mt-0.5 text-xs">
 				Created { row.Link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(row.Link, time.Now()) }
 			</p>
 			if row.Link.HasPassword || row.Link.ShowSizes {
@@ -144,7 +144,7 @@ templ ShareLinkRow(row ShareLinkView) {
 			hx-confirm="Revoke this link? Anyone using it loses access."
 			hx-target="closest li"
 			hx-swap="outerHTML"
-			class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+			class="border-border rounded-btn bg-card text-foreground hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
 		>
 			Revoke
 		</button>
@@ -165,7 +165,7 @@ templ CopyLink(url string) {
 			:value="url"
 			@focus="$el.select()"
 			aria-label="Share link"
-			class="text-text min-w-0 flex-1 bg-transparent font-mono text-xs focus:outline-none"
+			class="text-foreground min-w-0 flex-1 bg-transparent font-mono text-xs focus:outline-none"
 		/>
 		<button
 			type="button"

@@ -10,10 +10,10 @@ templ FitBar(level service.FitLevel) {
 	<span class="inline-flex items-center gap-2" aria-label={ fmt.Sprintf("Fit on you: %s", fitWord(level)) }>
 		<span class="flex gap-0.5" aria-hidden="true">
 			for _, l := range service.FitLevels {
-				<span class={ "h-2.5 w-4 rounded-full", templ.KV("bg-text", l <= level), templ.KV("bg-border-soft", l > level) }></span>
+				<span class={ "h-2.5 w-4 rounded-full", templ.KV("bg-foreground", l <= level), templ.KV("bg-border-soft", l > level) }></span>
 			}
 		</span>
-		<span class="text-text text-sm font-bold">{ fitWord(level) }</span>
+		<span class="text-foreground text-sm font-bold">{ fitWord(level) }</span>
 	</span>
 }
 
@@ -39,8 +39,8 @@ templ FitLevelPicker(in FitLevelPickerInput) {
 					@click={ fmt.Sprintf("level = %d", int(l)) }
 					:aria-pressed={ fmt.Sprintf("level === %d", int(l)) }
 					aria-pressed={ fmt.Sprint(l == in.Current) }
-					:class={ fmt.Sprintf("level === %d ? 'bg-text text-canvas' : 'bg-card text-text'", int(l)) }
-					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current) }
+					:class={ fmt.Sprintf("level === %d ? 'bg-foreground text-background' : 'bg-card text-foreground'", int(l)) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-foreground text-background", l == in.Current), templ.KV("bg-card text-foreground", l != in.Current) }
 				>
 					{ l.Label() }
 				</button>
@@ -56,7 +56,7 @@ templ FitLevelPicker(in FitLevelPickerInput) {
 					hx-target="#item-tab"
 					hx-swap="innerHTML"
 					aria-pressed={ fmt.Sprint(l == in.Current) }
-					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-foreground text-background", l == in.Current), templ.KV("bg-card text-foreground hover:bg-surface", l != in.Current) }
 				>
 					{ l.Label() }
 				</button>
@@ -69,12 +69,12 @@ templ FitFindingRow(f service.FitFinding, n int) {
 	<li class="border-border-soft flex items-start gap-3 rounded-xl border-2 p-2">
 		<span class={ "text-ink ring-ink grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ring-2", fitStatusFill(f.Status) }>{ fmt.Sprint(n) }</span>
 		<div class="min-w-0 flex-1">
-			<p class="text-text text-sm font-bold">
+			<p class="text-foreground text-sm font-bold">
 				{ f.Rule }
-				<span class="text-muted font-normal">{ fitFindingLabel(f) }</span>
+				<span class="text-muted-foreground font-normal">{ fitFindingLabel(f) }</span>
 			</p>
 			if f.Note != "" {
-				<p class="text-text text-xs">{ f.Note }</p>
+				<p class="text-foreground text-xs">{ f.Note }</p>
 			}
 		</div>
 	</li>

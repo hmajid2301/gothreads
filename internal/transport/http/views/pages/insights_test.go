@@ -272,6 +272,38 @@ func TestUnitInsightsNetCost(t *testing.T) {
 	}
 }
 
+func TestUnitInsightsReviewLink(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		link    service.ReviewLink
+		want    []string
+		notWant string
+	}{
+		{name: "December is a highlight button", link: service.ReviewLink{Year: 2026, Highlight: true}, want: []string{`href="/insights/2026"`, "Your 2026, threaded →", "bg-highlight"}},
+		{name: "otherwise a small link", link: service.ReviewLink{Year: 2026}, want: []string{`href="/insights/2026"`, "underline"}, notWant: "bg-highlight text-ink shadow-btn"},
+		{name: "the year in progress reads so far", link: service.ReviewLink{Year: 2026, SoFar: true}, want: []string{"Your 2026 so far →"}, notWant: "threaded"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Insights(pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d, Review: tt.link}}))
+
+			link := html[strings.Index(html, "data-year-link"):]
+			link = link[:strings.Index(link, "</a>")]
+			for _, s := range tt.want {
+				assert.Contains(t, link, s)
+			}
+			if tt.notWant != "" {
+				assert.NotContains(t, link, tt.notWant)
+			}
+		})
+	}
+}
+
 func netOf(item service.Item) service.NetCost {
 	net, _ := service.ItemNetCost(item)
 	return net

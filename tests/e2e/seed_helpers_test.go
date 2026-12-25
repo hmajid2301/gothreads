@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -41,5 +42,21 @@ func seedItem(t *testing.T, email, key string) {
 func seedOutfit(t *testing.T, email, key string) {
 	t.Helper()
 	_, err := seed.LoadOutfits(t.Context(), seedPool, seedS3, resolveUser(t, email).ID, key)
+	require.NoError(t, err)
+}
+
+func seedYear(t *testing.T, email string) {
+	t.Helper()
+	seedUser(t, email)
+	require.NoError(t, seed.LoadYear(t.Context(), seed.LoadYearInput{Pool: seedPool, UserID: resolveUser(t, email).ID, Today: time.Now()}))
+}
+
+func logWear(t *testing.T, email string, day time.Time) {
+	t.Helper()
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: resolveUser(t, email).ID, IsAuthenticated: true})
+	rows, err := db.New(seedPool).ListItems(ctx, false)
+	require.NoError(t, err)
+	require.NotEmpty(t, rows)
+	_, err = store.NewWearStore(seedPool).CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: rows[0].Item.ID, WornOn: day, Source: service.WearSourceManual})
 	require.NoError(t, err)
 }

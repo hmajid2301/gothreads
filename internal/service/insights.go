@@ -149,6 +149,7 @@ type Insights struct {
 	Swatches         []SwatchCount
 	Leaving          *LeavingSummary
 	Repairs          *RepairsSummary
+	Review           ReviewLink
 }
 
 type PeriodSummary struct {
@@ -254,6 +255,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.Swatches = rangeSwatches(items)
 	out.Leaving = Leaving(in.ArchivedItems, since)
 	out.Repairs = RepairsInsight(in.Repairs, since)
+	out.Review = reviewLink(in.Today, in.ItemWears, in.OutfitWears)
 	return out
 }
 
@@ -357,22 +359,7 @@ func streaks(days map[time.Time]bool, today time.Time) (current, best int) {
 		current++
 		cursor = cursor.AddDate(0, 0, -1)
 	}
-
-	sorted := make([]time.Time, 0, len(days))
-	for d := range days {
-		sorted = append(sorted, d)
-	}
-	slices.SortFunc(sorted, func(a, b time.Time) int { return a.Compare(b) })
-	run := 0
-	for i, d := range sorted {
-		if i > 0 && sorted[i-1].AddDate(0, 0, 1).Equal(d) {
-			run++
-		} else {
-			run = 1
-		}
-		best = max(best, run)
-	}
-	return current, best
+	return current, longestRun(days).Days
 }
 
 func rankItems(wears []ItemWear, byID map[uuid.UUID]Item) []ItemCount {
@@ -701,6 +688,10 @@ type InsightsRepairs interface {
 	ListRepairs(ctx context.Context, filter RepairFilter) ([]Repair, error)
 }
 
+type InsightsTrips interface {
+	Spans(ctx context.Context, owner uuid.UUID, from, to time.Time) ([]TripSpan, error)
+}
+
 type NewInsightsServiceInput struct {
 	Store    InsightsStore
 	Items    ItemLister
@@ -708,6 +699,7 @@ type NewInsightsServiceInput struct {
 	Outfits  InsightsOutfits
 	Repairs  InsightsRepairs
 	Costs    RepairCostAttacher
+	Trips    InsightsTrips
 	Now      func() time.Time
 }
 
@@ -718,6 +710,7 @@ type InsightsService struct {
 	outfits  InsightsOutfits
 	repairs  InsightsRepairs
 	costs    RepairCostAttacher
+	trips    InsightsTrips
 	now      func() time.Time
 }
 
@@ -726,7 +719,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
-	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs, now: now}
+	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs, trips: in.Trips, now: now}
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {

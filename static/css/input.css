@@ -391,6 +391,17 @@
   }
 }
 
+@media (width < 64rem) {
+  html:has([data-year-review]) {
+    scroll-snap-type: y proximity;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-year-review]) {
+    scroll-behavior: smooth;
+  }
+}
+
 .htmx-indicator {
   display: none;
 }

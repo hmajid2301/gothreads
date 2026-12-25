@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -85,6 +86,56 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 			}
 			for _, s := range tt.notWant {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitInsightsHandler_Year(t *testing.T) {
+	t.Parallel()
+
+	review := service.YearReview{Year: 2026, SoFar: true, Years: []int{2025, 2026}, Days: &service.YearDays{Logged: 312}}
+
+	tests := []struct {
+		name     string
+		year     string
+		wantYear int
+		err      error
+		wantCode int
+		want     []string
+	}{
+		{name: "renders the year", year: "2026", wantYear: 2026, wantCode: http.StatusOK, want: []string{"<!doctype html>", "2026 so far", "Days you got dressed", "312"}},
+		{name: "four digits reach the service", year: "0202", wantYear: 202, err: service.ErrNotFound, wantCode: http.StatusNotFound},
+		{name: "a year out of range", year: "1999", wantYear: 1999, err: fmt.Errorf("failed to find review year: %w", service.ErrNotFound), wantCode: http.StatusNotFound},
+		{name: "a store error", year: "2026", wantYear: 2026, err: assert.AnError, wantCode: http.StatusInternalServerError},
+		{name: "letters", year: "abcd", wantCode: http.StatusNotFound},
+		{name: "five digits", year: "02026", wantCode: http.StatusNotFound},
+		{name: "five digits again", year: "20261", wantCode: http.StatusNotFound},
+		{name: "mixed", year: "12a4", wantCode: http.StatusNotFound},
+		{name: "a sign", year: "+202", wantCode: http.StatusNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			pages := mocks.NewMockInsightsPager(t)
+			if tt.wantYear != 0 {
+				pages.EXPECT().Year(mock.Anything, tt.wantYear).Return(review, tt.err)
+			}
+			handler := handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Insights: pages,
+			})
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/insights/%s", tt.year), nil, userID)
+			req.SetPathValue("year", tt.year)
+			w := httptest.NewRecorder()
+
+			handler.Year(w, req)
+
+			assert.Equal(t, tt.wantCode, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
 			}
 		})
 	}

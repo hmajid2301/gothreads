@@ -36,7 +36,7 @@ func TestE2EHomeSurpriseMeCyclesAndUndoes(t *testing.T) {
 		require.NoError(t, expect.Locator(heading).ToContainText(suffix))
 		name, err := heading.TextContent()
 		require.NoError(t, err)
-		require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", name)))
+		require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Planned %s", name)))
 		return name
 	}
 

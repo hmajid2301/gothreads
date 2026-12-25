@@ -45,6 +45,48 @@ SELECT
     count(*) FILTER (WHERE archived_at IS NULL AND at_repair)::int AS at_repair
 FROM items;
 
+-- name: CountWardrobeFacets :many
+WITH active AS (
+    SELECT i.*, coalesce(i.group_id, i.id) AS k FROM items i WHERE i.archived_at IS NULL
+), facts AS (
+    SELECT 'category' AS facet, a.category AS value, a.k FROM active a
+    UNION ALL
+    SELECT 'color_swatch', a.color_swatch, a.k FROM active a WHERE a.color_swatch IS NOT NULL
+    UNION ALL
+    SELECT 'brand', btrim(a.brand), a.k FROM active a WHERE btrim(a.brand) <> ''
+    UNION ALL
+    SELECT 'material', btrim(m.name), a.k FROM active a, jsonb_to_recordset(a.materials) AS m(name text) WHERE btrim(m.name) <> ''
+    UNION ALL
+    SELECT 'size', a.size_system || ':' || a.size_value, a.k FROM active a WHERE a.size_system IS NOT NULL AND a.size_value IS NOT NULL
+    UNION ALL
+    SELECT 'size', e.system || ':' || e.value, a.k FROM active a, jsonb_to_recordset(a.size_extra) AS e(system text, value text)
+    UNION ALL
+    SELECT 'season', s.season, a.k FROM active a, unnest(a.seasons) AS s(season)
+    UNION ALL
+    SELECT 'formality', coalesce(a.formality, 'none'), a.k FROM active a
+    UNION ALL
+    SELECT 'pattern', coalesce(a.pattern, 'none'), a.k FROM active a
+    UNION ALL
+    SELECT 'collection', ci.collection_id::text, a.k FROM active a JOIN collection_items ci ON ci.item_id = a.id
+    UNION ALL
+    SELECT 'is', 'favourite', a.k FROM active a WHERE a.favourite
+    UNION ALL
+    SELECT 'is', 'in_wash', a.k FROM active a WHERE a.in_wash
+    UNION ALL
+    SELECT 'is', 'at_repair', a.k FROM active a WHERE a.at_repair
+    UNION ALL
+    SELECT 'is', 'draft', a.k FROM active a WHERE a.is_draft
+    UNION ALL
+    SELECT 'fit', CASE WHEN a.fit_level >= 4 THEN 'good' WHEN a.fit_level <= 2 THEN 'poor' ELSE 'unset' END, a.k
+    FROM active a WHERE a.fit_level IS NULL OR a.fit_level >= 4 OR a.fit_level <= 2
+    UNION ALL
+    SELECT 'archived', 'archived', coalesce(i.group_id, i.id) FROM items i WHERE i.archived_at IS NOT NULL
+)
+SELECT f.facet::text AS facet, min(f.value COLLATE "C")::text AS value, count(DISTINCT f.k)::int AS n
+FROM facts f
+GROUP BY f.facet, CASE WHEN f.facet IN ('brand', 'material') THEN lower(f.value) ELSE f.value END
+ORDER BY 1, 2;
+
 -- name: SearchItems :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i

@@ -20,6 +20,7 @@ type NewItemInput struct {
 	Currency   string
 	SourceURL  string
 	ImportURLs string
+	Retailers  []string
 }
 
 templ NewItem(input NewItemInput) {
@@ -177,7 +178,7 @@ templ NewItem(input NewItemInput) {
 						@components.InputField("color", "Colour (optional)", "", false)
 						if input.Prefill {
 							@components.SizeField(components.SizeFieldInput{IDPrefix: "by-hand-", Category: input.Category, Size: input.Size, HideExtras: true, HideFit: true})
-							<div class="grid grid-cols-2 gap-3">
+							<div class="mb-4 grid grid-cols-2 gap-3">
 								<div>
 									@components.FieldLabel("price", "Price", false)
 									<div class="flex gap-2">
@@ -209,6 +210,9 @@ templ NewItem(input NewItemInput) {
 								</div>
 							</div>
 						}
+						<div class="mb-4">
+							@RetailerField("", input.Retailers)
+						</div>
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							@components.ButtonGhost("Cancel", templ.Attributes{"type": "button", "@click.prevent": "byHand = false"})
 							@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})

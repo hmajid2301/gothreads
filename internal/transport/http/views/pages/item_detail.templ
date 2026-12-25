@@ -289,6 +289,9 @@ templ itemDetails(item service.Item) {
 						{ fmt.Sprintf("%s %s", item.Price.Decimal(), item.Price.Currency) }
 					}
 				</dd>
+				if item.Retailer != "" {
+					<dd id="item-retailer" class="text-muted-foreground mt-0.5">Bought at { item.Retailer }</dd>
+				}
 			</div>
 			<div>
 				<dt class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Materials</dt>

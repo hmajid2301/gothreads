@@ -429,13 +429,18 @@ func TestUnitItemDetailDetails(t *testing.T) {
 			want: []string{"<details", "open", "Size", "UK 9", "Price", "120.00 GBP", "Materials", "100% Cotton", "Care", "Hand wash only", "Warm jacket"},
 		},
 		{
+			name: "shows the retailer",
+			item: service.Item{ID: itemID, Name: "Overshirt", Price: price, Retailer: "Selfridges & Co"},
+			want: []string{`id="item-retailer"`, "Bought at Selfridges &amp; Co"},
+		},
+		{
 			name: "bare item shows add prompts",
 			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
 			want: []string{
 				"Add size", "Add price", "Add materials", "Get care tips",
 				fmt.Sprintf(`hx-post="/items/%s/care"`, itemID),
 			},
-			missing: []string{"Description"},
+			missing: []string{"Description", "Bought at", `id="item-retailer"`},
 		},
 		{
 			name: "care hints render for materials",

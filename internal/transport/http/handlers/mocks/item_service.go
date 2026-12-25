@@ -955,6 +955,68 @@ func (_c *MockItemService_ListRecentItemUploads_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// ListRetailers provides a mock function for the type MockItemService
+func (_mock *MockItemService) ListRetailers(ctx context.Context) ([]string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRetailers")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ListRetailers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRetailers'
+type MockItemService_ListRetailers_Call struct {
+	*mock.Call
+}
+
+// ListRetailers is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemService_Expecter) ListRetailers(ctx any) *MockItemService_ListRetailers_Call {
+	return &MockItemService_ListRetailers_Call{Call: _e.mock.On("ListRetailers", ctx)}
+}
+
+func (_c *MockItemService_ListRetailers_Call) Run(run func(ctx context.Context)) *MockItemService_ListRetailers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ListRetailers_Call) Return(strings []string, err error) *MockItemService_ListRetailers_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockItemService_ListRetailers_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockItemService_ListRetailers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PublishItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
 	ret := _mock.Called(ctx, itemID)

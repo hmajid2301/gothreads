@@ -15,6 +15,7 @@ type EditItemInput struct {
 	Item                service.Item
 	AISource            bool
 	MaterialSuggestions []string
+	Retailers           []string
 	ReturnTo            string
 	ReturnLabel         string
 }
@@ -216,6 +217,7 @@ templ EditItem(input EditItemInput) {
 										/>
 									</div>
 								</div>
+								@RetailerField(item.Retailer, input.Retailers)
 								<div>
 									@components.FieldLabel("source_url", "Shop link", false)
 									<div class="flex gap-2">

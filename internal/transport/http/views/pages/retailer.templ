@@ -1,0 +1,25 @@
+package pages
+
+import "gothreads/internal/transport/http/views/components"
+
+templ RetailerField(value string, retailers []string) {
+	<div>
+		@components.FieldLabel("retailer", "Bought at", false)
+		<input
+			type="text"
+			name="retailer"
+			id="retailer"
+			list="retailers"
+			maxlength="100"
+			autocomplete="off"
+			placeholder="Shop or site, e.g. Selfridges"
+			value={ value }
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+		/>
+		<datalist id="retailers">
+			for _, retailer := range retailers {
+				<option value={ retailer }></option>
+			}
+		</datalist>
+	</div>
+}

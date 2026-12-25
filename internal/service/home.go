@@ -182,3 +182,67 @@ func WeekOf(today time.Time, entries []OutfitDay) []WeekDay {
 	}
 	return week
 }
+
+const layerTemp = 15
+
+var hintHours = []int{8, 12, 15, 18, 21}
+
+type HourHint struct {
+	Hour HourWeather
+	Hint string
+	Rain bool
+}
+
+func HourHints(hours []HourWeather, items []Item) []HourHint {
+	var layer string
+	for _, item := range items {
+		if hintLayer(item) {
+			layer = layerWord(item)
+			break
+		}
+	}
+
+	var hints []HourHint
+	for _, h := range hours {
+		if !slices.Contains(hintHours, h.Time.Hour()) {
+			continue
+		}
+		hint := HourHint{Hour: h}
+		switch {
+		case h.PrecipChance >= rainPrecipThreshold:
+			hint.Rain = true
+			hint.Hint = "rain likely"
+		case h.Temp < layerTemp && layer != "":
+			hint.Hint = fmt.Sprintf("%s on", layer)
+		case h.Temp < layerTemp:
+			hint.Hint = "add a layer"
+		case layer != "":
+			hint.Hint = fmt.Sprintf("%s off", layer)
+		default:
+			hint.Hint = "no layer needed"
+		}
+		hints = append(hints, hint)
+	}
+	return hints
+}
+
+func hintLayer(item Item) bool {
+	if item.Category == "Outerwear" && item.OuterwearType == "" && item.OutdoorLayer == nil {
+		return true
+	}
+	return IsOutdoorLayer(item)
+}
+
+func layerWord(item Item) string {
+	switch {
+	case item.OuterwearType != "":
+		return strings.ToLower(item.OuterwearType)
+	case item.AccessoryType != "":
+		return strings.ToLower(item.AccessoryType)
+	}
+	words := strings.Fields(item.Name)
+	if len(words) == 0 {
+		return "layer"
+	}
+	return strings.ToLower(words[len(words)-1])
+}

@@ -220,7 +220,41 @@ templ TodayCard(view HomeView) {
 			<p class="text-muted-foreground mb-3">Put a few items together and you can log them here in one tap.</p>
 			<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">Build your first outfit</a>
 		}
+		@homeHourHints(view)
 	</section>
+}
+
+func (v HomeView) hourHints() []service.HourHint {
+	var items []service.Item
+	if v.Day != nil {
+		items = v.Day.Items
+	}
+	return service.HourHints(v.Weather.Hours, items)
+}
+
+func homeHourClass(rain bool) string {
+	base := "border-border flex min-w-0 flex-col items-center gap-0.5 rounded-xl border-2 px-2 py-2 text-center"
+	if rain {
+		return fmt.Sprintf("bg-info text-ink %s", base)
+	}
+	return fmt.Sprintf("bg-surface text-foreground %s", base)
+}
+
+templ homeHourHints(view HomeView) {
+	if hints := view.hourHints(); len(hints) > 0 {
+		<div class="border-border-soft mt-6 border-t-2 pt-4">
+			<h3 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Through the day</h3>
+			<ol aria-label="Hourly forecast" class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+				for _, h := range hints {
+					<li class={ homeHourClass(h.Rain) }>
+						<span class="text-sm font-semibold">{ h.Hour.Time.Format("3pm") }</span>
+						<span class="text-lg leading-tight font-bold"><span aria-hidden="true">{ h.Hour.Emoji() }</span> { fmt.Sprintf("%.0f°", h.Hour.Temp) }</span>
+						<span class="w-full text-sm leading-tight break-words">{ h.Hint }</span>
+					</li>
+				}
+			</ol>
+		</div>
+	}
 }
 
 templ homePreview(items []service.Item, photo string) {

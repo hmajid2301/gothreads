@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -480,14 +481,17 @@ func TestIntegrationWearStore_SetOutfitDayItems(t *testing.T) {
 			items := map[string]service.Item{"tee": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID), "chinos": createItem(t, ctx, env.items, userID)}
 			work := createOutfitWith(t, ctx, outfits, userID, "Work", items["tee"].ID, items["jeans"].ID)
 			day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-			_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: work.ID, Status: tt.status})
+			entry, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: work.ID, Status: tt.status})
 			require.NoError(t, err)
 
-			od, err := env.wear.SetOutfitDayItems(ctx, day, []uuid.UUID{items["tee"].ID, items["chinos"].ID})
+			od, err := env.wear.SetCalendarEntryItems(ctx, service.SetCalendarEntryItemsInput{
+				Ref: service.EntryRef{Day: day, ID: entry.ID}, ItemIDs: []uuid.UUID{items["tee"].ID, items["chinos"].ID},
+			})
 			require.NoError(t, err)
 			assert.True(t, od.Swapped)
 			assertNamedWears(t, env, ctx, items, tt.wantSwap)
 			assert.Equal(t, []uuid.UUID{items["tee"].ID, items["chinos"].ID}, dayItemIDs(t, env, ctx, day))
+			assert.Equal(t, []uuid.UUID{items["tee"].ID, items["jeans"].ID}, outfitItemIDs(t, env, work.ID), "a day swap leaves the saved outfit alone")
 
 			od, err = env.wear.SetOutfitDayItems(ctx, day, []uuid.UUID{items["tee"].ID, items["jeans"].ID})
 			require.NoError(t, err)
@@ -699,6 +703,16 @@ func dayItemIDs(t *testing.T, env wearStoreEnv, ctx context.Context, day time.Ti
 	require.NoError(t, err)
 	require.Len(t, days, 1)
 	return itemIDs(days[0].Items)
+}
+
+func outfitItemIDs(t *testing.T, env wearStoreEnv, outfitID uuid.UUID) []uuid.UUID {
+	t.Helper()
+
+	rows, err := env.owner.Query(t.Context(), `SELECT item_id FROM outfit_items WHERE outfit_id = $1 ORDER BY position`, outfitID)
+	require.NoError(t, err)
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	require.NoError(t, err)
+	return ids
 }
 
 func countDayItemRows(t *testing.T, env wearStoreEnv, userID uuid.UUID) int {

@@ -71,6 +71,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (PRECACHE.includes(url.pathname)) {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match(url.pathname, { cacheName: STATIC_CACHE }).then((cached) => cached || Response.error()),
+      ),
+    );
+    return;
+  }
+
   if (url.pathname.startsWith("/images/")) {
     event.respondWith(cacheFirst(request, PAGES_CACHE));
     return;

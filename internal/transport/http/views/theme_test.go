@@ -3,6 +3,7 @@ package views_test
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +20,7 @@ func TestUnitThemeTokens(t *testing.T) {
 
 	css := readThemeCSS(t)
 	templates := readTemplates(t)
+	maps.Copy(templates, readStaticPages(t))
 
 	tests := []struct {
 		name  string
@@ -226,5 +228,21 @@ func readTemplates(t *testing.T) map[string]string {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, out)
+	return out
+}
+
+func readStaticPages(t *testing.T) map[string]string {
+	t.Helper()
+	root := repoRoot(t)
+	paths, err := filepath.Glob(filepath.Join(root, "static", "*.html"))
+	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+	out := map[string]string{}
+	for _, path := range paths {
+		b, err := os.ReadFile(path)
+		require.NoError(t, err)
+		rel, _ := filepath.Rel(root, path)
+		out[rel] = string(b)
+	}
 	return out
 }

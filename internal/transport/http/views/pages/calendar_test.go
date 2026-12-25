@@ -39,10 +39,10 @@ func TestUnitCalendarPage(t *testing.T) {
 			missing: []string{"calendar-panel", "Coming up", "day-pane-content", "w-day-pane", "wide:", "hx-trigger=\"load["},
 		},
 		{
-			name:    "week view is a single column with the same pane",
+			name:    "week view stacks days on phones and lays them out in columns on desktop",
 			view:    pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
-			want:    []string{"grid-cols-1", `hx-get="/calendar/days/2026-12-10/edit?view=week"`},
-			missing: []string{"grid-cols-7"},
+			want:    []string{"grid-cols-1 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`},
+			missing: []string{" grid-cols-7"},
 		},
 	}
 
@@ -238,6 +238,28 @@ func TestUnitDayCell(t *testing.T) {
 			name: "week row lays chips out side by side",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
 			want: []string{"flex-row items-center", "flex w-80 max-w-full items-center gap-3", `<li class="max-w-full min-w-0">`, `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+		},
+		{
+			name: "week day turns into a column on desktop with a card preview",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
+			want: []string{"lg:flex-col lg:items-stretch", "lg:w-full lg:flex-col", `<span class="block w-24 shrink-0 lg:hidden">`, `<span class="hidden lg:block">`},
+		},
+		{
+			name:    "empty past week day offers to log",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
+			want:    []string{"+ Log", "border-dashed"},
+			missing: []string{"+ Plan"},
+		},
+		{
+			name:    "empty future week day offers to plan",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 1), Today: today, InMonth: true, Week: true},
+			want:    []string{"+ Plan"},
+			missing: []string{"+ Log"},
+		},
+		{
+			name:    "week day with outfits has no add prompt",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
+			missing: []string{"+ Log", "+ Plan"},
 		},
 	}
 

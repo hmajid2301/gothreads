@@ -288,3 +288,153 @@ func layerWord(item Item) string {
 	}
 	return strings.ToLower(words[len(words)-1])
 }
+
+const (
+	sentencePieceLimit   = 5
+	sentenceExampleLimit = 2
+	sentenceLabelLimit   = 28
+)
+
+type SentenceOutfitState int
+
+const (
+	SentenceNoOutfits SentenceOutfitState = iota
+	SentenceNothingPlanned
+	SentencePlanned
+	SentenceWorn
+)
+
+type HomeSentenceInput struct {
+	Today      time.Time
+	Weather    WeatherReport
+	Day        *OutfitDay
+	HasOutfits bool
+	Items      []Item
+	LastWorn   map[uuid.UUID]time.Time
+}
+
+type SentencePiece struct {
+	Item  Item
+	Label string
+}
+
+type SentenceWeather struct {
+	Chip   string
+	Phrase string
+}
+
+type SentenceOutfit struct {
+	State    SentenceOutfitState
+	OutfitID uuid.UUID
+	Name     string
+	Pieces   []SentencePiece
+	More     int
+}
+
+type SentenceWash struct {
+	Piece  SentencePiece
+	Others int
+}
+
+type SentenceNotWorn struct {
+	Count    int
+	Examples []SentencePiece
+}
+
+type HomeSentence struct {
+	Today    time.Time
+	Location string
+	Weather  *SentenceWeather
+	Outfit   SentenceOutfit
+	Wash     *SentenceWash
+	NotWorn  *SentenceNotWorn
+}
+
+func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
+	s := HomeSentence{
+		Today:   in.Today,
+		Outfit:  sentenceOutfit(in.Day, in.HasOutfits),
+		Wash:    sentenceWash(in.Items),
+		NotWorn: sentenceNotWorn(in.Items, in.LastWorn, in.Today),
+	}
+	if loc := in.Weather.Location; loc != nil {
+		short, _, _ := strings.Cut(loc.Name, ",")
+		s.Location = strings.TrimSpace(short)
+	}
+	if w := in.Weather.Weather; w != nil {
+		emoji, _ := w.Condition()
+		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %.0f–%.0f°C", emoji, w.TempMin, w.TempMax), Phrase: w.Phrase()}
+	}
+	return s
+}
+
+func ListSep(i, n int) string {
+	switch {
+	case i >= n-1:
+		return ""
+	case i == n-2:
+		return " and "
+	default:
+		return ", "
+	}
+}
+
+func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
+	if day == nil {
+		if hasOutfits {
+			return SentenceOutfit{State: SentenceNothingPlanned}
+		}
+		return SentenceOutfit{State: SentenceNoOutfits}
+	}
+	out := SentenceOutfit{State: SentencePlanned, OutfitID: day.OutfitID, Name: day.OutfitName}
+	if day.Status == OutfitDayWorn {
+		out.State = SentenceWorn
+	}
+	shown := day.Items[:min(len(day.Items), sentencePieceLimit)]
+	for _, item := range shown {
+		out.Pieces = append(out.Pieces, sentencePiece(item))
+	}
+	out.More = len(day.Items) - len(shown)
+	return out
+}
+
+func sentenceWash(items []Item) *SentenceWash {
+	var due []Item
+	for _, item := range items {
+		l := item.Laundry
+		if !item.InWash && !item.IsDraft && l.Threshold > NeverWashThreshold && l.WearsSinceWash >= l.Threshold {
+			due = append(due, item)
+		}
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(due, func(a, b Item) int {
+		return cmp.Compare(b.Laundry.WearsSinceWash-b.Laundry.Threshold, a.Laundry.WearsSinceWash-a.Laundry.Threshold)
+	})
+	return &SentenceWash{Piece: sentencePiece(due[0]), Others: len(due) - 1}
+}
+
+func sentenceNotWorn(items []Item, lastWorn map[uuid.UUID]time.Time, today time.Time) *SentenceNotWorn {
+	stale := GroupCopies(NotWornSince(items, lastWorn, today.AddDate(0, 0, -NotWornDays), len(items)))
+	if len(stale) == 0 {
+		return nil
+	}
+	out := &SentenceNotWorn{Count: len(stale)}
+	for _, item := range stale[:min(len(stale), sentenceExampleLimit)] {
+		out.Examples = append(out.Examples, sentencePiece(item))
+	}
+	return out
+}
+
+func sentencePiece(item Item) SentencePiece {
+	label := strings.ToLower(strings.TrimSpace(item.Name))
+	if runes := []rune(label); len(runes) > sentenceLabelLimit {
+		cut := string(runes[:sentenceLabelLimit-1])
+		if i := strings.LastIndex(cut, " "); i > 0 {
+			cut = cut[:i]
+		}
+		label = fmt.Sprintf("%s…", strings.TrimRight(cut, " ,-"))
+	}
+	return SentencePiece{Item: item, Label: label}
+}

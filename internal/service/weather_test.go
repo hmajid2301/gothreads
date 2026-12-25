@@ -273,6 +273,40 @@ func TestUnitWeather_Condition(t *testing.T) {
 	}
 }
 
+func TestUnitWeather_Phrase(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		weather service.Weather
+		want    string
+	}{
+		{name: "clear", weather: service.Weather{Code: 0}, want: "sunny"},
+		{name: "mostly clear", weather: service.Weather{Code: 1}, want: "bright out"},
+		{name: "partly cloudy", weather: service.Weather{Code: 2}, want: "a bit cloudy"},
+		{name: "overcast", weather: service.Weather{Code: 3}, want: "grey out"},
+		{name: "fog", weather: service.Weather{Code: 48}, want: "foggy out"},
+		{name: "drizzle", weather: service.Weather{Code: 53}, want: "drizzly"},
+		{name: "rain", weather: service.Weather{Code: 63}, want: "wet out"},
+		{name: "showers", weather: service.Weather{Code: 81}, want: "wet out"},
+		{name: "snow", weather: service.Weather{Code: 73}, want: "snowy"},
+		{name: "thunderstorm", weather: service.Weather{Code: 95}, want: "stormy"},
+		{name: "grey with rain likely", weather: service.Weather{Code: 3, PrecipChance: 40}, want: "grey out, with rain likely"},
+		{name: "rain chance below the threshold", weather: service.Weather{Code: 2, PrecipChance: 39}, want: "a bit cloudy"},
+		{name: "rainy code does not repeat the rain", weather: service.Weather{Code: 63, PrecipChance: 90}, want: "wet out"},
+		{name: "unknown code", weather: service.Weather{Code: 42}, want: ""},
+		{name: "unknown code with rain likely", weather: service.Weather{Code: 42, PrecipChance: 60}, want: "rain likely"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.weather.Phrase())
+		})
+	}
+}
+
 func TestUnitWeatherService_ForecastAt(t *testing.T) {
 	t.Parallel()
 

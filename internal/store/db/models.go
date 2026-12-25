@@ -282,6 +282,7 @@ type Item struct {
 	AtRepair            bool               `json:"at_repair"`
 	RepairDueOn         pgtype.Date        `json:"repair_due_on"`
 	RepairNextDueOn     pgtype.Date        `json:"repair_next_due_on"`
+	Pattern             *string            `json:"pattern"`
 }
 
 type ItemEmbedding struct {

@@ -666,6 +666,27 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			want:       []string{"Nike Tee"},
 		},
 		{
+			name:       "pattern filter",
+			url:        "/wardrobe?pattern=check",
+			wantFilter: service.ItemFilter{Pattern: "check"},
+			results:    active,
+			want:       []string{"Remove filter: Pattern: Check", "Filters (1)"},
+		},
+		{
+			name:       "pattern not set filter",
+			url:        "/wardrobe?pattern=none",
+			wantFilter: service.ItemFilter{Pattern: "none"},
+			results:    active,
+			want:       []string{"Remove filter: Pattern: Not set", `name="pattern" value="none" checked`},
+		},
+		{
+			name:       "unknown pattern is ignored",
+			url:        "/wardrobe?pattern=spotted&q=nike",
+			wantFilter: service.ItemFilter{Query: "nike"},
+			results:    active,
+			want:       []string{"Nike Tee"},
+		},
+		{
 			name:           "no results shows clear filters",
 			url:            "/wardrobe?q=sandals",
 			wantFilter:     service.ItemFilter{Query: "sandals"},

@@ -109,6 +109,7 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	require.Equal(t, "TestBrand", items[0].Brand)
 	require.Equal(t, "Blue", items[0].Color)
 	require.Equal(t, "smart", items[0].Formality)
+	require.Equal(t, "stripes", items[0].Pattern)
 	require.NotEmpty(t, items[0].ImageURL)
 	require.False(t, photoStorage.deleted(sourceImageKey), "only the cleaner deletes, and only keys it owns")
 

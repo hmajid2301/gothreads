@@ -32,6 +32,7 @@ type item struct {
 	ColorSwatch string   `json:"color_swatch,omitempty"`
 	Outerwear   string   `json:"outerwear_type,omitempty"`
 	Formality   string   `json:"formality,omitempty"`
+	Pattern     string   `json:"pattern,omitempty"`
 	Size        string   `json:"size,omitempty"`
 	Seasons     []string `json:"seasons,omitempty"`
 	Favourite   bool     `json:"favourite,omitempty"`
@@ -110,6 +111,7 @@ type searchItemsInput struct {
 	Brand       string `json:"brand,omitempty"`
 	Color       string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
 	Swatch      string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
+	Pattern     string `json:"pattern,omitempty" jsonschema:"fabric pattern: none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; none for items without a pattern"`
 	Season      string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
 	Formality   string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
 	Favourite   bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
@@ -139,9 +141,13 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if err != nil {
 		return nil, itemsOutput{}, err
 	}
+	pattern, err := optionalPattern(in.Pattern, true)
+	if err != nil {
+		return nil, itemsOutput{}, err
+	}
 	found, err := t.items.SearchItems(ctx, service.ItemFilter{
 		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color, Swatch: swatch,
-		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination, Formality: formality,
+		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination, Formality: formality, Pattern: pattern,
 	})
 	if err != nil {
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
@@ -663,6 +669,51 @@ func (t *tools) setItemFormality(ctx context.Context, _ *mcp.CallToolRequest, in
 	return nil, toItem(it, true), nil
 }
 
+type setItemPatternInput struct {
+	ID      string `json:"id" jsonschema:"UUID"`
+	Pattern string `json:"pattern" jsonschema:"none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; empty string clears"`
+}
+
+func (t *tools) setItemPattern(ctx context.Context, _ *mcp.CallToolRequest, in setItemPatternInput) (*mcp.CallToolResult, item, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, item{}, err
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, item{}, err
+	}
+	pattern, err := optionalPattern(in.Pattern, false)
+	if err != nil {
+		return nil, item{}, err
+	}
+	it, err := t.items.SetItemPattern(ctx, id, pattern)
+	if err != nil {
+		return nil, item{}, t.toolError(ctx, "set_item_pattern", err)
+	}
+	return nil, toItem(it, true), nil
+}
+
+func optionalPattern(raw string, allowNone bool) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if allowNone && strings.EqualFold(raw, "none") {
+		return "none", nil
+	}
+	if v, ok := service.ParsePattern(raw); ok {
+		return v, nil
+	}
+	values := make([]string, len(service.Patterns))
+	for i, p := range service.Patterns {
+		values[i] = p.Value
+	}
+	if allowNone {
+		values = append(values, "none")
+	}
+	return "", fmt.Errorf("%w: pattern must be one of: %s", errInvalidInput, strings.Join(values, ", "))
+}
+
 func optionalFormality(raw string, allowNone bool) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -739,7 +790,7 @@ func clampLimit(n int) int {
 func toItem(it service.Item, detailed bool) item {
 	out := item{
 		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
-		Outerwear: it.OuterwearType, Formality: it.Formality,
+		Outerwear: it.OuterwearType, Formality: it.Formality, Pattern: it.Pattern,
 		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived, AtRepair: it.AtRepair,
 		WearCount: it.WearCount, ImageURL: it.ImageURL,
 	}

@@ -23,6 +23,7 @@ const (
 	BulkRemoveSeasons   BulkAction = "remove_seasons"
 	BulkSetCategory     BulkAction = "set_category"
 	BulkSetFormality    BulkAction = "set_formality"
+	BulkSetPattern      BulkAction = "set_pattern"
 	BulkAddToCollection BulkAction = "add_to_collection"
 )
 
@@ -38,6 +39,7 @@ type BulkItemsInput struct {
 	Destination  string
 	Why          string
 	Formality    string
+	Pattern      string
 	CollectionID uuid.UUID
 }
 
@@ -54,7 +56,7 @@ func (a BulkAction) Done(n int) string {
 	verbs := map[BulkAction]string{
 		BulkFavourite: "Favourited", BulkUnfavourite: "Unfavourited", BulkArchive: "Archived", BulkUnarchive: "Restored",
 		BulkWashed: "Marked washed:", BulkInWash: "Put in the wash:", BulkDelete: "Deleted", BulkAddSeasons: "Added seasons to",
-		BulkRemoveSeasons: "Removed seasons from", BulkSetCategory: "Moved", BulkSetFormality: "Set formality on",
+		BulkRemoveSeasons: "Removed seasons from", BulkSetCategory: "Moved", BulkSetFormality: "Set formality on", BulkSetPattern: "Set pattern on",
 	}
 	noun := "items"
 	if n == 1 {
@@ -107,6 +109,9 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 	if in.Formality != "" && in.Action != BulkSetFormality {
 		return BulkItemsInput{}, fmt.Errorf("%w: formality only applies to %s", ErrInvalidBulkEdit, BulkSetFormality)
 	}
+	if in.Pattern != "" && in.Action != BulkSetPattern {
+		return BulkItemsInput{}, fmt.Errorf("%w: pattern only applies to %s", ErrInvalidBulkEdit, BulkSetPattern)
+	}
 	if (in.CollectionID != uuid.Nil) != (in.Action == BulkAddToCollection) {
 		return BulkItemsInput{}, fmt.Errorf("%w: a collection goes with %s and nothing else", ErrInvalidBulkEdit, BulkAddToCollection)
 	}
@@ -129,6 +134,14 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 				return BulkItemsInput{}, fmt.Errorf("%w: unknown formality %q", ErrInvalidBulkEdit, in.Formality)
 			}
 			in.Formality = v
+		}
+	case BulkSetPattern:
+		if in.Pattern != "" {
+			v, ok := ParsePattern(in.Pattern)
+			if !ok {
+				return BulkItemsInput{}, fmt.Errorf("%w: unknown pattern %q", ErrInvalidBulkEdit, in.Pattern)
+			}
+			in.Pattern = v
 		}
 	default:
 		return BulkItemsInput{}, fmt.Errorf("%w: unknown action %q", ErrInvalidBulkEdit, in.Action)

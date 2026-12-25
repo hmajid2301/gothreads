@@ -152,6 +152,35 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantToast: "must be one of",
 		},
 		{
+			name: "set pattern",
+			body: `{"action":"set_pattern","ids":["` + a.String() + `","` + b.String() + `"],"pattern":"stripes"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkSetPattern, IDs: []uuid.UUID{a, b}, Pattern: "stripes"}).Return(service.BulkResult{Count: 2}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Set pattern on 2 items", wantTrigger: true,
+		},
+		{
+			name: "clear pattern",
+			body: `{"action":"set_pattern","ids":"` + a.String() + `","pattern":""}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkSetPattern, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Cleared pattern on 1 item", wantTrigger: true,
+		},
+		{
+			name:       "bad pattern value",
+			body:       `{"action":"set_pattern","ids":"` + a.String() + `","pattern":"spotted"}`,
+			wantStatus: http.StatusBadRequest, wantToast: "must be one of",
+		},
+		{
+			name: "pattern is ignored on other actions",
+			body: `{"action":"favourite","ids":"` + a.String() + `","pattern":"stripes"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Favourited 1 item", wantTrigger: true,
+		},
+		{
 			name: "seasons as array",
 			body: `{"action":"add_seasons","ids":["` + a.String() + `","` + b.String() + `"],"seasons":["winter","spring"]}`,
 			setup: func(m *mocks.MockItemBulkService) {

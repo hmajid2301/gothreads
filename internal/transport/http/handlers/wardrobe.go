@@ -230,6 +230,9 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 	} else if v, ok := service.ParseFormality(raw); ok {
 		filter.Formality = v
 	}
+	if v, ok := service.ParsePattern(strings.TrimSpace(q.Get("pattern"))); ok {
+		filter.Pattern = v
+	}
 	if size, ok := service.ParseSizeKey(strings.TrimSpace(q.Get("size"))); ok {
 		filter.Size = &size
 	}

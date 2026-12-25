@@ -51,6 +51,7 @@ type ItemService interface {
 	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
 	SuggestSwatch(ctx context.Context, itemID uuid.UUID) (string, error)
 	SuggestFormality(ctx context.Context, itemID uuid.UUID) (string, error)
+	SuggestPattern(ctx context.Context, itemID uuid.UUID) (string, error)
 	SuggestCareIcons(ctx context.Context, in service.SuggestCareIconsInput) ([]carelabel.Instruction, error)
 	StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
@@ -104,6 +105,7 @@ type updateItemRequest struct {
 	AccessoryType    string                   `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
 	OuterwearType    string                   `json:"outerwear_type" validate:"omitempty,oneof=Jumper Cardigan Hoodie Sweatshirt Fleece Gilet Jacket Coat Blazer Suit Raincoat Other"`
 	Formality        string                   `json:"formality" validate:"omitempty,oneof=casual smart_casual smart formal"`
+	Pattern          string                   `json:"pattern" validate:"omitempty,oneof=none stripes pinstripe check gingham houndstooth herringbone polka_dot floral camo leopard paisley knit other"`
 	Materials        []materialRequest        `json:"materials" validate:"max=10"`
 	WashingDetails   string                   `json:"washing_details" validate:"max=2000"`
 	CareInstructions *[]carelabel.Instruction `json:"care_instructions"`
@@ -441,6 +443,33 @@ func (h *ItemHandler) SuggestFormality(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.FormalityPicker(pages.FormalityPickerInput{ItemID: itemID, Selected: formality, Suggested: true, CanAsk: true})).ServeHTTP(w, r)
 }
 
+func (h *ItemHandler) SuggestPattern(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	pattern, err := h.service.SuggestPattern(ctx, itemID)
+	switch {
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case errors.Is(err, service.ErrPatternUnavailable):
+		h.logger.WarnContext(ctx, "failed to suggest pattern", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn't suggest a pattern right now. Pick one yourself.")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to suggest pattern", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to suggest a pattern")
+		return
+	}
+
+	templ.Handler(pages.PatternPicker(pages.PatternPickerInput{ItemID: itemID, Selected: pattern, Suggested: true, CanAsk: true})).ServeHTTP(w, r)
+}
+
 func (h *ItemHandler) SuggestCareIcons(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -603,6 +632,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			AccessoryType:    r.FormValue("accessory_type"),
 			OuterwearType:    r.FormValue("outerwear_type"),
 			Formality:        r.FormValue("formality"),
+			Pattern:          r.FormValue("pattern"),
 			WashingDetails:   strings.TrimSpace(r.FormValue("washing_details")),
 			AcquiredOn:       r.FormValue("acquired_on"),
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
@@ -676,6 +706,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		AccessoryType:    reqBody.AccessoryType,
 		OuterwearType:    reqBody.OuterwearType,
 		Formality:        reqBody.Formality,
+		Pattern:          reqBody.Pattern,
 		Materials:        materials,
 		WashingDetails:   reqBody.WashingDetails,
 		CareInstructions: reqBody.CareInstructions,
@@ -707,6 +738,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, service.ErrInvalidFormality) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown formality")
+			return
+		}
+		if errors.Is(err, service.ErrInvalidPattern) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown pattern")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))

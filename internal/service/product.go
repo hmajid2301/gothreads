@@ -26,6 +26,7 @@ type ProductDetails struct {
 	CareInstructions []carelabel.Instruction
 	ImageURLs        []string
 	Formality        string
+	Pattern          string
 }
 
 func (d ProductDetails) Empty() bool {

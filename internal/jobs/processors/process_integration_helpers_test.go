@@ -83,6 +83,7 @@ func (integrationImageDescriber) AnalyzeImage(context.Context, string) (ai.Analy
 		Brand:       "TestBrand",
 		Color:       "Blue",
 		Formality:   "smart",
+		Pattern:     "stripes",
 	}, nil
 }
 

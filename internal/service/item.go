@@ -16,6 +16,7 @@ import (
 	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/colours"
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/service/patterns"
 	"gothreads/internal/store/db"
 )
 
@@ -42,6 +43,7 @@ type ItemQueries interface {
 	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
 	SetItemCareAI(ctx context.Context, input db.SetItemCareAIParams) (int64, error)
 	SetItemFormality(ctx context.Context, input db.SetItemFormalityParams) (db.Item, error)
+	SetItemPattern(ctx context.Context, input db.SetItemPatternParams) (db.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
 	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
@@ -98,6 +100,7 @@ type ItemService struct {
 	care         CareAdvisor
 	swatches     SwatchSuggester
 	formality    FormalitySuggester
+	patterns     PatternSuggester
 	jobs         ItemJobDispatcher
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
@@ -123,6 +126,7 @@ type ItemAI struct {
 	Care      CareAdvisor
 	Swatches  SwatchSuggester
 	Formality FormalitySuggester
+	Patterns  PatternSuggester
 }
 
 type NewItemServiceInput struct {
@@ -154,6 +158,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		care:         input.AI.Care,
 		swatches:     input.AI.Swatches,
 		formality:    input.AI.Formality,
+		patterns:     input.AI.Patterns,
 		jobs:         input.Jobs,
 		objects:      input.Objects,
 		now:          now,
@@ -179,6 +184,7 @@ type Item struct {
 	AccessoryType    string
 	OuterwearType    string
 	Formality        string
+	Pattern          string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -222,16 +228,18 @@ type ItemFilter struct {
 	Fit         FitFilter
 	Destination string
 	Formality   string
+	Pattern     string
 	Collection  *uuid.UUID
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != ""
+	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != "" || f.Pattern != ""
 }
 
 type ItemFilterValues struct {
 	Brands    []string
 	Swatches  []string
+	Patterns  []string
 	Sizes     []Size
 	Materials []string
 }
@@ -275,6 +283,7 @@ type CreateItemInput struct {
 	AccessoryType    string
 	OuterwearType    string
 	Formality        string
+	Pattern          string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -294,6 +303,14 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 		return Item{}, err
 	}
 	input.Formality = formality
+	pattern, err := normalizePattern(input.Pattern)
+	if err != nil {
+		return Item{}, err
+	}
+	if pattern == "" {
+		pattern = patterns.FromText(input.Color, input.Name)
+	}
+	input.Pattern = pattern
 	materials, err := NormalizeMaterials(input.Materials)
 	if err != nil {
 		return Item{}, err
@@ -395,6 +412,8 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 			values.Brands = append(values.Brands, row.Value)
 		case "color_swatch":
 			values.Swatches = append(values.Swatches, row.Value)
+		case "pattern":
+			values.Patterns = append(values.Patterns, row.Value)
 		case "size":
 			if size, ok := ParseSizeKey(row.Value); ok {
 				values.Sizes = append(values.Sizes, size)
@@ -405,6 +424,7 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 	}
 	SortSizes(values.Sizes)
 	values.Swatches = colours.Ordered(values.Swatches)
+	values.Patterns = patterns.Ordered(values.Patterns)
 	return values, nil
 }
 
@@ -551,6 +571,7 @@ type UpdateItemInput struct {
 	AccessoryType    string
 	OuterwearType    string
 	Formality        string
+	Pattern          string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions *[]carelabel.Instruction
@@ -620,6 +641,14 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 		return Item{}, err
 	}
 	input.Formality = formality
+	pattern, err := normalizePattern(input.Pattern)
+	if err != nil {
+		return Item{}, err
+	}
+	if pattern == "" {
+		pattern = patterns.FromText(input.Color, input.Name)
+	}
+	input.Pattern = pattern
 	materials, err := NormalizeMaterials(input.Materials)
 	if err != nil {
 		return Item{}, err
@@ -763,6 +792,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 			AccessoryType:    src.AccessoryType,
 			OuterwearType:    src.OuterwearType,
 			Formality:        src.Formality,
+			Pattern:          src.Pattern,
 			Materials:        src.Materials,
 			WashingDetails:   src.WashingDetails,
 			CareInstructions: src.CareInstructions,

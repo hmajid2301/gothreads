@@ -55,6 +55,12 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 			formality = &in.Formality
 		}
 		n, err = q.BulkSetItemFormality(ctx, db.BulkSetItemFormalityParams{Ids: ids, Formality: formality})
+	case service.BulkSetPattern:
+		var pattern *string
+		if in.Pattern != "" {
+			pattern = &in.Pattern
+		}
+		n, err = q.BulkSetItemPattern(ctx, db.BulkSetItemPatternParams{Ids: ids, Pattern: pattern})
 	case service.BulkDelete:
 		n, err = q.BulkDeleteItems(ctx, ids)
 	case service.BulkAddToCollection:

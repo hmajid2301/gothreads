@@ -64,7 +64,7 @@ WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY d.worn_on, d.created_at, d.id;
 
 -- name: ListOutfitDayItems :many
-SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern
 FROM outfit_days od
 JOIN LATERAL (
     SELECT di.item_id, di.position FROM outfit_day_items di

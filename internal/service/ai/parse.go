@@ -9,6 +9,7 @@ import (
 	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/colours"
 	"gothreads/internal/service/formality"
+	"gothreads/internal/service/patterns"
 )
 
 type analyzeResultJSON struct {
@@ -22,6 +23,7 @@ type analyzeResultJSON struct {
 	Materials   json.RawMessage `json:"materials"`
 	Care        json.RawMessage `json:"care_instructions"`
 	Formality   string          `json:"formality"`
+	Pattern     string          `json:"pattern"`
 }
 
 type color struct {
@@ -86,7 +88,13 @@ func parseAnalyzeResult(response string) (AnalyzeResult, bool) {
 		Materials:        materials,
 		CareInstructions: parseCareInstructions(raw.Care),
 		Formality:        pickFormality(raw.Formality),
+		Pattern:          pickPattern(raw.Pattern),
 	}, true
+}
+
+func pickPattern(suggested string) string {
+	v, _ := patterns.Parse(suggested)
+	return v
 }
 
 func pickFormality(suggested string) string {
@@ -374,6 +382,7 @@ func parseProductExtract(response string) (ProductExtract, bool) {
 	raw.Materials = materials
 	raw.CareInstructions = parseCareInstructions(wire.Care)
 	raw.Formality = pickFormality(raw.Formality)
+	raw.Pattern = pickPattern(raw.Pattern)
 	return raw, true
 }
 

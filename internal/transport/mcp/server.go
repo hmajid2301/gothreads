@@ -22,6 +22,7 @@ type ItemService interface {
 	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
 	UpdateArchiveDetails(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)
 	SetItemFormality(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
+	SetItemPattern(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -268,6 +269,10 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "set_item_formality", Annotations: write("Set item formality", true),
 		Description: "Set how dressy an item is (casual, smart_casual, smart or formal), or clear it with an empty string. Returns the updated item. Requires write access.",
 	}, t.setItemFormality)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_item_pattern", Annotations: write("Set item pattern", true),
+		Description: "Set an item's fabric pattern (none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other), or clear it with an empty string. Returns the updated item. Requires write access.",
+	}, t.setItemPattern)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
@@ -299,6 +304,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidSwatchPair),
 		errors.Is(err, service.ErrInvalidWantStyle),
 		errors.Is(err, service.ErrInvalidVerdict),
+		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),
 		errors.Is(err, service.ErrCollectionNameTaken):
 		return fmt.Errorf("%w: %w", errInvalidInput, err)

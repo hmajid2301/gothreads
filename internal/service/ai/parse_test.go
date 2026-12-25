@@ -120,6 +120,21 @@ func TestParseAnalyzeResult(t *testing.T) {
 			want:  AnalyzeResult{Name: "Robe", Category: "Tops", Tags: []string{}},
 		},
 		{
+			name:  "keeps a pattern value",
+			input: `{"name": "Tee", "category": "Tops", "pattern": "polka_dot"}`,
+			want:  AnalyzeResult{Name: "Tee", Category: "Tops", Pattern: "polka_dot", Tags: []string{}},
+		},
+		{
+			name:  "keeps a pattern label",
+			input: `{"name": "Coat", "category": "Outerwear", "pattern": "Houndstooth"}`,
+			want:  AnalyzeResult{Name: "Coat", Category: "Outerwear", Pattern: "houndstooth", Tags: []string{}},
+		},
+		{
+			name:  "drops an unknown pattern",
+			input: `{"name": "Tee", "category": "Tops", "pattern": "spotted"}`,
+			want:  AnalyzeResult{Name: "Tee", Category: "Tops", Tags: []string{}},
+		},
+		{
 			name:  "code fence with no json prefix",
 			input: "```\n{\"name\": \"Coat\", \"category\": \"Outerwear\", \"color\": \"Grey\"}\n```",
 			want: AnalyzeResult{

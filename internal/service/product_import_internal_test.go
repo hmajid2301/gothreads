@@ -65,3 +65,29 @@ func TestUnitMergeProductExtract(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitMergeProductExtractPattern(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		details ProductDetails
+		extract ai.ProductExtract
+		want    string
+	}{
+		{name: "fills an empty pattern", extract: ai.ProductExtract{Pattern: "check"}, want: "check"},
+		{name: "keeps an existing pattern", details: ProductDetails{Pattern: "stripes"}, extract: ai.ProductExtract{Pattern: "check"}, want: "stripes"},
+		{name: "ignores an unknown value", extract: ai.ProductExtract{Pattern: "spotted"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			details := tt.details
+			mergeProductExtract(&details, tt.extract)
+
+			assert.Equal(t, tt.want, details.Pattern)
+		})
+	}
+}

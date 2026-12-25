@@ -41,7 +41,7 @@ func TestUnitCalendarHandler_SurpriseDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 				outfits.EXPECT().NextSavedForDay(mock.Anything, service.NextSavedForDayInput{Day: today}).Return(next, nil)
-				cal.EXPECT().SetOutfitDay(mock.Anything, today, today, nextID).Return(saved, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today, today.AddDate(0, 0, -1), nextID).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantHeader: "calendar-day-changed",
@@ -54,7 +54,7 @@ func TestUnitCalendarHandler_SurpriseDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, today).Return(&service.OutfitDay{OutfitID: previousID, Status: service.OutfitDayWorn}, nil)
 				outfits.EXPECT().NextSavedForDay(mock.Anything, service.NextSavedForDayInput{Day: today, Current: previousID}).Return(next, nil)
-				cal.EXPECT().SetOutfitDay(mock.Anything, today, today, nextID).Return(saved, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today, today.AddDate(0, 0, -1), nextID).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantHeader: "calendar-day-changed",
@@ -67,7 +67,7 @@ func TestUnitCalendarHandler_SurpriseDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, today).Return(&service.OutfitDay{OutfitID: previousID, Status: service.OutfitDayPlanned}, nil)
 				outfits.EXPECT().NextSavedForDay(mock.Anything, service.NextSavedForDayInput{Day: today, Current: previousID}).Return(next, nil)
-				cal.EXPECT().SetOutfitDay(mock.Anything, today, today, nextID).Return(saved, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today, today.AddDate(0, 0, -1), nextID).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantHeader: "calendar-day-changed",
@@ -108,7 +108,7 @@ func TestUnitCalendarHandler_SurpriseDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 				outfits.EXPECT().NextSavedForDay(mock.Anything, mock.Anything).Return(next, nil)
-				cal.EXPECT().SetOutfitDay(mock.Anything, today, today, nextID).Return(service.OutfitDay{}, assert.AnError)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today, today.AddDate(0, 0, -1), nextID).Return(service.OutfitDay{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to save day"},

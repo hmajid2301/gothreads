@@ -47,7 +47,8 @@ func (h *CalendarHandler) SurpriseDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	od, err := h.calendar.SetOutfitDay(ctx, day, h.today(), next.ID)
+	// A surprise is a suggestion: passing the day before as today saves it as planned.
+	od, err := h.calendar.SetOutfitDay(ctx, day, day.AddDate(0, 0, -1), next.ID)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to set calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")

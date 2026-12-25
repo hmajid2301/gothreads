@@ -76,6 +76,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 
 	reply := &stylistReply{}
+	run := &proseRun{turnID: turn.ID}
 	// The request context is gone once the client disconnects, so the partial reply is saved on a detached one.
 	defer h.saveReply(context.WithoutCancel(ctx), turn, reply)
 
@@ -83,7 +84,7 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 		switch ev.Kind {
 		case ai.ChatEventProse:
 			reply.prose(ev.Text)
-			if err := writeComponent(w, ctx, pages.AskProse(ev.Text)); err != nil {
+			if err := writeComponent(w, ctx, run.add(ev.Text)); err != nil {
 				return
 			}
 		case ai.ChatEventOutfit:
@@ -92,10 +93,12 @@ func (h *StylistStreamHandler) Stream(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			reply.outfit(items)
+			run.end()
 			if err := writeComponent(w, ctx, pages.AskOutfitCard(items)); err != nil {
 				return
 			}
 		case ai.ChatEventError:
+			run.end()
 			if err := writeComponent(w, ctx, pages.AskProse("Sorry, I couldn't answer that right now. Try again in a moment.")); err != nil {
 				return
 			}
@@ -145,6 +148,34 @@ func (r *stylistReply) outfit(items []service.Item) {
 		ids = append(ids, item.ID)
 	}
 	r.parts = append(r.parts, service.StylistPart{Kind: service.StylistPartOutfit, ItemIDs: ids})
+}
+
+// Markdown markers get split across chunks, so each run of prose is re-rendered whole and
+// swapped out-of-band over the element its first chunk appended.
+type proseRun struct {
+	turnID uuid.UUID
+	n      int
+	text   string
+	open   bool
+}
+
+func (p *proseRun) add(chunk string) templ.Component {
+	first := !p.open
+	if first {
+		p.n++
+		p.text = ""
+		p.open = true
+	}
+	p.text += chunk
+	return pages.AskStreamProse(pages.AskStreamProseInput{
+		ID:   fmt.Sprintf("ask-prose-%s-%d", p.turnID, p.n),
+		Text: p.text,
+		OOB:  !first,
+	})
+}
+
+func (p *proseRun) end() {
+	p.open = false
 }
 
 func (h *StylistStreamHandler) writeSingle(w http.ResponseWriter, ctx context.Context, component templ.Component) {

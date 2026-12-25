@@ -27,6 +27,12 @@ type AskPageInput struct {
 	Conversations []service.StylistConversation
 }
 
+type AskStreamProseInput struct {
+	ID   string
+	Text string
+	OOB  bool
+}
+
 type AskConversationListInput struct {
 	Conversations []service.StylistConversation
 	ActiveID      uuid.UUID

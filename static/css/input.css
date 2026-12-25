@@ -170,6 +170,36 @@
   background-image: conic-gradient(color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo)) 0 25%, color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo)) 0 50%, color-mix(in srgb, var(--color-swatch-green) 45%, var(--color-photo)) 0 75%, color-mix(in srgb, var(--color-swatch-blue) 45%, var(--color-photo)) 0);
 }
 
+@utility chat-prose {
+  & > * + * {
+    margin-top: --spacing(2);
+  }
+  & ul {
+    list-style-type: disc;
+    padding-left: --spacing(5);
+  }
+  & ol {
+    list-style-type: decimal;
+    padding-left: --spacing(5);
+  }
+  & li + li {
+    margin-top: --spacing(1);
+  }
+  & strong {
+    font-weight: 600;
+  }
+  & em {
+    font-style: italic;
+  }
+  & code {
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    padding: 0 --spacing(1);
+    font-size: 0.9em;
+  }
+}
+
 .card-tilt > * {
   transition: rotate 200ms ease-out;
 }

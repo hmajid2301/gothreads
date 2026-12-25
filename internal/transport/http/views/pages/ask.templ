@@ -51,7 +51,21 @@ templ AskConnect(turnID uuid.UUID) {
 }
 
 templ AskProse(text string) {
-	<p class="text-foreground text-sm leading-relaxed">{ text }</p>
+	<div class="chat-prose text-foreground text-sm leading-relaxed">
+		@components.Markdown(text)
+	</div>
+}
+
+templ AskStreamProse(in AskStreamProseInput) {
+	<div
+		id={ in.ID }
+		if in.OOB {
+			hx-swap-oob="outerHTML"
+		}
+		class="chat-prose text-foreground text-sm leading-relaxed"
+	>
+		@components.Markdown(in.Text)
+	</div>
 }
 
 templ AskOutfitCard(items []service.Item) {

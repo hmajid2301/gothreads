@@ -62,7 +62,8 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 
 	message := "chat outfit for " + email
 	chunks := []string{
-		"Go with this ",
+		"Go with **th",
+		"is** ",
 		fmt.Sprintf("[[outfit: %s,%s]]", items["white-tee"], items["dark-jeans"]),
 		" for the weekend.",
 	}
@@ -84,6 +85,8 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, expect.Locator(box).ToHaveValue(""))
 	require.NoError(t, expect.Locator(thread.GetByText("Go with this", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
+	require.NoError(t, expect.Locator(thread.Locator("strong", playwright.LocatorLocatorOptions{HasText: "this"})).ToBeVisible())
+	require.NoError(t, expect.Locator(thread.GetByText("**", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToHaveCount(0))
 	require.NoError(t, expect.Locator(thread.GetByText("White Crew Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
 
 	require.NoError(t, thread.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wear this", Exact: playwright.Bool(true)}).Click())
@@ -96,6 +99,7 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 	waitForAlpine(t, page)
 	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, expect.Locator(thread.GetByText("Go with this", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+	require.NoError(t, expect.Locator(thread.Locator("strong", playwright.LocatorLocatorOptions{HasText: "this"})).ToBeVisible())
 	require.NoError(t, expect.Locator(thread.GetByText("White Crew Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
 
 	second := "second chat for " + email

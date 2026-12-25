@@ -83,6 +83,23 @@ func TestUnitAskPageRenders(t *testing.T) {
 			},
 			notContain: []string{"Ask me what to wear and I", "No chats yet"},
 		},
+		{
+			name: "saved replies render markdown while user messages stay literal",
+			in: pages.AskPageInput{
+				Now:    now,
+				Active: active,
+				Messages: []pages.AskThreadMessage{
+					{FromUser: true, Parts: []pages.AskThreadPart{{Text: "make it **pop**"}}},
+					{Parts: []pages.AskThreadPart{{Text: "Go **bold**:\n- red tee\n- jeans\n\n<script>alert(1)</script>"}}},
+				},
+			},
+			want: []string{
+				"make it **pop**",
+				`<div class="chat-prose text-foreground text-sm leading-relaxed"><p>Go <strong>bold</strong>:</p>`,
+				"<ul>\n<li>red tee</li>\n<li>jeans</li>\n</ul>",
+			},
+			notContain: []string{"<strong>pop</strong>", "<script>alert(1)</script>"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

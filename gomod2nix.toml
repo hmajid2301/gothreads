@@ -309,6 +309,10 @@ schema = 3
     version = 'v3.0.2'
     hash = 'sha256-znUsCrfogPwAUNsdxBL93jIW/joercUm7RxKSExuWTM='
 
+  [mod.'github.com/yuin/goldmark']
+    version = 'v1.8.8'
+    hash = 'sha256-DqAq9KDPpv7j6/o3FEfCwv1K43R4zK3Inzp5wwct2f4='
+
   [mod.'go.opentelemetry.io/auto/sdk']
     version = 'v1.2.2'
     hash = 'sha256-x5epx/sIXtSnyiazTd5LPNGzC+VznnxBmzuI0gR26Ig='

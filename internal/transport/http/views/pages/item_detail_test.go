@@ -3,6 +3,7 @@ package pages_test
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -511,6 +512,43 @@ func TestUnitItemDetailActions(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+		})
+	}
+}
+
+func TestUnitItemDetailTabs(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber"}
+
+	tests := []struct {
+		name   string
+		page   templ.Component
+		active string
+		oob    bool
+	}{
+		{name: "overview by default", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item}), active: "Overview"},
+		{name: "unknown tab falls back to overview", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "nope"}), active: "Overview"},
+		{name: "wear tab from query", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "wear"}), active: "Wear"},
+		{name: "repairs tab from query", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "repairs"}), active: "Repairs &amp; care"},
+		{name: "tab swap re-renders the strip out of band", page: pages.ItemTabSwap(pages.ItemDetailInput{Item: item, Tab: "wear"}), active: "Wear", oob: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			start := strings.Index(html, `aria-label="Item sections"`)
+			require.GreaterOrEqual(t, start, 0)
+			nav := html[start : start+strings.Index(html[start:], "</nav>")]
+
+			assert.Equal(t, 1, strings.Count(nav, "bg-primary"))
+			assert.Equal(t, 1, strings.Count(nav, `aria-current="page"`))
+			assert.Regexp(t, fmt.Sprintf(`aria-current="page"[^>]*class="[^"]*bg-primary text-ink[^"]*"[^>]*>\s*%s\s*</a>`, regexp.QuoteMeta(tt.active)), nav)
+			assert.NotContains(t, nav, ":class")
+			assert.NotContains(t, nav, "x-data")
+			assert.Equal(t, tt.oob, strings.Contains(html, `hx-swap-oob="true"`))
 		})
 	}
 }

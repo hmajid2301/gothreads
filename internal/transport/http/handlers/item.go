@@ -322,7 +322,7 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	if r.Header.Get("HX-Target") == "item-tab" {
-		templ.Handler(pages.ItemTabPanel(in)).ServeHTTP(w, r)
+		templ.Handler(pages.ItemTabSwap(in)).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(pages.ItemDetailPage(in)).ServeHTTP(w, r)

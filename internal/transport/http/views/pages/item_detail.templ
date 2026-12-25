@@ -128,7 +128,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							@components.ItemSimilarPlaceholder(item.ID.String())
 						}
 					}
-					@itemTabs(item, itemTab(in.Tab))
+					@itemTabs(item, itemTab(in.Tab), false)
 					<div id="item-tab" class="flex flex-col gap-5">
 						@ItemTabPanel(in)
 					</div>
@@ -170,21 +170,30 @@ templ ItemStatus(item service.Item, today time.Time, oob bool) {
 	</span>
 }
 
-templ itemTabs(item service.Item, active string) {
-	<nav aria-label="Item sections" x-data={ fmt.Sprintf("{ tab: '%s' }", active) } class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold">
+templ ItemTabSwap(in ItemDetailInput) {
+	@ItemTabPanel(in)
+	@itemTabs(in.Item, itemTab(in.Tab), true)
+}
+
+templ itemTabs(item service.Item, active string, oob bool) {
+	<nav
+		id="item-tabs"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-label="Item sections"
+		class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold"
+	>
 		for _, tab := range itemTabNames {
 			<a
 				href={ templ.SafeURL(itemTabURL(item, tab[0])) }
 				hx-get={ itemTabURL(item, tab[0]) }
 				hx-target="#item-tab"
 				hx-push-url="true"
-				@click={ fmt.Sprintf("tab = '%s'", tab[0]) }
-				:aria-current={ fmt.Sprintf("tab === '%s' ? 'page' : null", tab[0]) }
-				:class={ fmt.Sprintf("tab === '%s' ? 'bg-primary text-ink' : 'text-muted-foreground hover:text-foreground'", tab[0]) }
 				if tab[0] == active {
 					aria-current="page"
 				}
-				class={ "flex-1 rounded-full px-3 py-1 text-center", templ.KV("bg-primary text-ink", tab[0] == active), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != active) }
+				class={ "flex-1 rounded-full px-3 py-1 text-center", itemTabClass(tab[0] == active) }
 			>
 				{ tab[1] }
 			</a>
@@ -654,6 +663,13 @@ func itemTab(tab string) string {
 		return tab
 	}
 	return "overview"
+}
+
+func itemTabClass(active bool) string {
+	if active {
+		return "bg-primary text-ink"
+	}
+	return "text-muted-foreground hover:text-foreground"
 }
 
 func itemTabURL(item service.Item, tab string) string {

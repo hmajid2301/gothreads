@@ -65,6 +65,8 @@ func (v CalendarView) inRange(day time.Time) bool {
 
 const todayVals = "JSON.stringify({ today })"
 
+const skippedVals = "JSON.stringify({ today, skipped: true })"
+
 func (v CalendarView) state() string {
 	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q }", v.Selected.Format(time.DateOnly))
 }
@@ -270,6 +272,34 @@ func allPlanned(entries []service.OutfitDay) bool {
 	return true
 }
 
+func anyUnconfirmed(entries []service.OutfitDay, today time.Time) bool {
+	for _, e := range entries {
+		if e.Unconfirmed(today) {
+			return true
+		}
+	}
+	return false
+}
+
+func entryStatusLabel(entry service.OutfitDay, today time.Time) string {
+	switch {
+	case entry.Unconfirmed(today):
+		return "Not confirmed"
+	case entry.Status == service.OutfitDayPlanned:
+		return "Planned"
+	default:
+		return "Worn"
+	}
+}
+
+func dayCellLabel(day time.Time, entries []service.OutfitDay, today time.Time) string {
+	label := fmt.Sprintf("Show %s", day.Format("Monday 2 January"))
+	if anyUnconfirmed(entries, today) {
+		return fmt.Sprintf("%s, not confirmed", label)
+	}
+	return label
+}
+
 func dayCellClassBinding(day time.Time, status string) string {
 	return fmt.Sprintf("selected === %q ? 'border-border bg-highlight text-ink shadow-sm' : %q", day.Format(time.DateOnly), status)
 }
@@ -322,7 +352,7 @@ templ DayCell(in DayCellInput) {
 					hx-swap="innerHTML"
 					@click={ fmt.Sprintf("selected = %q", date) }
 					:aria-pressed={ fmt.Sprintf("(selected === %q).toString()", date) }
-					aria-label={ "Show " + day.Format("Monday 2 January") }
+					aria-label={ dayCellLabel(day, entries, today) }
 					class="focus-visible:ring-primary absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-3 focus-visible:outline-none"
 				></button>
 			}
@@ -334,6 +364,11 @@ templ DayCell(in DayCellInput) {
 				if !day.Before(today) {
 					<span class={ templ.KV("ml-auto", !in.Week), templ.KV("lg:ml-auto", in.Week) }>
 						@ForecastBadge(day, nil, false)
+					</span>
+				} else if anyUnconfirmed(entries, today) {
+					<span data-not-confirmed class={ "border-border bg-highlight text-ink text-2xs rounded-full border-2 px-1.5 leading-tight font-semibold", templ.KV("ml-auto", !in.Week), templ.KV("lg:ml-auto", in.Week) }>
+						<span class="@max-day:hidden">Not confirmed</span>
+						<span aria-hidden="true" class="hidden @max-day:inline">?</span>
 					</span>
 				}
 			</span>
@@ -350,7 +385,7 @@ templ DayCell(in DayCellInput) {
 				<ul class={ "relative gap-1.5", templ.KV("flex flex-col", !in.Week && !multi), templ.KV("hidden md:flex md:flex-col", multi), templ.KV("flex min-w-0 flex-1 flex-wrap lg:flex-none lg:flex-col lg:flex-nowrap", in.Week) }>
 					for _, entry := range entries {
 						<li class="max-w-full min-w-0">
-							@calendarChip(entry, in.Week, multi)
+							@calendarChip(entry, today, in.Week, multi)
 						</li>
 					}
 				</ul>
@@ -372,7 +407,7 @@ templ DayCell(in DayCellInput) {
 	</div>
 }
 
-templ calendarChip(entry service.OutfitDay, week, strip bool) {
+templ calendarChip(entry service.OutfitDay, today time.Time, week, strip bool) {
 	<div
 		class="relative z-10"
 		:class="peek && 'z-30'"
@@ -425,7 +460,7 @@ templ calendarChip(entry service.OutfitDay, week, strip bool) {
 				@swappedMark(&entry)
 			</span>
 		</a>
-		@dayPeek(&entry)
+		@dayPeek(&entry, today)
 	</div>
 }
 
@@ -435,7 +470,11 @@ templ swappedMark(od *service.OutfitDay) {
 	}
 }
 
-templ dayPeek(od *service.OutfitDay) {
+templ notConfirmedMark() {
+	<span class="border-border bg-highlight text-ink text-2xs mt-0.5 inline-flex items-center rounded-full border-2 px-1.5 font-semibold whitespace-nowrap">Not confirmed</span>
+}
+
+templ dayPeek(od *service.OutfitDay, today time.Time) {
 	<div
 		x-show="peek"
 		x-cloak
@@ -446,12 +485,7 @@ templ dayPeek(od *service.OutfitDay) {
 		<div class="border-border bg-card shadow-card rounded-2xl border-3 p-3">
 			<p class="text-foreground text-sm font-bold">{ od.OutfitName }</p>
 			<p class="text-muted-foreground text-xs">
-				{ fmt.Sprintf("%d pieces · ", len(od.Items)) }
-				if od.Status == service.OutfitDayPlanned {
-					Planned
-				} else {
-					Worn
-				}
+				{ fmt.Sprintf("%d pieces · %s", len(od.Items), entryStatusLabel(*od, today)) }
 			</p>
 			<ul class="mt-2 flex flex-col gap-1.5">
 				for _, item := range od.Items {

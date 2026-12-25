@@ -494,7 +494,11 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ref.ID != uuid.Nil {
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.FormValue("today")), toast: "Outfit removed"})
+		toast := "Outfit removed"
+		if r.FormValue("skipped") == "true" {
+			toast = "Removed the plan you didn't wear"
+		}
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.FormValue("today")), toast: toast})
 		return
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)

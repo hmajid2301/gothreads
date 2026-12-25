@@ -488,6 +488,7 @@ func TestUnitItemDetailActions(t *testing.T) {
 				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
 				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/clone"`, itemID),
+				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/wishlist"`, itemID), "Add to wishlist",
 				`@click="open = false; archive = true"`,
 				fmt.Sprintf(`role="menuitem" hx-delete="/items/%s"`, itemID),
 				`hx-confirm="Delete this item?"`,
@@ -501,7 +502,7 @@ func TestUnitItemDetailActions(t *testing.T) {
 		{
 			name:    "archived item offers unarchive in the menu",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
-			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID), "Edit archive details"},
+			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID), "Edit archive details", fmt.Sprintf(`hx-post="/items/%s/wishlist"`, itemID)},
 			missing: []string{`>Archive</button>`},
 		},
 	}

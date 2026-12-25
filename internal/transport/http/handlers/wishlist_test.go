@@ -503,6 +503,64 @@ func TestUnitWishlistCheckLink(t *testing.T) {
 	}
 }
 
+func TestUnitWishlistFromItem(t *testing.T) {
+	itemID := uuid.Must(uuid.NewV7())
+	source := "https://shop.example/bomber"
+	storeErr := errors.New("db down")
+
+	for _, tt := range []struct {
+		name   string
+		items  []service.Item
+		want   *service.CreateWantInput
+		err    error
+		status int
+	}{
+		{
+			name:   "brand and link make a product",
+			items:  []service.Item{{ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Category: "Outerwear", SourceURL: source}},
+			want:   &service.CreateWantInput{Kind: service.WantProduct, Name: "Arket Rust Bomber Jacket", Notes: "Another one like my Rust Bomber Jacket", URL: source, Brand: "Arket", Category: "Outerwear"},
+			status: http.StatusOK,
+		},
+		{
+			name:   "no link saves a style",
+			items:  []service.Item{{ID: itemID, Name: "Rust Bomber Jacket", Archived: true}},
+			want:   &service.CreateWantInput{Kind: service.WantStyle, Name: "Rust Bomber Jacket", Notes: "Another one like my Rust Bomber Jacket"},
+			status: http.StatusOK,
+		},
+		{name: "unknown item", status: http.StatusNotFound},
+		{
+			name:   "store failure",
+			items:  []service.Item{{ID: itemID, Name: "Rust Bomber Jacket"}},
+			want:   &service.CreateWantInput{Kind: service.WantStyle, Name: "Rust Bomber Jacket", Notes: "Another one like my Rust Bomber Jacket"},
+			err:    storeErr,
+			status: http.StatusInternalServerError,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			if tt.want != nil {
+				store.EXPECT().CreateWant(t.Context(), *tt.want).Return(service.Want{ID: uuid.Must(uuid.NewV7())}, tt.err).Once()
+			}
+			items := mocks.NewMockItemLister(t)
+			items.EXPECT().ListItemsByID(t.Context(), []uuid.UUID{itemID}).Return(tt.items, nil).Once()
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Items: items})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/items/x/wishlist", nil)
+			r.Header.Set("HX-Request", "true")
+			r.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+
+			h.FromItem(w, r)
+
+			require.Equal(t, tt.status, w.Code)
+			if tt.status == http.StatusOK {
+				require.Contains(t, w.Body.String(), "Added to wishlist")
+				require.Contains(t, w.Body.String(), `href="/wishlist"`)
+				require.Contains(t, w.Body.String(), "Open")
+			}
+		})
+	}
+}
+
 type wishlistHandlerTestInput struct {
 	Store      service.WishlistStore
 	Checks     handlers.BuyChecker
@@ -510,6 +568,7 @@ type wishlistHandlerTestInput struct {
 	MySizes    []service.MySize
 	MySizesErr error
 	Outfits    handlers.WantOutfitCounter
+	Items      service.ItemLister
 }
 
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
@@ -521,8 +580,12 @@ func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers
 		m.EXPECT().States(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 		checks = m
 	}
-	items := mocks.NewMockItemLister(t)
-	items.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
+	var items = in.Items
+	if items == nil {
+		m := mocks.NewMockItemLister(t)
+		m.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
+		items = m
+	}
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items, Outfits: in.Outfits,
 		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: in.Store, Reader: in.Reader, MySizes: lister}),

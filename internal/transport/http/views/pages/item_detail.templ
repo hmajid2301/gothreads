@@ -339,6 +339,7 @@ templ itemMoreMenu(item service.Item, today string) {
 		>
 			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
 			<button type="button" role="menuitem" @click="open = false; collections = true; $dispatch('item-collections-open')" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Collections…</button>
+			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/wishlist", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Add to wishlist</button>
 			if item.Archived {
 				<button type="button" role="menuitem" @click="open = false; archive = true" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Edit archive details</button>
 				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) } hx-swap="none" @click="open = false" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>

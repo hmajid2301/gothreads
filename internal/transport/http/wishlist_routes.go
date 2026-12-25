@@ -9,6 +9,7 @@ import (
 func registerWishlistRoutes(authed *routegroup.Bundle, h *handlers.WishlistHandler) {
 	authed.HandleFunc("GET /wishlist", h.Show)
 	authed.HandleFunc("POST /wishlist", h.Create)
+	authed.HandleFunc("POST /items/{id}/wishlist", h.FromItem)
 	wishlist := authed.Mount("/wishlist")
 	wishlist.HandleFunc("GET /new", h.New)
 	wishlist.HandleFunc("GET /{id}", h.Detail)

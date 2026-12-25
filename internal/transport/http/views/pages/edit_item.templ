@@ -69,7 +69,7 @@ templ EditItem(input EditItemInput) {
 			}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-3">
-					@ItemPhoto(item)
+					@ItemPhoto(item, false)
 					<form
 						hx-put={ fmt.Sprintf("/items/%s/image", item.ID) }
 						hx-encoding="multipart/form-data"
@@ -332,8 +332,13 @@ templ EditItem(input EditItemInput) {
 	}
 }
 
-templ ItemPhoto(item service.Item) {
-	<div id="item-photo" hx-swap-oob="true">
+templ ItemPhoto(item service.Item, oob bool) {
+	<div
+		id="item-photo"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
 		@ItemGallery(item, true)
 	</div>
 }

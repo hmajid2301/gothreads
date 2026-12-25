@@ -144,7 +144,7 @@ func (h *ItemHandler) ReplaceImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(templ.Join(
-		pages.ItemPhoto(item),
+		pages.ItemPhoto(item, true),
 		components.Toast("Photo replaced", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

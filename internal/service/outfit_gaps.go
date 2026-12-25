@@ -116,6 +116,10 @@ type GapWishlist interface {
 	CreateWant(ctx context.Context, in CreateWantInput) (Want, error)
 }
 
+type GapCollections interface {
+	ActiveMembers(ctx context.Context, id uuid.UUID) ([]Item, error)
+}
+
 type GapRanker interface {
 	RankGaps(ctx context.Context, in ai.RankGapsInput) ([]ai.RankedGap, error)
 }
@@ -134,23 +138,25 @@ type GapRankingDispatcher interface {
 }
 
 type OutfitGapsServiceInput struct {
-	Items      ItemLister
-	Formula    GapFormula
-	Wishlist   GapWishlist
-	Ranker     GapRanker
-	Jobs       GapJobStore
-	Dispatcher GapRankingDispatcher
-	Now        func() time.Time
+	Items       ItemLister
+	Collections GapCollections
+	Formula     GapFormula
+	Wishlist    GapWishlist
+	Ranker      GapRanker
+	Jobs        GapJobStore
+	Dispatcher  GapRankingDispatcher
+	Now         func() time.Time
 }
 
 type OutfitGapsService struct {
-	items      ItemLister
-	formula    GapFormula
-	wishlist   GapWishlist
-	ranker     GapRanker
-	jobs       GapJobStore
-	dispatcher GapRankingDispatcher
-	now        func() time.Time
+	items       ItemLister
+	collections GapCollections
+	formula     GapFormula
+	wishlist    GapWishlist
+	ranker      GapRanker
+	jobs        GapJobStore
+	dispatcher  GapRankingDispatcher
+	now         func() time.Time
 }
 
 func NewOutfitGapsService(in OutfitGapsServiceInput) *OutfitGapsService {
@@ -159,7 +165,7 @@ func NewOutfitGapsService(in OutfitGapsServiceInput) *OutfitGapsService {
 		now = time.Now
 	}
 	return &OutfitGapsService{
-		items: in.Items, formula: in.Formula, wishlist: in.Wishlist, ranker: in.Ranker,
+		items: in.Items, collections: in.Collections, formula: in.Formula, wishlist: in.Wishlist, ranker: in.Ranker,
 		jobs: in.Jobs, dispatcher: in.Dispatcher, now: now,
 	}
 }
@@ -224,9 +230,12 @@ func (s *OutfitGapsService) ruleGaps(ctx context.Context, scope GapScope) ([]Gap
 }
 
 func (s *OutfitGapsService) scopeItems(ctx context.Context, scope GapScope) ([]Item, error) {
-	// Collection scopes arrive with collections (step 7); until then only the whole wardrobe exists.
 	if scope.CollectionID != nil {
-		return nil, ErrNotFound
+		members, err := s.collections.ActiveMembers(ctx, *scope.CollectionID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list collection members: %w", err)
+		}
+		return members, nil
 	}
 	items, err := s.items.ListItems(ctx)
 	if err != nil {
@@ -402,6 +411,11 @@ func (s *OutfitGapsService) AddGapToWishlist(ctx context.Context, in AddGapInput
 	lead, err := parseGapKey(in.Key)
 	if err != nil {
 		return AddGapResult{}, err
+	}
+	if in.CollectionID != nil {
+		if _, err := s.scopeItems(ctx, GapScope{UserID: in.UserID, CollectionID: in.CollectionID}); err != nil {
+			return AddGapResult{}, err
+		}
 	}
 	chosen := lead
 	if in.Swatch != "" {

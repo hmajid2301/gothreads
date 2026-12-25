@@ -90,7 +90,9 @@ func TestUnitOutfitGapsRankingLifecycle(t *testing.T) {
 	if len(lead.AlsoIn) > 0 {
 		chip := lead.AlsoIn[0]
 		deps.wishlist.EXPECT().CreateWant(ctx, mock.MatchedBy(func(in service.CreateWantInput) bool { return in.Swatch == chip })).
-			RunAndReturn(func(_ context.Context, in service.CreateWantInput) (service.Want, error) { return service.Want{Name: in.Name}, nil }).Once()
+			RunAndReturn(func(_ context.Context, in service.CreateWantInput) (service.Want, error) {
+				return service.Want{Name: in.Name}, nil
+			}).Once()
 		added, err = deps.svc.AddGapToWishlist(ctx, service.AddGapInput{UserID: userID, Key: lead.Key, Swatch: chip})
 		require.NoError(t, err)
 		assert.Equal(t, service.GapName(lead.Slot, chip, lead.Formality), added.Want.Name, "chips always get the generic name")
@@ -180,15 +182,45 @@ func TestUnitOutfitGapsMarksWanted(t *testing.T) {
 	assert.True(t, got.Gaps[i].Wanted)
 }
 
-func TestUnitOutfitGapsCollectionScopeNotYetSupported(t *testing.T) {
+func TestUnitOutfitGapsCollectionScope(t *testing.T) {
 	t.Parallel()
 
+	userID := uuid.Must(uuid.NewV7())
 	collection := uuid.Must(uuid.NewV7())
-	deps := newGapDeps(t)
+	members := gapWardrobe()[:4]
 
-	_, err := deps.svc.Gaps(t.Context(), service.GapScope{UserID: uuid.Must(uuid.NewV7()), CollectionID: &collection})
+	tests := []struct {
+		name    string
+		members []service.Item
+		err     error
+		wantErr error
+	}{
+		{name: "counts only members", members: members},
+		{name: "another user's collection", err: service.ErrCollectionNotFound, wantErr: service.ErrCollectionNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	require.ErrorIs(t, err, service.ErrNotFound)
+			deps := newGapDeps(t)
+			deps.collections.EXPECT().ActiveMembers(mock.Anything, collection).Return(tt.members, tt.err).Once()
+			if tt.wantErr == nil {
+				deps.wishlist.EXPECT().ListWants(mock.Anything).Return(nil, nil).Once()
+				deps.jobs.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.OutfitGapsRankJobKind, int32(20)).Return(nil, nil).Once()
+			}
+
+			got, err := deps.svc.Gaps(t.Context(), service.GapScope{UserID: userID, CollectionID: &collection})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			want := wholeWardrobeGaps(t, userID, tt.members)
+			assert.Equal(t, want, got.Gaps)
+			assert.NotEqual(t, wholeWardrobeGaps(t, userID, gapWardrobe()), got.Gaps)
+		})
+	}
 }
 
 func TestUnitWantNewOutfits(t *testing.T) {
@@ -241,12 +273,15 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 	navyCasual := outfitformula.NewCores(in, outfitformula.Piece{Slot: outfitformula.SlotBottom, Swatch: "Navy", Formality: "casual"})
 	blackCasual := outfitformula.NewCores(in, outfitformula.Piece{Slot: outfitformula.SlotBottom, Swatch: "Black", Formality: "casual"})
 	smartShoes := outfitformula.NewCores(in, outfitformula.Piece{Slot: outfitformula.SlotShoes, Formality: "smart_casual"})
+	collection := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name    string
-		in      service.AddGapInput
-		want    service.CreateWantInput
-		wantErr error
+		name       string
+		in         service.AddGapInput
+		members    []service.Item
+		membersErr error
+		want       service.CreateWantInput
+		wantErr    error
 	}{
 		{
 			name: "owned combo uses the whole wardrobe count",
@@ -272,6 +307,21 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 				Notes: fmt.Sprintf("%s (gap, Dec 2026)", service.PlusOutfits(smartShoes)),
 			},
 		},
+		{
+			name:    "collection row counts the whole wardrobe",
+			in:      service.AddGapInput{Key: "bottom:Navy:casual", CollectionID: &collection},
+			members: gapWardrobe()[:2],
+			want: service.CreateWantInput{
+				Kind: service.WantStyle, Name: "Navy bottoms · casual", Category: "Bottoms", Swatch: "Navy", Formality: "casual",
+				Notes: fmt.Sprintf("+%d outfits (gap, Dec 2026)", navyCasual),
+			},
+		},
+		{
+			name:       "unknown collection",
+			in:         service.AddGapInput{Key: "bottom:Navy:casual", CollectionID: &collection},
+			membersErr: service.ErrCollectionNotFound,
+			wantErr:    service.ErrCollectionNotFound,
+		},
 		{name: "malformed key", in: service.AddGapInput{Key: "layer:Navy:casual"}, wantErr: service.ErrInvalidGap},
 		{name: "swatch on shoes", in: service.AddGapInput{Key: "shoes::smart", Swatch: "Black"}, wantErr: service.ErrInvalidGap},
 		{name: "unknown swatch", in: service.AddGapInput{Key: "top:White:casual", Swatch: "Teal"}, wantErr: service.ErrInvalidGap},
@@ -284,6 +334,9 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
 			tt.in.UserID = userID
 			deps := newGapDepsAt(t, now)
+			if tt.in.CollectionID != nil {
+				deps.collections.EXPECT().ActiveMembers(ctx, *tt.in.CollectionID).Return(tt.members, tt.membersErr).Once()
+			}
 			if tt.wantErr == nil {
 				deps.items.EXPECT().ListItems(ctx).Return(gapWardrobe(), nil).Once()
 				if tt.in.Swatch == "" {
@@ -334,12 +387,13 @@ func BenchmarkGaps(b *testing.B) {
 }
 
 type gapDeps struct {
-	svc        *service.OutfitGapsService
-	items      *mocks.MockItemLister
-	wishlist   *mocks.MockGapWishlist
-	ranker     *mocks.MockGapRanker
-	jobs       *mocks.MockGapJobStore
-	dispatcher *mocks.MockGapRankingDispatcher
+	svc         *service.OutfitGapsService
+	items       *mocks.MockItemLister
+	collections *mocks.MockGapCollections
+	wishlist    *mocks.MockGapWishlist
+	ranker      *mocks.MockGapRanker
+	jobs        *mocks.MockGapJobStore
+	dispatcher  *mocks.MockGapRankingDispatcher
 }
 
 func newGapDeps(t *testing.T) gapDeps {
@@ -352,17 +406,30 @@ func newGapDepsAt(t *testing.T, now time.Time) gapDeps {
 	formula := mocks.NewMockGapFormula(t)
 	formula.EXPECT().Prepare(mock.Anything, mock.Anything).RunAndReturn(prepareGaps).Maybe()
 	d := gapDeps{
-		items:      mocks.NewMockItemLister(t),
-		wishlist:   mocks.NewMockGapWishlist(t),
-		ranker:     mocks.NewMockGapRanker(t),
-		jobs:       mocks.NewMockGapJobStore(t),
-		dispatcher: mocks.NewMockGapRankingDispatcher(t),
+		items:       mocks.NewMockItemLister(t),
+		collections: mocks.NewMockGapCollections(t),
+		wishlist:    mocks.NewMockGapWishlist(t),
+		ranker:      mocks.NewMockGapRanker(t),
+		jobs:        mocks.NewMockGapJobStore(t),
+		dispatcher:  mocks.NewMockGapRankingDispatcher(t),
 	}
 	d.svc = service.NewOutfitGapsService(service.OutfitGapsServiceInput{
-		Items: d.items, Formula: formula, Wishlist: d.wishlist, Ranker: d.ranker, Jobs: d.jobs, Dispatcher: d.dispatcher,
+		Items: d.items, Collections: d.collections, Formula: formula, Wishlist: d.wishlist, Ranker: d.ranker, Jobs: d.jobs, Dispatcher: d.dispatcher,
 		Now: func() time.Time { return now },
 	})
 	return d
+}
+
+func wholeWardrobeGaps(t *testing.T, userID uuid.UUID, items []service.Item) []service.Gap {
+	t.Helper()
+
+	deps := newGapDeps(t)
+	deps.items.EXPECT().ListItems(mock.Anything).Return(items, nil).Once()
+	deps.wishlist.EXPECT().ListWants(mock.Anything).Return(nil, nil).Once()
+	deps.jobs.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.OutfitGapsRankJobKind, int32(20)).Return(nil, nil).Once()
+	got, err := deps.svc.Gaps(t.Context(), service.GapScope{UserID: userID})
+	require.NoError(t, err)
+	return got.Gaps
 }
 
 func prepareGaps(_ context.Context, items []service.Item) (outfitformula.Input, error) {

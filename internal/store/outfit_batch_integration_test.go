@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -283,7 +284,7 @@ func seedBatchFixture(t *testing.T, pool *pgxpool.Pool) batchFixture {
 		owned[i] = item.ID
 	}
 	for _, id := range owned[55:] {
-		_, err := queries.SetItemArchived(ownerCtx, db.SetItemArchivedParams{ID: id, Archived: true})
+		_, err := queries.SetItemArchived(ownerCtx, db.SetItemArchivedParams{ID: id, Archived: true, LeftOn: pgtype.Date{Time: time.Now().UTC(), Valid: true}})
 		require.NoError(t, err)
 	}
 

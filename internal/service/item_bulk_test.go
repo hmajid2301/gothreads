@@ -2,12 +2,14 @@ package service_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -16,6 +18,8 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 	t.Parallel()
 
 	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	now := time.Date(2026, 12, 24, 23, 30, 0, 0, time.UTC)
+	utcDay, aucklandDay := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	tooMany := make([]uuid.UUID, service.MaxBulkItems+1)
 	for i := range tooMany {
 		tooMany[i] = uuid.Must(uuid.NewV7())
@@ -24,6 +28,7 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 	tests := []struct {
 		name      string
 		in        service.BulkItemsInput
+		zone      string
 		wantStore *service.BulkItemsInput
 		storeErr  error
 		wantErr   error
@@ -32,7 +37,13 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 		{
 			name:      "dedupes ids and drops nil",
 			in:        service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, uuid.Nil, a, b}},
-			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, b}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, b}, LeftOn: utcDay},
+		},
+		{
+			name:      "archive leaves on today in the user's zone",
+			in:        service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}},
+			zone:      "Pacific/Auckland",
+			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, LeftOn: aucklandDay},
 		},
 		{
 			name:      "normalises seasons",
@@ -47,7 +58,7 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 		{
 			name:      "archive with destination and why",
 			in:        service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Destination: "donated", Why: "doesnt_fit"},
-			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Destination: "donated", Why: "doesnt_fit"},
+			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Destination: "donated", Why: "doesnt_fit", LeftOn: utcDay},
 		},
 		{name: "destination on another action", in: service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}, Destination: "sold"}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "why on another action", in: service.BulkItemsInput{Action: service.BulkUnarchive, IDs: []uuid.UUID{a}, Why: "damaged"}, wantErr: service.ErrInvalidBulkEdit},
@@ -107,9 +118,13 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 			if tt.wantStore != nil {
 				store.EXPECT().BulkUpdateItems(mock.Anything, *tt.wantStore).Return(service.BulkResult{Count: len(tt.wantStore.IDs), ArchivedIDs: tt.wantStore.IDs}, tt.storeErr)
 			}
-			svc := service.NewItemService(service.NewItemServiceInput{}).WithBulk(store)
+			svc := service.NewItemService(service.NewItemServiceInput{Now: func() time.Time { return now }}).WithBulk(store)
+			ctx := t.Context()
+			if tt.zone != "" {
+				ctx = clock.WithLocation(ctx, clock.Resolve(tt.zone))
+			}
 
-			res, err := svc.BulkUpdate(t.Context(), tt.in)
+			res, err := svc.BulkUpdate(ctx, tt.in)
 			switch {
 			case tt.wantErr != nil:
 				require.ErrorIs(t, err, tt.wantErr)

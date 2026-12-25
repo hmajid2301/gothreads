@@ -188,7 +188,7 @@ SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_a
     archive_why = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(why) ELSE NULL END,
     archive_amount_minor = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(amount_minor)::bigint ELSE NULL END,
     archive_currency = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(currency) ELSE NULL END,
-    left_on = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(sqlc.narg(left_on)::date, left_on, CURRENT_DATE) ELSE NULL END,
+    left_on = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(sqlc.narg(left_on)::date, left_on) ELSE NULL END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
@@ -217,7 +217,7 @@ UPDATE items
 SET archived_at = NOW(),
     archive_destination = sqlc.narg(destination),
     archive_why = sqlc.narg(why),
-    left_on = CURRENT_DATE,
+    left_on = sqlc.arg(left_on)::date,
     updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND archived_at IS NULL
 RETURNING id;

@@ -40,20 +40,26 @@ UPDATE items
 SET archived_at = NOW(),
     archive_destination = $1,
     archive_why = $2,
-    left_on = CURRENT_DATE,
+    left_on = $3::date,
     updated_at = NOW()
-WHERE id = ANY($3::uuid[]) AND archived_at IS NULL
+WHERE id = ANY($4::uuid[]) AND archived_at IS NULL
 RETURNING id
 `
 
 type BulkArchiveItemsParams struct {
 	Destination *string     `json:"destination"`
 	Why         *string     `json:"why"`
+	LeftOn      pgtype.Date `json:"left_on"`
 	Ids         []uuid.UUID `json:"ids"`
 }
 
 func (q *Queries) BulkArchiveItems(ctx context.Context, arg BulkArchiveItemsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, bulkArchiveItems, arg.Destination, arg.Why, arg.Ids)
+	rows, err := q.db.Query(ctx, bulkArchiveItems,
+		arg.Destination,
+		arg.Why,
+		arg.LeftOn,
+		arg.Ids,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1184,7 +1190,7 @@ SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
     archive_why = CASE WHEN $1::boolean THEN $4 ELSE NULL END,
     archive_amount_minor = CASE WHEN $1::boolean THEN $5::bigint ELSE NULL END,
     archive_currency = CASE WHEN $1::boolean THEN $6 ELSE NULL END,
-    left_on = CASE WHEN $1::boolean THEN COALESCE($7::date, left_on, CURRENT_DATE) ELSE NULL END,
+    left_on = CASE WHEN $1::boolean THEN COALESCE($7::date, left_on) ELSE NULL END,
     updated_at = NOW()
 WHERE id = $8::uuid
 RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch, group_id, archived_note, archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at, at_repair, repair_due_on, repair_next_due_on, pattern

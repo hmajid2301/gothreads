@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
@@ -28,6 +30,7 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 	case service.BulkArchive:
 		archived, err := q.BulkArchiveItems(ctx, db.BulkArchiveItemsParams{
 			Ids: ids, Destination: optionalString(in.Destination), Why: optionalString(in.Why),
+			LeftOn: pgtype.Date{Time: in.LeftOn, Valid: true},
 		})
 		if err != nil {
 			return service.BulkResult{}, fmt.Errorf("failed to bulk archive items: %w", err)

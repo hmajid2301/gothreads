@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -41,6 +42,7 @@ type BulkItemsInput struct {
 	Formality    string
 	Pattern      string
 	CollectionID uuid.UUID
+	LeftOn       time.Time
 }
 
 type BulkResult struct {
@@ -77,6 +79,9 @@ func (s *ItemService) BulkUpdate(ctx context.Context, in BulkItemsInput) (BulkRe
 	in, err := normalizeBulk(in)
 	if err != nil {
 		return BulkResult{}, err
+	}
+	if in.Action == BulkArchive {
+		in.LeftOn = s.today(ctx)
 	}
 	res, err := s.bulk.BulkUpdateItems(ctx, in)
 	if err != nil {

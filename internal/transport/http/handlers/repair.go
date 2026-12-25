@@ -23,7 +23,7 @@ import (
 )
 
 type RepairService interface {
-	Today() time.Time
+	Today(ctx context.Context) time.Time
 	LogRepair(ctx context.Context, in service.LogRepairInput) (service.Repair, error)
 	UpdateRepair(ctx context.Context, in service.UpdateRepairInput) (service.Repair, error)
 	CompleteRepair(ctx context.Context, in service.CompleteRepairInput) (service.Repair, error)
@@ -115,7 +115,7 @@ func (h *RepairHandler) NewForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Mode: mode, Today: h.repairs.Today()})).ServeHTTP(w, r)
+	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Mode: mode, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Conflicts(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +177,7 @@ func (h *RepairHandler) EditForm(w http.ResponseWriter, r *http.Request) {
 	if !repair.Open() {
 		mode = service.RepairModeDone
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today()})).ServeHTTP(w, r)
+	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +219,7 @@ func (h *RepairHandler) CollectForm(w http.ResponseWriter, r *http.Request) {
 	if from != components.RepairFromHome && from != components.RepairFromRepairs {
 		from = components.RepairFromItem
 	}
-	templ.Handler(components.RepairCollectForm(components.RepairCollectInput{Repair: repair, Currency: currency, Today: h.repairs.Today(), From: from})).ServeHTTP(w, r)
+	templ.Handler(components.RepairCollectForm(components.RepairCollectInput{Repair: repair, Currency: currency, Today: h.repairs.Today(r.Context()), From: from})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Complete(w http.ResponseWriter, r *http.Request) {
@@ -332,7 +332,7 @@ func (h *RepairHandler) List(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{Status: status, Repairs: repairs, Today: h.repairs.Today()})).ServeHTTP(w, r)
+	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{Status: status, Repairs: repairs, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) renderPanel(w http.ResponseWriter, r *http.Request, itemID uuid.UUID, toast string) {
@@ -347,7 +347,7 @@ func (h *RepairHandler) renderPanel(w http.ResponseWriter, r *http.Request, item
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load repairs")
 		return
 	}
-	today := h.repairs.Today()
+	today := h.repairs.Today(r.Context())
 	parts := []templ.Component{pages.RepairsPanel(pages.RepairsPanelInput{Item: item, Repairs: repairs, Today: today})}
 	if toast != "" {
 		parts = append(parts, pages.ItemStatus(item, today, true), pages.ItemCostOOB(item, item.WearCount), components.Toast(toast, components.ToastSuccess))

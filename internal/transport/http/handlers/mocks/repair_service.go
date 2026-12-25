@@ -707,16 +707,16 @@ func (_c *MockRepairService_RepairConflicts_Call) RunAndReturn(run func(ctx cont
 }
 
 // Today provides a mock function for the type MockRepairService
-func (_mock *MockRepairService) Today() time.Time {
-	ret := _mock.Called()
+func (_mock *MockRepairService) Today(ctx context.Context) time.Time {
+	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Today")
 	}
 
 	var r0 time.Time
-	if returnFunc, ok := ret.Get(0).(func() time.Time); ok {
-		r0 = returnFunc()
+	if returnFunc, ok := ret.Get(0).(func(context.Context) time.Time); ok {
+		r0 = returnFunc(ctx)
 	} else {
 		r0 = ret.Get(0).(time.Time)
 	}
@@ -729,13 +729,20 @@ type MockRepairService_Today_Call struct {
 }
 
 // Today is a helper method to define mock.On call
-func (_e *MockRepairService_Expecter) Today() *MockRepairService_Today_Call {
-	return &MockRepairService_Today_Call{Call: _e.mock.On("Today")}
+//   - ctx context.Context
+func (_e *MockRepairService_Expecter) Today(ctx any) *MockRepairService_Today_Call {
+	return &MockRepairService_Today_Call{Call: _e.mock.On("Today", ctx)}
 }
 
-func (_c *MockRepairService_Today_Call) Run(run func()) *MockRepairService_Today_Call {
+func (_c *MockRepairService_Today_Call) Run(run func(ctx context.Context)) *MockRepairService_Today_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run()
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
 	})
 	return _c
 }
@@ -745,7 +752,7 @@ func (_c *MockRepairService_Today_Call) Return(time1 time.Time) *MockRepairServi
 	return _c
 }
 
-func (_c *MockRepairService_Today_Call) RunAndReturn(run func() time.Time) *MockRepairService_Today_Call {
+func (_c *MockRepairService_Today_Call) RunAndReturn(run func(ctx context.Context) time.Time) *MockRepairService_Today_Call {
 	_c.Call.Return(run)
 	return _c
 }

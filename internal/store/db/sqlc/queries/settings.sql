@@ -50,3 +50,13 @@ VALUES ($1, $2)
 ON CONFLICT (user_id) DO UPDATE
 SET min_fit = EXCLUDED.min_fit,
     updated_at = now();
+
+-- name: GetHomeSentenceOpen :one
+SELECT home_sentence_open FROM user_settings;
+
+-- name: UpsertHomeSentenceOpen :exec
+INSERT INTO user_settings (user_id, home_sentence_open)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET home_sentence_open = EXCLUDED.home_sentence_open,
+    updated_at = now();

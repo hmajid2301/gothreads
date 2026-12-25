@@ -298,6 +298,47 @@ func TestUnitSettingsHandler_SetBuilderPrefs(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_SetHomeSentence(t *testing.T) {
+	t.Parallel()
+
+	open, closed := true, false
+	tests := []struct {
+		name       string
+		body       string
+		saves      *bool
+		saveErr    error
+		wantStatus int
+		want       []string
+	}{
+		{name: "closes and offers to open", body: `{"open":"false"}`, saves: &closed, wantStatus: http.StatusOK, want: []string{`id="home-sentence-open"`, `name="open"`, `value="true"`}},
+		{name: "opens and offers to close", body: `{"open":"true"}`, saves: &open, wantStatus: http.StatusOK, want: []string{`id="home-sentence-open"`, `value="false"`}},
+		{name: "missing field", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "not a boolean", body: `{"open":"maybe"}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `nope`, wantStatus: http.StatusBadRequest},
+		{name: "store error", body: `{"open":"true"}`, saves: &open, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != nil {
+				svc.EXPECT().SetHomeSentenceOpen(mock.Anything, userID, *tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetHomeSentence(w, authedRequest(t, http.MethodPost, "/settings/home-sentence", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitSettingsHandler_SetMinFit(t *testing.T) {
 	t.Parallel()
 

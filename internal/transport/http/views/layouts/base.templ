@@ -101,6 +101,7 @@ templ Base(title string, activePage string) {
 						@drawerLink("/wardrobe", "wardrobe", "wardrobe", "Wardrobe", false)
 						@drawerLink("/outfits", "outfits", "outfits", "Outfits", false)
 						@drawerLink("/calendar", "calendar", "calendar", "Calendar", false)
+						@drawerLink("/ask", "ask", "ask", "Ask", false)
 						<hr class="border-border-soft my-2 border-t-2"/>
 						<div role="group" aria-label="More">
 							<p class="text-muted-foreground px-3 text-xs font-semibold">More</p>
@@ -126,6 +127,7 @@ templ Base(title string, activePage string) {
 						@navLink("/wardrobe", "wardrobe", "Wardrobe")
 						@navLink("/outfits", "outfits", "Outfits")
 						@navLink("/calendar", "calendar", "Calendar")
+						@navLink("/ask", "ask", "Ask")
 						@moreMenu()
 					</nav>
 					<a href="/items/new" title="Add item (n i)" aria-keyshortcuts="n i" class="bg-primary text-ink border-border hover:bg-primary-hover ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors">@components.Icon("add", "h-4 w-4") Add</a>

@@ -39,7 +39,7 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 	case service.BulkUnarchive:
 		n, err = q.BulkUnarchiveItems(ctx, ids)
 	case service.BulkWashed:
-		n, err = q.BulkMarkItemsWashed(ctx, ids)
+		n, err = q.BulkMarkItemsWashed(ctx, db.BulkMarkItemsWashedParams{Ids: ids, WashedOn: pgtype.Date{Time: in.WashedOn, Valid: true}})
 	case service.BulkInWash:
 		n, err = q.BulkSetItemsInWash(ctx, ids)
 	case service.BulkAddSeasons:

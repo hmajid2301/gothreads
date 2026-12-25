@@ -91,12 +91,27 @@ func (q *Queries) BulkDeleteItems(ctx context.Context, ids []uuid.UUID) (int64, 
 }
 
 const bulkMarkItemsWashed = `-- name: BulkMarkItemsWashed :execrows
-UPDATE items SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
-WHERE id = ANY($1::uuid[])
+WITH prior AS (
+    SELECT id, user_id, wears_since_wash FROM items
+    WHERE id = ANY($1::uuid[])
+    -- Match the UUID lock order of trip draft apply.
+    ORDER BY id FOR NO KEY UPDATE
+), logged AS (
+    INSERT INTO wash_events (user_id, item_id, washed_on, wears_before)
+    SELECT user_id, id, $2::date, wears_since_wash FROM prior
+)
+UPDATE items i SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+FROM prior
+WHERE i.id = prior.id
 `
 
-func (q *Queries) BulkMarkItemsWashed(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, bulkMarkItemsWashed, ids)
+type BulkMarkItemsWashedParams struct {
+	Ids      []uuid.UUID `json:"ids"`
+	WashedOn pgtype.Date `json:"washed_on"`
+}
+
+func (q *Queries) BulkMarkItemsWashed(ctx context.Context, arg BulkMarkItemsWashedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkMarkItemsWashed, arg.Ids, arg.WashedOn)
 	if err != nil {
 		return 0, err
 	}

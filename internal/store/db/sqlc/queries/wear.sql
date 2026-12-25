@@ -47,11 +47,21 @@ SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
 FROM dropped;
 
 -- name: MarkItemWashed :one
-UPDATE items i
-SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
-FROM users u
-WHERE i.id = sqlc.arg(item_id)::uuid AND u.id = i.user_id
-RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold;
+WITH prior AS (
+    SELECT id, user_id, wears_since_wash FROM items
+    WHERE id = sqlc.arg(item_id)::uuid
+    FOR NO KEY UPDATE
+), logged AS (
+    INSERT INTO wash_events (user_id, item_id, washed_on, wears_before)
+    SELECT user_id, id, sqlc.arg(washed_on)::date, wears_since_wash FROM prior
+), washed AS (
+    UPDATE items i
+    SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+    FROM prior, users u
+    WHERE i.id = prior.id AND u.id = i.user_id
+    RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+)
+SELECT wears_since_wash, laundry_threshold FROM washed;
 
 
 -- name: ListOutfitDays :many

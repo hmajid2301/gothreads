@@ -91,8 +91,8 @@ func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWea
 	}, nil
 }
 
-func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
-	row, err := s.queries.MarkItemWashed(ctx, itemID)
+func (s *WearStore) MarkItemWashed(ctx context.Context, input service.MarkWashedInput) (service.Laundry, error) {
+	row, err := s.queries.MarkItemWashed(ctx, db.MarkItemWashedParams{ItemID: input.ItemID, WashedOn: pgtype.Date{Time: input.WashedOn, Valid: true}})
 	if err != nil {
 		return service.Laundry{}, fmt.Errorf("failed to mark item washed: %w", mapNotFound(err))
 	}

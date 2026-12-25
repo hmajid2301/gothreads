@@ -229,8 +229,18 @@ SET archived_at = NULL, archived_note = NULL, archive_destination = NULL, archiv
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: BulkMarkItemsWashed :execrows
-UPDATE items SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
-WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+WITH prior AS (
+    SELECT id, user_id, wears_since_wash FROM items
+    WHERE id = ANY(sqlc.arg(ids)::uuid[])
+    -- Match the UUID lock order of trip draft apply.
+    ORDER BY id FOR NO KEY UPDATE
+), logged AS (
+    INSERT INTO wash_events (user_id, item_id, washed_on, wears_before)
+    SELECT user_id, id, sqlc.arg(washed_on)::date, wears_since_wash FROM prior
+)
+UPDATE items i SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+FROM prior
+WHERE i.id = prior.id;
 
 -- name: BulkSetItemsInWash :execrows
 UPDATE items SET in_wash = true, updated_at = NOW()

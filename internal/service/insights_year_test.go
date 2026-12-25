@@ -409,7 +409,7 @@ func TestUnitBuildYearReviewColour(t *testing.T) {
 	}
 }
 
-func TestUnitBuildInsightsReviewLink(t *testing.T) {
+func TestUnitBuildInboxReviewLink(t *testing.T) {
 	t.Parallel()
 
 	tee := yearItem("Tee", "White")
@@ -446,9 +446,8 @@ func TestUnitBuildInsightsReviewLink(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := service.BuildInsights(service.BuildInsightsInput{
-				Today: tt.today, Range: service.InsightsRange90d, Items: []service.Item{tee}, ArchivedItems: []service.Item{gone},
-				ItemWears: tt.itemWears, OutfitWears: tt.outfitWears,
+			got := service.BuildInbox(service.BuildInboxInput{
+				Today: tt.today, Items: []service.Item{tee, gone}, ItemWears: tt.itemWears, OutfitWears: tt.outfitWears,
 			})
 			assert.Equal(t, tt.want, got.Review)
 		})

@@ -3,6 +3,7 @@ package pages_test
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -34,6 +35,7 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 	full := service.InboxView{
 		Cards: []service.Insight{wash, ghost}, Strip: strip, HasWears: true, ClearedLastWeek: 4,
 		Cleared: []service.ClearedInsight{{Key: "stuck_wash:2026-12-02", Label: "Marked the wash done"}},
+		Review:  service.ReviewLink{Year: 2026, Highlight: true, SoFar: true},
 	}
 
 	tests := []struct {
@@ -58,6 +60,7 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 				fmt.Sprintf(`hx-post="/insights/cards/never_worn:%s/clear?next=%%2Foutfits%%2Fnew%%3Fitems%%3D%s&amp;action=styled"`, knit.ID, knit.ID), "Style it",
 				"Cleared this month · 1", "✓ Marked the wash done",
 				`action="/ask"`, `name="q"`, "Ask the stylist", "Ask about your wardrobe", `placeholder="Which jumper do I wear least?"`,
+				`href="/insights/2026"`, "Your 2026 so far →",
 			},
 			notWant: []string{"Nothing needs a look this week.", "Log a few wears and this fills up.", "threaded"},
 		},
@@ -91,6 +94,38 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 			}
 			for _, s := range tt.notWant {
 				assert.NotContains(t, got, s)
+			}
+		})
+	}
+}
+
+func TestUnitInsightsInboxReviewLink(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		link    service.ReviewLink
+		want    []string
+		notWant string
+	}{
+		{name: "December is a highlight button", link: service.ReviewLink{Year: 2026, Highlight: true}, want: []string{`href="/insights/2026"`, "Your 2026, threaded →", "bg-highlight"}},
+		{name: "otherwise a small link", link: service.ReviewLink{Year: 2026}, want: []string{`href="/insights/2026"`, "underline"}, notWant: "bg-highlight text-ink shadow-btn"},
+		{name: "the year in progress reads so far", link: service.ReviewLink{Year: 2026, SoFar: true}, want: []string{"Your 2026 so far →"}, notWant: "threaded"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.InsightsInbox(service.InboxView{Review: tt.link}))
+
+			link := html[strings.Index(html, "data-year-link"):]
+			link = link[:strings.Index(link, "</a>")]
+			for _, s := range tt.want {
+				assert.Contains(t, link, s)
+			}
+			if tt.notWant != "" {
+				assert.NotContains(t, link, tt.notWant)
 			}
 		})
 	}

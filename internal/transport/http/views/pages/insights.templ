@@ -26,10 +26,7 @@ templ Insights(view InsightsView) {
 						<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Compared with the previous %d days", in.RangeDays) }</p>
 					}
 				</div>
-				<div class="flex flex-wrap items-center gap-3">
-					<a data-year-link href={ templ.SafeURL(fmt.Sprintf("/insights/%d", in.Review.Year)) } class={ reviewLinkClass(in.Review.Highlight) }>{ reviewLinkLabel(in.Review) }</a>
-					@insightsRangeSwitch(in.Range)
-				</div>
+				@insightsRangeSwitch(in.Range)
 			</header>
 			@insightsHero(in)
 			<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -58,20 +55,6 @@ templ Insights(view InsightsView) {
 			@WardrobeAnalysis(view.Analysis)
 		</div>
 	}
-}
-
-func reviewLinkLabel(link service.ReviewLink) string {
-	if link.SoFar {
-		return fmt.Sprintf("Your %d so far →", link.Year)
-	}
-	return fmt.Sprintf("Your %d, threaded →", link.Year)
-}
-
-func reviewLinkClass(highlight bool) string {
-	if highlight {
-		return "rounded-btn border-border bg-highlight text-ink shadow-btn hover:shadow-btn-hover border-2 px-3 py-1.5 text-sm font-semibold transition-shadow"
-	}
-	return "text-muted-foreground hover:text-foreground text-sm font-semibold underline underline-offset-4"
 }
 
 templ insightsRangeSwitch(current service.InsightsRange) {

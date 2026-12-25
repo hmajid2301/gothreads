@@ -3,6 +3,7 @@ package seed
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -259,6 +260,108 @@ func TestUnitSeedData(t *testing.T) {
 			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
+}
+
+func TestUnitSeedYearPlan(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		today    time.Time
+		minDays  int
+		wantTrip int
+	}{
+		{name: "late December has a full year", today: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), minDays: 300, wantTrip: 4},
+		{name: "mid-year stops at yesterday", today: time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC), minDays: 140, wantTrip: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			taken := map[time.Time]bool{tt.today.AddDate(0, 0, -3): true}
+			plan := YearPlan(YearPlanInput{Today: tt.today, Taken: taken})
+
+			assert.GreaterOrEqual(t, len(plan), tt.minDays)
+			assert.Equal(t, plan, YearPlan(YearPlanInput{Today: tt.today, Taken: taken}), "deterministic")
+			known := map[string]bool{YearUniform.Key: true}
+			for _, o := range Outfits {
+				known[o.Key] = true
+			}
+			counts := map[string]int{}
+			seen := map[time.Time]bool{}
+			for _, d := range plan {
+				assert.True(t, d.Day.Before(tt.today), "only past days")
+				assert.Equal(t, tt.today.Year(), d.Day.Year())
+				assert.False(t, taken[d.Day], "skips days the base calendar has")
+				assert.False(t, seen[d.Day], "one outfit a day")
+				assert.True(t, known[d.OutfitKey], "unknown outfit %q", d.OutfitKey)
+				assert.NotContains(t, YearSkipsOutfits, d.OutfitKey)
+				seen[d.Day] = true
+				counts[d.OutfitKey]++
+			}
+			for key, n := range counts {
+				assert.LessOrEqual(t, n, counts[YearUniform.Key], "the uniform leads, not %q", key)
+			}
+
+			trips := 0
+			for _, trip := range Trips {
+				if !time.Date(tt.today.Year(), trip.Month, trip.Day+trip.Nights, 0, 0, 0, 0, time.UTC).Before(tt.today) {
+					continue
+				}
+				trips++
+			}
+			assert.Equal(t, tt.wantTrip, trips)
+		})
+	}
+
+	t.Run("trips only once they have ended", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name  string
+			day   time.Time
+			today time.Time
+			want  bool
+		}{
+			{name: "a day of a finished trip", day: time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC), today: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), want: true},
+			{name: "a day of a trip still under way", day: time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC), today: time.Date(2026, 5, 17, 0, 0, 0, 0, time.UTC)},
+			{name: "a day outside any trip", day: time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), today: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)},
+		}
+		for _, tt := range tests {
+			_, got := tripOn(tt.day, tt.today)
+			assert.Equal(t, tt.want, got, tt.name)
+		}
+	})
+
+	t.Run("the autumn run is unbroken", func(t *testing.T) {
+		t.Parallel()
+
+		plan := YearPlan(YearPlanInput{Today: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)})
+		seen := map[time.Time]bool{}
+		for _, d := range plan {
+			seen[d.Day] = true
+		}
+		for day := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC); !day.After(time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC)); day = day.AddDate(0, 0, 1) {
+			assert.True(t, seen[day], "missing %s", day.Format(time.DateOnly))
+		}
+	})
+
+	t.Run("ratings name real outfits", func(t *testing.T) {
+		t.Parallel()
+
+		known := map[string]bool{YearUniform.Key: true}
+		for _, o := range Outfits {
+			known[o.Key] = true
+		}
+		for key := range OutfitRatings {
+			assert.True(t, known[key], "rating for unknown outfit %q", key)
+		}
+		for _, key := range YearUniform.ItemKeys {
+			_, err := resolveItems(key)
+			assert.NoError(t, err)
+		}
+	})
 }
 
 func snapshotDataset() func() {

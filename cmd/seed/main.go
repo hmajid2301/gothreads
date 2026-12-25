@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"gothreads/internal/config"
 	"gothreads/internal/seed"
@@ -61,6 +62,12 @@ func mainLogic(ctx context.Context) error {
 		return fmt.Errorf("failed to load seed dataset: %w", err)
 	}
 	logger.InfoContext(ctx, "seeded dataset", "user_id", user.ID, "items", len(seed.Items), "outfits", len(seed.Outfits))
+	if os.Getenv("SEED_YEAR") == "1" {
+		if err := seed.LoadYear(ctx, seed.LoadYearInput{Pool: pool, UserID: user.ID, Today: time.Now()}); err != nil {
+			return fmt.Errorf("failed to load the seed year: %w", err)
+		}
+		logger.InfoContext(ctx, "seeded a year of wears", "user_id", user.ID, "trips", len(seed.Trips))
+	}
 	return nil
 }
 

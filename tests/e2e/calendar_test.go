@@ -127,7 +127,7 @@ func TestE2ECalendar_DrawerOnSmallScreens(t *testing.T) {
 	require.NoError(t, expect.Locator(dialog).ToContainText(day.Format("Monday 2 January")))
 	tickOutfit(t, dialog, "Drawer Fit")
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(dialog.Locator("article")).ToContainText("Drawer Fit"))
+	require.NoError(t, expect.Locator(dayEntries(dialog)).ToContainText("Drawer Fit"))
 	require.NoError(t, expect.Locator(dialog).ToBeVisible())
 
 	require.NoError(t, page.Keyboard().Press("Escape"))
@@ -148,7 +148,7 @@ func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
 	pane := page.Locator("#day-editor")
 	tickOutfit(t, pane, "Linen Layers")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (1)", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(pane.Locator("article")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(dayEntries(pane)).ToHaveCount(1))
 
 	gotoAndWait(t, page, webappURL)
 	waitForAlpine(t, page)
@@ -161,7 +161,7 @@ func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
 	require.NoError(t, expect.Locator(dialog).ToContainText("Linen Layers"))
 	tickOutfit(t, dialog, "Linen Weekend")
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (1)", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(dialog.Locator("article")).ToHaveCount(2))
+	require.NoError(t, expect.Locator(dayEntries(dialog)).ToHaveCount(2))
 }
 
 func TestE2ECalendar_WeekView(t *testing.T) {
@@ -315,7 +315,7 @@ func logOutfitsToday(t *testing.T, page playwright.Page, names ...string) playwr
 		tickOutfit(t, dialog, name)
 	}
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Wore it (%d)", len(names)), Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(dialog.Locator("article")).ToHaveCount(len(names)))
+	require.NoError(t, expect.Locator(dayEntries(dialog)).ToHaveCount(len(names)))
 	require.NoError(t, page.Keyboard().Press("Escape"))
 	require.NoError(t, expect.Locator(dialog).ToBeHidden())
 	return cell
@@ -353,4 +353,8 @@ func expectWearCount(t *testing.T, page playwright.Page, itemName, want string) 
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
 	return expect.Locator(page.Locator("#wear-count")).ToHaveText(want)
+}
+
+func dayEntries(scope playwright.Locator) playwright.Locator {
+	return scope.GetByRole("region", playwright.LocatorGetByRoleOptions{Name: "Outfits on this day"}).Locator("article")
 }

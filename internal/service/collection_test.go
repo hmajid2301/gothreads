@@ -264,6 +264,47 @@ func TestUnitCollectionServiceActiveItemIDs(t *testing.T) {
 	}
 }
 
+func TestUnitCollectionServiceActiveMembers(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	top := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Tops"}
+	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Shoes", IsDraft: true}
+	bag := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Accessories"}
+
+	tests := []struct {
+		name    string
+		getErr  error
+		current []service.Item
+		want    []service.Item
+		wantErr error
+	}{
+		{name: "drops drafts", current: []service.Item{top, draft, bag}, want: []service.Item{top, bag}},
+		{name: "empty", want: nil},
+		{name: "unknown collection", getErr: service.ErrCollectionNotFound, wantErr: service.ErrCollectionNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newCollectionEnv(t)
+			env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{ID: id}, tt.getErr)
+			if tt.getErr == nil {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &id}).Return(tt.current, nil)
+			}
+
+			got, err := env.svc.ActiveMembers(t.Context(), id)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUnitCollectionServiceItems(t *testing.T) {
 	t.Parallel()
 

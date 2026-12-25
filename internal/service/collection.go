@@ -326,7 +326,7 @@ func (s *CollectionService) ForItem(ctx context.Context, itemID uuid.UUID) ([]Co
 	return memberships, nil
 }
 
-func (s *CollectionService) ActiveItemIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+func (s *CollectionService) ActiveMembers(ctx context.Context, id uuid.UUID) ([]Item, error) {
 	if _, err := s.store.GetCollection(ctx, id); err != nil {
 		return nil, fmt.Errorf("failed to get collection: %w", err)
 	}
@@ -334,12 +334,17 @@ func (s *CollectionService) ActiveItemIDs(ctx context.Context, id uuid.UUID) ([]
 	if err != nil {
 		return nil, fmt.Errorf("failed to list collection items: %w", err)
 	}
-	ids := make([]uuid.UUID, 0, len(current))
+	return slices.DeleteFunc(current, func(item Item) bool { return item.IsDraft }), nil
+}
+
+func (s *CollectionService) ActiveItemIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	active, err := s.ActiveMembers(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, 0, len(active))
 	wearable := false
-	for _, item := range current {
-		if item.IsDraft {
-			continue
-		}
+	for _, item := range active {
 		ids = append(ids, item.ID)
 		if _, ok := formulaSlot(item); ok {
 			wearable = true

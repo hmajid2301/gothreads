@@ -91,6 +91,7 @@ packages:
       MinFitReader:
       UploadObjectRecorder:
       UploadObjectCleanerStore:
+      GapCollections:
       GapFormula:
       GapWishlist:
       GapRanker:

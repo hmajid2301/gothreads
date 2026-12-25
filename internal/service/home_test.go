@@ -10,6 +10,69 @@ import (
 	"gothreads/internal/service"
 )
 
+func TestUnitWeekOf(t *testing.T) {
+	t.Parallel()
+
+	monday := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	wed := service.OutfitDay{Day: monday.AddDate(0, 0, 2), OutfitName: "Gig Night"}
+	wedLate := service.OutfitDay{Day: monday.AddDate(0, 0, 2), OutfitName: "Late Drinks"}
+	sun := service.OutfitDay{Day: monday.AddDate(0, 0, 6), OutfitName: "Cosy Sunday"}
+	lastWeek := service.OutfitDay{Day: monday.AddDate(0, 0, -1), OutfitName: "Old"}
+
+	tests := []struct {
+		name    string
+		today   time.Time
+		entries []service.OutfitDay
+		want    map[int][]string
+	}{
+		{name: "monday starts the week", today: monday, entries: []service.OutfitDay{wed, sun}, want: map[int][]string{2: {"Gig Night"}, 6: {"Cosy Sunday"}}},
+		{name: "sunday belongs to the week before it", today: monday.AddDate(0, 0, 6), entries: []service.OutfitDay{sun}, want: map[int][]string{6: {"Cosy Sunday"}}},
+		{name: "several entries on one day stay together", today: monday.AddDate(0, 0, 3), entries: []service.OutfitDay{wed, wedLate}, want: map[int][]string{2: {"Gig Night", "Late Drinks"}}},
+		{name: "entries outside the week are dropped", today: monday, entries: []service.OutfitDay{lastWeek}, want: map[int][]string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			week := service.WeekOf(tt.today, tt.entries)
+
+			assert.Len(t, week, 7)
+			for i, day := range week {
+				assert.Equal(t, monday.AddDate(0, 0, i), day.Day)
+				var names []string
+				for _, e := range day.Entries {
+					names = append(names, e.OutfitName)
+				}
+				assert.Equal(t, tt.want[i], names)
+			}
+		})
+	}
+}
+
+func TestUnitWeekStart(t *testing.T) {
+	t.Parallel()
+
+	monday := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name  string
+		today time.Time
+	}{
+		{name: "monday", today: monday},
+		{name: "friday", today: monday.AddDate(0, 0, 4)},
+		{name: "sunday", today: monday.AddDate(0, 0, 6)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, monday, service.WeekStart(tt.today))
+		})
+	}
+}
+
 func TestUnitRecentOutfits(t *testing.T) {
 	t.Parallel()
 

@@ -156,3 +156,29 @@ func NotWornSince(items []Item, lastWorn map[uuid.UUID]time.Time, cutoff time.Ti
 	})
 	return out[:min(len(out), limit)]
 }
+
+type WeekDay struct {
+	Day     time.Time
+	Entries []OutfitDay
+}
+
+func WeekStart(today time.Time) time.Time {
+	offset := (int(today.Weekday()) + 6) % 7
+	return today.AddDate(0, 0, -offset)
+}
+
+func WeekOf(today time.Time, entries []OutfitDay) []WeekDay {
+	start := WeekStart(today)
+	week := make([]WeekDay, 7)
+	for i := range week {
+		week[i].Day = start.AddDate(0, 0, i)
+	}
+	for _, e := range entries {
+		i := int(e.Day.Sub(start).Hours() / 24)
+		if i < 0 || i >= len(week) {
+			continue
+		}
+		week[i].Entries = append(week[i].Entries, e)
+	}
+	return week
+}

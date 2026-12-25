@@ -18,6 +18,7 @@ type HomeChip struct {
 type HomeView struct {
 	Today        time.Time
 	Day          *service.OutfitDay
+	Week         []service.WeekDay
 	WornCount    int
 	Weather      service.WeatherReport
 	Alternatives []service.HomeAlternative
@@ -97,6 +98,9 @@ templ Home(view HomeView) {
 					@AskCard()
 				</aside>
 			</div>
+			if len(view.Week) > 0 {
+				@HomeWeek(view)
+			}
 			@dayEditorDrawer("today-card")
 		</div>
 	}
@@ -223,4 +227,71 @@ templ homePreview(items []service.Item, photo string) {
 	} else {
 		<span class="border-border bg-card text-muted-foreground flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
 	}
+}
+
+templ HomeWeek(view HomeView) {
+	<section id="home-week" aria-labelledby="week-heading">
+		<div class="mb-4 flex items-baseline justify-between gap-3">
+			<h2 id="week-heading" class="text-foreground text-xl font-semibold">This week</h2>
+			<a href="/calendar" class="text-muted-foreground hover:text-foreground text-sm font-semibold underline-offset-4 hover:underline">Open calendar →</a>
+		</div>
+		<ol class="card-tilt grid grid-cols-4 gap-3 sm:grid-cols-7 sm:gap-4">
+			for _, wd := range view.Week {
+				<li>
+					@homeWeekDay(wd, wd.Day.Equal(view.Today))
+				</li>
+			}
+		</ol>
+	</section>
+}
+
+templ homeWeekDay(wd service.WeekDay, today bool) {
+	<button
+		type="button"
+		hx-get={ dayURL(wd.Day, "/edit", false) }
+		hx-target="#day-editor"
+		hx-swap="innerHTML"
+		hx-sync="#day-editor:replace"
+		aria-label={ homeWeekDayLabel(wd, today) }
+		class={ homeWeekDayClass(today) }
+	>
+		<span class={ "text-sm font-semibold", templ.KV("text-muted-foreground", !today) }>
+			if today {
+				Today
+			} else {
+				{ wd.Day.Format("Mon") }
+			}
+		</span>
+		<span class="text-xl leading-none font-bold">{ wd.Day.Format("2") }</span>
+		if len(wd.Entries) > 0 {
+			{{ entry := wd.Entries[0] }}
+			<span class="mt-1 block w-full">
+				@components.OutfitPreview(components.OutfitPreviewInput{Items: entry.Items, Photo: calendarCover(entry), Size: components.PreviewMini, Zigzag: true})
+			</span>
+			if extra := len(wd.Entries) - 1; extra > 0 {
+				<span class="text-sm font-semibold">{ fmt.Sprintf("+%d more", extra) }</span>
+			}
+		} else {
+			<span aria-hidden="true" class="border-border text-muted-foreground mt-1 flex aspect-square w-full items-center justify-center rounded-xl border-2 border-dashed text-2xl">+</span>
+		}
+	</button>
+}
+
+func homeWeekDayClass(today bool) string {
+	base := "rounded-card border-border hover:shadow-card flex w-full cursor-pointer flex-col items-center gap-1 border-3 p-2 text-center shadow-sm transition-all duration-150 ease-out"
+	if today {
+		return fmt.Sprintf("bg-primary text-ink %s", base)
+	}
+	return fmt.Sprintf("bg-card text-foreground hover:bg-surface %s", base)
+}
+
+func homeWeekDayLabel(wd service.WeekDay, today bool) string {
+	day := wd.Day.Format("Monday 2 January")
+	if today {
+		day = fmt.Sprintf("Today, %s", day)
+	}
+	if len(wd.Entries) == 0 {
+		return fmt.Sprintf("%s: nothing planned, plan an outfit", day)
+	}
+	return fmt.Sprintf("%s: %s", day, wd.Entries[0].OutfitName)
 }

@@ -69,7 +69,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{
 					dirty.ID: today,
 					draft.ID: today,
@@ -92,7 +92,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return([]service.Outfit{
 					{ID: outfitID, Name: "City Commute", LastWorn: today.AddDate(0, 0, -44)},
 				}, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -108,7 +108,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -125,7 +125,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(wornDay, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{*wornDay}, nil)
 				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "City Commute", WornCount: 3}, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
@@ -143,7 +143,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(planned, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{*planned}, nil)
 				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "City Commute", WornCount: 1}, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
@@ -162,7 +162,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.weather.EXPECT().Today(mock.Anything).Return(rainy, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: service.CurrentSeason(today, london.Latitude), Limit: 20, Day: today}).
 					Return([]service.Outfit{rainOutfit}, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -179,7 +179,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, assert.AnError)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -193,7 +193,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, assert.AnError)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -207,7 +207,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(wornDay, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{*wornDay}, nil)
 				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, assert.AnError)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
@@ -221,7 +221,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, assert.AnError)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -234,7 +234,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, assert.AnError)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, assert.AnError)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -248,7 +248,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
@@ -264,7 +264,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 					Weather: &service.Weather{PrecipChance: 45},
 				}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(rainCandidates, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -277,7 +277,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
 				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -885,7 +885,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				handler, m := setupHomeHandler(t)
 				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				w := httptest.NewRecorder()
 				handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
 				require.Equal(t, http.StatusOK, w.Code)

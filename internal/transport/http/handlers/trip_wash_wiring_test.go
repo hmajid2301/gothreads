@@ -43,7 +43,7 @@ func TestUnitHomeTripWashPrompt(t *testing.T) {
 			})
 			m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 			m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
-			m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
+			m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 			w := httptest.NewRecorder()
 			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))

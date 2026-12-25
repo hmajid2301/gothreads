@@ -172,6 +172,53 @@ func TestUnitHomeEmptyAlternatives(t *testing.T) {
 	assert.Contains(t, html, "✨ Suggest an outfit for today")
 }
 
+func TestUnitHomeWeek(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	tue := service.OutfitDay{Day: today.AddDate(0, 0, -2), OutfitName: "Office Tuesday", Items: []service.Item{{Name: "Suit", Category: "Outerwear", ImageURL: "/images/suit.png"}}}
+	gig := service.OutfitDay{Day: today, OutfitName: "Gig Night", Items: []service.Item{{Name: "Leather", Category: "Outerwear", ImageURL: "/images/leather.png"}}}
+	late := service.OutfitDay{Day: today, OutfitName: "Late Drinks"}
+
+	tests := []struct {
+		name    string
+		week    []service.WeekDay
+		want    []string
+		missing []string
+	}{
+		{
+			name: "days link to the day editor with previews",
+			week: service.WeekOf(today, []service.OutfitDay{tue, gig, late}),
+			want: []string{
+				`id="home-week"`, "This week", `href="/calendar"`,
+				`hx-get="/calendar/days/2026-12-21/edit"`, `hx-get="/calendar/days/2026-12-27/edit"`,
+				`aria-label="Tuesday 22 December: Office Tuesday"`, `src="/images/suit.png`,
+				`aria-label="Today, Thursday 24 December: Gig Night"`, "+1 more",
+				`aria-label="Friday 25 December: nothing planned, plan an outfit"`,
+			},
+		},
+		{
+			name:    "no week hides the strip",
+			missing: []string{`id="home-week"`, "This week"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Home(pages.HomeView{Today: today, Week: tt.week}))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitHomeChips(t *testing.T) {
 	t.Parallel()
 

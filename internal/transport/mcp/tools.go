@@ -45,6 +45,8 @@ type item struct {
 	Archive     *archive `json:"archive,omitempty"`
 	Repairs     []repair `json:"repairs,omitempty"`
 	NetCost     *netCost `json:"net_cost,omitempty"`
+	Match       string   `json:"match,omitempty" jsonschema:"keyword or looks_like when visual search is on"`
+	Score       *float32 `json:"score,omitempty" jsonschema:"cosine similarity for visual hits"`
 }
 
 type netCost struct {
@@ -144,11 +146,18 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if err != nil {
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
 	}
-	limited := found[:min(len(found), clampLimit(in.Limit))]
+	limit := clampLimit(in.Limit)
+	limited := found[:min(len(found), limit)]
 	out := itemsOutput{Items: make([]item, len(limited)), Total: len(found)}
 	for i, it := range limited {
 		out.Items[i] = toItem(it, false)
+		if t.visual != nil {
+			out.Items[i].Match = matchKeyword
+		}
 	}
+	semantic := t.looksLike(ctx, in, found, limit-len(limited))
+	out.Items = append(out.Items, semantic...)
+	out.Total += len(semantic)
 	return nil, out, nil
 }
 

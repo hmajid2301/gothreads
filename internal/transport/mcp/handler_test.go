@@ -854,9 +854,15 @@ type testEnv struct {
 	colours     *mocks.MockColourOverrideService
 	collections *mocks.MockCollectionService
 	gaps     *mocks.MockGapsService
+	visual   *mocks.MockVisualSearch
 }
 
 func newTestEnv(t *testing.T) *testEnv {
+	t.Helper()
+	return newTestEnvWith(t, false)
+}
+
+func newTestEnvWith(t *testing.T, visualOn bool) *testEnv {
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -878,13 +884,18 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
-	server := transportmcp.NewServer(transportmcp.NewServerInput{
+	serverInput := transportmcp.NewServerInput{
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
 		Colours: env.colours, Collections: env.collections, Gaps: env.gaps,
 		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
-	})
+	}
+	if visualOn {
+		env.visual = mocks.NewMockVisualSearch(t)
+		serverInput.Visual = env.visual
+	}
+	server := transportmcp.NewServer(serverInput)
 	verifier := transportmcp.NewVerifier(transportmcp.NewVerifierInput{
 		Logger:    logger,
 		Verifier:  env.oidcVerifier(t),

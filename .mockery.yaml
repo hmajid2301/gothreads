@@ -188,3 +188,4 @@ packages:
       RepairService:
       ColourOverrideService:
       GapsService:
+      VisualSearch:

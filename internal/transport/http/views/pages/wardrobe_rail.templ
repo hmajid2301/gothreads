@@ -1,0 +1,464 @@
+package pages
+
+import (
+	"fmt"
+	"slices"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type railOption struct {
+	Name     string
+	Value    string
+	Label    string
+	Count    int
+	Selected bool
+	NoCount  bool
+}
+
+type railGroup struct {
+	Name    string
+	Legend  string
+	Fill    string
+	Options []railOption
+	Open    bool
+}
+
+func (o railOption) named(name string) railOption {
+	o.Name = name
+	return o
+}
+
+func (g railGroup) noneSelected() bool {
+	return !slices.ContainsFunc(g.Options, func(o railOption) bool { return o.Selected })
+}
+
+type railOptionsInput struct {
+	Values   []string
+	Labels   []string
+	Counts   map[string]int
+	Selected string
+	// Fixed vocabularies list every possible value, so options nobody owns are dropped.
+	Fixed bool
+	// The counts cover the active wardrobe, so the archived view lists every option without them.
+	Uncounted bool
+}
+
+func railOptions(in railOptionsInput) []railOption {
+	var out []railOption
+	for i, v := range in.Values {
+		n := in.Counts[v]
+		selected := v == in.Selected
+		if v == "" || (in.Fixed && !in.Uncounted && n == 0 && !selected) {
+			continue
+		}
+		label := v
+		if i < len(in.Labels) {
+			label = in.Labels[i]
+		}
+		out = append(out, railOption{Value: v, Label: label, Count: n, Selected: selected, NoCount: in.Uncounted})
+	}
+	return out
+}
+
+func (v WardrobeView) facetOptions(in railOptionsInput) []railOption {
+	in.Uncounted = v.ShowArchived
+	return railOptions(in)
+}
+
+func withSelected(values []string, selected string) []string {
+	if selected == "" || slices.Contains(values, selected) {
+		return values
+	}
+	return append(slices.Clone(values), selected)
+}
+
+func (v WardrobeView) categoryTotal() int {
+	n := 0
+	for _, c := range v.Counts.Category {
+		n += c
+	}
+	return n
+}
+
+func (v WardrobeView) categoryOptions() []railOption {
+	opts := v.facetOptions(railOptionsInput{Values: service.ItemCategories, Counts: v.Counts.Category, Selected: v.Filter.Category, Fixed: true})
+	if len(opts) == 0 {
+		return nil
+	}
+	return append([]railOption{{Label: "All", Count: v.categoryTotal(), Selected: v.Filter.Category == "", NoCount: v.ShowArchived}}, opts...)
+}
+
+func (v WardrobeView) showOnlyOptions() []railOption {
+	f, c := v.Filter, v.Counts
+	all := []railOption{
+		{Name: "fav", Value: "1", Label: "★ Favourites", Count: c.Favourites, Selected: f.Favourite},
+		{Name: "notworn", Value: "1", Label: "Not worn lately", Count: c.NotWorn, Selected: f.NotWorn},
+		{Name: "wash", Value: "1", Label: "In the wash", Count: c.InWash, Selected: f.InWash},
+		{Name: "repair", Value: "1", Label: "At repair", Count: c.AtRepair, Selected: f.AtRepair},
+		{Name: "filter", Value: "drafts", Label: "Drafts", Count: c.Drafts, Selected: f.DraftsOnly},
+	}
+	if v.ShowArchived {
+		for i := range all {
+			all[i].NoCount = true
+		}
+		return all
+	}
+	return slices.DeleteFunc(all, func(o railOption) bool { return o.Count == 0 && !o.Selected })
+}
+
+func (v WardrobeView) swatchOptions() []railOption {
+	opts := v.facetOptions(railOptionsInput{Values: withSelected(v.FilterValues.Swatches, v.Filter.Swatch), Counts: v.Counts.Swatch, Selected: v.Filter.Swatch})
+	if len(opts) == 0 {
+		return nil
+	}
+	return append([]railOption{{Label: "Any", Selected: v.Filter.Swatch == ""}}, opts...)
+}
+
+func (v WardrobeView) moreGroups() []railGroup {
+	f, fv, c := v.Filter, v.FilterValues, v.Counts
+	sizes := fv.Sizes
+	if f.Size != nil && !slices.Contains(sizes, *f.Size) {
+		sizes = append(slices.Clone(sizes), *f.Size)
+	}
+	sizeValues, sizeLabels := make([]string, len(sizes)), make([]string, len(sizes))
+	for i, s := range sizes {
+		sizeValues[i], sizeLabels[i] = s.Key(), s.String()
+	}
+	patternValues := withSelected(append(slices.Clone(fv.Patterns), "none"), f.Pattern)
+	patternLabels := make([]string, len(patternValues))
+	for i, p := range patternValues {
+		patternLabels[i] = patternFilterLabel(p)
+	}
+	seasonLabels := make([]string, len(service.Seasons))
+	for i, s := range service.Seasons {
+		seasonLabels[i] = service.SeasonLabel(s)
+	}
+	patternCounts := map[string]int{}
+	for _, p := range patternValues {
+		patternCounts[p] = c.Pattern[p]
+	}
+
+	groups := []railGroup{
+		{Name: "brand", Legend: "Brand", Fill: "accent", Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Brands, f.Brand), Counts: c.Brand, Selected: f.Brand})},
+		{Name: "size", Legend: "Size", Options: v.facetOptions(railOptionsInput{Values: sizeValues, Labels: sizeLabels, Counts: c.Size, Selected: sizeKey(f.Size)})},
+		{Name: "material", Legend: "Material", Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Materials, f.Material), Counts: c.Material, Selected: f.Material})},
+		{Name: "season", Legend: "Season", Options: v.facetOptions(railOptionsInput{Values: service.Seasons, Labels: seasonLabels, Counts: c.Season, Selected: f.Season, Fixed: true})},
+		{Name: "formality", Legend: "Formality", Options: v.facetOptions(railOptionsInput{Values: formalityFilterValues(), Labels: formalityFilterLabels(), Counts: c.Formality, Selected: f.Formality, Fixed: true})},
+		{Name: "pattern", Legend: "Pattern", Options: v.facetOptions(railOptionsInput{Values: patternValues, Labels: patternLabels, Counts: patternCounts, Selected: f.Pattern, Fixed: true})},
+		v.fitGroup(),
+		v.collectionGroup(),
+	}
+	if v.ShowArchived {
+		groups = append([]railGroup{v.destinationGroup()}, groups...)
+	}
+	groups = slices.DeleteFunc(groups, func(g railGroup) bool { return len(g.Options) == 0 })
+	for i := range groups {
+		groups[i].Open = groups[i].Open || !groups[i].noneSelected()
+	}
+	return groups
+}
+
+func (v WardrobeView) fitGroup() railGroup {
+	values, labels := make([]string, len(service.FitFilters)), make([]string, len(service.FitFilters))
+	counts := map[string]int{}
+	for i, fit := range service.FitFilters {
+		values[i], labels[i] = string(fit), fit.Label()
+		counts[string(fit)] = v.Counts.Fit[fit]
+	}
+	return railGroup{Name: "fit", Legend: "Fit", Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: string(v.Filter.Fit), Fixed: true})}
+}
+
+func (v WardrobeView) collectionGroup() railGroup {
+	values, labels := make([]string, len(v.Collections)), make([]string, len(v.Collections))
+	counts := map[string]int{}
+	for i, col := range v.Collections {
+		values[i], labels[i] = col.ID.String(), col.Name
+		counts[col.ID.String()] = v.Counts.Collection[col.ID]
+	}
+	return railGroup{Name: "collection", Legend: "Collection", Fill: "accent-light", Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: v.collectionParam(), Fixed: true})}
+}
+
+func (v WardrobeView) destinationGroup() railGroup {
+	options := append(slices.Clone(service.ArchiveDestinations), service.ArchiveOption{Value: service.ArchiveNone, Label: "No destination"})
+	values, labels := make([]string, len(options)), make([]string, len(options))
+	for i, o := range options {
+		values[i], labels[i] = o.Value, o.Label
+	}
+	return railGroup{
+		Name: "dest", Legend: "Destination", Open: true,
+		Options: railOptions(railOptionsInput{Values: values, Labels: labels, Counts: v.DestinationCounts, Selected: v.Filter.Destination, Fixed: true}),
+	}
+}
+
+func (v WardrobeView) hasFacets() bool {
+	return len(v.categoryOptions())+len(v.showOnlyOptions())+len(v.swatchOptions())+len(v.moreGroups()) > 0 ||
+		v.ShowArchived || v.Counts.Archived > 0
+}
+
+func (v WardrobeView) facetCount() int {
+	f := v.Filter
+	n := 0
+	for _, on := range []bool{
+		f.Category != "", f.Brand != "", f.Color != "", f.Swatch != "", f.Material != "", f.Season != "",
+		f.Formality != "", f.Pattern != "", f.Size != nil, f.Fit != "", f.Collection != nil, f.Destination != "",
+		f.Favourite, f.NotWorn, f.InWash, f.AtRepair, f.DraftsOnly,
+	} {
+		if on {
+			n++
+		}
+	}
+	return n
+}
+
+func (v WardrobeView) filtersLabel() string {
+	if n := v.facetCount(); n > 0 {
+		return fmt.Sprintf("Filters · %d", n)
+	}
+	return "Filters"
+}
+
+func (v WardrobeView) mainView() bool {
+	return !v.Filter.Due && !v.ShowArchived
+}
+
+func (v WardrobeView) headingTitle() string {
+	switch {
+	case v.Filter.Due:
+		return "Laundry"
+	case v.ShowArchived:
+		return "Archived"
+	case v.Filter.Category != "":
+		return v.Filter.Category
+	}
+	return "Wardrobe"
+}
+
+func (v WardrobeView) headingCount() string {
+	if v.mainView() && v.Filter.Category != "" {
+		return fmt.Sprintf("· %d of %d", len(v.Items), v.Counts.Category[v.Filter.Category])
+	}
+	return fmt.Sprintf("· %d", len(v.Items))
+}
+
+func (v WardrobeView) searchPlaceholder() string {
+	n := v.categoryTotal()
+	if v.ShowArchived {
+		n = v.Counts.Archived
+	}
+	if n == 0 {
+		return "Search name, brand, colour, material…"
+	}
+	return fmt.Sprintf("Search %s", plural(n, "piece"))
+}
+
+const railRowClass = "text-foreground rounded-btn relative has-focus-visible:ring-primary flex cursor-pointer items-center justify-between gap-2 border-2 border-transparent px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface has-checked:border-border has-checked:shadow-sm has-focus-visible:ring-3"
+
+func railFill(fill string) string {
+	switch fill {
+	case "secondary":
+		return "has-checked:bg-secondary has-checked:text-ink"
+	case "info":
+		return "has-checked:bg-info has-checked:text-ink"
+	case "accent":
+		return "has-checked:bg-accent has-checked:text-ink"
+	case "accent-light":
+		return "has-checked:bg-accent-light has-checked:text-ink"
+	}
+	return "has-checked:bg-primary-light has-checked:text-ink"
+}
+
+func swatchTileFill(value string) string {
+	if class := components.SwatchClass(value); class != "" {
+		return class
+	}
+	return "bg-card border-dashed"
+}
+
+templ wardrobeFilters(view WardrobeView) {
+	<form
+		id="wardrobe-filters"
+		action="/wardrobe"
+		method="get"
+		hx-get="/wardrobe"
+		if view.Filter.Due {
+			hx-trigger="input changed from:#wardrobe-search, change, change from:#wardrobe-sort, submit"
+		} else {
+			hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit"
+		}
+		hx-select="#wardrobe-results"
+		hx-target="#wardrobe-results"
+		hx-swap="outerHTML"
+		hx-indicator="#wardrobe-search-spinner"
+		hx-select-oob="#wardrobe-heading, #wardrobe-count:innerHTML, #wardrobe-select, #active-filters, #filters-count, #wardrobe-show-count, #wardrobe-empty-state, #wardrobe-filter-state"
+		hx-disinherit="hx-select hx-target hx-swap hx-select-oob hx-indicator hx-sync"
+		hx-push-url="true"
+		hx-ext="ignore:json-enc"
+		hx-sync="#wardrobe-page:replace"
+		@htmx:config-request.camel="['q', 'sort', 'category', 'swatch', 'brand', 'size', 'material', 'season', 'formality', 'pattern', 'fit', 'collection', 'dest'].forEach(k => { if ($event.detail.parameters[k] === '') delete $event.detail.parameters[k] })"
+		class="lg:w-64 lg:shrink-0"
+	>
+		<div
+			hidden
+			hx-get="/wardrobe"
+			hx-trigger="refresh-wardrobe from:window"
+			hx-include="closest form"
+			hx-select="#wardrobe-results"
+			hx-target="#wardrobe-results"
+			hx-swap="outerHTML"
+			hx-select-oob="#wardrobe-heading, #wardrobe-count:innerHTML, #wardrobe-select, #wardrobe-show-count, #wardrobe-empty-state, #wardrobe-rail-body"
+			hx-sync="#wardrobe-page:abort"
+			hx-push-url="false"
+			@htmx:before-on-load.camel="if ($event.detail.xhr.status < 200 || $event.detail.xhr.status >= 300) $event.preventDefault()"
+		></div>
+		<div id="wardrobe-filter-state" hidden>
+			if view.ShowArchived {
+				<input name="archived" value="1" type="hidden"/>
+			}
+			if view.Filter.Due {
+				<input name="due" value="1" type="hidden"/>
+			}
+			if view.Filter.Color != "" {
+				<input name="color" value={ view.Filter.Color } type="hidden"/>
+			}
+		</div>
+		if view.hasFacets() {
+			<div x-show="sheetOpen" x-cloak @click="closeSheet()" class="fixed inset-0 z-50 bg-black/50 lg:hidden"></div>
+			<aside
+				id="wardrobe-rail"
+				x-ref="sheet"
+				tabindex="-1"
+				aria-label="Filters"
+				:role="desktop ? null : 'dialog'"
+				:aria-modal="desktop ? null : 'true'"
+				:data-open="sheetOpen"
+				:class="selecting && 'lg:pb-48'"
+				@keydown.escape.window="closeSheet()"
+				@keydown.shift.tab="if (!desktop && $event.target === $el) { $event.preventDefault(); $refs.sheetLast.focus() }"
+				class="border-border bg-card max-lg:shadow-raised lg:rounded-card lg:shadow-card flex-col gap-5 overflow-y-auto p-5 focus:outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:hidden max-lg:max-h-11/12 max-lg:rounded-t-card max-lg:border-t-3 max-lg:data-open:flex lg:sticky lg:top-24 lg:flex lg:max-h-rail lg:border-3"
+			>
+				<div class="flex items-center justify-between gap-3 lg:hidden">
+					<h2 class="text-foreground text-lg font-bold">Filters</h2>
+					<button
+						type="button"
+						x-ref="sheetFirst"
+						aria-label="Close filters"
+						@click="closeSheet()"
+						@keydown.shift.tab="if (!desktop) { $event.preventDefault(); $refs.sheetLast.focus() }"
+						class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-bold"
+					>✕</button>
+				</div>
+				<div id="wardrobe-rail-body" class="contents">
+					@railRadioGroup(railGroup{Name: "category", Legend: "Category", Fill: "secondary", Options: view.categoryOptions()}, "Clothing category")
+					if opts := view.showOnlyOptions(); len(opts) > 0 {
+						<fieldset class="flex flex-col gap-0.5">
+							@railLegend("Show only")
+							for _, o := range opts {
+								@railRow("checkbox", o, "info")
+							}
+						</fieldset>
+					}
+					if opts := view.swatchOptions(); len(opts) > 0 {
+						<fieldset>
+							@railLegend("Colour")
+							<div class="grid grid-cols-4 gap-x-3 gap-y-2 sm:grid-cols-6 lg:grid-cols-3">
+								for _, o := range opts {
+									@swatchTile(o)
+								}
+							</div>
+						</fieldset>
+					}
+					if groups := view.moreGroups(); len(groups) > 0 {
+						<div class="flex flex-col">
+							@components.Eyebrow("More", "")
+							for _, g := range groups {
+								@moreGroup(g)
+							}
+						</div>
+					}
+					if view.ShowArchived {
+						<a href="/wardrobe" { wardrobeFilterLink(view.Filter.Due)... } class="text-foreground hover:bg-surface rounded-btn px-3 py-1.5 text-sm font-semibold underline">← Back to wardrobe</a>
+					} else if view.Counts.Archived > 0 {
+						<a href="/wardrobe?archived=1" { wardrobeFilterLink(view.Filter.Due)... } class="text-foreground hover:bg-surface rounded-btn px-3 py-1.5 text-sm font-semibold underline">{ fmt.Sprintf("Archived (%d) →", view.Counts.Archived) }</a>
+					}
+				</div>
+				<div class="border-border bg-card sticky -bottom-5 -mx-5 mt-auto -mb-5 border-t-3 p-4 lg:hidden">
+					<button
+						type="button"
+						x-ref="sheetLast"
+						@click="closeSheet()"
+						@keydown.tab="if (!desktop && !$event.shiftKey) { $event.preventDefault(); $refs.sheetFirst.focus() }"
+						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover w-full cursor-pointer border-3 px-5 py-3 text-sm font-semibold"
+					>
+						Show <span id="wardrobe-show-count">{ plural(len(view.Items), "piece") }</span>
+					</button>
+				</div>
+			</aside>
+		}
+	</form>
+}
+
+templ railLegend(text string) {
+	<legend class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">{ text }</legend>
+}
+
+templ railRadioGroup(g railGroup, label string) {
+	if len(g.Options) > 0 {
+		<fieldset aria-label={ label } class="flex flex-col gap-0.5">
+			@railLegend(g.Legend)
+			for _, o := range g.Options {
+				@railRow("radio", o.named(g.Name), g.Fill)
+			}
+		</fieldset>
+	}
+}
+
+templ railRow(kind string, o railOption, fill string) {
+	<label class={ railRowClass, railFill(fill) }>
+		<input type={ kind } name={ o.Name } value={ o.Value } checked?={ o.Selected } class="sr-only"/>
+		<span>{ o.Label }</span>
+		if !o.NoCount {
+			<span class="tabular-nums opacity-70">{ fmt.Sprint(o.Count) }</span>
+		}
+	</label>
+}
+
+templ railAnyRow(name string, selected bool, fill string) {
+	<label class={ railRowClass, railFill(fill) }>
+		<input type="radio" name={ name } value="" checked?={ selected } class="sr-only"/>
+		<span>Any</span>
+	</label>
+}
+
+templ swatchTile(o railOption) {
+	<label class="group relative flex cursor-pointer flex-col gap-1" title={ o.Label }>
+		<input type="radio" name="swatch" value={ o.Value } checked?={ o.Selected } aria-label={ o.Label } class="sr-only"/>
+		<span class={ "border-border rounded-btn shadow-btn group-has-checked:ring-foreground group-has-focus-visible:ring-primary relative block h-10 w-full border-3 group-has-checked:ring-4 group-has-focus-visible:ring-3", swatchTileFill(o.Value) }>
+			<span aria-hidden="true" class="border-border bg-card text-foreground absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold group-has-checked:flex">✓</span>
+		</span>
+		<span class="text-foreground truncate text-xs font-semibold">
+			{ o.Label }
+			if o.Value != "" && !o.NoCount {
+				<span class="tabular-nums opacity-70">{ fmt.Sprint(o.Count) }</span>
+			}
+		</span>
+	</label>
+}
+
+templ moreGroup(g railGroup) {
+	<details class="group/more border-border border-t-2 first-of-type:mt-2" data-facet={ g.Name } open?={ g.Open }>
+		<summary class="text-foreground hover:bg-surface rounded-btn flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold">
+			<span aria-hidden="true" class="text-muted-foreground transition-transform group-open/more:rotate-90">▸</span>
+			{ g.Legend }
+			<span class="text-muted-foreground ml-auto text-xs tabular-nums">{ fmt.Sprint(len(g.Options)) }</span>
+		</summary>
+		<fieldset class="flex flex-col gap-0.5 pb-2">
+			<legend class="sr-only">{ g.Legend }</legend>
+			@railAnyRow(g.Name, g.noneSelected(), g.Fill)
+			for _, o := range g.Options {
+				@railRow("radio", o.named(g.Name), g.Fill)
+			}
+		</fieldset>
+	</details>
+}

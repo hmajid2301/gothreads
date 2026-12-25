@@ -30,7 +30,7 @@ func TestUnitMobileLayoutDoesNotOverflow(t *testing.T) {
 	}{
 		{
 			name:    "wardrobe chips keep hidden radios inside the chip",
-			page:    pages.Wardrobe(pages.WardrobeView{Items: items}),
+			page:    pages.Wardrobe(pages.WardrobeView{Items: items, Counts: service.FacetCounts{Category: map[string]int{"Tops": 1}}}),
 			want:    []*regexp.Regexp{regexp.MustCompile(`<label class="[^"]*\brelative\b[^"]*">\s*<input type="radio" name="category"`)},
 			missing: []*regexp.Regexp{regexp.MustCompile(`<label class="flex-shrink-0 cursor-pointer">`)},
 		},

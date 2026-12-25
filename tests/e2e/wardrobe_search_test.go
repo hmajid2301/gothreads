@@ -3,6 +3,7 @@ package e2e
 import (
 	"fmt"
 	"net/http"
+	"regexp"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByLabel("Select Zephyr cargo trousers")).ToBeChecked())
 
 	require.NoError(t, page.Locator("#wardrobe-filters label:has-text('Bottoms')").Click())
-	require.NoError(t, page.WaitForURL("**/wardrobe?q=zeph&category=Bottoms*"))
+	require.NoError(t, page.WaitForURL("**/wardrobe?category=Bottoms&q=zeph*"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(1))
 	require.NoError(t, expect.Locator(cards.First()).ToContainText("Zephyr cargo trousers"))
 	require.NoError(t, expect.Locator(count).ToHaveText("1 item"))
@@ -223,14 +224,15 @@ func TestE2EWardrobe_UploadCompletionDuringFitNavigation(t *testing.T) {
 	createItemViaAPI(t, page, "Original tee", "Tops")
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	filters := page.Locator("#wardrobe-filters")
+	require.NoError(t, filters.Locator(`details[data-facet="fit"] summary`).Click())
 	pendingFit := holdNextWardrobeRequest(t, page)
-	require.NoError(t, filters.Locator(`a[href*="fit=unset"]`).Click())
+	require.NoError(t, filters.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="fit"][value="unset"]`)}).Click())
 	releaseFit := holdWardrobeResponse(t, pendingFit)
 	createItemViaAPI(t, page, "New tee", "Tops")
 	require.NoError(t, page.Locator("body").DispatchEvent("item-upload-completed", nil))
 	releaseFit()
 
-	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"]`)).ToHaveValue("unset"))
+	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"][value="unset"]`)).ToBeChecked())
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 	require.NoError(t, expect.Locator(cards.GetByText("New tee")).ToBeVisible())
@@ -254,7 +256,7 @@ func TestE2EWardrobe_ClearLaundryDuringSearch(t *testing.T) {
 	releaseSearch()
 	require.NoError(t, expect.Locator(search).ToHaveValue(""))
 	require.NoError(t, search.Fill("Original"))
-	require.NoError(t, page.WaitForURL("**/wardrobe?q=Original&*", playwright.PageWaitForURLOptions{
+	require.NoError(t, page.WaitForURL("**/wardrobe?q=Original*", playwright.PageWaitForURLOptions{
 		Timeout: playwright.Float(5000),
 	}))
 	require.NoError(t, expect.Locator(page.Locator(`input[name="due"]`)).ToHaveCount(0))
@@ -274,7 +276,7 @@ func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	categories := page.GetByRole("group", playwright.PageGetByRoleOptions{
 		Name: "Clothing category",
 	})
-	require.NoError(t, expect.Locator(categories).ToBeVisible())
+	require.NoError(t, expect.Locator(categories).ToBeHidden())
 
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 	require.NoError(t, expect.Locator(cards.First()).ToBeVisible())
@@ -283,13 +285,16 @@ func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	require.NoError(t, expect.Locator(brand).ToBeHidden())
 
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
+	require.NoError(t, expect.Locator(categories).ToBeVisible())
+	require.NoError(t, page.Locator(`details[data-facet="brand"] summary`).Click())
 	require.NoError(t, expect.Locator(brand).ToBeVisible())
 	require.NoError(t, brand.Click())
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Done"}).Click())
-
 	require.NoError(t, page.WaitForURL("**/wardrobe?*brand=H%26M*"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Show 1 piece"}).Click())
+
+	require.NoError(t, expect.Locator(categories).ToBeHidden())
 	require.NoError(t, expect.Locator(cards).ToHaveCount(1))
-	require.NoError(t, expect.Locator(page.Locator("#filters-count")).ToHaveText("Filters (1)"))
+	require.NoError(t, expect.Locator(page.Locator("#filters-count")).ToHaveText("Filters · 1"))
 	chip := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Remove filter: Brand: H&M"})
 	require.NoError(t, expect.Locator(chip).ToBeVisible())
 
@@ -306,7 +311,7 @@ func holdNextWardrobeRequest(t *testing.T, page playwright.Page) <-chan playwrig
 	t.Helper()
 
 	started := make(chan playwright.Route, 1)
-	require.NoError(t, page.Route("**/wardrobe?*", func(route playwright.Route) {
+	require.NoError(t, page.Route(regexp.MustCompile(`/wardrobe(\?|$)`), func(route playwright.Route) {
 		started <- route
 		<-t.Context().Done()
 	}, 1))

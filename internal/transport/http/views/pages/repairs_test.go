@@ -135,17 +135,17 @@ func TestUnitWardrobeRepairBadges(t *testing.T) {
 				item(func(it *service.Item) { it.AtRepair, it.InWash, it.RepairNextDueOn = true, true, &later }),
 				item(func(it *service.Item) { it.InWash = true }),
 			}},
-			want: []string{`data-status-badge="overdue"`, `data-status-badge="at repair"`, `data-status-badge="in the wash"`, `href="/wardrobe?repair=1"`},
+			want: []string{`data-status-badge="overdue"`, `data-status-badge="at repair"`, `data-status-badge="in the wash"`, `type="checkbox" name="repair" value="1"`},
 		},
 		{
 			name:    "no filter chip when nothing is at repair",
 			view:    pages.WardrobeView{Items: []service.Item{item(func(*service.Item) {})}},
-			notWant: []string{"repair=1", "data-status-badge"},
+			notWant: []string{`name="repair"`, "data-status-badge"},
 		},
 		{
 			name: "active filter chip",
 			view: pages.WardrobeView{Filter: service.ItemFilter{AtRepair: true}},
-			want: []string{"At repair", `aria-current="page"`},
+			want: []string{"At repair", `type="checkbox" name="repair" value="1" checked`},
 		},
 	}
 	for _, tt := range tests {

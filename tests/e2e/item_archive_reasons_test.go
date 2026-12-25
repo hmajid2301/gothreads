@@ -41,7 +41,7 @@ func TestE2EItem_ArchiveWithReasons(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/wardrobe?archived=1")
 	require.NoError(t, expect.Locator(wardrobeCard(page, sold)).ToContainText("Sold · £35"))
 	require.NoError(t, expect.Locator(wardrobeCard(page, bare)).ToContainText("No reason"))
-	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{HasText: "Sold · 1"}).Click())
+	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator(`input[name="dest"][value="sold"]`)}).Click())
 	require.NoError(t, expect.Locator(wardrobeCard(page, bare)).ToHaveCount(0))
 	require.NoError(t, expect.Locator(wardrobeCard(page, sold)).ToHaveCount(1))
 

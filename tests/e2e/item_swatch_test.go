@@ -19,7 +19,6 @@ func TestE2EItemColourSwatch(t *testing.T) {
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("input[name='swatch'][value='Stripes']")).ToHaveCount(0), "only swatches in use are offered")
 	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name='swatch'][value='Navy']")}).Click())
 	require.NoError(t, page.WaitForURL("**/wardrobe?*swatch=Navy*"))

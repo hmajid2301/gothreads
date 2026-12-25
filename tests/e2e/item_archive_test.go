@@ -27,7 +27,7 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Item archived"))
 	require.NoError(t, expect.Locator(card).ToHaveCount(0))
 
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Show archived"}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Archived (1) →"}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe?archived=1", webappURL)))
 	require.NoError(t, expect.Locator(card).ToHaveCount(1))
 

@@ -25,6 +25,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 			}
 			<form
 				x-data={ builderXData(input) }
+				hx-history="false"
 				if len(input.selected()) > 0 {
 					data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
 				}

@@ -14,6 +14,14 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitOutfitBuilderOptsOutOfHtmxHistory(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{}))
+
+	assert.Contains(t, html, `hx-history="false"`)
+}
+
 func TestUnitOutfitBuilderBrief(t *testing.T) {
 	t.Parallel()
 

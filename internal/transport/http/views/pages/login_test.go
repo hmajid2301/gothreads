@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 	"gothreads/internal/transport/http/views/pages"
 )
@@ -21,7 +20,7 @@ func TestUnitThemeInitRendersOnce(t *testing.T) {
 		name      string
 		component templ.Component
 	}{
-		{name: "login", component: pages.Login(components.LoginGophers()[0])},
+		{name: "login", component: pages.Login(pages.LoginInput{})},
 		{name: "base layout", component: layouts.Base("Wardrobe", "wardrobe")},
 	}
 

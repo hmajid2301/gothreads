@@ -1,11 +1,13 @@
 package pages
 
 import (
+	"fmt"
+
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Login(gopher components.GopherVariant) {
+templ Login(in LoginInput) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -43,16 +45,15 @@ templ Login(gopher components.GopherVariant) {
 						href="/auth/login"
 						class="group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn mt-8 inline-flex items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
 					>
-						<span aria-hidden="true" class="transition-transform duration-200 group-hover:scale-125">✨</span>
-						Enter your wardrobe
+						{ loginButtonText(in.Provider) }
 						<span aria-hidden="true" class="transition-transform duration-200 group-hover:translate-x-1">→</span>
 					</a>
-					<p class="text-muted-foreground mt-4 text-xs">Self-hosted &middot; Your data stays with you</p>
+					<p class="text-muted-foreground mt-4 text-xs">{ in.Host }</p>
 				</div>
 				<div class="relative flex justify-center">
 					<div class="rounded-card border-border bg-card shadow-raised flex -rotate-2 flex-col items-center border-3 p-8 transition-all duration-200 hover:rotate-0">
-						@components.Gopher(gopher, "h-64 w-auto")
-						<p class="text-ink border-border bg-secondary mt-2 inline-flex rounded-full border-2 px-3 py-1 text-sm font-semibold">{ loginCaptionFor(gopher) } ✨</p>
+						@components.Gopher(loginGopher(in.GopherIndex), "h-64 w-auto")
+						<p class="text-ink border-border bg-secondary mt-2 inline-flex rounded-full border-2 px-3 py-1 text-sm font-semibold">{ loginCaptions()[loginIndex(in.GopherIndex)] } ✨</p>
 					</div>
 					<div class="border-border bg-cat-tops absolute top-2 right-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">👕</div>
 					<div class="border-border bg-highlight absolute bottom-4 left-0 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm">🧢</div>
@@ -62,17 +63,22 @@ templ Login(gopher components.GopherVariant) {
 	</html>
 }
 
-func loginGopherIndex(gopher components.GopherVariant) int {
-	for i, v := range components.LoginGophers() {
-		if v == gopher {
-			return i
-		}
+func loginIndex(i int) int {
+	if i < 0 || i >= len(components.LoginGophers()) {
+		return 0
 	}
-	return 0
+	return i
 }
 
-func loginCaptionFor(gopher components.GopherVariant) string {
-	return loginCaptions()[loginGopherIndex(gopher)]
+func loginGopher(i int) components.GopherVariant {
+	return components.LoginGophers()[loginIndex(i)]
+}
+
+func loginButtonText(provider string) string {
+	if provider == "" {
+		return "Continue"
+	}
+	return fmt.Sprintf("Continue with %s", provider)
 }
 
 func loginCaptions() []string {

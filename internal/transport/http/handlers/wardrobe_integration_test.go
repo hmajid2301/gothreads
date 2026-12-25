@@ -46,14 +46,14 @@ func TestIntegrationWardrobeQueries(t *testing.T) {
 			name:      "closet",
 			url:       "/wardrobe",
 			wantNames: []string{"ListItems", "CountWardrobeFacets", "ListItems", "ListLastWornDates", "ListItemFilterValues"},
-			want:      []string{"Oxford Shirt", "Selvedge Jeans", "Show archived (2)"},
+			want:      []string{"Oxford Shirt", "Selvedge Jeans", "Archived (2) →"},
 			missing:   []string{"Retired Coat", "Sold Parka"},
 		},
 		{
 			name:      "archived view",
 			url:       "/wardrobe?archived=1",
 			wantNames: []string{"ListItems", "CountWardrobeFacets", "ListItems", "ListLastWornDates", "ListItemFilterValues", "CountArchivedByDestination"},
-			want:      []string{"Retired Coat", "Sold Parka", "Sold · £35", ">No reason</span>", "Sold · 1", "No destination · 1"},
+			want:      []string{"Retired Coat", "Sold Parka", "Sold · £35", ">No reason</span>", `name="dest" value="sold"`, `name="dest" value="none"`},
 			missing:   []string{"Oxford Shirt", "Selvedge Jeans"},
 		},
 		{

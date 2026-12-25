@@ -33,13 +33,15 @@ func TestE2EWardrobeBulkEdit(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Added seasons to 1 item"))
 	require.NoError(t, expect.Locator(page.Locator("#bulk-items")).ToContainText("0 selected"))
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
+	gotoAndWait(t, page, webappURL+"/wardrobe")
+	require.NoError(t, page.Locator(`details[data-facet="season"] summary`).Click())
 	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name=season][value=winter]")}).Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Bulk Tee"))
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Bulk Shirt"))
 	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name=season][value='']")}).Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Bulk Shirt"))
 
+	require.NoError(t, btn("Select").Click())
 	require.NoError(t, page.GetByLabel("Select Bulk Shirt").Check())
 	require.NoError(t, page.GetByLabel("Select Bulk Jeans").Check())
 	require.NoError(t, btn("Category…").Click())

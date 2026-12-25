@@ -437,7 +437,8 @@ func TestShowWardrobe(t *testing.T) {
 		}
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
 		itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{
-			Fit: map[service.FitFilter]int{service.FitFilterGood: 3, service.FitFilterPoor: 1, service.FitFilterUnset: 5},
+			Category: map[string]int{"Tops": 1},
+			Fit:      map[service.FitFilter]int{service.FitFilterGood: 3, service.FitFilterPoor: 1, service.FitFilterUnset: 5},
 		}, nil)
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
@@ -451,7 +452,7 @@ func TestShowWardrobe(t *testing.T) {
 		for _, s := range []string{
 			"Shirt",
 			">Wardrobe</h1>",
-			"Fits well+ · 3", "Fits badly or worse · 1", "Not checked · 5",
+			`name="fit" value="good"`, `name="fit" value="poor"`, `name="fit" value="unset"`,
 			`id="wardrobe-grid"`,
 			`aria-label="Clothing category"`,
 			`id="wardrobe-results"`,
@@ -475,14 +476,11 @@ func TestShowWardrobe(t *testing.T) {
 			emptyStateCopy string
 		}{
 			{
-				name:  "empty wardrobe still shows category filters",
+				name:  "empty wardrobe hides the filter rail",
 				items: []service.Item{},
-				want: []string{
-					`name="category" value="Tops"`, `name="category" value="Dresses"`,
-					`name="category" value="Accessories"`, "0 items", "Upload First Item",
-				},
+				want:  []string{"0 items", "Upload First Item"},
 				missing: []string{
-					`id="wardrobe-stats"`, "Add prices to your items", "Avg cost / wear",
+					`name="category"`, `aria-label="Open filters"`, `id="wardrobe-stats"`, "Add prices to your items", "Avg cost / wear",
 				},
 				emptyStateCopy: "Your wardrobe is empty",
 			},
@@ -587,7 +585,7 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 		{
 			name: "none filter searches items without a destination", url: "/wardrobe?archived=1&dest=none",
 			search: &service.ItemFilter{Archived: true, Destination: "none", Sort: service.ItemSortCategory},
-			want:   []string{"No destination · 0"},
+			want:   []string{`name="dest" value="none" checked`},
 		},
 		{
 			name: "unknown dest is ignored", url: "/wardrobe?archived=1&dest=eaten", archived: archived,
@@ -595,29 +593,29 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 		},
 		{
 			name: "dest is ignored without archived", url: "/wardrobe?dest=sold",
-			missing: []string{"Went:", "Where it went"},
+			missing: []string{"Went:", `data-facet="dest"`},
 		},
 		{
 			name: "destination chips show counts and hide zero counts", url: "/wardrobe?archived=1", archived: []service.Item{sold, donated, archived[0]},
 			counts:      map[string]int{"sold": 1, "donated": 1, "none": 1},
-			want:        []string{"Where it went", "Sold · 1", "Donated · 1", "No destination · 1", "Sold · £35", ">Donated</span>", ">No reason</span>"},
-			missing:     []string{"Lost · ", "Recycled · "},
+			want:        []string{`data-facet="dest" open`, `name="dest" value="sold"`, `name="dest" value="donated"`, `name="dest" value="none"`, "Sold · £35", ">Donated</span>", ">No reason</span>"},
+			missing:     []string{`name="dest" value="lost"`, `name="dest" value="recycled"`},
 		},
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
-			want:        []string{"Active Tee", `>Wardrobe</h1>`, `href="/wardrobe?archived=1"`, "Show archived (1)"},
+			want:        []string{"Active Tee", `>Wardrobe</h1>`, `href="/wardrobe?archived=1"`, "Archived (1) →"},
 			missing:     []string{`id="wardrobe-stats"`, "60.00"},
 			gridMissing: []string{"Old Coat"},
 		},
 		{
 			name: "archived view lists only archived", url: "/wardrobe?archived=1", archived: archived,
-			want:        []string{"Old Coat", ">Archived</h1>", `href="/wardrobe"`, `aria-current="page"`},
+			want:        []string{"Old Coat", ">Archived</h1>", `href="/wardrobe"`, "← Back to wardrobe"},
 			missing:     []string{"My closet", `id="wardrobe-stats"`, "60.00"},
 			gridMissing: []string{"Active Tee", "Wear it today"},
 		},
 		{
 			name: "no archived items hides the chip", url: "/wardrobe",
-			missing: []string{"Show archived"},
+			missing: []string{"Archived ("},
 		},
 		{
 			name: "empty archived view", url: "/wardrobe?archived=1",
@@ -756,7 +754,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			url:        "/wardrobe?formality=smart",
 			wantFilter: service.ItemFilter{Formality: "smart", Sort: service.ItemSortCategory},
 			results:    active,
-			want:       []string{"Remove filter: Formality: Smart", `name="formality" value="smart" checked`, "Filters (1)"},
+			want:       []string{"Remove filter: Formality: Smart", `name="formality" value="smart" checked`, "Filters · 1"},
 		},
 		{
 			name:       "formality not set filter",
@@ -777,7 +775,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			url:        "/wardrobe?pattern=check",
 			wantFilter: service.ItemFilter{Pattern: "check", Sort: service.ItemSortCategory},
 			results:    active,
-			want:       []string{"Remove filter: Pattern: Check", "Filters (1)"},
+			want:       []string{"Remove filter: Pattern: Check", "Filters · 1"},
 		},
 		{
 			name:       "pattern not set filter",
@@ -1106,9 +1104,9 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			want: []string{
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
 				`hx-push-url="true"`,
-				`hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-filter-state"`,
-				`hx-select-oob="#wardrobe-count, #wardrobe-empty-state"`, `role="search"`,
-				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"`,
+				`hx-select-oob="#wardrobe-heading, #wardrobe-count:innerHTML, #wardrobe-select, #active-filters, #filters-count, #wardrobe-show-count, #wardrobe-empty-state, #wardrobe-filter-state"`,
+				`hx-select-oob="#wardrobe-heading, #wardrobe-count:innerHTML, #wardrobe-select, #wardrobe-show-count, #wardrobe-empty-state, #wardrobe-rail-body"`, `role="search"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit"`, `hx-history="false"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`,
 				`hx-include="closest form"`, `hx-sync="#wardrobe-page:abort"`,
 				`id="wardrobe-results"`, `name="q"`, `form="wardrobe-filters"`, `id="wardrobe-search"`, `type="search"`,
@@ -1148,7 +1146,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil).Maybe()
 			itemSvc.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
 			itemSvc.EXPECT().CountArchivedByDestination(mock.Anything).Return(nil, nil).Maybe()
-			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil)
+			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{Category: map[string]int{"Tops": 1, "Dresses": 1}}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.values, nil)
 
 			w := httptest.NewRecorder()

@@ -32,8 +32,10 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, expect.Locator(button("Mark all shown as washed")).ToBeVisible())
 
 	filters := page.Locator("#wardrobe-filters")
-	require.NoError(t, filters.Locator(`a[href*="fit=unset"]`).Click())
-	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"]`)).ToHaveValue("unset"))
+	require.NoError(t, filters.Locator(`details[data-facet="fit"] summary`).Click())
+	require.NoError(t, filters.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="fit"][value="unset"]`)}).Click())
+	require.NoError(t, page.WaitForURL("**/wardrobe?*fit=unset*"))
+	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"][value="unset"]`)).ToBeChecked())
 	pendingFilter := holdNextWardrobeRequest(t, page)
 	require.NoError(t, filters.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="category"][value="Shoes"]`)}).Click())
 	releaseFilter := holdWardrobeResponse(t, pendingFilter)

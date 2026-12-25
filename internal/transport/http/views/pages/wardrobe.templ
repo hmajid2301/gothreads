@@ -3,7 +3,6 @@ package pages
 import (
 	"fmt"
 	"net/url"
-	"slices"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -69,15 +68,6 @@ func patternFilterLabel(value string) string {
 		return "Not set"
 	}
 	return service.PatternLabel(value)
-}
-
-func (v WardrobeView) patternChips() facetChipsInput {
-	values := append(slices.Clone(v.FilterValues.Patterns), "none")
-	labels := make([]string, len(values))
-	for i, val := range values {
-		labels[i] = patternFilterLabel(val)
-	}
-	return facetChipsInput{Name: "pattern", Legend: "Pattern", Values: values, Labels: labels, Selected: v.Filter.Pattern}
 }
 
 func (v WardrobeView) showFormalityNudge() bool {
@@ -182,14 +172,6 @@ func (v WardrobeView) urlWithout(key string) string {
 	return fmt.Sprintf("/wardrobe?%s", vals.Encode())
 }
 
-func (v WardrobeView) urlWith(key, value string) string {
-	base := v.urlWithout(key)
-	if base == "/wardrobe" {
-		return fmt.Sprintf("/wardrobe?%s=%s", key, value)
-	}
-	return fmt.Sprintf("%s&%s=%s", base, key, value)
-}
-
 func (v WardrobeView) sort() service.ItemSort {
 	if v.Filter.Sort == "" {
 		return service.DefaultItemSort(v.Filter.Query)
@@ -229,46 +211,6 @@ func destinationLabel(value string) string {
 	}
 	return service.ArchiveDestinationLabel(value)
 }
-
-func (v WardrobeView) destinationChips() facetChipsInput {
-	in := facetChipsInput{Name: "dest", Legend: "Where it went", Selected: v.Filter.Destination}
-	options := append(slices.Clone(service.ArchiveDestinations), service.ArchiveOption{Value: service.ArchiveNone, Label: "No destination"})
-	for _, o := range options {
-		n := v.DestinationCounts[o.Value]
-		if n == 0 && o.Value != v.Filter.Destination {
-			continue
-		}
-		in.Values = append(in.Values, o.Value)
-		in.Labels = append(in.Labels, fmt.Sprintf("%s · %d", o.Label, n))
-	}
-	return in
-}
-
-func (v WardrobeView) facetCount() int {
-	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season, v.Filter.Formality, v.Filter.Pattern} {
-		if val != "" {
-			n++
-		}
-	}
-	if v.Filter.Size != nil {
-		n++
-	}
-	return n
-}
-
-func (v WardrobeView) hasFacets() bool {
-	fv := v.FilterValues
-	return len(v.Items)+len(fv.Brands)+len(fv.Swatches)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
-}
-
-func (v WardrobeView) filtersLabel() string {
-	if n := v.facetCount(); n > 0 {
-		return fmt.Sprintf("Filters (%d)", n)
-	}
-	return "Filters"
-}
-
 func (v WardrobeView) clearFiltersURL() string {
 	if v.ShowArchived {
 		return "/wardrobe?archived=1"
@@ -291,6 +233,7 @@ templ Wardrobe(view WardrobeView) {
 	@layouts.Base(title, activePage) {
 		<div
 			id="wardrobe-page"
+			hx-history="false"
 			x-data="{ selecting: false, selected: [], panel: null, refreshPending: false }"
 			@item-upload-completed.window="refreshPending = true; $dispatch('refresh-wardrobe')"
 			@htmx:after-swap="
@@ -326,163 +269,77 @@ templ Wardrobe(view WardrobeView) {
 			"
 			@htmx:after-settle="if ($event.target.id === 'wardrobe-content' && refreshPending) $dispatch('refresh-wardrobe')"
 			data-laundry?={ view.Filter.Due }
-			@bulk-items-done.window="if ($el.hasAttribute('data-laundry')) selecting = false; selected = []; panel = null"
+			@bulk-items-done.window="if ($el.hasAttribute('data-laundry')) selecting = false; selected = []; panel = null; refreshPending = true; $dispatch('refresh-wardrobe')"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
 			<div id="wardrobe-content">
 				if !view.Filter.Due {
 					@WardrobeTabs("items")
 				}
-				<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-					<div class="flex items-center gap-3">
-						<h1 class="text-foreground text-3xl font-bold md:text-4xl">
-							if view.ShowArchived && !view.Filter.Due {
-								Archived
-							} else {
-								{ title }
-							}
-						</h1>
-						<span id="wardrobe-count" class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
-							if len(items) == 1 {
-								1 item
-							} else {
-								{ fmt.Sprintf("%d items", len(items)) }
-							}
-						</span>
-					</div>
-					<div class="flex flex-wrap items-center gap-3">
-						@wardrobeSort(view)
-						<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
-							+ Add Item
-						</a>
-					</div>
-				</header>
-				<div class="mb-6" role="search" x-data="{ photoPreview: '' }" @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
-					<div class="flex items-center gap-2">
-						<div class="relative min-w-48 flex-1">
-							<input
-								type="search"
-								name="q"
-								id="wardrobe-search"
-								x-ref="q"
-								form="wardrobe-filters"
-								value={ view.Filter.Query }
-								placeholder="Search name, brand, colour, material…"
-								aria-label="Search wardrobe"
-								aria-keyshortcuts="/"
-								autocomplete="off"
-								class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							/>
-							<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
-								<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-							</span>
-						</div>
-						if components.VisualSearchOn(ctx) {
-							@components.PhotoSearchButton("#wardrobe-photo-results")
-						}
-					</div>
-					if components.VisualSearchOn(ctx) {
-						<div id="wardrobe-photo-results" x-data="{ active: -1 }" aria-live="polite" class="border-border bg-card rounded-card mt-3 border-3 p-2 empty:hidden"></div>
-					}
-				</div>
-				if view.showFormalityNudge() {
-					@formalityNudge(view.MissingFormality)
-				}
-				@wardrobeFilters(view)
-				<div id="wardrobe-empty-state" class="mb-6 empty:hidden">
-					if len(items) == 0 && view.Filter.Due && view.Filter.Query == "" && view.Filter.Category == "" && len(view.activeFilters()) == 1 {
-						@components.EmptyState(components.GopherEmptyWardrobe, "All caught up", "No clothes are due for a wash.") {
-							<a href="/wardrobe" hx-boost="false" class="text-foreground font-semibold underline">Back to wardrobe</a>
-						}
-					} else if len(items) == 0 && view.Filter.Active() {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"No matches",
-							"Nothing in your wardrobe matches these filters.",
-						) {
-							<a href={ templ.SafeURL(view.clearFiltersURL()) } { wardrobeFilterLink(view.Filter.Due)... } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								Clear filters
-							</a>
-						}
-					} else if len(items) == 0 && view.ShowArchived {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"Nothing archived",
-							"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
-						) {
-							<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								Back to closet
-							</a>
-						}
-					} else if len(items) == 0 {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"Your wardrobe is empty",
-							"Upload your first piece. Snap a photo or paste a product URL.",
-						) {
-							<a href="/items/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-								📷 Upload First Item
-							</a>
-						}
-					}
-				</div>
-				<div>
-					<div id="wardrobe-results" data-item-ids={ templ.JSONString(ids) } :class="selecting && 'pb-48'">
-						if len(items) > 0 {
-							<div class="mb-4 flex flex-wrap items-center justify-end gap-3">
-								if view.Filter.Due {
-									@washAllShown(items)
+				<div
+					x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 64rem)').matches, closeSheet() { if (!this.sheetOpen) return; this.sheetOpen = false; this.$nextTick(() => this.$refs.openFilters?.focus()) } }"
+					x-init="matchMedia('(min-width: 64rem)').addEventListener('change', e => desktop = e.matches)"
+					class="lg:flex lg:gap-6"
+				>
+					@wardrobeFilters(view)
+					<div class="min-w-0 flex-1">
+						<div class="mb-4 flex flex-wrap items-center gap-3">
+							@wardrobeHeading(view)
+							<div class="order-3 flex flex-wrap items-center gap-2 lg:order-2">
+								if view.hasFacets() {
+									<button
+										type="button"
+										x-ref="openFilters"
+										aria-label="Open filters"
+										aria-controls="wardrobe-rail"
+										@click="sheetOpen = !sheetOpen; sheetOpen && $nextTick(() => $refs.sheet.focus())"
+										:aria-expanded="sheetOpen"
+										class="border-border bg-card text-foreground hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-1.5 text-sm font-semibold lg:hidden"
+									>
+										<span id="filters-count">{ view.filtersLabel() }</span>
+									</button>
 								}
-								<button
-									type="button"
-									@click="selecting = !selecting; if (!selecting) { selected = []; panel = null }"
-									:aria-pressed="selecting"
-									:class="selecting ? 'bg-primary text-ink' : 'bg-card text-foreground hover:bg-surface'"
-									class="border-border rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm"
-									x-text="selecting ? 'Done' : 'Select'"
-								>Select</button>
-							</div>
-						}
-						<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-							for i, item := range items {
-								<div class="relative">
-									@components.ItemThumb(components.ThumbFromItem(item), i)
-									if view.Filter.Due {
+								@wardrobeSort(view)
+								<div id="wardrobe-select" class="empty:hidden">
+									if len(items) > 0 {
 										<button
 											type="button"
-											aria-label={ fmt.Sprintf("Mark washed: %s", item.Name) }
-											hx-post="/items/bulk"
-											hx-vals={ fmt.Sprintf(`{"action":"washed","ids":%q}`, item.ID.String()) }
-											hx-swap="none"
-											hx-disabled-elt="this"
-											x-show="!selecting"
-											x-cloak
-											class={ bulkButton, "mt-2 w-full disabled:opacity-50" }
-										>Mark washed</button>
+											@click="selecting = !selecting; if (!selecting) { selected = []; panel = null }"
+											:aria-pressed="selecting"
+											:class="selecting ? 'bg-primary text-ink' : 'bg-card text-foreground hover:bg-surface'"
+											class="border-border rounded-btn cursor-pointer border-2 px-4 py-1.5 text-sm font-semibold shadow-sm"
+											x-text="selecting ? 'Done' : 'Select'"
+										>Select</button>
 									}
-									<label
-										x-show="selecting"
-										x-cloak
-										class="rounded-card absolute inset-0 z-10 flex cursor-pointer items-start p-2.5"
-										:class={ fmt.Sprintf("selected.includes('%s') && 'ring-primary ring-4'", item.ID) }
-									>
-										<input
-											type="checkbox"
-											name="ids"
-											value={ item.ID.String() }
-											form="bulk-items"
-											x-model="selected"
-											@select-all.window="selected.includes($el.value) || selected.push($el.value)"
-											aria-label={ fmt.Sprintf("Select %s", item.Name) }
-											class="accent-primary h-6 w-6 cursor-pointer"
-										/>
-									</label>
 								</div>
-							}
+								<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
+									+ Add Item
+								</a>
+							</div>
+							@wardrobeSearch(view)
 						</div>
-						if len(items) > 0 {
-							@bulkBar(view)
+						if view.showFormalityNudge() {
+							@formalityNudge(view.MissingFormality)
 						}
+						@activeFilterChips(view)
+						@wardrobeEmptyState(view)
+						<div>
+							<div id="wardrobe-results" data-item-ids={ templ.JSONString(ids) } :class="selecting && 'pb-48'">
+								if len(items) > 0 && view.Filter.Due {
+									<div class="mb-4 flex flex-wrap items-center justify-end gap-3">
+										@washAllShown(items)
+									</div>
+								}
+								<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+									for i, item := range items {
+										@wardrobeCard(view, item, i)
+									}
+								</div>
+								if len(items) > 0 {
+									@bulkBar(view)
+								}
+							</div>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -492,6 +349,143 @@ templ Wardrobe(view WardrobeView) {
 			</a>
 		</div>
 	}
+}
+
+templ wardrobeHeading(view WardrobeView) {
+	<div id="wardrobe-heading" class="mr-auto flex items-baseline gap-2">
+		<h1 class="text-foreground text-3xl font-bold md:text-4xl">{ view.headingTitle() }</h1>
+		<span class="text-muted-foreground text-xl font-bold tabular-nums md:text-2xl">{ view.headingCount() }</span>
+		<span hidden data-placeholder={ view.searchPlaceholder() } x-init="$dispatch('wardrobe-placeholder', $el.dataset.placeholder)"></span>
+	</div>
+	<p id="wardrobe-count" class="sr-only" aria-live="polite">{ plural(len(view.Items), "item") }</p>
+}
+
+templ wardrobeSearch(view WardrobeView) {
+	<div class="order-2 w-full lg:order-3" role="search" x-data={ fmt.Sprintf("{ photoPreview: '', placeholder: %q }", view.searchPlaceholder()) } @wardrobe-placeholder.window="placeholder = $event.detail" @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
+		<div class="flex items-center gap-2">
+			<div class="relative min-w-48 flex-1">
+				<input
+					type="search"
+					name="q"
+					id="wardrobe-search"
+					x-ref="q"
+					form="wardrobe-filters"
+					value={ view.Filter.Query }
+					placeholder={ view.searchPlaceholder() }
+					:placeholder="placeholder"
+					aria-label="Search wardrobe"
+					aria-keyshortcuts="/"
+					autocomplete="off"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				/>
+				<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
+					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+				</span>
+			</div>
+			if components.VisualSearchOn(ctx) {
+				@components.PhotoSearchButton("#wardrobe-photo-results")
+			}
+		</div>
+		if components.VisualSearchOn(ctx) {
+			<div id="wardrobe-photo-results" x-data="{ active: -1 }" aria-live="polite" class="border-border bg-card rounded-card mt-3 border-3 p-2 empty:hidden"></div>
+		}
+	</div>
+}
+
+templ activeFilterChips(view WardrobeView) {
+	<div id="active-filters" class="mb-4 flex flex-wrap items-center gap-2 empty:hidden">
+		for _, f := range view.activeFilters() {
+			<a
+				href={ templ.SafeURL(f.RemoveURL) }
+				{ wardrobeFilterLink(view.Filter.Due && f.Key == "due")... }
+				aria-label={ fmt.Sprintf("Remove filter: %s", f.Label) }
+				class="border-border bg-accent text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm"
+			>{ f.Label } ✕</a>
+		}
+		if view.Filter.Active() {
+			<a
+				class="text-muted-foreground hover:text-foreground text-sm font-semibold underline"
+				href={ templ.SafeURL(view.clearFiltersURL()) }
+				{ wardrobeFilterLink(view.Filter.Due)... }
+			>Clear filters</a>
+		}
+	</div>
+}
+
+templ wardrobeEmptyState(view WardrobeView) {
+	<div id="wardrobe-empty-state" class="mb-6 empty:hidden">
+		if len(view.Items) == 0 && view.Filter.Due && view.Filter.Query == "" && view.Filter.Category == "" && len(view.activeFilters()) == 1 {
+			@components.EmptyState(components.GopherEmptyWardrobe, "All caught up", "No clothes are due for a wash.") {
+				<a href="/wardrobe" hx-boost="false" class="text-foreground font-semibold underline">Back to wardrobe</a>
+			}
+		} else if len(view.Items) == 0 && view.Filter.Active() {
+			@components.EmptyState(
+				components.GopherEmptyWardrobe,
+				"No matches",
+				"Nothing in your wardrobe matches these filters.",
+			) {
+				<a href={ templ.SafeURL(view.clearFiltersURL()) } { wardrobeFilterLink(view.Filter.Due)... } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+					Clear filters
+				</a>
+			}
+		} else if len(view.Items) == 0 && view.ShowArchived {
+			@components.EmptyState(
+				components.GopherEmptyWardrobe,
+				"Nothing archived",
+				"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
+			) {
+				<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+					Back to closet
+				</a>
+			}
+		} else if len(view.Items) == 0 {
+			@components.EmptyState(
+				components.GopherEmptyWardrobe,
+				"Your wardrobe is empty",
+				"Upload your first piece. Snap a photo or paste a product URL.",
+			) {
+				<a href="/items/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
+					📷 Upload First Item
+				</a>
+			}
+		}
+	</div>
+}
+
+templ wardrobeCard(view WardrobeView, item service.Item, i int) {
+	<div class="relative">
+		@components.ItemThumb(components.ThumbFromItem(item), i)
+		if view.Filter.Due {
+			<button
+				type="button"
+				aria-label={ fmt.Sprintf("Mark washed: %s", item.Name) }
+				hx-post="/items/bulk"
+				hx-vals={ fmt.Sprintf(`{"action":"washed","ids":%q}`, item.ID.String()) }
+				hx-swap="none"
+				hx-disabled-elt="this"
+				x-show="!selecting"
+				x-cloak
+				class={ bulkButton, "mt-2 w-full disabled:opacity-50" }
+			>Mark washed</button>
+		}
+		<label
+			x-show="selecting"
+			x-cloak
+			class="rounded-card absolute inset-0 z-10 flex cursor-pointer items-start p-2.5"
+			:class={ fmt.Sprintf("selected.includes('%s') && 'ring-primary ring-4'", item.ID) }
+		>
+			<input
+				type="checkbox"
+				name="ids"
+				value={ item.ID.String() }
+				form="bulk-items"
+				x-model="selected"
+				@select-all.window="selected.includes($el.value) || selected.push($el.value)"
+				aria-label={ fmt.Sprintf("Select %s", item.Name) }
+				class="accent-primary h-6 w-6 cursor-pointer"
+			/>
+		</label>
+	</div>
 }
 
 templ washAllShown(items []service.Item) {
@@ -525,149 +519,6 @@ templ wardrobeSort(view WardrobeView) {
 			}
 		</select>
 	</div>
-}
-
-templ wardrobeFilters(view WardrobeView) {
-	<form
-		id="wardrobe-filters"
-		action="/wardrobe"
-		method="get"
-		hx-get="/wardrobe"
-		if view.Filter.Due {
-			hx-trigger="input changed from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"
-		} else {
-			hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"
-		}
-		hx-select="#wardrobe-results"
-		hx-target="#wardrobe-results"
-		hx-swap="outerHTML"
-		hx-indicator="#wardrobe-search-spinner"
-		hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-filter-state"
-		hx-disinherit="hx-select hx-target hx-swap hx-select-oob hx-indicator hx-sync"
-		hx-push-url="true"
-		hx-ext="ignore:json-enc"
-		hx-sync="#wardrobe-page:replace"
-		x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 48rem)').matches }"
-		x-init="matchMedia('(min-width: 48rem)').addEventListener('change', e => desktop = e.matches)"
-		@htmx:config-request.camel="if ($event.detail.parameters.sort === '') delete $event.detail.parameters.sort"
-		class="mb-6 flex flex-col gap-3"
-	>
-		<div
-			hidden
-			hx-get="/wardrobe"
-			hx-trigger="refresh-wardrobe from:window"
-			hx-include="closest form"
-			hx-select="#wardrobe-results"
-			hx-target="#wardrobe-results"
-			hx-swap="outerHTML"
-			hx-select-oob="#wardrobe-count, #wardrobe-empty-state"
-			hx-sync="#wardrobe-page:abort"
-			hx-push-url="false"
-			@htmx:before-on-load.camel="if ($event.detail.xhr.status < 200 || $event.detail.xhr.status >= 300) $event.preventDefault()"
-		></div>
-		<div id="wardrobe-filter-state" hidden>
-			if view.ShowArchived {
-				<input name="archived" value="1" type="hidden"/>
-			}
-			if view.Filter.Due {
-				<input name="due" value="1" type="hidden"/>
-			}
-			if view.Filter.NotWorn {
-				<input name="notworn" value="1" type="hidden"/>
-			}
-			if view.Filter.DraftsOnly {
-				<input name="filter" value="drafts" type="hidden"/>
-			}
-			if view.Filter.InWash {
-				<input name="wash" value="1" type="hidden"/>
-			}
-			if view.Filter.Color != "" {
-				<input name="color" value={ view.Filter.Color } type="hidden"/>
-			}
-			if view.Filter.Fit != "" {
-				<input name="fit" value={ string(view.Filter.Fit) } type="hidden"/>
-			}
-			if view.Filter.Collection != nil {
-				<input name="collection" value={ view.collectionParam() } type="hidden"/>
-			}
-		</div>
-		if view.ShowArchived {
-			@facetChips(view.destinationChips())
-		}
-		<fieldset aria-label="Clothing category" class="flex flex-wrap gap-2">
-			@categoryChip(categoryChipInput{Label: "All", Selected: view.Filter.Category})
-			for _, cat := range categories {
-				@categoryChip(categoryChipInput{Value: cat, Label: cat, Selected: view.Filter.Category, Count: view.Counts.Category[cat], ShowCount: true})
-			}
-		</fieldset>
-		<div class="flex flex-wrap items-center gap-3 empty:hidden">
-			if view.hasFacets() {
-				<button
-					type="button"
-					aria-label="Open filters"
-					@click="sheetOpen = !sheetOpen"
-					:aria-expanded="sheetOpen"
-					class="border-border bg-card text-foreground hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold"
-				>
-					<span id="filters-count">{ view.filtersLabel() }</span>
-				</button>
-				<div x-show="sheetOpen" x-cloak @click="sheetOpen = false" class="fixed inset-0 z-50 bg-black/50 md:hidden"></div>
-				<div
-					x-show="sheetOpen"
-					x-cloak
-					role="dialog"
-					:role="desktop ? 'group' : 'dialog'"
-					aria-label="Filters"
-					@keydown.escape.window="sheetOpen = false"
-					class="border-border bg-card shadow-raised md:rounded-card md:shadow-card fixed inset-x-0 bottom-0 z-50 flex max-h-96 w-full flex-col gap-4 overflow-y-auto rounded-t-card border-t-3 p-5 md:static md:max-h-none md:border-3"
-				>
-					<h2 class="text-foreground text-lg font-bold md:hidden">Filters</h2>
-					@facetChips(facetChipsInput{Name: "brand", Legend: "Brand", Values: view.FilterValues.Brands, Selected: view.Filter.Brand})
-					@swatchChips(view.FilterValues.Swatches, view.Filter.Swatch)
-					@facetChips(view.patternChips())
-					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
-					@facetChips(facetChipsInput{Name: "material", Legend: "Material", Values: view.FilterValues.Materials, Selected: view.Filter.Material})
-					@facetChips(facetChipsInput{Name: "season", Legend: "Season", Values: service.Seasons, Labels: seasonLabels(), Selected: view.Filter.Season})
-					@facetChips(facetChipsInput{Name: "formality", Legend: "Formality", Values: formalityFilterValues(), Labels: formalityFilterLabels(), Selected: view.Filter.Formality})
-					<button type="button" @click="sheetOpen = false" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold md:hidden">Done</button>
-				</div>
-			}
-		</div>
-		<div id="active-filters" class="flex flex-wrap items-center gap-2 empty:hidden">
-			for _, f := range view.activeFilters() {
-				<a
-					href={ templ.SafeURL(f.RemoveURL) }
-					{ wardrobeFilterLink(view.Filter.Due && f.Key == "due")... }
-					aria-label={ fmt.Sprintf("Remove filter: %s", f.Label) }
-					class="border-border bg-accent text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm"
-				>{ f.Label } ✕</a>
-			}
-			if view.Filter.Active() {
-				<a
-					class="text-muted-foreground hover:text-foreground text-sm font-semibold underline"
-					href={ templ.SafeURL(view.clearFiltersURL()) }
-					{ wardrobeFilterLink(view.Filter.Due)... }
-				>Clear filters</a>
-			}
-		</div>
-		<div class="flex flex-wrap items-center gap-2">
-			<label class="relative flex-shrink-0 cursor-pointer">
-				<input type="checkbox" name="fav" value="1" checked?={ view.Filter.Favourite } class="peer sr-only"/>
-				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
-			</label>
-			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
-			@inWashChip(view)
-			if view.Filter.AtRepair || view.Counts.AtRepair > 0 {
-				@atRepairChip(view)
-			}
-			for _, fit := range service.FitFilters {
-				@fitChip(view, fit)
-			}
-			if view.ShowArchived || view.Counts.Archived > 0 {
-				@archivedChip(view)
-			}
-		</div>
-	</form>
 }
 
 const bulkButton = "border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold"
@@ -821,103 +672,6 @@ templ bulkArchiveChips(in bulkArchiveChipsInput) {
 	</fieldset>
 }
 
-type facetChipsInput struct {
-	Name, Legend string
-	Values       []string
-	Labels       []string
-	Selected     string
-}
-
-func (in facetChipsInput) label(i int) string {
-	if i < len(in.Labels) {
-		return in.Labels[i]
-	}
-	return in.Values[i]
-}
-
-func sizeKeys(sizes []service.Size) []string {
-	out := make([]string, len(sizes))
-	for i, s := range sizes {
-		out[i] = s.Key()
-	}
-	return out
-}
-
-func sizeLabels(sizes []service.Size) []string {
-	out := make([]string, len(sizes))
-	for i, s := range sizes {
-		out[i] = s.String()
-	}
-	return out
-}
-
-func seasonLabels() []string {
-	out := make([]string, len(service.Seasons))
-	for i, s := range service.Seasons {
-		out[i] = service.SeasonLabel(s)
-	}
-	return out
-}
-
-templ facetChips(in facetChipsInput) {
-	if len(in.Values) > 0 {
-		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase">{ in.Legend }</legend>
-			@facetChip(in.Name, "", "Any", in.Selected)
-			for i, v := range in.Values {
-				@facetChip(in.Name, v, in.label(i), in.Selected)
-			}
-		</fieldset>
-	}
-}
-
-templ swatchChips(values []string, selected string) {
-	if len(values) > 0 {
-		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase">Colour</legend>
-			@facetChip("swatch", "", "Any", selected)
-			for _, v := range values {
-				<label class="relative flex-shrink-0 cursor-pointer" title={ v }>
-					<input type="radio" name="swatch" value={ v } checked?={ v == selected } aria-label={ v } class="peer sr-only"/>
-					<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex items-center gap-1.5 rounded-full border-2 py-1 pr-3 pl-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
-						@components.SwatchDot(v, "h-5 w-5")
-						{ v }
-					</span>
-				</label>
-			}
-		</fieldset>
-	}
-}
-
-templ facetChip(name, value, label, selected string) {
-	<label class="relative flex-shrink-0 cursor-pointer">
-		<input type="radio" name={ name } value={ value } checked?={ value == selected } class="peer sr-only"/>
-		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
-			{ label }
-		</span>
-	</label>
-}
-
-type categoryChipInput struct {
-	Value     string
-	Label     string
-	Selected  string
-	Count     int
-	ShowCount bool
-}
-
-templ categoryChip(in categoryChipInput) {
-	<label class="relative flex-shrink-0 cursor-pointer">
-		<input type="radio" name="category" value={ in.Value } checked?={ in.Value == in.Selected } class="peer sr-only"/>
-		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
-			{ in.Label }
-			if in.ShowCount {
-				<span class="tabular-nums opacity-70">{ fmt.Sprint(in.Count) }</span>
-			}
-		</span>
-	</label>
-}
-
 func wardrobeFilterLink(leaveLaundry bool) templ.Attributes {
 	if leaveLaundry {
 		return templ.Attributes{"hx-boost": "false"}
@@ -927,113 +681,6 @@ func wardrobeFilterLink(leaveLaundry bool) templ.Attributes {
 		"hx-target": "#wardrobe-content",
 		"hx-swap":   "outerHTML",
 		"hx-sync":   "#wardrobe-page:replace",
-	}
-}
-
-templ draftsChip(active bool, offURL, onURL string) {
-	if active {
-		<a
-			href={ templ.SafeURL(offURL) }
-			{ wardrobeFilterLink(false)... }
-			aria-current="page"
-			class="border-border bg-highlight text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
-		>
-			Drafts
-		</a>
-	} else {
-		<a
-			href={ templ.SafeURL(onURL) }
-			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
-		>
-			Drafts
-		</a>
-	}
-}
-
-templ archivedChip(view WardrobeView) {
-	if view.ShowArchived {
-		<a
-			href="/wardrobe"
-			{ wardrobeFilterLink(view.Filter.Due)... }
-			aria-current="page"
-			class="border-border bg-foreground text-background flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
-		>
-			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
-		</a>
-	} else {
-		<a
-			href="/wardrobe?archived=1"
-			{ wardrobeFilterLink(view.Filter.Due)... }
-			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
-		>
-			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
-		</a>
-	}
-}
-
-templ filterChip(value, label string) {
-	<button
-		@click={ "filter = '" + value + "'" }
-		:class={ "filter === '" + value + "' ? 'bg-foreground text-background shadow-sm' : 'bg-card text-foreground hover:bg-surface'" }
-		class="border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
-	>
-		{ label }
-	</button>
-}
-
-templ fitChip(view WardrobeView, fit service.FitFilter) {
-	if view.Filter.Fit == fit {
-		<a
-			href={ templ.SafeURL(view.urlWithout("fit")) }
-			{ wardrobeFilterLink(false)... }
-			aria-current="page"
-			class="border-border bg-secondary text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap shadow-sm transition-all duration-150"
-		>{ fitChipLabel(view, fit) }</a>
-	} else {
-		<a
-			href={ templ.SafeURL(view.urlWith("fit", string(fit))) }
-			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-150"
-		>{ fitChipLabel(view, fit) }</a>
-	}
-}
-
-func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
-	return fmt.Sprintf("%s · %d", fit.Label(), view.Counts.Fit[fit])
-}
-
-templ atRepairChip(view WardrobeView) {
-	if view.Filter.AtRepair {
-		<a
-			href={ templ.SafeURL(view.urlWithout("repair")) }
-			{ wardrobeFilterLink(false)... }
-			aria-current="page"
-			class="border-border bg-accent text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
-		>At repair</a>
-	} else {
-		<a
-			href={ templ.SafeURL(view.urlWith("repair", "1")) }
-			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
-		>At repair</a>
-	}
-}
-
-templ inWashChip(view WardrobeView) {
-	if view.Filter.InWash {
-		<a
-			href={ templ.SafeURL(view.urlWithout("wash")) }
-			{ wardrobeFilterLink(false)... }
-			aria-current="page"
-			class="border-border bg-info text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
-		>In the wash</a>
-	} else {
-		<a
-			href={ templ.SafeURL(view.urlWith("wash", "1")) }
-			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
-		>In the wash</a>
 	}
 }
 

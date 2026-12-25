@@ -35,8 +35,8 @@ func TestUnitShowWardrobe_AtRepair(t *testing.T) {
 		missing  []string
 	}{
 		{name: "repair=1 filters to items at repair", url: "/wardrobe?repair=1", atRepair: 1, want: []string{"Blazer", `data-status-badge="overdue"`, `href="/wardrobe"`}},
-		{name: "chip shows when something is at repair", url: "/wardrobe", atRepair: 1, want: []string{`href="/wardrobe?repair=1"`}},
-		{name: "chip hides when nothing is at repair", url: "/wardrobe", missing: []string{"repair=1"}},
+		{name: "chip shows when something is at repair", url: "/wardrobe", atRepair: 1, want: []string{`type="checkbox" name="repair" value="1"`}},
+		{name: "chip hides when nothing is at repair", url: "/wardrobe", missing: []string{`name="repair"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

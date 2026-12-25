@@ -31,7 +31,8 @@ func TestUnitWardrobeSingleGrid(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{tee}, Filter: tt.filter}))
+			counts := service.FacetCounts{Category: map[string]int{"Tops": 1}}
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{tee}, Filter: tt.filter, Counts: counts}))
 			for _, want := range []string{
 				`role="search"`, `aria-keyshortcuts="/"`, `id="wardrobe-grid"`,
 				`aria-label="Clothing category"`, `name="category" value="Tops"`, `>Select</button>`,
@@ -133,7 +134,7 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 				`href="/wardrobe?category=Tops&amp;color=Off+white&amp;q=tee"`,
 				`aria-label="Remove filter: Colour: Off white"`,
 				`href="/wardrobe?brand=H%26M&amp;category=Tops&amp;q=tee"`,
-				"Filters (2)",
+				"Filters · 3",
 			},
 		},
 		{
@@ -151,7 +152,7 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 				`aria-label="Remove filter: Size: UK 9"`,
 				`name="size" value="uk:9" checked`,
 				`href="/wardrobe"`,
-				"Filters (1)",
+				"Filters · 1",
 				"Clear filters",
 			},
 		},
@@ -165,15 +166,10 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 			},
 		},
 		{
-			name: "fit chips show counts",
-			view: pages.WardrobeView{FilterValues: values, Counts: service.FacetCounts{Fit: map[service.FitFilter]int{service.FitFilterGood: 4, service.FitFilterPoor: 2, service.FitFilterUnset: 9}}},
-			want: []string{"Fits well+ · 4", "Fits badly or worse · 2", "Not checked · 9", `href="/wardrobe?fit=good"`, `href="/wardrobe?fit=poor"`, `href="/wardrobe?fit=unset"`},
-		},
-		{
 			name:    "no active facets shows no chips and no count",
 			view:    pages.WardrobeView{FilterValues: values},
 			want:    []string{`id="filters-count">Filters</span>`},
-			missing: []string{"Remove filter:", "(0)", "Clear filters"},
+			missing: []string{"Remove filter:", "Filters · 0", "Clear filters"},
 		},
 		{
 			name:    "no facet values hides the filters button",
@@ -207,18 +203,18 @@ func TestUnitWardrobeCategoryCounts(t *testing.T) {
 		category string
 		want     string
 	}{
-		{category: "Tops", want: "58"},
-		{category: "Shoes", want: "7"},
-		{category: "Dresses", want: "0"},
+		{category: "", want: `<span>All</span>\s*<span[^>]*>65</span>`},
+		{category: "Tops", want: `<span>Tops</span>\s*<span[^>]*>58</span>`},
+		{category: "Shoes", want: `<span>Shoes</span>\s*<span[^>]*>7</span>`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.category, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Regexp(t, fmt.Sprintf(`value="%s"[^>]*>\s*<span[^>]*>\s*%s\s*<span class="tabular-nums opacity-70">%s</span>`, tt.category, tt.category, tt.want), html)
+			assert.Regexp(t, fmt.Sprintf(`name="category" value="%s"[^>]*>\s*%s`, tt.category, tt.want), html)
 		})
 	}
-	assert.Regexp(t, `value=""[^>]*>\s*<span[^>]*>\s*All\s*</span>`, html)
+	assert.NotContains(t, html, `value="Dresses"`)
 }
 
 func TestUnitWardrobeSortSelect(t *testing.T) {
@@ -259,7 +255,7 @@ func TestUnitWardrobeSortSelect(t *testing.T) {
 
 			assert.Contains(t, html, `<select id="wardrobe-sort" name="sort" form="wardrobe-filters"`)
 			assert.Contains(t, html, "change from:#wardrobe-sort")
-			assert.Contains(t, html, "delete $event.detail.parameters.sort")
+			assert.Contains(t, html, "if ($event.detail.parameters[k] === '') delete $event.detail.parameters[k]")
 			assert.Contains(t, html, tt.selected)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
@@ -283,7 +279,6 @@ func TestUnitWardrobeFilterLinksKeepSort(t *testing.T) {
 		{name: "default sort is dropped", filter: service.ItemFilter{Brand: "Uniqlo", Sort: service.ItemSortCategory}, want: `href="/wardrobe"`},
 		{name: "best match is dropped with search text", filter: service.ItemFilter{Query: "tee", Brand: "Uniqlo", Sort: service.ItemSortBest}, want: `href="/wardrobe?q=tee"`},
 		{name: "category is kept with search text", filter: service.ItemFilter{Query: "tee", Brand: "Uniqlo", Sort: service.ItemSortCategory}, want: `href="/wardrobe?q=tee&amp;sort=category"`},
-		{name: "added filters keep sort", filter: service.ItemFilter{Sort: service.ItemSortMostWorn}, want: `href="/wardrobe?sort=most-worn&amp;fit=good"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -303,21 +298,13 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 
 	for _, s := range []string{
 		`aria-label="Open filters"`,
-		`@click="sheetOpen = !sheetOpen"`,
-		`sheetOpen: false`,
-		`role="dialog"`,
 		`aria-label="Filters"`,
-		`@keydown.escape.window="sheetOpen = false"`,
-		`x-show="sheetOpen"`,
-		">Done</button>",
-		`<legend class="text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase">Brand</legend>`,
+		`<summary`,
 		`name="brand" value="Uniqlo"`,
-		`name="season" value="winter"`,
 	} {
 		assert.Contains(t, html, s)
 	}
 	assert.Equal(t, 2, strings.Count(html, `name="brand"`))
-	assert.Equal(t, 1, strings.Count(html, "<select"), "only the sort select")
 }
 
 func TestUnitWardrobeLaundryActions(t *testing.T) {
@@ -374,7 +361,7 @@ func TestUnitWardrobeBulkSelect(t *testing.T) {
 				`value="add_seasons"`, `value="remove_seasons"`, `value="set_category"`,
 				`panel = panel === 'formality'`, "Formality…", `value="set_formality"`,
 				`hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."`,
-				"Select all shown", "bulk-items-done from:body",
+				"Select all shown", "refreshPending = true; $dispatch('refresh-wardrobe')",
 			},
 			notWant: []string{`value="unarchive"`},
 		},

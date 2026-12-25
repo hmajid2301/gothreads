@@ -112,6 +112,7 @@
   --spacing-tile-lg: 7rem;
   --spacing-tile-md: 5.5rem;
   --spacing-tile-sm: 4rem;
+  --spacing-rail: calc(100dvh - 7.5rem);
 
   --container-calendar: 96rem;
   --container-day: 5rem;

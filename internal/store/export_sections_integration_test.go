@@ -3,6 +3,7 @@ package store_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,6 +33,9 @@ func TestIntegrationExportStore_ExportV4Sections(t *testing.T) {
 	require.NotNil(t, shirt.GroupID)
 	assert.Equal(t, shirt.GroupID, copyItem.GroupID)
 	assert.True(t, shirt.InWash)
+	require.NotNil(t, shirt.InWashSince)
+	assert.Equal(t, "2026-12-20", shirt.InWashSince.UTC().Format(time.DateOnly))
+	assert.Nil(t, copyItem.InWashSince)
 	assert.Equal(t, "smart_casual", shirt.Formality)
 	assert.NotNil(t, shirt.FormalityReviewedAt)
 	assert.Equal(t, "Cold wash", shirt.CareAI)
@@ -70,6 +74,11 @@ func TestIntegrationExportStore_ExportV4Sections(t *testing.T) {
 	assert.Equal(t, "items/repair.jpg", got.Repairs[0].Photos[0].Image.Key)
 
 	assert.Equal(t, []service.ExportColourOverride{{SwatchA: "Navy", SwatchB: "Black", Verdict: "fine", CreatedAt: got.ColourOverrides[0].CreatedAt}}, got.ColourOverrides)
+
+	assert.Equal(t, []service.ExportInsightState{
+		{Key: "stuck_wash:2026-12-20", Rule: "stuck_wash", State: "cleared", Action: "marked_washed", CreatedAt: got.InsightStates[0].CreatedAt, UpdatedAt: got.InsightStates[0].UpdatedAt},
+		{Key: "never_worn:" + fx.copyID.String(), Rule: "never_worn", State: "snoozed", SnoozeUntil: "2027-01-01", CreatedAt: got.InsightStates[1].CreatedAt, UpdatedAt: got.InsightStates[1].UpdatedAt},
+	}, got.InsightStates)
 
 	require.Len(t, got.Collections, 1)
 	assert.Equal(t, "Capsule", got.Collections[0].Name)
@@ -130,8 +139,8 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 		require.NoError(t, err, sql)
 	}
 
-	exec(`INSERT INTO items (id, user_id, name, category, image_url, group_id, in_wash, formality, formality_reviewed_at, care_ai, wear_count, wears_since_wash, created_at)
-		VALUES ($1, $2, 'Oxford shirt', 'Tops', '/images/items/shirt.jpg', $3, true, 'smart_casual', now(), 'Cold wash', 1, 1, now() - interval '3 days')`, fx.shirtID, userID, groupID)
+	exec(`INSERT INTO items (id, user_id, name, category, image_url, group_id, in_wash, in_wash_since, formality, formality_reviewed_at, care_ai, wear_count, wears_since_wash, created_at)
+		VALUES ($1, $2, 'Oxford shirt', 'Tops', '/images/items/shirt.jpg', $3, true, '2026-12-20T09:00:00Z', 'smart_casual', now(), 'Cold wash', 1, 1, now() - interval '3 days')`, fx.shirtID, userID, groupID)
 	exec(`INSERT INTO items (id, user_id, name, category, group_id, created_at) VALUES ($1, $2, 'Oxford shirt', 'Tops', $3, now() - interval '2 days')`, fx.copyID, userID, groupID)
 	exec(`INSERT INTO items (id, user_id, name, category, archived_at, left_on, archive_destination, archive_why, archive_amount_minor, archive_currency, archived_note, wear_count, created_at)
 		VALUES ($1, $2, 'Wool coat', 'Outerwear', now(), '2026-11-30', 'sold', 'upgraded', 4000, 'GBP', 'Sold on Vinted', 1, now() - interval '1 day')`, fx.coatID, userID)
@@ -164,6 +173,8 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 
 	exec(`INSERT INTO wash_events (user_id, item_id, washed_on, wears_before) VALUES ($1, $2, '2026-12-02', 4)`, userID, fx.shirtID)
 
+	exec(`INSERT INTO insight_states (user_id, insight_key, rule, state, action, created_at) VALUES ($1, 'stuck_wash:2026-12-20', 'stuck_wash', 'cleared', 'marked_washed', now() - interval '1 hour')`, userID)
+	exec(`INSERT INTO insight_states (user_id, insight_key, rule, state, snooze_until) VALUES ($1, $2, 'never_worn', 'snoozed', '2027-01-01')`, userID, "never_worn:"+fx.copyID.String())
 	exec(`INSERT INTO colour_overrides (user_id, swatch_a, swatch_b, verdict) VALUES ($1, 'Navy', 'Black', 'fine')`, userID)
 	collectionID := uuid.Must(uuid.NewV7())
 	exec(`INSERT INTO collections (id, user_id, name, season, target_count) VALUES ($1, $2, 'Capsule', 'autumn', 12)`, collectionID, userID)

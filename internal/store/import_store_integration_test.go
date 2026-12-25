@@ -66,6 +66,11 @@ func TestIntegrationImportStore_ReplaceAccountRoundTrip(t *testing.T) {
 			require.Len(t, after.WashEvents, 1)
 			assert.Equal(t, after.Items[0].ID, after.WashEvents[0].ItemID, "wash events follow the new item ids")
 			assert.Equal(t, 1, countRows(t, env.owner, "wash_events", strangerID), "other users keep theirs")
+			require.Len(t, after.InsightStates, 2)
+			assert.Equal(t, "never_worn:"+after.Items[1].ID.String(), after.InsightStates[1].Key, "insight keys follow the new item ids")
+			assert.Equal(t, 2, countRows(t, env.owner, "insight_states", strangerID), "other users keep theirs")
+			require.NotNil(t, after.Items[0].InWashSince)
+			assert.True(t, before.Items[0].InWashSince.Equal(*after.Items[0].InWashSince), "in wash since survives")
 			assert.Equal(t, 0, countRows(t, env.owner, "share_links", targetID), "share links are revoked")
 			assert.Equal(t, 1, countRows(t, env.owner, "share_links", strangerID), "other users keep theirs")
 			assert.Equal(t, 3, countRows(t, env.owner, "items", strangerID))
@@ -97,6 +102,31 @@ func TestIntegrationImportStore_ReplaceAccountRecomputesWearCounts(t *testing.T)
 	assert.Equal(t, 1, after.Items[0].WearsSinceWash, "wears since wash is clamped to the wear count")
 	assert.Equal(t, 1, after.Items[2].WearCount)
 	assert.Equal(t, 0, after.Items[2].WearsSinceWash)
+}
+
+func TestIntegrationImportStore_ReplaceAccountInWashSince(t *testing.T) {
+	t.Parallel()
+
+	env := setupImportStore(t)
+	userID := createUser(t, env.pool)
+	seedEveryKind(t, env.owner, userID)
+	ctx := authContext(t.Context(), userID)
+	export, err := env.exports.Export(ctx)
+	require.NoError(t, err)
+	stale := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+	export.Items[0].InWashSince = nil
+	export.Items[1].InWashSince = &stale
+	err = env.imports.ReplaceAccount(ctx, service.ReplaceAccountInput{UserID: userID, Export: roundTripExport(t, export)})
+	require.NoError(t, err)
+
+	after, err := env.exports.Export(ctx)
+	require.NoError(t, err)
+	require.True(t, after.Items[0].InWash)
+	require.NotNil(t, after.Items[0].InWashSince, "an older export without the date starts the wash now")
+	assert.WithinDuration(t, time.Now(), *after.Items[0].InWashSince, time.Minute)
+	assert.False(t, after.Items[1].InWash)
+	assert.Nil(t, after.Items[1].InWashSince, "a clean item has no in-wash date")
 }
 
 func TestIntegrationImportStore_ReplaceAccountRollsBack(t *testing.T) {

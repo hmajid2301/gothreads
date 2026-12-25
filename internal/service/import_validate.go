@@ -49,6 +49,7 @@ func ValidateExport(e *Export, files ImportFiles) (errs, warnings []string) {
 	v.washes(e.WashEvents, items)
 	v.repairs(e.Repairs, items)
 	v.colourOverrides(e.ColourOverrides)
+	v.insightStates(e.InsightStates)
 	v.collections(e.Collections, items)
 	v.trips(e.Trips, items, outfits)
 	v.wishlist(e.Wishlist)
@@ -364,6 +365,31 @@ func (v *importValidator) colourOverrides(list []ExportColourOverride) {
 			v.errf("%s: listed twice.", where)
 		}
 		seen[key] = true
+	}
+}
+
+func (v *importValidator) insightStates(list []ExportInsightState) {
+	seen := map[string]bool{}
+	for _, st := range list {
+		where := fmt.Sprintf("Insight %s", st.Key)
+		if rule, err := InsightRule(st.Key); err != nil {
+			v.errf("%s: unknown insight.", where)
+		} else if rule != st.Rule {
+			v.errf("%s: rule %q doesn't match the key.", where, st.Rule)
+		}
+		if !ValidInsightState(st.State) {
+			v.errf("%s: unknown state %q.", where, st.State)
+		}
+		switch {
+		case st.State == InsightSnoozed:
+			v.requiredDate(where, "snooze date", st.SnoozeUntil)
+		case st.SnoozeUntil != "":
+			v.errf("%s: only snoozed insights have a snooze date.", where)
+		}
+		if seen[st.Key] {
+			v.errf("%s: listed twice.", where)
+		}
+		seen[st.Key] = true
 	}
 }
 

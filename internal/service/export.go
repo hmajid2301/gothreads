@@ -27,6 +27,7 @@ type Export struct {
 	Occasions       []ExportOccasion       `json:"occasions"`
 	Repairs         []ExportRepair         `json:"repairs"`
 	ColourOverrides []ExportColourOverride `json:"colour_overrides"`
+	InsightStates   []ExportInsightState   `json:"insight_states"`
 	Collections     []ExportCollection     `json:"collections"`
 	Wishlist        []ExportWant           `json:"wishlist"`
 	Trips           []ExportTrip           `json:"trips"`
@@ -112,6 +113,7 @@ type ExportItem struct {
 	FitPhotos           []ExportFitPhoto        `json:"fit_photos,omitempty"`
 	ArchivedAt          *time.Time              `json:"archived_at"`
 	InWash              bool                    `json:"in_wash,omitempty"`
+	InWashSince         *time.Time              `json:"in_wash_since,omitempty"`
 	GroupID             *uuid.UUID              `json:"group_id,omitempty"`
 	ArchivedNote        string                  `json:"archived_note,omitempty"`
 	CareAI              string                  `json:"care_ai,omitempty"`
@@ -235,6 +237,16 @@ type ExportColourOverride struct {
 	SwatchB   string    `json:"swatch_b"`
 	Verdict   string    `json:"verdict"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type ExportInsightState struct {
+	Key         string    `json:"key"`
+	Rule        string    `json:"rule"`
+	State       string    `json:"state"`
+	Action      string    `json:"action,omitempty"`
+	SnoozeUntil string    `json:"snooze_until,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type ExportCollection struct {

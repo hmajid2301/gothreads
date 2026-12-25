@@ -227,7 +227,7 @@ func (r *replacer) run(ctx context.Context) error {
 		{"wipe", r.wipe}, {"settings", r.settings}, {"occasions", r.occasions}, {"items", r.items},
 		{"item photos", r.itemPhotos}, {"fit", r.fit}, {"item links", r.itemLinks}, {"repairs", r.repairs},
 		{"outfits", r.outfits}, {"calendar", r.calendar}, {"wear history", r.wears}, {"wash events", r.washes},
-		{"colour overrides", r.colourOverrides},
+		{"colour overrides", r.colourOverrides}, {"insight states", r.insightStates},
 		{"collections", r.collections}, {"trips", r.trips}, {"wishlist", r.wishlist}, {"ai ratings", r.ratings},
 		{"wear counts", func(ctx context.Context) error { return r.q.RecomputeWearCounts(ctx) }},
 	}
@@ -244,7 +244,7 @@ func (r *replacer) wipe(ctx context.Context) error {
 	for _, wipe := range []func(context.Context) error{
 		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
 		q.WipeUserOutfitDays, q.WipeUserTrips, q.WipeUserWants, q.WipeUserCollectionItems, q.WipeUserCollections,
-		q.WipeUserColourOverrides, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
+		q.WipeUserColourOverrides, q.WipeUserInsightStates, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
 		q.WipeUserOutfitTags, q.WipeUserOutfits, q.WipeUserItemEmbeddings, q.WipeUserItems, q.WipeUserOccasions,
 		q.WipeUserJobs, q.WipeUserBodyMeasurements, q.WipeUserMySizes, q.WipeUserCategoryLaundryThresholds, q.WipeUserSettings,
@@ -327,7 +327,7 @@ func (r *replacer) items(ctx context.Context) error {
 			SizeExtra: []byte("[]"), Materials: materials, WashingDetails: firstNonEmptyPtr(it.WashingDetails),
 			CareInstructions: care, CareAi: firstNonEmptyPtr(it.CareAI), SourceUrl: firstNonEmptyPtr(it.SourceURL),
 			AcquiredOn: dateParam(it.AcquiredOn), WearsSinceWash: int32(it.WearsSinceWash), OutdoorLayer: it.OutdoorLayer,
-			Favourite: it.Favourite, Seasons: nonNil(it.Seasons), IsDraft: it.IsDraft, InWash: it.InWash,
+			Favourite: it.Favourite, Seasons: nonNil(it.Seasons), IsDraft: it.IsDraft, InWash: it.InWash, InWashSince: tsPtr(it.InWashSince),
 			ArchivedAt: tsPtr(it.ArchivedAt), ArchivedNote: firstNonEmptyPtr(it.ArchivedNote),
 			ArchiveDestination: firstNonEmptyPtr(it.ArchiveDestination), ArchiveWhy: firstNonEmptyPtr(it.ArchiveWhy),
 			LeftOn: dateParam(it.LeftOn), Formality: firstNonEmptyPtr(it.Formality), FormalityReviewedAt: tsPtr(it.FormalityReviewedAt),
@@ -546,6 +546,18 @@ func (r *replacer) washes(ctx context.Context) error {
 	for _, w := range r.e.WashEvents {
 		if err := r.q.ImportWashEvent(ctx, db.ImportWashEventParams{
 			ID: w.ID, ItemID: w.ItemID, WashedOn: dateParam(w.WashedOn), WearsBefore: int32(w.WearsBefore), CreatedAt: tsOrNow(w.CreatedAt),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *replacer) insightStates(ctx context.Context) error {
+	for _, st := range r.e.InsightStates {
+		if err := r.q.ImportInsightState(ctx, db.ImportInsightStateParams{
+			InsightKey: st.Key, Rule: st.Rule, State: st.State, Action: optionalString(st.Action), SnoozeUntil: dateParam(st.SnoozeUntil),
+			CreatedAt: tsOrNow(st.CreatedAt), UpdatedAt: tsOrNow(st.UpdatedAt),
 		}); err != nil {
 			return err
 		}

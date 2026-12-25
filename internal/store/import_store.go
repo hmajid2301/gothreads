@@ -326,6 +326,7 @@ func (r *replacer) items(ctx context.Context) error {
 			Brand: firstNonEmptyPtr(it.Brand), Color: firstNonEmptyPtr(it.Color), ColorSwatch: firstNonEmptyPtr(it.ColorSwatch),
 			SizeExtra: []byte("[]"), Materials: materials, WashingDetails: firstNonEmptyPtr(it.WashingDetails),
 			CareInstructions: care, CareAi: firstNonEmptyPtr(it.CareAI), SourceUrl: firstNonEmptyPtr(it.SourceURL),
+			Retailer:   firstNonEmptyPtr(it.Retailer),
 			AcquiredOn: dateParam(it.AcquiredOn), WearsSinceWash: int32(it.WearsSinceWash), OutdoorLayer: it.OutdoorLayer,
 			Favourite: it.Favourite, Seasons: nonNil(it.Seasons), IsDraft: it.IsDraft, InWash: it.InWash, InWashSince: tsPtr(it.InWashSince),
 			ArchivedAt: tsPtr(it.ArchivedAt), ArchivedNote: firstNonEmptyPtr(it.ArchivedNote),

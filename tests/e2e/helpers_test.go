@@ -82,8 +82,13 @@ func dumpPageDebug(t *testing.T, page playwright.Page, dir, name string) {
 
 func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	t.Helper()
+	interactiveLoginAt(t, page, webappURL, email)
+}
 
-	_, err := page.Goto(webappURL, playwright.PageGotoOptions{
+func interactiveLoginAt(t *testing.T, page playwright.Page, baseURL, email string) {
+	t.Helper()
+
+	_, err := page.Goto(baseURL, playwright.PageGotoOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	require.NoError(t, err)
@@ -135,7 +140,7 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	})
 	require.NoError(t, err, "failed to fill and submit login form")
 
-	if err := page.WaitForURL(fmt.Sprintf("%s/**", webappURL), playwright.PageWaitForURLOptions{
+	if err := page.WaitForURL(fmt.Sprintf("%s/**", baseURL), playwright.PageWaitForURLOptions{
 		Timeout: playwright.Float(15000),
 	}); err != nil {
 		dumpPageDebug(t, page, filepath.Join("videos", "debug"), "oauth-login-timeout")

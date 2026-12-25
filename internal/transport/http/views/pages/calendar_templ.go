@@ -384,7 +384,7 @@ func dayEditorDrawer(fallbackID string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" x-data=\"{\n\t\t\tlauncher: null,\n\t\t\treturnedTo: null,\n\t\t\tafterSwap(event) {\n\t\t\t\tconst drawer = this.$refs.drawer;\n\t\t\t\tif (drawer.open) {\n\t\t\t\t\tif (!drawer.contains(drawer.ownerDocument.activeElement)) this.$refs.closeButton.focus();\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tif (event.detail.target !== this.$refs.content || event.detail.xhr.status >= 400) return;\n\t\t\t\tthis.launcher = event.detail.requestConfig.elt;\n\t\t\t\tthis.returnedTo = null;\n\t\t\t\tdrawer.showModal();\n\t\t\t\tthis.moveToast(drawer);\n\t\t\t},\n\t\t\tmoveToast(target) {\n\t\t\t\tconst toast = target.ownerDocument.getElementById('toast-container');\n\t\t\t\tif (toast && toast.parentElement !== target) target.append(toast);\n\t\t\t},\n\t\t\twrapTab(event) {\n\t\t\t\tconst drawer = this.$refs.drawer;\n\t\t\t\tconst controls = [...drawer.querySelectorAll('a[href], button, input, select')]\n\t\t\t\t\t.filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);\n\t\t\t\tconst first = controls[0];\n\t\t\t\tconst last = controls.at(-1);\n\t\t\t\tif (drawer.ownerDocument.activeElement !== (event.shiftKey ? first : last)) return;\n\t\t\t\tevent.preventDefault();\n\t\t\t\t(event.shiftKey ? last : first).focus();\n\t\t\t},\n\t\t\tclose() {\n\t\t\t\tif (!this.$refs.drawer.open) return;\n\t\t\t\tthis.moveToast(this.$root.ownerDocument.body);\n\t\t\t\tthis.$refs.drawer.close();\n\t\t\t},\n\t\t\trestoreFocus() {\n\t\t\t\tconst page = this.$root.ownerDocument;\n\t\t\t\tthis.returnedTo = page.getElementById(this.launcher.id)\n\t\t\t\t\t|| page.getElementById(this.launcher.dataset.dayEditorFallback)\n\t\t\t\t\t|| page.getElementById(this.$root.dataset.focusFallback);\n\t\t\t\tthis.returnedTo?.focus();\n\t\t\t},\n\t\t\tafterSettle() {\n\t\t\t\tconst page = this.$root.ownerDocument;\n\t\t\t\tif (this.returnedTo && !this.returnedTo.isConnected && page.activeElement === page.body) this.restoreFocus();\n\t\t\t},\n\t\t}\" @htmx:after-swap.window=\"afterSwap($event)\" @htmx:after-settle.window=\"afterSettle()\" @htmx:before-history-save.window=\"close()\" @focusin.window=\"if (returnedTo && $event.target !== returnedTo) returnedTo = null\"><dialog x-ref=\"drawer\" aria-labelledby=\"day-editor-title\" @click.self=\"close()\" @keydown.tab=\"wrapTab($event)\" @close=\"if (!$refs.drawer.open) { moveToast($root.ownerDocument.body); restoreFocus() }\" class=\"backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0\"><div class=\"border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none\"><button type=\"button\" x-ref=\"closeButton\" autofocus @click=\"close()\" aria-label=\"Close\" class=\"text-muted-foreground hover:text-foreground hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2\">✕</button><div id=\"day-editor\" data-day-pane x-ref=\"content\"></div></div></dialog></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" x-data=\"{\n\t\t\tlauncher: null,\n\t\t\treturnedTo: null,\n\t\t\tafterSwap(event) {\n\t\t\t\tconst drawer = this.$refs.drawer;\n\t\t\t\tif (drawer.open) {\n\t\t\t\t\tif (!drawer.contains(drawer.ownerDocument.activeElement)) this.$refs.closeButton.focus();\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tif (event.detail.target !== this.$refs.content || event.detail.xhr.status >= 400) return;\n\t\t\t\tthis.launcher = event.detail.requestConfig.elt;\n\t\t\t\tthis.returnedTo = null;\n\t\t\t\tdrawer.showModal();\n\t\t\t\tthis.moveToast(drawer);\n\t\t\t},\n\t\t\tmoveToast(target) {\n\t\t\t\tconst toast = target.ownerDocument.getElementById('toast-container');\n\t\t\t\tif (toast && toast.parentElement !== target) target.append(toast);\n\t\t\t},\n\t\t\twrapTab(event) {\n\t\t\t\tconst drawer = this.$refs.drawer;\n\t\t\t\tconst controls = [...drawer.querySelectorAll('a[href], button, input, select')]\n\t\t\t\t\t.filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);\n\t\t\t\tconst first = controls[0];\n\t\t\t\tconst last = controls.at(-1);\n\t\t\t\tif (drawer.ownerDocument.activeElement !== (event.shiftKey ? first : last)) return;\n\t\t\t\tevent.preventDefault();\n\t\t\t\t(event.shiftKey ? last : first).focus();\n\t\t\t},\n\t\t\tclose() {\n\t\t\t\tif (!this.$refs.drawer.open) return;\n\t\t\t\tthis.moveToast(this.$root.ownerDocument.body);\n\t\t\t\tthis.$refs.drawer.close();\n\t\t\t},\n\t\t\trestoreFocus() {\n\t\t\t\tconst page = this.$root.ownerDocument;\n\t\t\t\tthis.returnedTo = page.getElementById(this.launcher.id)\n\t\t\t\t\t|| page.getElementById(this.launcher.dataset.dayEditorFallback)\n\t\t\t\t\t|| page.getElementById(this.$root.dataset.focusFallback);\n\t\t\t\tthis.returnedTo?.focus();\n\t\t\t},\n\t\t\tafterSettle() {\n\t\t\t\tconst page = this.$root.ownerDocument;\n\t\t\t\tif (this.returnedTo && !this.returnedTo.isConnected && page.activeElement === page.body) this.restoreFocus();\n\t\t\t},\n\t\t}\" @htmx:after-swap.window=\"afterSwap($event)\" @htmx:after-settle.window=\"afterSettle()\" @htmx:before-history-save.window=\"close()\" @day-editor-close.window=\"close()\" @focusin.window=\"if (returnedTo && $event.target !== returnedTo) returnedTo = null\"><dialog x-ref=\"drawer\" aria-labelledby=\"day-editor-title\" @click.self=\"close()\" @keydown.tab=\"wrapTab($event)\" @close=\"if (!$refs.drawer.open) { moveToast($root.ownerDocument.body); restoreFocus() }\" class=\"backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0\"><div class=\"border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none\"><button type=\"button\" x-ref=\"closeButton\" autofocus @click=\"close()\" aria-label=\"Close\" class=\"text-muted-foreground hover:text-foreground hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2\">✕</button><div id=\"day-editor\" data-day-pane x-ref=\"content\"></div></div></dialog></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -420,7 +420,7 @@ func viewToggle(label, href string, active bool) templ.Component {
 			var templ_7745c5c3_Var18 string
 			templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 199, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 200, Col: 28}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 			if templ_7745c5c3_Err != nil {
@@ -478,7 +478,7 @@ func viewToggle(label, href string, active bool) templ.Component {
 		var templ_7745c5c3_Var21 string
 		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 208, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 209, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 		if templ_7745c5c3_Err != nil {
@@ -602,7 +602,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression("day-" + date).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 295, Col: 20}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 296, Col: 20}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 			if templ_7745c5c3_Err != nil {
@@ -648,7 +648,7 @@ func DayCell(in DayCellInput) templ.Component {
 				var templ_7745c5c3_Var26 string
 				templ_7745c5c3_Var26, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("%s trip", in.Trip.Destination)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 301, Col: 54}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 302, Col: 54}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var26)
 				if templ_7745c5c3_Err != nil {
@@ -706,7 +706,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var29 string
 			templ_7745c5c3_Var29, templ_7745c5c3_Err = templruntime.NewAttributeExpression(dayCellClassBinding(day, dayCellStatusClass(entries, day, today))).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 311, Col: 77}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 312, Col: 77}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var29)
 			if templ_7745c5c3_Err != nil {
@@ -738,7 +738,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var30 string
 			templ_7745c5c3_Var30, templ_7745c5c3_Err = templruntime.NewAttributeExpression(dayEditorButtonID(day)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 316, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 317, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var30)
 			if templ_7745c5c3_Err != nil {
@@ -751,7 +751,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var31 string
 			templ_7745c5c3_Var31, templ_7745c5c3_Err = templruntime.NewAttributeExpression(calendarDayEditorURL(day, in.Week)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 317, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 318, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var31)
 			if templ_7745c5c3_Err != nil {
@@ -764,7 +764,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var32 string
 			templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression(todayVals).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 319, Col: 25}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 320, Col: 25}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 			if templ_7745c5c3_Err != nil {
@@ -777,7 +777,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var33 string
 			templ_7745c5c3_Var33, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("selected = %q", date)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 322, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 323, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var33)
 			if templ_7745c5c3_Err != nil {
@@ -790,7 +790,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var34 string
 			templ_7745c5c3_Var34, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("(selected === %q).toString()", date)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 323, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 324, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var34)
 			if templ_7745c5c3_Err != nil {
@@ -803,7 +803,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Show " + day.Format("Monday 2 January")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 324, Col: 58}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 325, Col: 58}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
 			if templ_7745c5c3_Err != nil {
@@ -862,7 +862,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var38 string
 			templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinStringErrs(day.Format("Mon"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 330, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 331, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var38))
 			if templ_7745c5c3_Err != nil {
@@ -916,7 +916,7 @@ func DayCell(in DayCellInput) templ.Component {
 		var templ_7745c5c3_Var41 string
 		templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(day.Format("2"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 332, Col: 127}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 333, Col: 127}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 		if templ_7745c5c3_Err != nil {
@@ -1069,7 +1069,7 @@ func DayCell(in DayCellInput) templ.Component {
 			var templ_7745c5c3_Var46 string
 			templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(weekEmptyLabel(day, today))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 358, Col: 241}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 359, Col: 241}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 			if templ_7745c5c3_Err != nil {
@@ -1152,7 +1152,7 @@ func calendarChip(entry service.OutfitDay, week, strip bool) templ.Component {
 			var templ_7745c5c3_Var48 string
 			templ_7745c5c3_Var48, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 386, Col: 67}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 387, Col: 67}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var48)
 			if templ_7745c5c3_Err != nil {
@@ -1305,7 +1305,7 @@ func calendarChip(entry service.OutfitDay, week, strip bool) templ.Component {
 		var templ_7745c5c3_Var53 string
 		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(entry.OutfitName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 417, Col: 85}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 418, Col: 85}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 		if templ_7745c5c3_Err != nil {
@@ -1323,7 +1323,7 @@ func calendarChip(entry service.OutfitDay, week, strip bool) templ.Component {
 			var templ_7745c5c3_Var54 string
 			templ_7745c5c3_Var54, templ_7745c5c3_Err = templ.JoinStringErrs(occasionNames(entry.Occasions))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 419, Col: 97}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 420, Col: 97}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var54))
 			if templ_7745c5c3_Err != nil {
@@ -1453,7 +1453,7 @@ func dayPeek(od *service.OutfitDay) templ.Component {
 		var templ_7745c5c3_Var59 string
 		templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinStringErrs(od.OutfitName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 446, Col: 63}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 447, Col: 63}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var59))
 		if templ_7745c5c3_Err != nil {
@@ -1466,7 +1466,7 @@ func dayPeek(od *service.OutfitDay) templ.Component {
 		var templ_7745c5c3_Var60 string
 		templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d pieces · ", len(od.Items)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 448, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 449, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
 		if templ_7745c5c3_Err != nil {
@@ -1507,7 +1507,7 @@ func dayPeek(od *service.OutfitDay) templ.Component {
 			var templ_7745c5c3_Var61 string
 			templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 459, Col: 88}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 460, Col: 88}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
 			if templ_7745c5c3_Err != nil {
@@ -1561,7 +1561,7 @@ func dayPeekThumb(item service.Item) templ.Component {
 			var templ_7745c5c3_Var63 string
 			templ_7745c5c3_Var63, templ_7745c5c3_Err = templruntime.NewAttributeExpression(components.Thumb(item.ImageURL)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 472, Col: 44}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 473, Col: 44}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var63)
 			if templ_7745c5c3_Err != nil {
@@ -1579,7 +1579,7 @@ func dayPeekThumb(item service.Item) templ.Component {
 			var templ_7745c5c3_Var64 string
 			templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(components.CategoryEmoji(item.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 474, Col: 176}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 475, Col: 176}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 			if templ_7745c5c3_Err != nil {
@@ -1643,7 +1643,7 @@ func forecastSlot(id string, w *service.Weather, oob bool) templ.Component {
 		var templ_7745c5c3_Var67 string
 		templ_7745c5c3_Var67, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 484, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 485, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var67)
 		if templ_7745c5c3_Err != nil {
@@ -1671,7 +1671,7 @@ func forecastSlot(id string, w *service.Weather, oob bool) templ.Component {
 			var templ_7745c5c3_Var68 string
 			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(w.Summary()).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 490, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 491, Col: 28}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
 			if templ_7745c5c3_Err != nil {
@@ -1684,7 +1684,7 @@ func forecastSlot(id string, w *service.Weather, oob bool) templ.Component {
 			var templ_7745c5c3_Var69 string
 			templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Forecast: " + w.Summary()).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 490, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 491, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
 			if templ_7745c5c3_Err != nil {
@@ -1697,7 +1697,7 @@ func forecastSlot(id string, w *service.Weather, oob bool) templ.Component {
 			var templ_7745c5c3_Var70 string
 			templ_7745c5c3_Var70, templ_7745c5c3_Err = templ.JoinStringErrs(w.Badge())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 490, Col: 132}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 491, Col: 132}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var70))
 			if templ_7745c5c3_Err != nil {

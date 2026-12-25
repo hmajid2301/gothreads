@@ -176,6 +176,7 @@ templ dayEditorDrawer(fallbackID string) {
 		@htmx:after-swap.window="afterSwap($event)"
 		@htmx:after-settle.window="afterSettle()"
 		@htmx:before-history-save.window="close()"
+		@day-editor-close.window="close()"
 		@focusin.window="if (returnedTo && $event.target !== returnedTo) returnedTo = null"
 	>
 		<dialog

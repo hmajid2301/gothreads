@@ -18,17 +18,17 @@ type HomeChip struct {
 }
 
 type HomeView struct {
-	Today        time.Time
-	Day          *service.OutfitDay
-	Week         []service.WeekDay
+	Today         time.Time
+	Day           *service.OutfitDay
+	Week          []service.WeekDay
 	WornCount     int
 	OutfitItemIDs []uuid.UUID
-	Weather      service.WeatherReport
-	Alternatives []service.HomeAlternative
-	Chips        []HomeChip
-	HasOutfits   bool
-	TripWash     *service.TripWashPrompt
-	Repairs      *HomeRepairs
+	Weather       service.WeatherReport
+	Alternatives  []service.HomeAlternative
+	Chips         []HomeChip
+	HasOutfits    bool
+	TripWash      *service.TripWashPrompt
+	Repairs       *HomeRepairs
 }
 
 func (v HomeView) shortLocation() string {

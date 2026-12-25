@@ -85,6 +85,9 @@ templ ItemDetailPage(in ItemDetailInput) {
 							<p class="text-muted-foreground text-xs">until wash</p>
 						</div>
 					</div>
+					if item.IsDraft && components.VisualSearchOn(ctx) {
+						@components.DuplicateWatch(item.ID.String(), 0)
+					}
 					@NetCostLine(item, item.WearCount, false)
 					<div class="flex flex-wrap gap-2">
 						<button
@@ -121,6 +124,9 @@ templ ItemDetailPage(in ItemDetailInput) {
 							<p class="text-muted-foreground text-xs">AI may use this item’s cover and up to five wardrobe covers.</p>
 							<div id="item-style-matches" aria-live="polite"></div>
 						</section>
+						if components.VisualSearchOn(ctx) {
+							@components.ItemSimilarPlaceholder(item.ID.String())
+						}
 					}
 					@itemTabs(item, itemTab(in.Tab))
 					<div id="item-tab" class="flex flex-col gap-5">

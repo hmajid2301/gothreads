@@ -15,6 +15,19 @@ type SettingsView struct {
 	ShareLinkCount int
 	OccasionCount  int
 	ColourPairs    int
+	VisualSearch   *VisualSearchProgress
+}
+
+type VisualSearchProgress struct {
+	Indexed int
+	Total   int
+}
+
+func (p VisualSearchProgress) Summary() string {
+	if p.Indexed >= p.Total {
+		return fmt.Sprintf("All %d items indexed", p.Total)
+	}
+	return fmt.Sprintf("%d of %d items indexed", p.Indexed, p.Total)
 }
 
 const settingsField = "border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
@@ -33,6 +46,9 @@ templ Settings(view SettingsView) {
 				@occasionsRow(view.OccasionCount)
 				@suggestionsRow(view.Settings.MinFit)
 				@colourPairsRow(view.ColourPairs)
+				if view.VisualSearch != nil {
+					@visualSearchRow(*view.VisualSearch)
+				}
 				@appearanceRow()
 				@shareLinksRow(view.ShareLinkCount)
 				@dataRow()
@@ -79,6 +95,16 @@ templ settingRow(id, label string, value templ.Component) {
 			{ children... }
 		</div>
 	</details>
+}
+
+templ visualSearchRow(progress VisualSearchProgress) {
+	@settingRow("visual-search", "Visual search", visualSearchValue(progress)) {
+		<p class="text-muted-foreground text-sm">Photos are indexed in the background so you can find look-alikes, spot duplicates and search by photo. New and changed covers are picked up automatically.</p>
+	}
+}
+
+templ visualSearchValue(progress VisualSearchProgress) {
+	<span class="text-muted-foreground text-sm">{ progress.Summary() }</span>
 }
 
 templ chevron() {

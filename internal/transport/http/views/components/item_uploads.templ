@@ -183,7 +183,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 			}
 			if upload.CreatedItem != nil {
 				<a
-					href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", upload.CreatedItem.ID.String())) }
+					href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit?source=ai", upload.CreatedItem.ID.String())) }
 					class="border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold"
 				>Review</a>
 			}

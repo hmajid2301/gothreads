@@ -284,6 +284,9 @@ templ shortcutsUI() {
 				@keydown.escape.prevent="$refs.search.close()"
 				class="text-foreground placeholder:text-muted-foreground w-full bg-transparent text-base focus:outline-none"
 			/>
+			if components.VisualSearchOn(ctx) {
+				@components.PhotoSearchButton("#search-results-box")
+			}
 			@keys("Esc")
 		</div>
 		<div id="search-results-box" class="max-h-96 overflow-y-auto p-2">

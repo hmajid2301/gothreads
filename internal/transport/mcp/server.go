@@ -89,6 +89,8 @@ type NewServerInput struct {
 	Colours        ColourOverrideService
 	Collections    CollectionService
 	Gaps           GapsService
+	// Visual is nil when no embedding server is configured.
+	Visual VisualSearch
 	Now            func() time.Time
 }
 
@@ -106,6 +108,7 @@ type tools struct {
 	colours     ColourOverrideService
 	collections CollectionService
 	gaps     GapsService
+	visual   VisualSearch
 	now         func() time.Time
 }
 
@@ -125,7 +128,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -174,7 +177,8 @@ func (t *tools) register(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "search_items", Annotations: readOnly,
-		Description: "Search wardrobe items by free text and filters, or archived items by where they went. Returns up to `limit` items (default 50).",
+		Description: "Search wardrobe items by free text and filters, or archived items by where they went. Returns up to `limit` items (default 50). " +
+			"With visual search on, a plain text query of 3+ characters also appends items that look like it (match looks_like, with score) after the keyword hits (match keyword).",
 	}, t.searchItems)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_item", Annotations: readOnly,
@@ -244,6 +248,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
 	t.registerGaps(srv, readOnly)
+	t.registerVisual(srv, readOnly)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {

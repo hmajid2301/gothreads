@@ -1,6 +1,7 @@
 package productpage_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -356,6 +357,42 @@ func TestUnitClient_ParsePage(t *testing.T) {
 			},
 		},
 		{
+			name:      "variant link picks hasVariant by url",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"url":"https://shop.example/products/tee?variant=1"`, `"url":"https://shop.example/products/tee?variant=2"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by @id",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"@id":"/products/tee?variant=1#variant"`, `"@id":"/products/tee?variant=2#variant"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by offer url",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"sku":"TEE-B"`, `"sku":"TEE-E","offers":{"url":"https://shop.example/products/tee?variant=2","price":"35.00","priceCurrency":"GBP"}`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by sku",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "unknown variant falls back to the first hasVariant",
+			sourceURL: "https://shop.example/products/tee?variant=9",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeDefaults(),
+		},
+		{
+			name:      "no variant param takes the first hasVariant",
+			sourceURL: "https://shop.example/products/tee",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeDefaults(),
+		},
+		{
 			name:      "unknown json-ld category is dropped",
 			sourceURL: "https://shop.example/p",
 			html:      `<script type="application/ld+json">{"@type":"Product","name":"Mug","category":"Kitchen"}</script>`,
@@ -464,5 +501,38 @@ func TestUnitFindSizeChart(t *testing.T) {
 			assert.Equal(t, tt.wantChart, chart)
 			assert.Equal(t, int32(tt.wantHits), hits.Load())
 		})
+	}
+}
+
+func teeProductGroup(black, ecru string) string {
+	return fmt.Sprintf(`<script type="application/ld+json">{"@type":"ProductGroup","name":"Graphic Tee","brand":"Yes Friends",
+		"image":["https://shop.example/black-1.jpg",{"url":"https://shop.example/tee-2.jpg","name":"Tee in washed black"},
+			"https://shop.example/ecru-1.jpg","https://shop.example/washed-ecru-2.jpg","https://shop.example/back.jpg"],
+		"hasVariant":[
+			{"@type":"Product",%s,"color":"Washed Black","image":"https://shop.example/black-1.jpg","offers":{"price":"30.00","priceCurrency":"GBP"}},
+			{"@type":"Product","color":"Washed Ecru","image":"https://shop.example/ecru-1.jpg","offers":{"price":"35.00","priceCurrency":"GBP"},%s}
+		]}</script>`, black, ecru)
+}
+
+func teeEcru() service.ProductDetails {
+	return service.ProductDetails{
+		Title:     "Graphic Tee",
+		Brand:     "Yes Friends",
+		Color:     "Washed Ecru",
+		Price:     &service.Money{Minor: 3500, Currency: "GBP"},
+		ImageURLs: []string{"https://shop.example/ecru-1.jpg", "https://shop.example/washed-ecru-2.jpg", "https://shop.example/back.jpg"},
+	}
+}
+
+func teeDefaults() service.ProductDetails {
+	return service.ProductDetails{
+		Title: "Graphic Tee",
+		Brand: "Yes Friends",
+		Color: "Washed Black",
+		Price: &service.Money{Minor: 3000, Currency: "GBP"},
+		ImageURLs: []string{
+			"https://shop.example/black-1.jpg", "https://shop.example/tee-2.jpg", "https://shop.example/ecru-1.jpg",
+			"https://shop.example/washed-ecru-2.jpg", "https://shop.example/back.jpg",
+		},
 	}
 }

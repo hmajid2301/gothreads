@@ -31,10 +31,21 @@ type TripSpansQuery struct {
 	From, To time.Time
 }
 
+type TripPieceFlag struct {
+	TripID, ItemID uuid.UUID
+	Packed, Worn   bool
+}
+
+type TripPieceFlagsQuery struct {
+	Owner   uuid.UUID
+	TripIDs []uuid.UUID
+}
+
 type TripWashStore interface {
 	TripWashPrompt(context.Context, TripWashPromptQuery) (*TripWashPrompt, error)
 	DismissTripWashPrompt(ctx context.Context, owner, tripID uuid.UUID) error
 	TripSpans(context.Context, TripSpansQuery) ([]TripSpan, error)
+	TripPieceFlags(context.Context, TripPieceFlagsQuery) ([]TripPieceFlag, error)
 }
 
 func (s *TripService) WithWash(store TripWashStore) *TripService {
@@ -62,4 +73,11 @@ func (s *TripService) Spans(ctx context.Context, owner uuid.UUID, from, to time.
 		return nil, nil
 	}
 	return s.wash.TripSpans(ctx, TripSpansQuery{Owner: owner, From: tripDate(from), To: tripDate(to)})
+}
+
+func (s *TripService) PieceFlags(ctx context.Context, owner uuid.UUID, tripIDs []uuid.UUID) ([]TripPieceFlag, error) {
+	if s.wash == nil || len(tripIDs) == 0 {
+		return nil, nil
+	}
+	return s.wash.TripPieceFlags(ctx, TripPieceFlagsQuery{Owner: owner, TripIDs: tripIDs})
 }

@@ -1667,6 +1667,55 @@ func TestIntegrationTripWashPrompt(t *testing.T) {
 	require.Nil(t, got, "dismissed prompts stay hidden")
 }
 
+func TestIntegrationTripPieceFlags(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	items := gothreadstest.NewItemService(pool)
+	trips := store.NewTripStore(pool)
+	tee, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+	jumper, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Jumper", Category: "Tops"})
+	require.NoError(t, err)
+	boots, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
+	require.NoError(t, err)
+	depart := time.Date(2026, time.May, 14, 0, 0, 0, 0, time.UTC)
+	trip, err := trips.CreateTrip(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 3), Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	trip, err = trips.AddTripExtras(ctx, service.AddTripExtrasInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}, ItemIDs: []uuid.UUID{tee.ID, jumper.ID}, Packed: true})
+	require.NoError(t, err)
+	_, err = trips.AddTripExtras(ctx, service.AddTripExtrasInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}, ItemIDs: []uuid.UUID{boots.ID}})
+	require.NoError(t, err)
+	_, err = trips.SetTripPacking(ctx, service.SetTripPackingInput{Owner: owner, TripID: trip.ID, ItemID: boots.ID, Worn: true})
+	require.NoError(t, err)
+	coat, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Coat", Category: "Outerwear"})
+	require.NoError(t, err)
+	outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Coat day", coat.ID)
+	seedCalendarDay(t, pool, owner, outfit.ID, calendarDay{day: depart.AddDate(0, 0, 1), status: service.OutfitDayWorn})
+	_, err = pool.Exec(ctx, `INSERT INTO trip_items (trip_id, item_id, packed) VALUES ($1, $2, true)`, trip.ID, coat.ID)
+	require.NoError(t, err)
+	archiveItem(t, pool, ctx, coat.ID)
+	empty, err := trips.CreateTrip(ctx, owner, service.TripSettings{Destination: "Leeds", Depart: depart.AddDate(0, 1, 0), Return: depart.AddDate(0, 1, 1), Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+
+	got, err := trips.TripPieceFlags(ctx, service.TripPieceFlagsQuery{Owner: owner, TripIDs: []uuid.UUID{trip.ID, empty.ID}})
+
+	require.NoError(t, err)
+	require.ElementsMatch(t, []service.TripPieceFlag{
+		{TripID: trip.ID, ItemID: tee.ID, Packed: true},
+		{TripID: trip.ID, ItemID: jumper.ID, Packed: true},
+		{TripID: trip.ID, ItemID: boots.ID, Worn: true},
+		{TripID: trip.ID, ItemID: coat.ID, Packed: true},
+	}, got, "a piece worn on the trip and archived since still counts")
+
+	other := createUser(t, pool)
+	_, err = trips.TripPieceFlags(authContext(t.Context(), other), service.TripPieceFlagsQuery{Owner: owner, TripIDs: []uuid.UUID{trip.ID}})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	got, err = trips.TripPieceFlags(authContext(t.Context(), other), service.TripPieceFlagsQuery{Owner: other, TripIDs: []uuid.UUID{trip.ID}})
+	require.NoError(t, err)
+	require.Empty(t, got, "another user's trip has no pieces for them")
+}
+
 type calendarDay struct {
 	day     time.Time
 	status  service.OutfitDayStatus

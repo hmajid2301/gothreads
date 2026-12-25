@@ -340,3 +340,10 @@ WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 SELECT id, destination, depart_on, return_on FROM trips
 WHERE user_id = sqlc.arg(user_id) AND depart_on <= @to_day::date AND return_on >= @from_day::date
 ORDER BY depart_on, id;
+
+-- name: ListTripPieceFlags :many
+SELECT ti.trip_id, ti.item_id, ti.packed, ti.worn
+FROM trip_items ti
+JOIN items i ON i.id = ti.item_id AND i.user_id = sqlc.arg(user_id)
+WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
+ORDER BY ti.trip_id, ti.item_id;

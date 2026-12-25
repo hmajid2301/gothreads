@@ -61,3 +61,18 @@ func (s *TripStore) TripSpans(ctx context.Context, query service.TripSpansQuery)
 	}
 	return spans, nil
 }
+
+func (s *TripStore) TripPieceFlags(ctx context.Context, query service.TripPieceFlagsQuery) ([]service.TripPieceFlag, error) {
+	if !tripOwner(ctx, query.Owner) {
+		return nil, service.ErrNotFound
+	}
+	rows, err := s.queries.ListTripPieceFlags(ctx, db.ListTripPieceFlagsParams{UserID: query.Owner, TripIds: query.TripIDs})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list trip pieces: %w", err)
+	}
+	flags := make([]service.TripPieceFlag, len(rows))
+	for i, row := range rows {
+		flags[i] = service.TripPieceFlag{TripID: row.TripID, ItemID: row.ItemID, Packed: row.Packed, Worn: row.Worn}
+	}
+	return flags, nil
+}

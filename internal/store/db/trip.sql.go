@@ -896,6 +896,51 @@ func (q *Queries) ListTripItemIDs(ctx context.Context, tripID uuid.UUID) ([]uuid
 	return items, nil
 }
 
+const listTripPieceFlags = `-- name: ListTripPieceFlags :many
+SELECT ti.trip_id, ti.item_id, ti.packed, ti.worn
+FROM trip_items ti
+JOIN items i ON i.id = ti.item_id AND i.user_id = $1
+WHERE ti.trip_id = ANY($2::uuid[])
+ORDER BY ti.trip_id, ti.item_id
+`
+
+type ListTripPieceFlagsParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	TripIds []uuid.UUID `json:"trip_ids"`
+}
+
+type ListTripPieceFlagsRow struct {
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	Packed bool      `json:"packed"`
+	Worn   bool      `json:"worn"`
+}
+
+func (q *Queries) ListTripPieceFlags(ctx context.Context, arg ListTripPieceFlagsParams) ([]ListTripPieceFlagsRow, error) {
+	rows, err := q.db.Query(ctx, listTripPieceFlags, arg.UserID, arg.TripIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripPieceFlagsRow
+	for rows.Next() {
+		var i ListTripPieceFlagsRow
+		if err := rows.Scan(
+			&i.TripID,
+			&i.ItemID,
+			&i.Packed,
+			&i.Worn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTripPieces = `-- name: ListTripPieces :many
 WITH plan AS MATERIALIZED (
     SELECT li.trip_id, li.item_id

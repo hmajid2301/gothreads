@@ -42,7 +42,8 @@ type OutfitRatingResult struct {
 	Strengths    []string    `json:"strengths"`
 	Improvements []string    `json:"improvements"`
 	ItemIDs      []uuid.UUID `json:"item_ids,omitempty"`
-	PhotoCount   int         `json:"photo_count,omitempty"`
+	PhotoCount   int            `json:"photo_count,omitempty"`
+	Harmony      *OutfitHarmony `json:"harmony,omitempty"`
 }
 
 func newOutfitRatingResult(r ai.OutfitRating) OutfitRatingResult {

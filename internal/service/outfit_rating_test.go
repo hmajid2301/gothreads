@@ -4,6 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"testing"
 	"time"
@@ -14,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
@@ -33,6 +38,7 @@ func TestUnitOutfitRatingReplay(t *testing.T) {
 		wantType   service.OutfitAIEventType
 		wantRating *service.OutfitRatingResult
 		wantInCard []string
+		notInCard  []string
 	}{
 		{
 			name:     "stored JSON without a version",
@@ -46,7 +52,7 @@ func TestUnitOutfitRatingReplay(t *testing.T) {
 		},
 		{
 			name:       "unknown fields are ignored",
-			result:     []byte(`{"v":1,"score":4,"feedback":"ok","harmony":{"score":3}}`),
+			result:     []byte(`{"v":1,"score":4,"feedback":"ok","mood":{"score":3}}`),
 			wantType:   service.OutfitAIEventRateApplied,
 			wantRating: &service.OutfitRatingResult{V: 1, Score: 4, Feedback: "ok"},
 			wantInCard: []string{">4<", "ok"},
@@ -85,6 +91,9 @@ func TestUnitOutfitRatingReplay(t *testing.T) {
 			for _, s := range tt.wantInCard {
 				assert.Contains(t, card.String(), s)
 			}
+			for _, s := range tt.notInCard {
+				assert.NotContains(t, card.String(), s)
+			}
 		})
 	}
 }
@@ -121,6 +130,176 @@ func TestUnitProcessRateOutfitJobStoresVersionedResult(t *testing.T) {
 		"v": float64(1), "score": float64(8), "feedback": "Sharp",
 		"strengths": []any{"Fit"}, "improvements": []any{"Belt"},
 	}, got)
+}
+
+func TestUnitProcessRateOutfitJobHarmony(t *testing.T) {
+	t.Parallel()
+
+	failure := errors.New("vision model unavailable")
+	withPhotos := mock.MatchedBy(func(in ai.RateOutfitInput) bool { return len(in.Photos) > 0 })
+	withoutPhotos := mock.MatchedBy(func(in ai.RateOutfitInput) bool { return len(in.Photos) == 0 })
+	rating := ai.OutfitRating{Score: 6, Feedback: "Fine", Strengths: []string{}, Improvements: []string{}}
+
+	tests := []struct {
+		name         string
+		items        []harmonyTestItem
+		outfitPhotos int
+		overrides    []service.ColourOverride
+		rate         func(rater *mocks.MockOutfitRater, items []service.Item)
+		wantErr      bool
+		wantPhotos   int
+		wantHarmony  func(items []service.Item) *service.OutfitHarmony
+	}{
+		{
+			name:         "covers go first with refs and the cap is 8",
+			items:        repeatHarmonyItems(9, harmonyTestItem{swatch: "Navy", cover: true}),
+			outfitPhotos: 1,
+			rate: func(rater *mocks.MockOutfitRater, items []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
+					if len(in.Items) != 9 || len(in.Photos) != 8 {
+						return false
+					}
+					for i, photo := range in.Photos {
+						if photo.ItemRef != i+1 || photo.Label != fmt.Sprintf("#%d cover: %s", i+1, items[i].Name) {
+							return false
+						}
+					}
+					return true
+				})).Return(ai.OutfitRating{Score: 7, Feedback: "Calm", Harmony: &ai.RatingHarmony{
+					Score: 9, Scheme: "neutral", Reason: "All navy.",
+					Palette: []ai.HarmonyColour{{Ref: 9, Colour: "navy"}, {Ref: 12, Colour: "red"}},
+					Swaps:   []ai.HarmonySwap{{Ref: 1, Hint: "Add white"}},
+				}}, nil).Once()
+			},
+			wantPhotos: 8,
+			wantHarmony: func(items []service.Item) *service.OutfitHarmony {
+				return &service.OutfitHarmony{
+					Score: 9, Source: service.HarmonySourcePhotos, Scheme: "neutral", Reason: "All navy.",
+					Palette: []service.HarmonyColour{{ItemID: items[8].ID, Name: items[8].Name, Colour: "navy", Swatch: "Navy"}},
+					Swaps:   []service.HarmonySwap{{ItemID: items[0].ID, Name: items[0].Name, Hint: "Add white"}},
+				}
+			},
+		},
+		{
+			name:         "outfit photos fill the room after covers",
+			items:        []harmonyTestItem{{swatch: "Navy", cover: true}, {swatch: "White"}},
+			outfitPhotos: 2,
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
+					return len(in.Photos) == 3 && in.Photos[0].ItemRef == 1 && in.Photos[1].Label == "Outfit photo 1" && in.Photos[1].ItemRef == 0 && in.Photos[2].Label == "Outfit photo 2"
+				})).Return(ai.OutfitRating{Score: 7, Feedback: "Calm", Harmony: &ai.RatingHarmony{Score: 8, Scheme: "neutral"}}, nil).Once()
+			},
+			wantPhotos: 3,
+			wantHarmony: func([]service.Item) *service.OutfitHarmony {
+				return &service.OutfitHarmony{Score: 8, Source: service.HarmonySourcePhotos, Scheme: "neutral"}
+			},
+		},
+		{
+			name:  "a reply without harmony uses colour rules",
+			items: []harmonyTestItem{{swatch: "Red", cover: true}, {swatch: "Pink", cover: true}},
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, withPhotos).Return(rating, nil).Once()
+			},
+			wantPhotos:  2,
+			wantHarmony: rulesHarmonyWant(7, "Red and pink tend to clash (Item 1, Item 2)."),
+		},
+		{
+			name:  "a failed vision call falls back to item details and colour rules",
+			items: []harmonyTestItem{{swatch: "Red", cover: true}, {swatch: "Pink", cover: true}},
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, withPhotos).Return(ai.OutfitRating{}, failure).Once()
+				rater.EXPECT().RateOutfit(mock.Anything, withoutPhotos).Return(rating, nil).Once()
+			},
+			wantHarmony: rulesHarmonyWant(7, "Red and pink tend to clash (Item 1, Item 2)."),
+		},
+		{
+			name:      "no photos uses colour rules with the user's overrides",
+			items:     []harmonyTestItem{{swatch: "Red"}, {swatch: "Pink"}},
+			overrides: []service.ColourOverride{{A: "Pink", B: "Red", Verdict: "fine"}},
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, withoutPhotos).Return(rating, nil).Once()
+			},
+			wantHarmony: rulesHarmonyWant(10, "Every colour pair works together."),
+		},
+		{
+			name:  "fewer than two swatches has no harmony",
+			items: []harmonyTestItem{{swatch: "Red"}, {}},
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, withoutPhotos).Return(rating, nil).Once()
+			},
+			wantHarmony: func([]service.Item) *service.OutfitHarmony { return nil },
+		},
+		{
+			name:  "the job fails when the text retry fails too",
+			items: []harmonyTestItem{{swatch: "Red", cover: true}, {swatch: "Pink"}},
+			rate: func(rater *mocks.MockOutfitRater, _ []service.Item) {
+				rater.EXPECT().RateOutfit(mock.Anything, withPhotos).Return(ai.OutfitRating{}, failure).Once()
+				rater.EXPECT().RateOutfit(mock.Anything, withoutPhotos).Return(ai.OutfitRating{}, failure).Once()
+			},
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			owner, outfitID, jobID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+			items := make([]service.Item, len(tt.items))
+			ids := make([]uuid.UUID, len(tt.items))
+			for i, fixture := range tt.items {
+				items[i] = service.Item{ID: uuid.Must(uuid.NewV7()), UserID: owner, Name: fmt.Sprintf("Item %d", i+1), ColorSwatch: fixture.swatch}
+				if fixture.cover {
+					items[i].ImageURL = fmt.Sprintf("/images/items/%s/cover-%d.png", owner, i)
+				}
+				ids[i] = items[i].ID
+			}
+			queries := mocks.NewMockOutfitQueries(t)
+			lister := mocks.NewMockItemLister(t)
+			rater := mocks.NewMockOutfitRater(t)
+			jobs := mocks.NewMockOutfitJobStore(t)
+			images := mocks.NewMockImageStorage(t)
+			overrides := mocks.NewMockColourOverrideStore(t)
+			payload, err := json.Marshal(jobpayloads.OutfitRateState{ItemIDs: ids})
+			require.NoError(t, err)
+			jobs.EXPECT().GetJob(mock.Anything, owner, jobID).Return(service.JobSnapshot{
+				Kind: service.OutfitRateJobKind, ResourceType: "outfit", ResourceID: outfitID, HasResource: true, Payload: payload,
+			}, nil)
+			jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			queries.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{ID: outfitID, UserID: owner}, nil)
+			var rows []db.ListOutfitPhotosRow
+			for i := range tt.outfitPhotos {
+				rows = append(rows, db.ListOutfitPhotosRow{ID: uuid.Must(uuid.NewV7()), ImageUrl: fmt.Sprintf("/images/outfit-photos/%s/p%d.png", outfitID, i)})
+			}
+			queries.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return(rows, nil)
+			lister.EXPECT().ListItemsByID(mock.Anything, ids).Return(items, nil)
+			images.EXPECT().GetImage(mock.Anything, mock.Anything).Return(harmonyTestPNG(t), "image/png", nil).Maybe()
+			overrides.EXPECT().ListColourOverrides(mock.Anything).Return(tt.overrides, nil).Maybe()
+			tt.rate(rater, items)
+			var stored []byte
+			if tt.wantErr {
+				jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.Anything).Return(service.JobSnapshot{}, nil)
+			} else {
+				jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.MarkJobCompletedInput) error {
+					stored = in.Result
+					return nil
+				})
+			}
+			svc := service.NewOutfitService(discardLogger(), queries, lister, nil, rater, jobs, nil).WithPhotoStorage(images).WithColourOverrides(overrides)
+
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+			err = svc.ProcessRateOutfitJob(ctx, service.ProcessRateOutfitJobInput{JobID: jobID})
+
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			var got service.OutfitRatingResult
+			require.NoError(t, json.Unmarshal(stored, &got))
+			assert.Equal(t, tt.wantPhotos, got.PhotoCount)
+			assert.Equal(t, tt.wantHarmony(items), got.Harmony)
+		})
+	}
 }
 
 func TestUnitOutfitService_SetManualRating(t *testing.T) {
@@ -164,4 +343,34 @@ func TestUnitOutfitService_SetManualRating(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+type harmonyTestItem struct {
+	swatch string
+	cover  bool
+}
+
+func repeatHarmonyItems(n int, item harmonyTestItem) []harmonyTestItem {
+	out := make([]harmonyTestItem, n)
+	for i := range out {
+		out[i] = item
+	}
+	return out
+}
+
+func rulesHarmonyWant(score int, reason string) func([]service.Item) *service.OutfitHarmony {
+	return func(items []service.Item) *service.OutfitHarmony {
+		palette := make([]service.HarmonyColour, len(items))
+		for i, item := range items {
+			palette[i] = service.HarmonyColour{ItemID: item.ID, Name: item.Name, Colour: item.ColorSwatch, Swatch: item.ColorSwatch}
+		}
+		return &service.OutfitHarmony{Score: score, Source: service.HarmonySourceRules, Reason: reason, Palette: palette}
+	}
+}
+
+func harmonyTestPNG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, 64, 64))))
+	return buf.Bytes()
 }

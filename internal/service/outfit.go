@@ -106,6 +106,8 @@ type OutfitService struct {
 	namer      OutfitNamer
 	minFit     MinFitReader
 	now        func() time.Time
+
+	colourOverrides ColourOverrideStore
 }
 
 func (s *OutfitService) WithClock(now func() time.Time) *OutfitService {

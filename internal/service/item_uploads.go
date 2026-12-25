@@ -154,7 +154,7 @@ type queueAnalyzeUploadInput struct {
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
 	userID, file := input.UserID, input.File
 	media := imageprocessing.DetectMedia(file.ImageData)
-	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID, uuid.Must(uuid.NewV7()), media.Extension)
+	sourceImageKey := ItemImageKey(userID, media.Extension)
 	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
 		BatchID: input.BatchID.String(), SourceFilename: file.Filename,
 		SourceImageKey: sourceImageKey, SourceContentType: media.ContentType,

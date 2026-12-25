@@ -748,7 +748,7 @@ func (s *OutfitService) CreateOutfitPhoto(ctx context.Context, userID, outfitID 
 	}
 
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("outfit-photos/%s/%s%s", outfitID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	key := OutfitPhotoKey(outfitID, media.Extension)
 	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
 		return OutfitPhoto{}, fmt.Errorf("failed to upload outfit photo: %w", err)
 	}

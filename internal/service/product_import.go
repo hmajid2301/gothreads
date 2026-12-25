@@ -108,7 +108,7 @@ func (s *ProductImportService) storeImage(ctx context.Context, in storeImageInpu
 		processed = data
 	}
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	key := ItemImageKey(userID, media.Extension)
 	if err := s.objects.RecordUploadCandidate(ctx, in.jobID, key); err != nil {
 		return "", err
 	}

@@ -253,7 +253,7 @@ func (s *FitService) UploadFitPhoto(ctx context.Context, in UploadFitPhotoInput)
 		return FitPhoto{}, fmt.Errorf("failed to process fit photo: %w", err)
 	}
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("items/%s/fit/%s/%s%s", in.UserID, in.ItemID, uuid.Must(uuid.NewV7()), media.Extension)
+	key := FitPhotoKey(in.UserID, in.ItemID, media.Extension)
 	if err := s.images.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
 		return FitPhoto{}, fmt.Errorf("failed to upload fit photo: %w", err)
 	}
@@ -437,7 +437,7 @@ func (s *FitService) AddPhotoGuide(ctx context.Context, in AddPhotoGuideInput) (
 		return FitGuide{}, fmt.Errorf("failed to process guide photo: %w", err)
 	}
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("items/%s/fit-guides/%s%s", in.UserID, uuid.Must(uuid.NewV7()), media.Extension)
+	key := FitGuideKey(in.UserID, media.Extension)
 	if err := s.images.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
 		return FitGuide{}, fmt.Errorf("failed to upload guide photo: %w", err)
 	}

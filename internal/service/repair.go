@@ -409,7 +409,7 @@ func (s *RepairService) AddRepairPhoto(ctx context.Context, in AddRepairPhotoInp
 		return Repair{}, fmt.Errorf("failed to process repair photo: %w", err)
 	}
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("items/%s/repairs/%s/%s%s", in.UserID, in.RepairID, uuid.Must(uuid.NewV7()), media.Extension)
+	key := RepairPhotoKey(in.UserID, in.RepairID, media.Extension)
 	if err := s.uploadCandidate(ctx, in.UserID, key, processed, media.ContentType); err != nil {
 		return Repair{}, fmt.Errorf("failed to upload repair photo: %w", err)
 	}

@@ -364,6 +364,67 @@ func TestUnitSeedYearPlan(t *testing.T) {
 	})
 }
 
+func TestUnitSeedPriorPlan(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		today   time.Time
+		minDays int
+	}{
+		{name: "late December", today: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), minDays: 60},
+		{name: "early January", today: time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), minDays: 60},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			plan := PriorPlan(tt.today)
+
+			assert.GreaterOrEqual(t, len(plan), tt.minDays)
+			assert.Equal(t, plan, PriorPlan(tt.today), "deterministic")
+			bought := map[string]bool{}
+			for key := range YearAcquired {
+				bought[key] = true
+			}
+			outfits := outfitItemKeys()
+			for _, d := range plan {
+				assert.Equal(t, tt.today.Year()-1, d.Day.Year())
+				assert.GreaterOrEqual(t, d.Day.Month(), time.October)
+				for _, key := range outfits[d.OutfitKey] {
+					assert.False(t, bought[key], "%s is worn before it was bought", key)
+				}
+			}
+		})
+	}
+}
+
+func TestUnitSeedYearShopping(t *testing.T) {
+	t.Parallel()
+
+	outfits := outfitItemKeys()
+	for key, md := range YearAcquired {
+		_, err := resolveItems(key)
+		require.NoError(t, err)
+		_, err = time.Parse("01-02", md)
+		require.NoError(t, err, key)
+	}
+	for _, trip := range Trips {
+		var planned []string
+		for _, o := range trip.OutfitKeys {
+			planned = append(planned, outfits[o]...)
+		}
+		assert.Contains(t, planned, trip.WearOn, "%s: wear on departure must be in a trip outfit", trip.Destination)
+		assert.Contains(t, trip.Extras, "runners", "%s: the runners come along every time", trip.Destination)
+		for _, key := range trip.Extras {
+			_, err := resolveItems(key)
+			require.NoError(t, err)
+			assert.NotContains(t, planned, key, "%s: extras are never worn on the trip", trip.Destination)
+		}
+	}
+}
+
 func snapshotDataset() func() {
 	items := slices.Clone(Items)
 	outfits := slices.Clone(Outfits)

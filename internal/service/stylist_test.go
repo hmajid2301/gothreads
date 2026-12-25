@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
@@ -19,7 +20,8 @@ import (
 func TestUnitStylistBuildContext(t *testing.T) {
 	t.Parallel()
 
-	now := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, time.UTC)
+	day := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 	userID := uuid.Must(uuid.NewV7())
 	shirtID := uuid.Must(uuid.NewV7())
 	jeansID := uuid.Must(uuid.NewV7())
@@ -33,8 +35,8 @@ func TestUnitStylistBuildContext(t *testing.T) {
 	}, nil)
 
 	calendar := mocks.NewMockStylistCalendar(t)
-	calendar.EXPECT().ListRange(mock.Anything, now, now.Add(7*24*time.Hour)).Return([]service.OutfitDay{
-		{Day: now, Status: service.OutfitDayPlanned, OutfitName: "Work look", Occasions: []service.Occasion{{Name: "Meeting"}}},
+	calendar.EXPECT().ListRange(mock.Anything, day, day.AddDate(0, 0, 7)).Return([]service.OutfitDay{
+		{Day: day, Status: service.OutfitDayPlanned, OutfitName: "Work look", Occasions: []service.Occasion{{Name: "Meeting"}}},
 	}, nil)
 
 	weather := mocks.NewMockStylistWeather(t)
@@ -59,7 +61,8 @@ func TestUnitStylistBuildContext(t *testing.T) {
 		Items: items, Calendar: calendar, Weather: weather, Wishlist: wishlist, Gaps: gaps, Now: func() time.Time { return now },
 	})
 
-	ctx, err := svc.BuildContext(t.Context(), userID)
+	auckland := clock.WithLocation(t.Context(), clock.Resolve("Pacific/Auckland"))
+	ctx, err := svc.BuildContext(auckland, userID)
 	require.NoError(t, err)
 
 	require.Len(t, ctx.Wardrobe, 2)

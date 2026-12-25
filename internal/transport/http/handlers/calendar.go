@@ -34,6 +34,8 @@ type CalendarService interface {
 	ConfirmEntry(ctx context.Context, in service.ConfirmEntryInput) (service.OutfitDay, error)
 	ClearEntry(ctx context.Context, ref service.EntryRef) error
 	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
+	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
+	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
 }
 
 type CalendarOutfits interface {
@@ -80,6 +82,8 @@ type CalendarHandler struct {
 	weather   CalendarForecaster
 	occasions CalendarOccasions
 	trips     CalendarTrips
+	items     CalendarItems
+	lastWorn  LastWornLister
 	validate  *validator.Validate
 }
 
@@ -90,6 +94,8 @@ type NewCalendarHandlerInput struct {
 	Weather   CalendarForecaster
 	Occasions CalendarOccasions
 	Trips     CalendarTrips
+	Items     CalendarItems
+	LastWorn  LastWornLister
 	Validate  *validator.Validate
 }
 
@@ -101,6 +107,8 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 		weather:   input.Weather,
 		occasions: input.Occasions,
 		trips:     input.Trips,
+		items:     input.Items,
+		lastWorn:  input.LastWorn,
 		validate:  input.Validate,
 	}
 }

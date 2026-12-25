@@ -46,6 +46,14 @@ func TestUnitToast(t *testing.T) {
 			notWant: []string{"ms: 5000", "<a "},
 		},
 		{
+			name: "put action",
+			comp: components.ToastWithAction("Swapped a piece", components.ToastSuccess, components.ToastAction{
+				Label: "Undo", PutURL: "/calendar/entries/abc/items", Vals: map[string]any{"item_ids": []string{"a"}},
+			}),
+			want:    []string{`<button type="button" hx-put="/calendar/entries/abc/items"`, `hx-vals="{&#34;item_ids&#34;:[&#34;a&#34;]}"`, `hx-swap="none"`, ">Undo</button>"},
+			notWant: []string{"hx-post", "<a "},
+		},
+		{
 			name: "link action",
 			comp: components.ToastWithAction("Restored", components.ToastSuccess, components.ToastAction{
 				Label: "Open item", Href: "/items/abc",

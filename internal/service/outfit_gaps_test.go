@@ -446,5 +446,6 @@ func gapWardrobe() []service.Item {
 		{ID: uuid.Must(uuid.NewV7()), Name: "White shirt", Category: "Tops", ColorSwatch: "White", Formality: "smart"},
 		{ID: uuid.Must(uuid.NewV7()), Name: "Stone chinos", Category: "Bottoms", ColorSwatch: "Beige", Formality: "smart_casual"},
 		{ID: uuid.Must(uuid.NewV7()), Name: "Brown loafers", Category: "Shoes", ColorSwatch: "Brown", Formality: "smart"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Black slip dress", Category: "Dresses", ColorSwatch: "Black", Formality: "formal"},
 	}
 }

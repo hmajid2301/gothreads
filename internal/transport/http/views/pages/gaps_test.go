@@ -27,11 +27,6 @@ func TestUnitGapsPlacement(t *testing.T) {
 		title  string
 	}{
 		{
-			name:   "insights after the category breakdown and before ghosts",
-			html:   render(t, pages.Insights(pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d}})),
-			loader: wholeWardrobe, before: `id="by-category"`, after: `id="closet-ghosts"`, title: "What would add the most outfits",
-		},
-		{
 			name:   "wishlist above looking for",
 			html:   render(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{{Kind: service.WantStyle, Name: "Boots"}}})),
 			loader: wholeWardrobe, before: "Check a shop link", after: `id="wishlist-styles"`, title: "What to look for",

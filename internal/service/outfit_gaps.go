@@ -561,9 +561,10 @@ type gapScore struct {
 func scoreGaps(in outfitformula.Input) []gapScore {
 	owned := ownedCombos(in.Pieces)
 	harmonies := outfitformula.EffectiveHarmonies(in.Overrides)
+	wearsDresses := slices.ContainsFunc(in.Pieces, func(p outfitformula.Piece) bool { return p.Slot == outfitformula.SlotDress })
 	var out []gapScore
 	for _, c := range gapCandidates() {
-		if owned[gapKey(c)] {
+		if owned[gapKey(c)] || (c.Slot == outfitformula.SlotDress && !wearsDresses) {
 			continue
 		}
 		n := outfitformula.NewCores(in, c)

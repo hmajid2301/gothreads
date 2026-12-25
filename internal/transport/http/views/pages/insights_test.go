@@ -113,7 +113,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				`id="cost-per-wear"`, "All-time wears, after repairs and sales. Paid off = under 1.00 GBP per wear.", ">Net cost<", "£220", "£55.00", "216 to go", "Paid off", "best value",
 				"data-cost-per-wear-card",
 				`id="by-category"`, "0/1", "1/1</b>", "· 25 wears",
-				`id="by-colour"`, "Colours", "Navy · 2", "Pink · 1", `stroke-dasharray`,
+				`id="by-colour"`, "Colours", "3 pieces", "data-paint-chip", "bg-swatch-navy", "bg-swatch-pink", ">Navy<", ">2<", ">Pink<", "basis-40", "basis-28",
 				`id="by-occasion"`, "Work · 32",
 				"Fun facts", "38%", "Navy", "You get dressed most on", "Fridays",
 				`id="closet-ghosts"`, "Never worn · 1", "Dormant · 1", "Lilac Dress",
@@ -121,6 +121,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Ask the stylist", "Solid basics.",
 			},
 			notWant: []string{
+				`stroke-dasharray`, `id="gaps"`, "What would add the most outfits",
 				"each wear cost you", "Avg cost / wear", `uppercase">Wears<`, `uppercase">Due a wash<`,
 				"The awards", "MVP item", "Signature outfit", "Build an outfit from these",
 				"data-net-price", "data-net-excluded", "recovered",

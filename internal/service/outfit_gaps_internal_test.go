@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -127,8 +128,46 @@ func TestUnitScoreGapsSkipsOwnedAndZero(t *testing.T) {
 	assert.NotContains(t, keys, "shoes::casual", "owned")
 	assert.NotContains(t, keys, "top:White:formal", "+0: too far from casual")
 	assert.Equal(t, 1, keys["bottom:Black:casual"])
-	assert.Equal(t, 1, keys["dress::casual"])
 	assert.Equal(t, 1, keys["shoes::smart_casual"])
+}
+
+func TestUnitScoreGapsDressesOnlyForDressWearers(t *testing.T) {
+	t.Parallel()
+
+	core := []Item{
+		{Category: "Tops", ColorSwatch: "White", Formality: "casual"},
+		{Category: "Bottoms", ColorSwatch: "Navy", Formality: "casual"},
+		{Category: "Shoes", ColorSwatch: "White", Formality: "casual"},
+	}
+	tests := []struct {
+		name       string
+		items      []Item
+		wantDress  string
+		wantDresses bool
+	}{
+		{name: "no dresses owned", items: core},
+		{name: "owns a dress", items: append(slices.Clone(core), Item{Category: "Dresses", ColorSwatch: "Black", Formality: "smart"}), wantDress: "dress::casual", wantDresses: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			scores := scoreGaps(outfitformula.Input{Pieces: FormulaPieces(withIDs(tt.items), FitNone)})
+
+			var dresses []string
+			for _, s := range scores {
+				if s.piece.Slot == outfitformula.SlotDress {
+					dresses = append(dresses, gapKey(s.piece))
+				}
+			}
+			if !tt.wantDresses {
+				assert.Empty(t, dresses)
+				return
+			}
+			assert.Contains(t, dresses, tt.wantDress)
+		})
+	}
 }
 
 func TestUnitCompareGapTie(t *testing.T) {
@@ -234,6 +273,7 @@ func TestUnitGroupGapsCapsRows(t *testing.T) {
 		{Category: "Tops", ColorSwatch: "White"},
 		{Category: "Bottoms", ColorSwatch: "Navy"},
 		{Category: "Shoes"},
+		{Category: "Dresses"},
 	}), FitNone)}
 
 	rows := groupGaps(scoreGaps(in))

@@ -17,16 +17,20 @@ import (
 	"gothreads/internal/store/db"
 )
 
-func TestE2EOutfitGapsInsights(t *testing.T) {
+func TestE2EOutfitGapsLiveOnWishlistOnly(t *testing.T) {
 	t.Parallel()
-	email := uniqueEmail("gaps-insights@example.com")
+	email := uniqueEmail("gaps-wishlist-only@example.com")
 	page := setupTestWithLogin(t, email)
 	seedUser(t, email)
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
-	card := page.Locator("section#gaps")
+	require.NoError(t, expect.Locator(page.Locator("#by-category")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("li[data-gap]")).ToHaveCount(0))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+	card := page.Locator("section#wishlist-gaps")
 	rows := card.Locator("li[data-gap]")
-	require.NoError(t, expect.Locator(card.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "What would add the most outfits"})).ToBeVisible())
+	require.NoError(t, expect.Locator(card.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "What to look for"})).ToBeVisible())
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
 	require.NoError(t, expect.Locator(card.Locator("li[data-gap]:visible")).ToHaveCount(5))
 
@@ -62,20 +66,11 @@ func TestE2EOutfitGapsWishlist(t *testing.T) {
 	page := setupTestWithLogin(t, email)
 	seedUser(t, email)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
-	insights := page.Locator("section#gaps li[data-gap]")
-	require.NoError(t, expect.Locator(insights.First()).ToBeVisible())
-	want, err := insights.Locator("p.font-semibold").AllTextContents()
-	require.NoError(t, err)
-
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
 	section := page.Locator("section#wishlist-gaps")
 	require.NoError(t, expect.Locator(section.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "What to look for"})).ToBeVisible())
 	rows := section.Locator("li[data-gap]")
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
-	got, err := rows.Locator("p.font-semibold").AllTextContents()
-	require.NoError(t, err)
-	require.Equal(t, want, got)
 
 	row := section.Locator("li[data-gap]:has(button:text-is('Add to wishlist'))").First()
 	rowID, err := row.GetAttribute("data-gap-row")
@@ -119,17 +114,20 @@ func TestE2EOutfitGapsRankWithAI(t *testing.T) {
 	seedUser(t, email)
 	registerSmockerMocks(t, aiModelsMock)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
-	card := page.Locator("section#gaps")
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+	card := page.Locator("section#wishlist-gaps")
 	rows := card.Locator("li[data-gap]")
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
-	keys := make([]string, 0, 10)
-	for i := range 10 {
+	count, err := rows.Count()
+	require.NoError(t, err)
+	require.Greater(t, count, 5, "enough rows that some sit behind Show more")
+	keys := make([]string, 0, count)
+	for i := range min(count, 10) {
 		key, err := rows.Nth(i).GetAttribute("data-gap")
 		require.NoError(t, err)
 		keys = append(keys, key)
 	}
-	registerSmockerMocks(t, rankGapsMock(keys[9], keys[0]))
+	registerSmockerMocks(t, rankGapsMock(keys[len(keys)-1], keys[0]))
 
 	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rank with AI"}).Click())
 	require.NoError(t, expect.Locator(card.GetByText("Ranking…")).ToBeVisible())
@@ -139,7 +137,7 @@ func TestE2EOutfitGapsRankWithAI(t *testing.T) {
 	require.NoError(t, expect.Locator(card.Locator("li[data-gap]:visible")).ToHaveCount(5), "rows 6+ stay behind Show more after polling")
 
 	archiveSeededItem(t, page, email, "White Crew Tee")
-	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
 	require.NoError(t, expect.Locator(card.GetByText("AI ranking is out of date")).ToBeVisible())
 	require.NoError(t, expect.Locator(card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Re-rank"})).ToBeVisible())
 }

@@ -53,3 +53,28 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("Photo Swap Shirt"))
 }
+
+func TestE2EItem_EditPhotoAfterBoostedNavigation(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("item-edit-photo-boost@example.com"))
+	createItemViaAPI(t, page, "Boosted Photo Shirt", "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := page.Locator("#wardrobe-grid a[href*='/items/']:has-text('Boosted Photo Shirt')").First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
+	require.NoError(t, page.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+		{Name: "cover.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
+	}))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Photo replaced"))
+
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, page.Locator(fmt.Sprintf("a[href='%s/edit']", href)).First().Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[^/]+/edit$`)))
+
+	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText("Edit Item"))
+	img := page.Locator("#item-photo img").First()
+	require.NoError(t, expect.Locator(img).ToBeVisible())
+	require.NoError(t, expect.Locator(img).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))
+}

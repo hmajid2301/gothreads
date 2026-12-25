@@ -14,6 +14,13 @@ FROM collections c
 WHERE (sqlc.narg(season)::text IS NULL OR c.season = sqlc.narg(season)::text)
 ORDER BY c.created_at DESC, c.id;
 
+-- name: ListCollectionPreviewItems :many
+SELECT ci.collection_id, i.id, i.name, i.category, i.image_url, i.color, i.color_swatch, i.outerwear_type, i.wear_count, i.created_at
+FROM collection_items ci
+JOIN items i ON i.id = ci.item_id
+WHERE ci.collection_id = ANY(@collection_ids::uuid[]) AND i.archived_at IS NULL AND NOT i.is_draft
+ORDER BY ci.collection_id, i.wear_count DESC, i.created_at DESC, i.id;
+
 -- name: GetCollection :one
 SELECT * FROM collections WHERE id = @id;
 

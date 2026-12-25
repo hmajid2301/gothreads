@@ -9,6 +9,7 @@ import (
 	"context"
 
 	uuid "github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addCollectionItems = `-- name: AddCollectionItems :execrows
@@ -118,6 +119,58 @@ func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.U
 			return nil, err
 		}
 		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollectionPreviewItems = `-- name: ListCollectionPreviewItems :many
+SELECT ci.collection_id, i.id, i.name, i.category, i.image_url, i.color, i.color_swatch, i.outerwear_type, i.wear_count, i.created_at
+FROM collection_items ci
+JOIN items i ON i.id = ci.item_id
+WHERE ci.collection_id = ANY($1::uuid[]) AND i.archived_at IS NULL AND NOT i.is_draft
+ORDER BY ci.collection_id, i.wear_count DESC, i.created_at DESC, i.id
+`
+
+type ListCollectionPreviewItemsRow struct {
+	CollectionID  uuid.UUID          `json:"collection_id"`
+	ID            uuid.UUID          `json:"id"`
+	Name          string             `json:"name"`
+	Category      string             `json:"category"`
+	ImageUrl      *string            `json:"image_url"`
+	Color         *string            `json:"color"`
+	ColorSwatch   *string            `json:"color_swatch"`
+	OuterwearType *string            `json:"outerwear_type"`
+	WearCount     int32              `json:"wear_count"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListCollectionPreviewItems(ctx context.Context, collectionIds []uuid.UUID) ([]ListCollectionPreviewItemsRow, error) {
+	rows, err := q.db.Query(ctx, listCollectionPreviewItems, collectionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCollectionPreviewItemsRow
+	for rows.Next() {
+		var i ListCollectionPreviewItemsRow
+		if err := rows.Scan(
+			&i.CollectionID,
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.ImageUrl,
+			&i.Color,
+			&i.ColorSwatch,
+			&i.OuterwearType,
+			&i.WearCount,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

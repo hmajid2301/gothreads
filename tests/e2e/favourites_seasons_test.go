@@ -13,7 +13,7 @@ func TestE2EFavouritesAndSeasons(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("favourites-seasons@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	linen := "Fav Linen " + suffix
 	wool := "Plain Wool " + suffix
 	createItemViaAPI(t, page, linen, "Tops")
@@ -77,7 +77,7 @@ func TestE2ETripPickerFavourites(t *testing.T) {
 	t.Parallel()
 
 	page, tripURL := createReviewTrip(t, "trip-picker-favourites@example.com")
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	starred, plain := "Picker Star "+suffix, "Picker Plain "+suffix
 	createItemViaAPI(t, page, "Picker tee "+suffix, "Tops")
 	createOutfitViaUI(t, page, starred, "Picker tee "+suffix)

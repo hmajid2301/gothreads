@@ -20,7 +20,7 @@ func TestE2EImport_ReplacesWardrobe(t *testing.T) {
 	page := setupTestWithLogin(t, email)
 	seedUser(t, email)
 	exported := downloadExport(t, page)
-	extra := "Extra Tee " + uuid.Must(uuid.NewV7()).String()[:8]
+	extra := "Extra Tee " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, extra, "Tops")
 
 	uploadImport(t, page, exported)
@@ -62,10 +62,10 @@ func TestE2EImport_DownloadBackup(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("import-backup@example.com"))
-	kept := "Kept Tee " + uuid.Must(uuid.NewV7()).String()[:8]
+	kept := "Kept Tee " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, kept, "Tops")
 	exported := downloadExport(t, page)
-	doomed := "Doomed Tee " + uuid.Must(uuid.NewV7()).String()[:8]
+	doomed := "Doomed Tee " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, doomed, "Tops")
 
 	uploadImport(t, page, exported)

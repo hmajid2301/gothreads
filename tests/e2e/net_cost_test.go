@@ -14,7 +14,7 @@ import (
 func TestE2ENetCost_RepairAndSale(t *testing.T) {
 	t.Parallel()
 
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	jacket, tee := fmt.Sprintf("Net Jacket %s", suffix), fmt.Sprintf("Everyday Tee %s", suffix)
 	page := setupTestWithLogin(t, uniqueEmail("net-cost@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 1000))
@@ -52,7 +52,7 @@ func TestE2ENetCost_RepairAndSale(t *testing.T) {
 func TestE2ENetCost_ProfitIsPaidOff(t *testing.T) {
 	t.Parallel()
 
-	coat := fmt.Sprintf("Flipped Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
+	coat := fmt.Sprintf("Flipped Coat %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("net-cost-profit@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 1000))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: coat, Category: "Outerwear", Price: "30.00", Currency: "GBP"})
@@ -74,7 +74,7 @@ func TestE2ENetCost_ProfitIsPaidOff(t *testing.T) {
 func TestE2ENetCost_OtherCurrencyRepair(t *testing.T) {
 	t.Parallel()
 
-	boots := fmt.Sprintf("Euro Boots %s", uuid.Must(uuid.NewV7()).String()[:8])
+	boots := fmt.Sprintf("Euro Boots %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("net-cost-eur@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 1000))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: boots, Category: "Shoes", Price: "80.00", Currency: "GBP"})

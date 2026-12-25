@@ -13,7 +13,7 @@ import (
 func TestE2EItem_ArchiveWithReasons(t *testing.T) {
 	t.Parallel()
 
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	sold, bare := fmt.Sprintf("Sold Jacket %s", suffix), fmt.Sprintf("Bare Scarf %s", suffix)
 	page := setupTestWithLogin(t, uniqueEmail("archive-reasons@example.com"))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: sold, Category: "Outerwear", Price: "90.00", Currency: "GBP"})
@@ -58,7 +58,7 @@ func TestE2EItem_ArchiveWithReasons(t *testing.T) {
 func TestE2EItem_ArchiveReturnedFillsPrice(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Return Shirt %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Return Shirt %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("archive-returned@example.com"))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: name, Category: "Tops", Price: "59.00", Currency: "GBP"})
 	href := itemHref(t, page, name)
@@ -83,7 +83,7 @@ func TestE2EItem_ArchiveReturnedFillsPrice(t *testing.T) {
 func TestE2EItem_EditArchiveDetails(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Edit Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Edit Coat %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("archive-edit@example.com"))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: name, Category: "Outerwear", Price: "120.00", Currency: "GBP"})
 	href := itemHref(t, page, name)
@@ -112,7 +112,7 @@ func TestE2EItem_EditArchiveDetails(t *testing.T) {
 func TestE2EItem_UndoArchiveWithReasons(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Undo Reasons Tee %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Undo Reasons Tee %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("archive-undo-reasons@example.com"))
 	createItemViaAPI(t, page, name, "Tops")
 	href := itemHref(t, page, name)
@@ -137,7 +137,7 @@ func TestE2EItem_UndoArchiveWithReasons(t *testing.T) {
 func TestE2EWardrobe_BulkArchiveWithReasons(t *testing.T) {
 	t.Parallel()
 
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	names := []string{"Bulk Gone Tee " + suffix, "Bulk Gone Shirt " + suffix}
 	page := setupTestWithLogin(t, uniqueEmail("bulk-archive-reasons@example.com"))
 	for _, name := range names {

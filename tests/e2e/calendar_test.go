@@ -20,7 +20,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-pane@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Pane Shirt " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")
 	createItemViaAPI(t, page, "Pane Joggers "+suffix, "Bottoms")
@@ -64,7 +64,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-plan@example.com"))
-	itemName := "Plan Test Shirt " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Plan Test Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	outfitName := "Holiday Fit"
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, outfitName, itemName)
@@ -94,7 +94,7 @@ func TestE2ECalendar_TomorrowIsPlanned(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-tomorrow@example.com"))
-	itemName := "Tomorrow Shirt " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Tomorrow Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, "Tomorrow Fit", itemName)
 
@@ -111,7 +111,7 @@ func TestE2ECalendar_DrawerOnSmallScreens(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-drawer@example.com"))
-	itemName := "Drawer Shirt " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Drawer Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, "Drawer Fit", itemName)
 	require.NoError(t, page.SetViewportSize(390, 844))
@@ -140,7 +140,7 @@ func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-home@example.com"))
-	itemName := "Home Shirt " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Home Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, "Linen Layers", itemName)
 	createOutfitViaUI(t, page, "Linen Weekend", itemName)
@@ -169,7 +169,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-week@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Week Test Shirt " + suffix
 	outfitName := "Week Fit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -209,7 +209,7 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-week-mobile@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Mobile Week Shirt " + suffix
 	outfitName := "Burgundy Cable Knit Work Outfit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")

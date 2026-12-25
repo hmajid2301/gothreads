@@ -14,7 +14,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("outfit-wear-today@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Wear Today Shirt " + suffix
 	outfitName := "Wear Today Fit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -50,7 +50,7 @@ func TestE2EOutfitWearTodayThenBackToCalendar(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("outfit-wear-today-back@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Back Shirt " + suffix
 	outfitName := "Back Fit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")

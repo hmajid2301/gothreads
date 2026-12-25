@@ -14,7 +14,7 @@ func TestE2EOutfitPlanADay(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("outfit-plan-a-day@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Plan Day Shirt " + suffix
 	outfitName := "Plan Day Fit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")

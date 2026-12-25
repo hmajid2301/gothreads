@@ -123,7 +123,7 @@ func ItemSwatch(item service.Item) string {
 	return colours.Match(item.Color)
 }
 
-func previewBackdrop(item service.Item) string {
+func ItemBackdrop(item service.Item) string {
 	if class := SoftSwatchClass(ItemSwatch(item)); class != "" {
 		return class
 	}
@@ -548,7 +548,7 @@ func previewCardView(size PreviewSize, card previewCard, left, top, width string
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var14 = []any{previewFrameClass(size), previewBackdrop(card.Item), previewInsetClass(size), left, top, width}
+				var templ_7745c5c3_Var14 = []any{previewFrameClass(size), ItemBackdrop(card.Item), previewInsetClass(size), left, top, width}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var14...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -615,7 +615,7 @@ func previewCardView(size PreviewSize, card previewCard, left, top, width string
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var18 = []any{previewFrameClass(size), previewBackdrop(card.Item), previewEmojiClass(size), "flex items-center justify-center", left, top, width}
+				var templ_7745c5c3_Var18 = []any{previewFrameClass(size), ItemBackdrop(card.Item), previewEmojiClass(size), "flex items-center justify-center", left, top, width}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var18...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -636,7 +636,7 @@ func previewCardView(size PreviewSize, card previewCard, left, top, width string
 				var templ_7745c5c3_Var20 string
 				templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(card.Item.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/outfit_preview.templ`, Line: 274, Col: 187}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/outfit_preview.templ`, Line: 274, Col: 184}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 				if templ_7745c5c3_Err != nil {
@@ -663,7 +663,7 @@ func previewCardView(size PreviewSize, card previewCard, left, top, width string
 			var templ_7745c5c3_Var21 string
 			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(CategoryEmoji(card.Item.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/outfit_preview.templ`, Line: 274, Col: 225}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/outfit_preview.templ`, Line: 274, Col: 222}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 			if templ_7745c5c3_Err != nil {

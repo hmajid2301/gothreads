@@ -114,7 +114,7 @@ func ItemSwatch(item service.Item) string {
 	return colours.Match(item.Color)
 }
 
-func previewBackdrop(item service.Item) string {
+func ItemBackdrop(item service.Item) string {
 	if class := SoftSwatchClass(ItemSwatch(item)); class != "" {
 		return class
 	}
@@ -267,11 +267,11 @@ templ previewCardView(size PreviewSize, card previewCard, left, top, width strin
 			<img src={ Thumb(card.Photo) } alt="" class="h-full w-full object-cover dark:brightness-90"/>
 		</span>
 	} else if card.Item.ImageURL != "" {
-		<span class={ previewFrameClass(size), previewBackdrop(card.Item), previewInsetClass(size), left, top, width }>
+		<span class={ previewFrameClass(size), ItemBackdrop(card.Item), previewInsetClass(size), left, top, width }>
 			<img src={ Thumb(card.Item.ImageURL) } alt={ card.Item.Name } class="h-full w-full object-contain dark:brightness-90"/>
 		</span>
 	} else {
-		<span class={ previewFrameClass(size), previewBackdrop(card.Item), previewEmojiClass(size), "flex items-center justify-center", left, top, width } role="img" aria-label={ card.Item.Name }>{ CategoryEmoji(card.Item.Category) }</span>
+		<span class={ previewFrameClass(size), ItemBackdrop(card.Item), previewEmojiClass(size), "flex items-center justify-center", left, top, width } role="img" aria-label={ card.Item.Name }>{ CategoryEmoji(card.Item.Category) }</span>
 	}
 }
 

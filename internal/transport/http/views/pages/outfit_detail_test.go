@@ -219,6 +219,7 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 	}{
 		{name: "flat lay", key: "lay", want: []string{`id="outfit-layout"`}},
 		{name: "trading card", key: "card", want: []string{`id="outfit-card"`, ">Per wear</dt>", ">£5.00</dd>"}},
+		{name: "receipt", key: "receipt", want: []string{`id="outfit-receipt"`, "GO THREADS"}},
 	}
 
 	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", Items: []service.Item{tee}}, today, nil))
@@ -231,6 +232,63 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 			assert.Contains(t, html, `x-show="view === '`+tt.key+`'"`)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailReceipt(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	items := []service.Item{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Bomber", Category: "Outerwear", WearCount: 10, Price: gbp(9000)},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 20, Price: gbp(1000)},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Cap", Category: "Accessories", WearCount: 3},
+	}
+
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name:   "worn outfit with prices",
+			outfit: service.Outfit{Name: "Bomber Day", Items: items, WornCount: 3, LastWorn: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)},
+			want: []string{
+				"WORN ✓",
+				"Last worn Thu 24 Dec 2026",
+				">£90 · worn 10×</small>", ">£9.00</span>",
+				">£10 · worn 20×</small>", ">£0.50</span>",
+				">— · worn 3×</small>", ">—</span>",
+				"<dt>OUTFIT COST</dt><dd class=\"font-mono\">£100</dd>",
+				"<dt>COST PER WEAR</dt><dd class=\"font-mono\">£9.50</dd>",
+				"2 of 3 pieces priced",
+				"Thanks for re-wearing ♻ · worn 3×",
+			},
+		},
+		{
+			name:    "never worn and unpriced",
+			outfit:  service.Outfit{Name: "New", Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}},
+			want:    []string{"Not worn yet", "<dt>OUTFIT COST</dt><dd class=\"font-mono\">—</dd>", "0 of 1 pieces priced", "Wear it to start the count"},
+			missing: []string{"WORN ✓"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			tt.outfit.ID = uuid.Must(uuid.NewV7())
+			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

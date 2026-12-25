@@ -132,6 +132,47 @@ func TestUnitOutfitColourBar(t *testing.T) {
 	}
 }
 
+func TestUnitCollectionColourBar(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []string
+	}{
+		{
+			name: "each colour once, most common first, accessories included",
+			items: []service.Item{
+				{Category: "Tops", ColorSwatch: "White"},
+				{Category: "Bottoms", ColorSwatch: "Navy"},
+				{Category: "Accessories", Color: "navy"},
+				{Category: "Shoes"},
+				{Category: "Outerwear", ColorSwatch: "Navy"},
+				{Category: "Tops", Color: "Striped navy"},
+			},
+			want: []string{"bg-swatch-navy", "bg-swatch-white", "swatch-stripes"},
+		},
+		{name: "no colours renders nothing", items: []service.Item{{Category: "Tops"}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.CollectionColourBar(tt.items).Render(t.Context(), &buf))
+
+			if len(tt.want) == 0 {
+				assert.Empty(t, buf.String())
+				return
+			}
+			assert.Equal(t, len(tt.want), strings.Count(buf.String(), "flex-1"))
+			assert.NotContains(t, buf.String(), "bg-surface")
+			assertInOrder(t, buf.String(), tt.want)
+		})
+	}
+}
+
 func assertInOrder(t *testing.T, body string, parts []string) {
 	t.Helper()
 

@@ -342,6 +342,9 @@ func (s *ProductImportService) completeImport(ctx context.Context, input Complet
 	if result.AttachmentErr != nil {
 		s.logger.WarnContext(ctx, "failed to add imported item to outfit", "outfit_id", input.OutfitID, "item_id", result.Item.ID, "error", result.AttachmentErr)
 	}
+	if result.Item.ID != uuid.Nil {
+		queueEmbed(ctx, queueEmbedInput{embeds: s.embeds, logger: s.logger, itemID: result.Item.ID})
+	}
 	return result.Item, nil
 }
 

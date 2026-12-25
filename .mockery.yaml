@@ -93,6 +93,9 @@ packages:
       GapJobStore:
       GapRankingDispatcher:
       WantOutfitCounter:
+      ItemEmbedEnqueuer:
+      LookAlikeFilter:
+      ProductLookAlikes:
   gothreads/internal/service/ai:
     interfaces:
       Embedder:

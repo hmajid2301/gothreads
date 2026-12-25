@@ -99,5 +99,6 @@ func (s *ItemService) SetItemPhotoAsCover(ctx context.Context, itemID, photoID u
 		}
 		return fmt.Errorf("failed to set item photo as cover: %w", err)
 	}
+	s.queueEmbed(ctx, itemID)
 	return nil
 }

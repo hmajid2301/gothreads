@@ -90,6 +90,9 @@ func (s *ItemService) visualStyleMatches(ctx context.Context, in styleSelection)
 	slices.SortFunc(in.Items, func(a, b Item) int {
 		return cmp.Or(cmp.Compare(styleCategoryRank(a, in.Base), styleCategoryRank(b, in.Base)), cmp.Compare(b.WearCount, a.WearCount), strings.Compare(a.ID.String(), b.ID.String()))
 	})
+	if s.lookAlikes != nil {
+		in.Items = s.lookAlikes.StylePrefilter(ctx, in.Base, in.Items)
+	}
 	request := ai.StyleMatchInput{Base: styleSummary(in.Base), MaxItems: maxStyleMatches}
 	pictured := make(map[string]Item)
 	for _, item := range in.Items[:min(len(in.Items), maxStyleMatches)] {

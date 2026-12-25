@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -46,6 +47,26 @@ func TestE2EStylistAsk(t *testing.T) {
 
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Wear this", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Worn today"))
+}
+
+func TestE2EStylistAskCardChip(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("stylist-chip@example.com"))
+	gotoAndWait(t, page, webappURL+"/")
+	waitForAlpine(t, page)
+
+	chip := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Plan an outfit for tomorrow", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(chip).ToBeVisible())
+
+	req, err := page.ExpectRequest(webappURL+"/ask", func() error { return chip.Click() })
+	require.NoError(t, err)
+	body, err := req.PostData()
+	require.NoError(t, err)
+	form, err := url.ParseQuery(body)
+	require.NoError(t, err)
+	require.Equal(t, "Plan an outfit for tomorrow", form.Get("message"))
+	require.NoError(t, expect.Locator(page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Ask threads question", Exact: playwright.Bool(true)})).ToHaveValue("Plan an outfit for tomorrow"))
 }
 
 func TestE2EStylistAskChatPage(t *testing.T) {

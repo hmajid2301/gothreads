@@ -172,6 +172,15 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 	return i, err
 }
 
+const deleteOutfitDayWornItems = `-- name: DeleteOutfitDayWornItems :exec
+DELETE FROM outfit_day_worn_items WHERE entry_id = $1::uuid
+`
+
+func (q *Queries) DeleteOutfitDayWornItems(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOutfitDayWornItems, entryID)
+	return err
+}
+
 const deleteWearEvent = `-- name: DeleteWearEvent :one
 WITH deleted AS (
     DELETE FROM wear_history
@@ -334,11 +343,16 @@ const listOutfitDayItems = `-- name: ListOutfitDayItems :many
 SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern
 FROM outfit_days od
 JOIN LATERAL (
+    SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
+    WHERE wi.user_id = od.user_id AND wi.entry_id = od.id
+    UNION ALL
     SELECT di.item_id, di.position FROM outfit_day_items di
     WHERE di.user_id = od.user_id AND di.entry_id = od.id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
     UNION ALL
     SELECT oi.item_id, oi.position FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 JOIN items i ON i.id = effective.item_id
@@ -769,4 +783,23 @@ func (q *Queries) SetOutfitDayPhoto(ctx context.Context, arg SetOutfitDayPhotoPa
 		&i.PhotoUrl,
 	)
 	return i, err
+}
+
+const snapshotOutfitDayWornItems = `-- name: SnapshotOutfitDayWornItems :exec
+INSERT INTO outfit_day_worn_items (user_id, entry_id, item_id, position)
+SELECT DISTINCT ON (w.item_id) d.user_id, d.id, w.item_id,
+    coalesce(
+        (SELECT di.position FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = w.item_id),
+        (SELECT oi.position FROM outfit_items oi WHERE oi.outfit_id = d.outfit_id AND oi.item_id = w.item_id),
+        2147483647
+    )::int
+FROM outfit_days d
+JOIN wear_history w ON w.user_id = d.user_id AND w.calendar_entry_id = d.id
+WHERE d.id = $1::uuid AND d.status = 'worn'
+ORDER BY w.item_id
+`
+
+func (q *Queries) SnapshotOutfitDayWornItems(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, snapshotOutfitDayWornItems, entryID)
+	return err
 }

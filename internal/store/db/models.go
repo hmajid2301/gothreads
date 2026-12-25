@@ -453,6 +453,13 @@ type OutfitDayOccasion struct {
 	EntryID    uuid.UUID `json:"entry_id"`
 }
 
+type OutfitDayWornItem struct {
+	UserID   uuid.UUID `json:"user_id"`
+	EntryID  uuid.UUID `json:"entry_id"`
+	ItemID   uuid.UUID `json:"item_id"`
+	Position int32     `json:"position"`
+}
+
 type OutfitItem struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`

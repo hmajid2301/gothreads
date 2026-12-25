@@ -36,6 +36,7 @@ type CalendarService interface {
 	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
 	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
 	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
+	PastPlans(ctx context.Context, today time.Time) ([]service.OutfitDay, error)
 }
 
 type CalendarOutfits interface {
@@ -494,7 +495,11 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ref.ID != uuid.Nil {
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.FormValue("today")), toast: "Outfit removed"})
+		toast := "Outfit removed"
+		if r.FormValue("skipped") == "true" {
+			toast = "Removed the plan you didn't wear"
+		}
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.FormValue("today")), toast: toast})
 		return
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)

@@ -28,6 +28,7 @@ type HomeView struct {
 	Chips         []HomeChip
 	HasOutfits    bool
 	TripWash      *service.TripWashPrompt
+	PastPlans     []service.OutfitDay
 	Repairs       *HomeRepairs
 	Sentence      service.HomeSentence
 	SentenceOpen  bool
@@ -86,6 +87,7 @@ templ Home(view HomeView) {
 					@TripWashPromptCard(view.TripWash)
 				}
 				@HomeRepairCard(view.Repairs)
+				@PastPlansCard(view.PastPlans)
 			</div>
 			<div class="grid gap-8 lg:grid-cols-5 lg:items-start">
 				<div class="min-w-0 lg:col-span-3">

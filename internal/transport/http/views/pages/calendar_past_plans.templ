@@ -1,0 +1,69 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+const pastPlansShown = 3
+
+func pastPlanContext(plan service.OutfitDay) string {
+	return fmt.Sprintf(": %s, %s", plan.OutfitName, plan.Day.Format("2 January"))
+}
+
+templ PastPlansCard(plans []service.OutfitDay) {
+	if len(plans) > 0 {
+		<section
+			id="past-plans"
+			aria-labelledby="past-plans-heading"
+			hx-get="/calendar/past-plans"
+			hx-trigger="calendar-day-changed from:body"
+			hx-swap="outerHTML"
+			class="border-border bg-secondary text-ink flex flex-col gap-3 rounded-2xl border-2 p-4 shadow-sm"
+		>
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3">
+				<h2 id="past-plans-heading" class="text-lg font-bold"><span aria-hidden="true">🗓️</span> Confirm past plans</h2>
+				<p class="text-sm">Did you wear these? Only worn days count.</p>
+			</div>
+			<ul class="flex flex-col gap-2">
+				for _, plan := range plans[:min(len(plans), pastPlansShown)] {
+					@pastPlanRow(plan)
+				}
+			</ul>
+			if extra := len(plans) - pastPlansShown; extra > 0 {
+				<a href="/calendar" class="self-start text-sm font-semibold underline underline-offset-4">{ fmt.Sprintf("+%d more on the calendar", extra) } →</a>
+			}
+		</section>
+	}
+}
+
+templ pastPlanRow(plan service.OutfitDay) {
+	<li class="border-border bg-card text-foreground flex flex-wrap items-center gap-3 rounded-xl border-2 p-2">
+		<span class="block w-14 shrink-0">
+			@components.OutfitPreview(components.OutfitPreviewInput{Items: plan.Items, Photo: calendarCover(plan), Size: components.PreviewMini})
+		</span>
+		<div class="min-w-0 flex-1 basis-40">
+			<p class="truncate font-semibold">{ plan.OutfitName }</p>
+			<p class="text-muted-foreground text-sm">{ plan.Day.Format("Monday 2 January") }</p>
+		</div>
+		<div class="flex w-full gap-2 sm:w-auto">
+			<button
+				type="button"
+				hx-post={ entryMutationURL(plan.Day, false, plan.ID, "/worn") }
+				hx-swap="none"
+				hx-disabled-elt="this"
+				class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover flex-1 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm sm:flex-none"
+			>Mark worn<span class="sr-only">{ pastPlanContext(plan) }</span></button>
+			<button
+				type="button"
+				hx-delete={ entryMutationURL(plan.Day, false, plan.ID, "") }
+				hx-vals={ `{"skipped": true}` }
+				hx-swap="none"
+				hx-disabled-elt="this"
+				class="border-border bg-card text-foreground hover:bg-surface rounded-btn flex-1 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm sm:flex-none"
+			>Didn't wear it<span class="sr-only">{ pastPlanContext(plan) }</span></button>
+		</div>
+	</li>
+}

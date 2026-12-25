@@ -133,6 +133,7 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 		method     string
 		date       string
 		entry      string
+		query      string
 		body       string
 		call       func(*handlers.CalendarHandler, http.ResponseWriter, *http.Request)
 		setupMock  func(*mocks.MockCalendarService)
@@ -177,6 +178,18 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 			wantInBody: []string{"Outfit removed", `id="day-editor-title"`, `id="day-2026-12-01" hx-swap-oob="true"`},
 		},
 		{
+			name:   "didn't wear it removes the plan",
+			method: http.MethodDelete, date: "2026-12-01", entry: entryB.String(), query: "?skipped=true",
+			call: (*handlers.CalendarHandler).ClearDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return(two[:1], nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Removed the plan you didn&#39;t wear", `id="day-2026-12-01" hx-swap-oob="true"`},
+			notInBody:  []string{"Outfit removed"},
+		},
+		{
 			name:   "clearing a missing entry is not found",
 			method: http.MethodDelete, date: "2026-12-01", entry: entryB.String(),
 			call: (*handlers.CalendarHandler).ClearDay,
@@ -198,7 +211,7 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
-			req := authedRequest(t, tt.method, fmt.Sprintf("/calendar/days/%s/entries/%s", tt.date, tt.entry), strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, tt.method, fmt.Sprintf("/calendar/days/%s/entries/%s%s", tt.date, tt.entry, tt.query), strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
 			req.SetPathValue("date", tt.date)
 			req.SetPathValue("entry", tt.entry)
 			w := httptest.NewRecorder()

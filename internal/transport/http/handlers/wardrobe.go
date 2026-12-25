@@ -373,6 +373,12 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	pastPlans, err := h.calendar.PastPlans(ctx, today)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list past plans", slog.Any("error", err))
+		pastPlans = nil
+	}
+
 	repairs := h.homeRepairs(ctx, today)
 	if repairs != nil && len(repairs.Away) > 0 {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧵 %d at repair", len(repairs.Away)), Href: "/repairs"})
@@ -389,6 +395,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		Sentence:     sentence,
 		SentenceOpen: h.homeSentenceOpen(ctx),
 		TripWash:     tripWash,
+		PastPlans:    pastPlans,
 		Repairs:      repairs,
 		Today:        today,
 		Day:          day,

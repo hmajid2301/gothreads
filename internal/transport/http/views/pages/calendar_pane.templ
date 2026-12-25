@@ -214,25 +214,13 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				<span class="my-1 block w-24">
 					@components.OutfitColourBar(entry.Items)
 				</span>
-				<p class="text-muted-foreground text-xs">
-					if entry.Status == service.OutfitDayPlanned {
-						Planned
-					} else {
-						Worn
-					}
-				</p>
+				if entry.Unconfirmed(in.Cutoff) {
+					@notConfirmedMark()
+				} else {
+					<p class="text-muted-foreground text-xs">{ entryStatusLabel(entry, in.Cutoff) }</p>
+				}
 				@swappedMark(&entry)
 			</div>
-			if entry.Status == service.OutfitDayPlanned && !in.planning() {
-				<button
-					type="button"
-					hx-post={ entryMutationURL(in.Day, in.Week, entry.ID, "/worn") }
-					:hx-vals={ todayVals }
-					hx-target={ dayPaneTarget }
-					hx-swap="innerHTML"
-					class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover cursor-pointer border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
-				>Mark worn</button>
-			}
 			<button
 				type="button"
 				hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
@@ -243,6 +231,28 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				class="text-muted-foreground hover:text-error hover:bg-surface grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full md:h-8 md:w-8"
 			>✕</button>
 		</div>
+		if entry.Status == service.OutfitDayPlanned && !in.planning() {
+			<div class="mt-2 flex flex-wrap gap-2">
+				<button
+					type="button"
+					hx-post={ entryMutationURL(in.Day, in.Week, entry.ID, "/worn") }
+					:hx-vals={ todayVals }
+					hx-target={ dayPaneTarget }
+					hx-swap="innerHTML"
+					class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover cursor-pointer border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
+				>Mark worn</button>
+				if entry.Unconfirmed(in.Cutoff) {
+					<button
+						type="button"
+						hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
+						:hx-vals={ skippedVals }
+						hx-target={ dayPaneTarget }
+						hx-swap="innerHTML"
+						class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
+					>Didn't wear it</button>
+				}
+			</div>
+		}
 		@dayPaneOccasions(in, entry)
 	</article>
 }

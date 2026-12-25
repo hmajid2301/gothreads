@@ -245,6 +245,9 @@ func ItemFromRow(row db.Item) Item {
 	if row.AcquiredOn.Valid {
 		item.AcquiredOn = &row.AcquiredOn.Time
 	}
+	if row.InWashSince.Valid {
+		item.InWashSince = &row.InWashSince.Time
+	}
 	if row.LaundryThreshold != nil {
 		threshold := int(*row.LaundryThreshold)
 		item.LaundryThreshold = &threshold

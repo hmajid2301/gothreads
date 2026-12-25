@@ -1410,6 +1410,26 @@ func TestUnitItemService_ItemFromRowArchivedNote(t *testing.T) {
 	})
 }
 
+func TestUnitItemService_ItemFromRowInWashSince(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		row  db.Item
+		want *time.Time
+	}{
+		{name: "maps the timestamp", row: db.Item{InWash: true, InWashSince: pgtype.Timestamptz{Time: since, Valid: true}}, want: &since},
+		{name: "null stays nil", row: db.Item{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.ItemFromRow(tt.row).InWashSince)
+		})
+	}
+}
+
 type itemTestPersistence struct {
 	*mocks.MockItemQueries
 	transactions *mocks.MockItemTransactions

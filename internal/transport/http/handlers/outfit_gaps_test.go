@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -25,6 +26,9 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	scope := service.GapScope{UserID: userID}
+	collectionID := uuid.Must(uuid.NewV7())
+	collection := service.GapScope{UserID: userID, CollectionID: &collectionID}
+	collectionQuery := fmt.Sprintf("/gaps?collection_id=%s", collectionID)
 	rows := make([]service.Gap, 7)
 	for i := range rows {
 		rows[i] = service.Gap{
@@ -152,6 +156,75 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantInBody: []string{"That gap doesn’t exist."},
 		},
 		{name: "bad json", method: http.MethodPost, target: "/gaps/wishlist", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
+		{
+			name: "collection scope keeps the collection on every action", method: http.MethodGet, target: collectionQuery,
+			setup: func(svc *mocks.MockOutfitGapsService, ai *mocks.MockAIAvailability) {
+				svc.EXPECT().Gaps(mock.Anything, collection).Return(service.GapsResult{Gaps: rows}, nil).Once()
+				ai.EXPECT().IsAvailable(mock.Anything).Return(true).Once()
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				fmt.Sprintf(`hx-vals="{&#34;collection_id&#34;:&#34;%s&#34;}"`, collectionID),
+				fmt.Sprintf(`&#34;collection_id&#34;:&#34;%s&#34;,&#34;key&#34;:&#34;bottom:Navy:smart_casual&#34;`, collectionID),
+			},
+		},
+		{
+			name: "malformed collection id", method: http.MethodGet, target: "/gaps?collection_id=nope",
+			wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid value for collection_id."},
+		},
+		{
+			name: "unknown collection", method: http.MethodGet, target: collectionQuery,
+			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
+				svc.EXPECT().Gaps(mock.Anything, collection).Return(service.GapsResult{}, service.ErrCollectionNotFound).Once()
+			},
+			wantStatus: http.StatusNotFound, wantInBody: []string{"Collection not found."},
+		},
+		{
+			name: "rank a collection polls the collection", method: http.MethodPost, target: "/gaps/rank",
+			body: fmt.Sprintf(`{"collection_id":"%s"}`, collectionID),
+			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
+				svc.EXPECT().EnqueueRanking(mock.Anything, collection).Return(nil).Once()
+				svc.EXPECT().Gaps(mock.Anything, collection).Return(service.GapsResult{Gaps: rows, Ranking: service.GapRankingState{Running: true}}, nil).Once()
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{fmt.Sprintf(`hx-get="%s"`, collectionQuery), `hx-trigger="every 2s"`},
+		},
+		{
+			name: "rank an unknown collection", method: http.MethodPost, target: "/gaps/rank",
+			body: fmt.Sprintf(`{"collection_id":"%s"}`, collectionID),
+			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
+				svc.EXPECT().EnqueueRanking(mock.Anything, collection).Return(service.ErrCollectionNotFound).Once()
+			},
+			wantStatus: http.StatusNotFound, wantInBody: []string{"Collection not found"},
+		},
+		{
+			name: "rank with a malformed collection id", method: http.MethodPost, target: "/gaps/rank", body: `{"collection_id":"nope"}`,
+			wantStatus: http.StatusBadRequest, wantRetarget: "#gaps-errors", wantInBody: []string{"Invalid value for collection_id."},
+		},
+		{
+			name: "add from a collection reports the whole wardrobe count", method: http.MethodPost, target: "/gaps/wishlist",
+			body: fmt.Sprintf(`{"key":"bottom:Navy:smart_casual","swatch":"","collection_id":"%s"}`, collectionID),
+			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
+				svc.EXPECT().AddGapToWishlist(mock.Anything, service.AddGapInput{UserID: userID, Key: "bottom:Navy:smart_casual", CollectionID: &collectionID}).
+					Return(service.AddGapResult{NewOutfits: 23}, nil).Once()
+				svc.EXPECT().Gaps(mock.Anything, collection).Return(service.GapsResult{Gaps: []service.Gap{wanted}}, nil).Once()
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Added to your wishlist: +23 outfits across your wardrobe", "On your wishlist ✓", fmt.Sprintf(`&#34;collection_id&#34;:&#34;%s&#34;`, collectionID)},
+		},
+		{
+			name: "add with a malformed collection id", method: http.MethodPost, target: "/gaps/wishlist",
+			body:       `{"key":"bottom:Navy:smart_casual","collection_id":"nope"}`,
+			wantStatus: http.StatusBadRequest, wantRetarget: "#gaps-errors", wantInBody: []string{"Invalid value for collection_id."},
+		},
+		{
+			name: "add from an unknown collection", method: http.MethodPost, target: "/gaps/wishlist",
+			body: fmt.Sprintf(`{"key":"bottom:Navy:smart_casual","collection_id":"%s"}`, collectionID),
+			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
+				svc.EXPECT().AddGapToWishlist(mock.Anything, mock.Anything).Return(service.AddGapResult{}, service.ErrCollectionNotFound).Once()
+			},
+			wantStatus: http.StatusNotFound, wantInBody: []string{"Collection not found"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -173,7 +246,8 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 			req := authedRequest(t, tt.method, tt.target, body, userID)
 			w := httptest.NewRecorder()
 
-			switch tt.target {
+			path, _, _ := strings.Cut(tt.target, "?")
+			switch path {
 			case "/gaps":
 				handler.Show(w, req)
 			case "/gaps/rank":

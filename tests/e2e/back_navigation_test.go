@@ -64,8 +64,30 @@ func TestE2EItemEditBackShowsOnePage(t *testing.T) {
 	assertNoVisibleBackdrop(t, page)
 }
 
+func TestE2EBackAfterBoostedNavIsNotDimmed(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("back-dim@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfit(t, email, "market")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	require.NoError(t, page.Locator("#wardrobe-grid a[href*='/items/']:has-text('Rust Bomber Jacket')").First().Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/items/*", webappURL)))
+	waitForAlpine(t, page)
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Rust Bomber Jacket"})).ToBeVisible())
+
+	_, err := page.GoBack()
+	require.NoError(t, err)
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe", webappURL)))
+	waitForAlpine(t, page)
+
+	assertNoVisibleBackdrop(t, page)
+}
+
 func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {
 	t.Helper()
+	require.NoError(t, expect.Locator(page.Locator("#main")).ToHaveCSS("opacity", "1"), "page content is dimmed")
+	require.NoError(t, expect.Locator(page.GetByRole("progressbar", playwright.PageGetByRoleOptions{Name: "Page loading"})).ToBeHidden())
 	for _, sel := range []string{".bg-ink\\/40:visible", ".bg-black\\/50:visible", ".bg-ink\\/50:visible", ".backdrop-blur-sm:visible"} {
 		require.NoError(t, expect.Locator(page.Locator(sel)).ToHaveCount(0), "visible backdrop %s", sel)
 	}

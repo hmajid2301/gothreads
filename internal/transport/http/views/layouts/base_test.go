@@ -75,7 +75,9 @@ func TestUnitBaseNavProgress(t *testing.T) {
 	assert.Contains(t, html, `@htmx:after-swap.window="navLoading = false"`)
 	assert.Contains(t, html, `@htmx:response-error.window="navLoading = false"`)
 	assert.Contains(t, html, `src="/static/img/gopher/happy.svg"`)
-	assert.Contains(t, html, `:class="{ 'opacity-60': navLoading }"`)
+	assert.Contains(t, html, `:data-nav-loading="navLoading"`)
+	assert.Contains(t, html, `data-nav-loading:opacity-60`)
+	assert.NotContains(t, html, `'opacity-60': navLoading`, "htmx settles class back from the history snapshot on Back")
 }
 
 func TestUnitBaseMobileNav(t *testing.T) {

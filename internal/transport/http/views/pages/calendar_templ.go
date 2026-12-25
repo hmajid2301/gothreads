@@ -1036,7 +1036,7 @@ func DayCell(in DayCellInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, entry := range entries {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<li class=\"max-w-full min-w-0\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1139,7 +1139,7 @@ func calendarChip(entry service.OutfitDay, week, strip bool) templ.Component {
 			var templ_7745c5c3_Var48 = []any{"text-foreground block rounded-lg transition-all duration-150 ease-out hover:-translate-y-0.5",
 				templ.KV("border-border bg-card border-2", week),
 				templ.KV("md:border-border md:bg-card md:border-2", !week),
-				templ.KV("flex w-80 items-center gap-3 p-1.5", week),
+				templ.KV("flex w-80 max-w-full items-center gap-3 p-1.5", week),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var48...)
 			if templ_7745c5c3_Err != nil {

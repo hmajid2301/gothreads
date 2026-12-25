@@ -237,7 +237,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name: "week row lays chips out side by side",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
-			want: []string{"flex-row items-center", "flex w-80 items-center gap-3", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			want: []string{"flex-row items-center", "flex w-80 max-w-full items-center gap-3", `<li class="max-w-full min-w-0">`, `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
 		},
 	}
 

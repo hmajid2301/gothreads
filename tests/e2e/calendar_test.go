@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
@@ -202,6 +203,37 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?month=%s", next.Format("2006-01"))))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))).ToContainText(outfitName))
+}
+
+func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("calendar-week-mobile@example.com"))
+	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Mobile Week Shirt " + suffix
+	outfitName := "Burgundy Cable Knit Work Outfit " + suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+	logOutfitsToday(t, page, outfitName)
+
+	require.NoError(t, page.SetViewportSize(390, 844))
+	today := time.Now().UTC()
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, today.Format(time.DateOnly)))
+	cell := page.Locator("#day-" + today.Format(time.DateOnly))
+	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
+
+	result, err := cell.Evaluate(`async cell => {
+		await document.fonts.ready;
+		const { scrollWidth, clientWidth } = document.documentElement;
+		const right = cell.getBoundingClientRect().right;
+		const chips = [...cell.querySelectorAll('a[href^="/outfits/"]')].map(a => Math.round(a.getBoundingClientRect().right));
+		return { fitsViewport: scrollWidth <= clientWidth, cellRight: Math.round(right), chips, chipsInside: chips.every(r => r <= right) };
+	}`, nil)
+	require.NoError(t, err)
+	layout, ok := result.(map[string]any)
+	require.True(t, ok, "unexpected layout result: %v", result)
+	assert.Equal(t, true, layout["fitsViewport"], "page widths: %v", layout)
+	assert.Equal(t, true, layout["chipsInside"], "outfit chips extend past the day: %v", layout)
 }
 
 func TestE2ECalendar_DrawerAtDesktopWidth(t *testing.T) {

@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -262,7 +263,7 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 		},
 		{
 			name:   "q prefills the composer",
-			path:   "/ask?q=" + url.QueryEscape(`Which "jumper" do I wear least?`),
+			path:   fmt.Sprintf("/ask?q=%s", url.QueryEscape(`Which "jumper" do I wear least?`)),
 			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
 			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
 				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(service.StylistConversation{}, service.ErrConversationNotFound)

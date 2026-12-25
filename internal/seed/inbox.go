@@ -35,11 +35,11 @@ type InboxStateSeed struct {
 
 var InboxItems = []InboxItemSeed{
 	{
-		Item:            ItemSeed{Key: "cable-knit", Name: "Cream Cable Knit", Category: "Tops", Brand: "Arket", Price: "£79", Image: "images/poncho.jpg", Threshold: defaultThreshold, Seasons: []string{"autumn", "winter"}, Formality: "casual", Swatch: "Beige", Pattern: "knit"},
+		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Navy"},
 		AcquiredDaysAgo: 75,
 	},
 	{
-		Item:            ItemSeed{Key: "marl-tee", Name: "Grey Marl Pocket Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
+		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Brown"},
 		AcquiredDaysAgo: 41,
 	},
 }
@@ -52,25 +52,37 @@ var InboxInWash = []InWashSeed{
 }
 
 const (
-	InboxPlannedOutfit    = "Office Tuesday"
+	InboxPlannedOutfit    = "Rainy Commute"
+	InboxPlannedOccasion  = "Smart"
 	InboxPlannedDaysAhead = 4
+	inboxQuietOutfit      = "office"
+	inboxQuietDaysBack    = 100
 )
 
 var InboxStates = []InboxStateSeed{
 	{Rule: service.RuleStuckWash, State: service.InsightCleared, Action: "marked_washed"},
-	{Rule: service.RuleHighCPW, ItemName: "Navy Check Suit", State: service.InsightCleared, Action: "planned"},
+	{Rule: service.RuleNeverWorn, ItemName: "Black Leather Jacket", State: service.InsightCleared, Action: "styled"},
 	{Rule: service.RuleNeverWorn, ItemName: "Rust Bomber Jacket", State: service.InsightCleared, Action: "styled"},
+	{Rule: service.RuleHighCPW, ItemName: "Red Top-Handle Bag", State: service.InsightDismissed},
+	{Rule: service.RuleHighCPW, ItemName: "Graphic Cat Tee", State: service.InsightDismissed},
 }
 
-func LoadInbox(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uuid.UUID) error {
-	if photos == nil {
+type LoadInboxInput struct {
+	Pool   *pgxpool.Pool
+	Photos PhotoStore
+	UserID uuid.UUID
+}
+
+func LoadInbox(ctx context.Context, in LoadInboxInput) error {
+	pool, userID := in.Pool, in.UserID
+	if in.Photos == nil {
 		return fmt.Errorf("failed to load inbox seed: photo store is nil")
 	}
 	ctx = identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
 	if _, err := pool.Exec(ctx, `UPDATE items SET created_at = created_at - make_interval(days => $2) WHERE user_id = $1`, userID, ownedForDays); err != nil {
 		return fmt.Errorf("failed to backdate seed items: %w", err)
 	}
-	if err := insertInboxItems(ctx, pool, photos, userID); err != nil {
+	if err := insertInboxItems(ctx, in); err != nil {
 		return err
 	}
 	for _, w := range InboxInWash {
@@ -83,13 +95,16 @@ func LoadInbox(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userI
 		}
 	}
 	today := dateOnly(time.Now())
-	if err := planInboxDay(ctx, pool, userID, today); err != nil {
+	if err := quietenOutfit(ctx, pool, today); err != nil {
 		return err
 	}
-	return insertInboxStates(ctx, pool, userID, today)
+	if err := planInboxDay(ctx, in, today); err != nil {
+		return err
+	}
+	return insertInboxStates(ctx, in, today)
 }
 
-func insertInboxItems(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uuid.UUID) error {
+func insertInboxItems(ctx context.Context, in LoadInboxInput) error {
 	seeds := make([]ItemSeed, len(InboxItems))
 	for i, s := range InboxItems {
 		seeds[i] = s.Item
@@ -98,38 +113,79 @@ func insertInboxItems(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore
 	if err != nil {
 		return fmt.Errorf("failed to load inbox seed images: %w", err)
 	}
-	ids, err := insertItems(ctx, insertItemsInput{Queries: db.New(pool), Photos: photos, UserID: userID, Images: images, Seeds: seeds})
+	ids, err := insertItems(ctx, insertItemsInput{Queries: db.New(in.Pool), Photos: in.Photos, UserID: in.UserID, Images: images, Seeds: seeds})
 	if err != nil {
 		return err
 	}
 	for _, s := range InboxItems {
-		if _, err := pool.Exec(ctx, `UPDATE items SET acquired_on = current_date - $2::int WHERE id = $1`, ids[s.Item.Key], s.AcquiredDaysAgo); err != nil {
+		if _, err := in.Pool.Exec(ctx, `UPDATE items SET acquired_on = current_date - $2::int WHERE id = $1`, ids[s.Item.Key], s.AcquiredDaysAgo); err != nil {
 			return fmt.Errorf("failed to date %q: %w", s.Item.Key, err)
 		}
 	}
 	return nil
 }
 
-func planInboxDay(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID, today time.Time) error {
-	var outfitID uuid.UUID
-	if err := pool.QueryRow(ctx, `SELECT id FROM outfits WHERE user_id = $1 AND name = $2`, userID, InboxPlannedOutfit).Scan(&outfitID); err != nil {
-		return fmt.Errorf("failed to find outfit %q: %w", InboxPlannedOutfit, err)
+// Moving the outfit's oldest wear out of the high_cpw window leaves the suit with few recent wears.
+func quietenOutfit(ctx context.Context, pool *pgxpool.Pool, today time.Time) error {
+	oldest := -1
+	for _, day := range Calendar {
+		if day.OutfitKey == inboxQuietOutfit && day.DaysAgo > oldest {
+			oldest = day.DaysAgo
+		}
 	}
-	if _, err := store.NewWearStore(pool).SetOutfitDay(ctx, service.SetOutfitDayParams{
-		Day: today.AddDate(0, 0, InboxPlannedDaysAhead), OutfitID: outfitID, Status: service.OutfitDayPlanned,
-	}); err != nil {
-		return fmt.Errorf("failed to plan %q: %w", InboxPlannedOutfit, err)
+	if oldest < 0 {
+		return fmt.Errorf("failed to find a wear of outfit %q", inboxQuietOutfit)
+	}
+	wears := store.NewWearStore(pool)
+	from := today.AddDate(0, 0, -oldest)
+	days, err := wears.ListOutfitDays(ctx, from, from)
+	if err != nil {
+		return fmt.Errorf("failed to list the wear %d days ago: %w", oldest, err)
+	}
+	if len(days) != 1 {
+		return fmt.Errorf("failed to find the wear %d days ago: got %d entries", oldest, len(days))
+	}
+	if err := wears.ClearOutfitDay(ctx, from); err != nil {
+		return fmt.Errorf("failed to clear the wear %d days ago: %w", oldest, err)
+	}
+	to := from.AddDate(0, 0, -inboxQuietDaysBack)
+	if _, err := wears.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: to, OutfitID: days[0].OutfitID, Status: service.OutfitDayPlanned}); err != nil {
+		return fmt.Errorf("failed to move the wear %d days ago: %w", oldest, err)
+	}
+	if _, err := wears.ConfirmOutfitDay(ctx, to); err != nil {
+		return fmt.Errorf("failed to confirm the moved wear: %w", err)
 	}
 	return nil
 }
 
-func insertInboxStates(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID, today time.Time) error {
-	states := store.NewInsightStateStore(pool)
+func planInboxDay(ctx context.Context, in LoadInboxInput, today time.Time) error {
+	pool := in.Pool
+	var outfitID uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT id FROM outfits WHERE user_id = $1 AND name = $2`, in.UserID, InboxPlannedOutfit).Scan(&outfitID); err != nil {
+		return fmt.Errorf("failed to find outfit %q: %w", InboxPlannedOutfit, err)
+	}
+	occasion, err := store.NewOccasionStore(pool).EnsureOccasion(ctx, InboxPlannedOccasion)
+	if err != nil {
+		return fmt.Errorf("failed to add occasion %q: %w", InboxPlannedOccasion, err)
+	}
+	wears := store.NewWearStore(pool)
+	day := today.AddDate(0, 0, InboxPlannedDaysAhead)
+	if _, err := wears.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayPlanned}); err != nil {
+		return fmt.Errorf("failed to plan %q: %w", InboxPlannedOutfit, err)
+	}
+	if err := wears.SetOutfitDayOccasions(ctx, day, []uuid.UUID{occasion.ID}); err != nil {
+		return fmt.Errorf("failed to tag %q as %q: %w", InboxPlannedOutfit, InboxPlannedOccasion, err)
+	}
+	return nil
+}
+
+func insertInboxStates(ctx context.Context, in LoadInboxInput, today time.Time) error {
+	states := store.NewInsightStateStore(in.Pool)
 	for _, s := range InboxStates {
 		key := fmt.Sprintf("%s:%s", s.Rule, today.AddDate(0, 0, -20).Format("2006-01-02"))
 		if s.ItemName != "" {
 			var id uuid.UUID
-			if err := pool.QueryRow(ctx, `SELECT id FROM items WHERE user_id = $1 AND name = $2`, userID, s.ItemName).Scan(&id); err != nil {
+			if err := in.Pool.QueryRow(ctx, `SELECT id FROM items WHERE user_id = $1 AND name = $2`, in.UserID, s.ItemName).Scan(&id); err != nil {
 				return fmt.Errorf("failed to find %q: %w", s.ItemName, err)
 			}
 			key = fmt.Sprintf("%s:%s", s.Rule, id)

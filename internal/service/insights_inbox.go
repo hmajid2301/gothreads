@@ -48,6 +48,7 @@ type InboxView struct {
 	Cleared         []ClearedInsight
 	ClearedLastWeek int
 	HasWears        bool
+	Review          ReviewLink
 }
 
 func BuildInbox(in BuildInboxInput) InboxView {
@@ -60,6 +61,7 @@ func BuildInbox(in BuildInboxInput) InboxView {
 		Cleared:         clearedInsights(in, all),
 		ClearedLastWeek: in.ClearedLastWeek,
 		HasWears:        len(in.ItemWears)+len(in.OutfitWears) > 0,
+		Review:          reviewLink(in.Today, in.ItemWears, in.OutfitWears),
 	}
 }
 

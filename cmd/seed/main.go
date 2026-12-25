@@ -61,7 +61,7 @@ func mainLogic(ctx context.Context) error {
 	if err := seed.Load(ctx, pool, s3Client, user.ID); err != nil {
 		return fmt.Errorf("failed to load seed dataset: %w", err)
 	}
-	if err := seed.LoadInbox(ctx, pool, s3Client, user.ID); err != nil {
+	if err := seed.LoadInbox(ctx, seed.LoadInboxInput{Pool: pool, Photos: s3Client, UserID: user.ID}); err != nil {
 		return fmt.Errorf("failed to load insight inbox seed: %w", err)
 	}
 	logger.InfoContext(ctx, "seeded dataset", "user_id", user.ID, "items", len(seed.Items), "outfits", len(seed.Outfits))

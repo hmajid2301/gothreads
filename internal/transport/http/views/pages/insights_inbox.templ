@@ -14,9 +14,12 @@ import (
 templ InsightsInbox(in service.InboxView) {
 	@layouts.Base("Insights", "insights") {
 		<div id="insights-inbox" x-data="{ kind: 'all' }" class="mx-auto flex max-w-5xl flex-col gap-6">
-			<header>
-				<h1 class="text-foreground text-3xl font-bold md:text-4xl">Insights</h1>
-				@insightsLead(in, false)
+			<header class="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 class="text-foreground text-3xl font-bold md:text-4xl">Insights</h1>
+					@insightsLead(in, false)
+				</div>
+				<a data-year-link href={ templ.SafeURL(fmt.Sprintf("/insights/%d", in.Review.Year)) } class={ reviewLinkClass(in.Review.Highlight) }>{ reviewLinkLabel(in.Review) }</a>
 			</header>
 			if in.HasWears {
 				@insightsStrip(in.Strip)
@@ -52,9 +55,7 @@ templ insightsLead(in service.InboxView, oob bool) {
 		}
 		class="text-muted-foreground mt-1 text-lg"
 	>
-		if len(in.Cards) == 0 {
-			Nothing worth a look this week.
-		} else {
+		if len(in.Cards) > 0 {
 			<b class="text-foreground">{ plural(len(in.Cards), "thing") }</b> worth a look this week.
 		}
 		if in.ClearedLastWeek > 0 {
@@ -292,11 +293,25 @@ templ insightsAsk() {
 			type="text"
 			maxlength="2000"
 			autocomplete="off"
-			placeholder="Which jumper do I wear least when it's cold?"
+			placeholder="Which jumper do I wear least?"
 			class="border-border bg-card text-foreground placeholder:text-muted-foreground w-full min-w-0 flex-1 rounded-xl border-2 px-4 py-3"
 		/>
 		<button type="submit" class={ insightButtonClass }>Ask the stylist</button>
 	</form>
+}
+
+func reviewLinkLabel(link service.ReviewLink) string {
+	if link.SoFar {
+		return fmt.Sprintf("Your %d so far →", link.Year)
+	}
+	return fmt.Sprintf("Your %d, threaded →", link.Year)
+}
+
+func reviewLinkClass(highlight bool) string {
+	if highlight {
+		return "rounded-btn border-border bg-highlight text-ink shadow-btn hover:shadow-btn-hover shrink-0 border-2 px-3 py-1.5 text-sm font-semibold transition-shadow"
+	}
+	return "text-muted-foreground hover:text-foreground shrink-0 text-sm font-semibold underline underline-offset-4"
 }
 
 const insightButtonClass = "rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block cursor-pointer border-3 px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all"

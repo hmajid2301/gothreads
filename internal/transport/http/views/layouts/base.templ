@@ -258,15 +258,19 @@ templ head(title string) {
 		/>
 		<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin/>
 		<link rel="stylesheet" href="/static/css/output.css"/>
-		<script>
-			(function(){
-				var t = localStorage.getItem('theme') || 'auto';
-				if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)) {
-					document.documentElement.dataset.theme = 'dark';
-				}
-			})();
-		</script>
+		@ThemeInit()
 	</head>
+}
+
+templ ThemeInit() {
+	<script>
+		(function(){
+			var t = localStorage.getItem('theme') || 'auto';
+			if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)) {
+				document.documentElement.dataset.theme = 'dark';
+			}
+		})();
+	</script>
 }
 
 templ scripts() {

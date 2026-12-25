@@ -13,6 +13,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/identity"
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service/ai"
@@ -121,11 +122,12 @@ func (s *TripService) WithClock(now func() time.Time) *TripService {
 	return s
 }
 
-func (s *TripService) today() time.Time {
-	if s.now == nil {
-		return dateOnly(time.Now())
+func (s *TripService) today(ctx context.Context) time.Time {
+	now := time.Now
+	if s.now != nil {
+		now = s.now
 	}
-	return dateOnly(s.now())
+	return clock.TodayAt(now(), clock.Location(ctx))
 }
 
 type tripWardrobeRule struct {
@@ -134,7 +136,7 @@ type tripWardrobeRule struct {
 }
 
 func (s *TripService) wardrobeRule(ctx context.Context, trip Trip) tripWardrobeRule {
-	return tripWardrobeRule{minimum: s.minimumFit(ctx), depart: trip.Settings.Depart, today: s.today()}
+	return tripWardrobeRule{minimum: s.minimumFit(ctx), depart: trip.Settings.Depart, today: s.today(ctx)}
 }
 
 func splitTripWardrobe(items []Item, rule tripWardrobeRule) ([]Item, []TripLeftOut) {

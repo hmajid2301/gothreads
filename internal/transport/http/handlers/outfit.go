@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/auth"
@@ -133,7 +134,7 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		Tag:    strings.ToLower(strings.Join(strings.Fields(r.URL.Query().Get("tag")), " ")),
 		Season: season,
 		Sort:   parseOutfitSort(r.URL.Query().Get("sort")),
-		Today:  todayUTC(),
+		Today:  clock.Today(ctx),
 	}
 	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort, Ratings: true}
 	if collection, ok := h.collection(ctx, r.URL.Query().Get("collection")); ok {
@@ -202,7 +203,7 @@ func (h *OutfitHandler) currentSeason(ctx context.Context) string {
 	if err != nil || report.Location == nil {
 		return ""
 	}
-	return service.CurrentSeason(todayUTC(), report.Location.Latitude)
+	return service.CurrentSeason(clock.Today(ctx), report.Location.Latitude)
 }
 
 func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +234,7 @@ func (h *OutfitHandler) builderNotWorn(ctx context.Context, items, exclude []ser
 		return nil
 	}
 	return service.NotWornItems(service.NotWornItemsInput{
-		Items: items, LastWorn: lastWorn, Season: h.currentSeason(ctx), Today: todayUTC(), Exclude: exclude, Limit: builderNotWornLimit,
+		Items: items, LastWorn: lastWorn, Season: h.currentSeason(ctx), Today: clock.Today(ctx), Exclude: exclude, Limit: builderNotWornLimit,
 	})
 }
 
@@ -458,7 +459,7 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.OutfitDetail(outfit, todayUTC(), shareRows)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitDetail(outfit, clock.Today(ctx), shareRows)).ServeHTTP(w, r)
 }
 
 // SetFavourite stars (PUT) or unstars (DELETE) an outfit and returns the updated button.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 )
@@ -25,7 +26,7 @@ func (s *OutfitService) suggestionWeather(ctx context.Context) outfitSuggestionW
 		s.logger.WarnContext(ctx, "weather for outfit suggestion unavailable", slog.Any("error", err))
 		return outfitSuggestionWeather{}
 	}
-	return suggestionWeather(report, time.Now().UTC())
+	return suggestionWeather(report, clock.Today(ctx))
 }
 
 func suggestionWeather(report WeatherReport, today time.Time) outfitSuggestionWeather {

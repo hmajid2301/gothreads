@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/pages"
@@ -62,7 +63,7 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok && h.planner != nil {
 		_, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{
 			Ref:      service.EntryRef{Day: day},
-			Today:    todayUTC().AddDate(0, 0, 1),
+			Today:    clock.Today(ctx).AddDate(0, 0, 1),
 			OutfitID: outfit.ID,
 			Append:   true,
 		})

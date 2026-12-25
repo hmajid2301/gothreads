@@ -13,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -103,7 +104,7 @@ func (h *TripHandler) SaveBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input.TripPlanEdit = service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}
-	input.Day, input.Today = day, todayUTC()
+	input.Day, input.Today = day, clock.Today(r.Context())
 	if _, err := h.trips.SaveBuilderLook(r.Context(), input); err != nil {
 		h.builderError(w, r, err)
 		return
@@ -147,7 +148,7 @@ func (h *TripHandler) Suggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	weather := ""
-	if forecast, ok := h.tripForecast(r.Context(), trip, todayUTC())[day.Format(time.DateOnly)]; ok {
+	if forecast, ok := h.tripForecast(r.Context(), trip, clock.Today(r.Context()))[day.Format(time.DateOnly)]; ok {
 		weather = fmt.Sprintf("%s on %s: %s", trip.Settings.Destination, day.Format("Mon 2 Jan"), forecast.Summary())
 	}
 	req := service.SuggestOutfitRequest{
@@ -237,21 +238,21 @@ func (h *TripHandler) loadBuilderOutfit(ctx context.Context, id uuid.UUID) (*ser
 func (h *TripHandler) builderTrip(ctx context.Context, trip service.Trip, day time.Time, items []service.Item) *pages.BuilderTrip {
 	view := &pages.BuilderTrip{
 		TripID: trip.ID, Destination: trip.Settings.Destination, Day: day, Version: trip.PlanVersion,
-		Days: pages.TripDays(trip), WearForecast: tripWearForecast(trip, day, items),
+		Days: pages.TripDays(trip), WearForecast: tripWearForecast(ctx, trip, day, items),
 	}
 	packing := service.BuildPacking(trip)
 	view.ShoeCap, view.BagShoes = packing.ShoeCap, packing.Shoes
 	for _, piece := range trip.Pieces {
 		view.BagItemIDs = append(view.BagItemIDs, piece.Item.ID)
 	}
-	if forecast, ok := h.tripForecast(ctx, trip, todayUTC())[day.Format(time.DateOnly)]; ok {
+	if forecast, ok := h.tripForecast(ctx, trip, clock.Today(ctx))[day.Format(time.DateOnly)]; ok {
 		view.Weather = &forecast
 	}
 	return view
 }
 
-func tripWearForecast(trip service.Trip, day time.Time, items []service.Item) map[uuid.UUID]int {
-	today := todayUTC()
+func tripWearForecast(ctx context.Context, trip service.Trip, day time.Time, items []service.Item) map[uuid.UUID]int {
+	today := clock.Today(ctx)
 	wears := make(map[uuid.UUID]int, len(items))
 	for _, item := range items {
 		wears[item.ID] = item.Laundry.WearsSinceWash + 1

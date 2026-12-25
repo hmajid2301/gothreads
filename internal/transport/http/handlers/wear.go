@@ -13,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -142,7 +143,7 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: time.Now()})).ServeHTTP(w, r)
+	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: clock.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {

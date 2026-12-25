@@ -13,6 +13,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
@@ -117,11 +118,12 @@ func (s *OutfitService) WithClock(now func() time.Time) *OutfitService {
 	return s
 }
 
-func (s *OutfitService) today() time.Time {
-	if s.now == nil {
-		return dateOnly(time.Now())
+func (s *OutfitService) today(ctx context.Context) time.Time {
+	now := time.Now
+	if s.now != nil {
+		now = s.now
 	}
-	return dateOnly(s.now())
+	return clock.TodayAt(now(), clock.Location(ctx))
 }
 
 func OutfitUnavailable(items []Item, day, today time.Time) bool {
@@ -546,7 +548,7 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, in NotWornLatelyI
 		return nil, fmt.Errorf("failed to list outfits not worn lately: %w", err)
 	}
 
-	today := s.today()
+	today := s.today(ctx)
 	day := in.Day
 	if day.IsZero() {
 		day = today
@@ -639,7 +641,7 @@ func (s *OutfitService) SuggestSavedForDay(ctx context.Context, in SuggestForDay
 	if err != nil {
 		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
 	}
-	minimum, today := s.minimumFit(ctx), s.today()
+	minimum, today := s.minimumFit(ctx), s.today(ctx)
 	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool {
 		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, in.Day, today)
 	})
@@ -881,7 +883,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 	owner := identity.GetFromContext(ctx).UserID
 	kept = slices.DeleteFunc(slices.Clone(kept), func(item Item) bool { return item.Archived || (owner != uuid.Nil && item.UserID != owner) })
-	today := s.today()
+	today := s.today(ctx)
 	day := req.Day
 	if day.IsZero() {
 		day = today

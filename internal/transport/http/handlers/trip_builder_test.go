@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
@@ -95,7 +96,7 @@ func TestUnitTripBuilderSave(t *testing.T) {
 			form: url.Values{"version": {"4"}, "name": {"Rainy layers"}, "item_ids": {tee.String()}},
 			want: service.TripBuilderSaveInput{
 				TripPlanEdit: service.TripPlanEdit{Owner: env.owner, TripID: env.trip.ID, ExpectedVersion: 4},
-				Day:          env.day, Today: todayUTC(),
+				Day:          env.day, Today: clock.TodayAt(time.Now(), time.UTC),
 				Outfit: service.CreateOutfitInput{Name: "Rainy layers", ItemIDs: []uuid.UUID{tee}},
 			},
 			wantStatus: http.StatusOK,
@@ -106,7 +107,7 @@ func TestUnitTripBuilderSave(t *testing.T) {
 			form: url.Values{"version": {"4"}, "name": {"Office"}, "item_ids": {tee.String()}, "edit_outfit_id": {edit.String()}},
 			want: service.TripBuilderSaveInput{
 				TripPlanEdit: service.TripPlanEdit{Owner: env.owner, TripID: env.trip.ID, ExpectedVersion: 4},
-				Day:          env.day, Today: todayUTC(), EditOutfitID: edit,
+				Day:          env.day, Today: clock.TodayAt(time.Now(), time.UTC), EditOutfitID: edit,
 				Outfit: service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{tee}},
 			},
 			wantStatus: http.StatusOK,
@@ -117,7 +118,7 @@ func TestUnitTripBuilderSave(t *testing.T) {
 			form: url.Values{"version": {"3"}, "name": {"Office"}, "item_ids": {tee.String()}},
 			want: service.TripBuilderSaveInput{
 				TripPlanEdit: service.TripPlanEdit{Owner: env.owner, TripID: env.trip.ID, ExpectedVersion: 3},
-				Day:          env.day, Today: todayUTC(),
+				Day:          env.day, Today: clock.TodayAt(time.Now(), time.UTC),
 				Outfit: service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{tee}},
 			},
 			err:        service.ErrTripConflict,

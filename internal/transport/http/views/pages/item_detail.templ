@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,13 +9,14 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
 templ ItemDetail(item service.Item, outfits []service.Outfit) {
-	@ItemDetailPage(ItemDetailInput{Item: item, Outfits: outfits, Today: time.Now().UTC().Format(time.DateOnly)})
+	@ItemDetailPage(ItemDetailInput{Item: item, Outfits: outfits, Today: clock.Today(ctx).Format(time.DateOnly)})
 }
 
 type ItemDetailInput struct {
@@ -46,7 +48,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
 							<h1 class="text-foreground text-2xl font-bold break-words md:text-3xl">{ item.Name }</h1>
-							@ItemStatus(item, in.today(), false)
+							@ItemStatus(item, in.today(ctx), false)
 						</div>
 						if line := itemFactLine(item); line != "" {
 							<p class="text-muted-foreground mt-1 flex items-center gap-1.5 text-sm">
@@ -141,12 +143,11 @@ templ ItemDetailPage(in ItemDetailInput) {
 	}
 }
 
-func (in ItemDetailInput) today() time.Time {
+func (in ItemDetailInput) today(ctx context.Context) time.Time {
 	if day, err := time.Parse(time.DateOnly, in.Today); err == nil {
 		return day
 	}
-	y, m, d := time.Now().UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return clock.Today(ctx)
 }
 
 templ ItemStatus(item service.Item, today time.Time, oob bool) {
@@ -454,8 +455,6 @@ templ WearHistory(in WearHistoryInput) {
 				<p class="text-muted-foreground text-sm">Log a wear and the days you wore it fill in here.</p>
 				<button
 					type="button"
-					x-data
-					:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 					hx-post={ fmt.Sprintf("/items/%s/wear", in.ItemID) }
 					hx-swap="none"
 					class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"

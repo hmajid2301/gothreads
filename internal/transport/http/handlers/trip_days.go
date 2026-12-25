@@ -10,6 +10,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/pages"
 )
@@ -39,7 +40,7 @@ func (h *TripHandler) DayPicker(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	picker := pages.TripPicker{Trip: trip, Date: date, Weather: q.Get("weather") == "1" || !q.Has("filters"), Bag: q.Get("bag") == "1", Favourite: q.Get("fav") == "1", New: q.Get("new") == "1"}
-	weather, hasWeather := h.tripForecast(r.Context(), trip, todayUTC())[date.Format(time.DateOnly)]
+	weather, hasWeather := h.tripForecast(r.Context(), trip, clock.Today(r.Context()))[date.Format(time.DateOnly)]
 	season := ""
 	if picker.Weather && hasWeather {
 		switch {
@@ -101,7 +102,7 @@ func (h *TripHandler) PickDayOutfit(w http.ResponseWriter, r *http.Request) {
 			return service.Trip{}, "", err
 		}
 		updated, err := h.trips.SetLookFromOutfit(r.Context(), service.SetTripOutfitInput{
-			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}, Day: date, Today: todayUTC(), OutfitID: outfit,
+			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}, Day: date, Today: clock.Today(r.Context()), OutfitID: outfit,
 		})
 		return updated, "Outfit planned on your calendar", err
 	})
@@ -144,7 +145,7 @@ func (h *TripHandler) ConfirmTripDays(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return service.Trip{}, "", err
 		}
-		input := service.ConfirmTripDaysInput{TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}, Today: todayUTC()}
+		input := service.ConfirmTripDaysInput{TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}, Today: clock.Today(r.Context())}
 		if len(r.PostForm["days[]"]) > 14 {
 			return service.Trip{}, "", service.ErrInvalidTripDay
 		}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -51,7 +53,7 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	cell := pages.DayCellInput{Day: change.day, Today: h.today(), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
+	cell := pages.DayCellInput{Day: change.day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(pages.DayPane(pane), pages.DayCell(cell), components.Toast(change.toast, components.ToastSuccess))).ServeHTTP(w, r)
 }
@@ -81,7 +83,7 @@ func (h *CalendarHandler) AddEntries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	day, _ := time.Parse(time.DateOnly, req.Date)
-	cutoff := h.cutoff(req.Today)
+	cutoff := h.cutoff(r.Context(), req.Today)
 
 	entries, err := h.calendar.GetEntries(ctx, day)
 	if err != nil {
@@ -142,8 +144,8 @@ func addEntriesToast(added []service.OutfitDay, skipped int) string {
 	return toast
 }
 
-func (h *CalendarHandler) cutoff(local string) time.Time {
-	today := h.today()
+func (h *CalendarHandler) cutoff(ctx context.Context, local string) time.Time {
+	today := clock.Today(ctx)
 	day, err := time.Parse(time.DateOnly, local)
 	if err != nil || day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, 1)) {
 		return today

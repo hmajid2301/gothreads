@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"golang.org/x/sync/errgroup"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
@@ -198,7 +199,7 @@ func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.Item
 			if err != nil {
 				return nil, fmt.Errorf("failed to list last worn dates: %w", err)
 			}
-			items = service.NotWornSince(items, lastWorn, todayUTC().AddDate(0, 0, -service.NotWornDays), len(items))
+			items = service.NotWornSince(items, lastWorn, clock.Today(ctx).AddDate(0, 0, -service.NotWornDays), len(items))
 		}
 		return service.GroupCopies(items), nil
 	case filter.Archived:
@@ -301,7 +302,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		report = service.WeatherReport{}
 	}
 
-	today := todayUTC()
+	today := clock.Today(ctx)
 	season := ""
 	if report.Location != nil {
 		season = service.CurrentSeason(today, report.Location.Latitude)

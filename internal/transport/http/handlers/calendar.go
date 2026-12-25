@@ -16,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
@@ -117,7 +118,7 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 
 func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	today := h.today()
+	today := clock.Today(ctx)
 
 	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week"}
 	if view.Week {
@@ -163,7 +164,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
 		return
 	}
-	in := pages.DayPaneInput{Day: day, Cutoff: h.cutoff(r.URL.Query().Get("today")), Week: isWeekView(r), Entries: entries}
+	in := pages.DayPaneInput{Day: day, Cutoff: h.cutoff(r.Context(), r.URL.Query().Get("today")), Week: isWeekView(r), Entries: entries}
 	if in, ok := h.completeDayPane(w, r, in); ok {
 		templ.Handler(pages.DayPane(in)).ServeHTTP(w, r)
 	}
@@ -223,12 +224,12 @@ func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.ForecastBadges(from, to, h.today(), forecast)).ServeHTTP(w, r)
+	templ.Handler(pages.ForecastBadges(from, to, clock.Today(ctx), forecast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	today := h.today()
+	today := clock.Today(ctx)
 
 	days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, 1), today.AddDate(0, 0, fillDaysAhead))
 	if err != nil {
@@ -304,7 +305,7 @@ func (h *CalendarHandler) currentSeason(ctx context.Context) string {
 	if err != nil || report.Location == nil {
 		return ""
 	}
-	return service.CurrentSeason(h.today(), report.Location.Latitude)
+	return service.CurrentSeason(clock.Today(ctx), report.Location.Latitude)
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
@@ -324,7 +325,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	od, err := h.calendar.SetOutfitDay(ctx, ref.Day, h.cutoff(req.Today), uuid.FromStringOrNil(req.OutfitID))
+	od, err := h.calendar.SetOutfitDay(ctx, ref.Day, h.cutoff(ctx, req.Today), uuid.FromStringOrNil(req.OutfitID))
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrOutfitDayNotFound):
@@ -339,7 +340,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	day := ref.Day
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -356,7 +357,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}
-	cutoff := h.cutoff(local.Today)
+	cutoff := h.cutoff(r.Context(), local.Today)
 	day := ref.Day
 	var od service.OutfitDay
 	var err error
@@ -384,7 +385,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -441,7 +442,7 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 		h.renderDayCellUpdate(w, r, ref.Day)
 		return
 	}
-	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.PostForm.Get("today")), toast: fmt.Sprintf("Added %s", added)})
+	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.Context(), r.PostForm.Get("today")), toast: fmt.Sprintf("Added %s", added)})
 }
 
 func (h *CalendarHandler) renderDayCellUpdate(w http.ResponseWriter, r *http.Request, day time.Time) {
@@ -452,7 +453,7 @@ func (h *CalendarHandler) renderDayCellUpdate(w http.ResponseWriter, r *http.Req
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
 		return
 	}
-	cell := pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day), Entries: entries})
+	cell := pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day), Entries: entries})
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(cell, components.Toast("Occasions updated", components.ToastSuccess))).ServeHTTP(w, r)
 }
@@ -499,12 +500,12 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 		if r.FormValue("skipped") == "true" {
 			toast = "Removed the plan you didn't wear"
 		}
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.FormValue("today")), toast: toast})
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.Context(), r.FormValue("today")), toast: toast})
 		return
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -517,7 +518,7 @@ func setDayToast(od service.OutfitDay) string {
 }
 
 func (h *CalendarHandler) dayForecast(ctx context.Context, day time.Time) *service.Weather {
-	today := h.today()
+	today := clock.Today(ctx)
 	if day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, forecastWindowDays)) {
 		return nil
 	}
@@ -548,7 +549,7 @@ func (h *CalendarHandler) parseMonth(w http.ResponseWriter, r *http.Request, fal
 func (h *CalendarHandler) parseForecastRange(w http.ResponseWriter, r *http.Request) (time.Time, time.Time, bool) {
 	q := r.URL.Query()
 	if q.Get("from") == "" && q.Get("to") == "" {
-		month, ok := h.parseMonth(w, r, h.today())
+		month, ok := h.parseMonth(w, r, clock.Today(r.Context()))
 		if !ok {
 			return time.Time{}, time.Time{}, false
 		}
@@ -587,15 +588,6 @@ func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time
 		return time.Time{}, false
 	}
 	return day, true
-}
-
-func (h *CalendarHandler) today() time.Time {
-	return todayUTC()
-}
-
-func todayUTC() time.Time {
-	y, m, d := time.Now().UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func (h *CalendarHandler) tripSpans(ctx context.Context, from, to time.Time) []service.TripSpan {

@@ -476,7 +476,7 @@ func (s *ItemService) SetItemArchived(ctx context.Context, input SetItemArchived
 		return Item{}, err
 	}
 	details := input.Details
-	if err := s.validateArchive(item, &details); err != nil {
+	if err := s.validateArchive(ctx, item, &details); err != nil {
 		return Item{}, err
 	}
 	return s.writeArchived(ctx, archivedParams(input.ItemID, input.Note, details))

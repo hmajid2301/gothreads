@@ -49,7 +49,7 @@ func TripWashPromptCard(p *service.TripWashPrompt) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		base := fmt.Sprintf("%s/wash-prompt", TripURL(p.TripID))
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"trip-wash-prompt\" aria-label=\"After your trip\" class=\"border-border bg-info text-ink mb-6 flex flex-wrap items-center gap-3 rounded-2xl border-2 p-4 shadow-sm\"><p class=\"min-w-0 flex-1 font-semibold break-words\"><span aria-hidden=\"true\">🏠</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"trip-wash-prompt\" aria-label=\"After your trip\" class=\"border-border bg-info text-ink flex flex-wrap items-center gap-3 rounded-2xl border-2 p-4 shadow-sm\"><p class=\"min-w-0 flex-1 font-semibold break-words\"><span aria-hidden=\"true\">🏠</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

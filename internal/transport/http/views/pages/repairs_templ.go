@@ -1087,7 +1087,7 @@ func HomeRepairCard(repairs *HomeRepairs) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if repairs != nil && len(repairs.Overdue) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section id=\"home-repairs\" aria-label=\"Overdue repairs\" class=\"border-border bg-highlight text-ink mb-6 flex flex-col gap-2 rounded-2xl border-2 p-4 shadow-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section id=\"home-repairs\" aria-label=\"Overdue repairs\" class=\"border-border bg-highlight text-ink flex flex-col gap-2 rounded-2xl border-2 p-4 shadow-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -44,7 +44,7 @@ func TestUnitHomeHeadline(t *testing.T) {
 		{
 			name:    "location without forecast says weather is unavailable",
 			weather: service.WeatherReport{Location: london},
-			want:    []string{"Friday 11 December", "London", "Weather unavailable"},
+			want:    []string{"Friday 11 December", "London", "No forecast"},
 			missing: []string{"°C"},
 		},
 	}

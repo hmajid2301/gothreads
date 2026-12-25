@@ -24,7 +24,7 @@ func tripWashLabel(p *service.TripWashPrompt) string {
 
 templ TripWashPromptCard(p *service.TripWashPrompt) {
 	{{ base := fmt.Sprintf("%s/wash-prompt", TripURL(p.TripID)) }}
-	<section id="trip-wash-prompt" aria-label="After your trip" class="border-border bg-info text-ink mb-6 flex flex-wrap items-center gap-3 rounded-2xl border-2 p-4 shadow-sm">
+	<section id="trip-wash-prompt" aria-label="After your trip" class="border-border bg-info text-ink flex flex-wrap items-center gap-3 rounded-2xl border-2 p-4 shadow-sm">
 		<p class="min-w-0 flex-1 font-semibold break-words"><span aria-hidden="true">🏠</span> { tripWashLabel(p) }</p>
 		<button type="button" hx-post={ fmt.Sprintf("%s/wash", base) } hx-target="#trip-wash-prompt" hx-swap="outerHTML" class={ tripPrimary }>Mark all washed</button>
 		<a href="/wardrobe?due=1" class="font-semibold underline underline-offset-4">Pick which</a>

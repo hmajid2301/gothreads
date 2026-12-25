@@ -363,7 +363,7 @@ func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
 	}
 	if w := in.Weather.Weather; w != nil {
 		emoji, _ := w.Condition()
-		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %.0f–%.0f°C", emoji, w.TempMin, w.TempMax), Phrase: w.Phrase()}
+		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %s", emoji, w.Range()), Phrase: w.Phrase()}
 	}
 	return s
 }

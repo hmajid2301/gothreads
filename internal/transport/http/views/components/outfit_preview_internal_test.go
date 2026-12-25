@@ -136,7 +136,7 @@ func TestUnitPreviewBackdrop(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tt.want, previewBackdrop(tt.item))
+			assert.Equal(t, tt.want, ItemBackdrop(tt.item))
 		})
 	}
 }

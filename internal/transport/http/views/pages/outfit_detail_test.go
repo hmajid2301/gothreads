@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/pages"
@@ -194,6 +195,153 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailViews(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 4, Price: &service.Money{Minor: 2000, Currency: "GBP"}}
+
+	tests := []struct {
+		name string
+		key  string
+		want []string
+	}{
+		{name: "flat lay", key: "lay", want: []string{`id="outfit-layout"`}},
+		{name: "trading card", key: "card", want: []string{`id="outfit-card"`, ">Per wear</dt>", ">£5.00</dd>"}},
+		{name: "receipt", key: "receipt", want: []string{`id="outfit-receipt"`, "GO THREADS"}},
+		{name: "head to toe", key: "stack", want: []string{`id="outfit-stack"`, ">top</span>"}},
+	}
+
+	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", Items: []service.Item{tee}}, today, nil))
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Contains(t, html, `id="outfit-tab-`+tt.key+`"`)
+			assert.Contains(t, html, `x-show="view === '`+tt.key+`'"`)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailStack(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	piece := func(name, category, accessory string) service.Item {
+		return service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: category, AccessoryType: accessory}
+	}
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []string
+	}{
+		{
+			name: "pieces ordered head to toe",
+			items: []service.Item{
+				piece("Sneakers", "Shoes", ""),
+				piece("Watch", "Accessories", "Watch"),
+				piece("Jeans", "Bottoms", ""),
+				piece("Tee", "Tops", ""),
+				piece("Cap", "Accessories", "Hat"),
+				piece("Bomber", "Outerwear", ""),
+				piece("Socks", "Accessories", "Socks"),
+			},
+			want: []string{
+				`aria-label="Cap"`, ">head</span>",
+				`aria-label="Bomber"`, ">outer layer</span>",
+				`aria-label="Tee"`, ">top</span>",
+				`aria-label="Jeans"`, ">legs</span>",
+				`aria-label="Socks"`, ">socks</span>",
+				`aria-label="Sneakers"`, ">feet</span>",
+				`aria-label="Watch"`, ">extra</span>",
+			},
+		},
+		{
+			name:  "dress keeps its own slot name",
+			items: []service.Item{piece("Slip", "Dresses", "")},
+			want:  []string{`aria-label="Slip"`, ">dress</span>"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Layers", Items: tt.items}, today, nil))
+
+			stack := html[strings.Index(html, `id="outfit-stack"`):]
+			at := 0
+			for _, s := range tt.want {
+				i := strings.Index(stack[at:], s)
+				require.GreaterOrEqual(t, i, 0, "missing or out of order: %s", s)
+				at += i + len(s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailReceipt(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	items := []service.Item{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Bomber", Category: "Outerwear", WearCount: 10, Price: gbp(9000)},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 20, Price: gbp(1000)},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Cap", Category: "Accessories", WearCount: 3},
+	}
+
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name:   "worn outfit with prices",
+			outfit: service.Outfit{Name: "Bomber Day", Items: items, WornCount: 3, LastWorn: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)},
+			want: []string{
+				"WORN ✓",
+				"Last worn Thu 24 Dec 2026",
+				">£90 · worn 10×</small>", ">£9.00</span>",
+				">£10 · worn 20×</small>", ">£0.50</span>",
+				">— · worn 3×</small>", ">—</span>",
+				"<dt>OUTFIT COST</dt><dd class=\"font-mono\">£100</dd>",
+				"<dt>COST PER WEAR</dt><dd class=\"font-mono\">£9.50</dd>",
+				"2 of 3 pieces priced",
+				"Thanks for re-wearing ♻ · worn 3×",
+			},
+		},
+		{
+			name:    "never worn and unpriced",
+			outfit:  service.Outfit{Name: "New", Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}},
+			want:    []string{"Not worn yet", "<dt>OUTFIT COST</dt><dd class=\"font-mono\">—</dd>", "0 of 1 pieces priced", "Wear it to start the count"},
+			missing: []string{"WORN ✓"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			tt.outfit.ID = uuid.Must(uuid.NewV7())
 			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
 
 			for _, s := range tt.want {

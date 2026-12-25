@@ -1,0 +1,54 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ outfitReceipt(outfit service.Outfit) {
+	{{ cost := service.SummarizeOutfitCost(outfit.Items) }}
+	<div id="outfit-receipt" class="relative mx-auto w-full max-w-sm pt-4">
+		<div class="bg-photo text-ink border-border shadow-card relative rounded-xl border-3 px-6 pt-6 pb-5">
+			if outfit.WornCount > 0 {
+				<span class="bg-accent text-ink border-ink absolute -top-5 -right-2 -rotate-12 rounded-xl border-3 px-2.5 py-0.5 text-base font-bold tracking-widest shadow-sm sm:-right-5">WORN ✓</span>
+			}
+			<header class="border-ink/30 border-b-2 border-dashed pb-3 text-center">
+				<h3 class="text-2xl font-bold tracking-widest">GO THREADS</h3>
+				<p class="text-ink/70 text-sm font-medium break-words">{ outfit.Name }</p>
+				<p class="text-ink/70 font-mono text-xs">{ receiptWornLine(outfit) }</p>
+			</header>
+			<ul>
+				for _, line := range cost.Lines {
+					<li class="border-ink/20 flex items-center gap-3 border-b-2 border-dotted py-2.5">
+						<span class={ "border-ink/40 grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border p-0.5", components.ItemBackdrop(line.Item) }>
+							if line.Item.ImageURL != "" {
+								<img src={ components.Thumb(line.Item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain"/>
+							} else {
+								<span aria-hidden="true" class="text-base">{ components.CategoryEmoji(line.Item.Category) }</span>
+							}
+						</span>
+						<span class="min-w-0 flex-1">
+							<b class="block truncate text-sm font-semibold">{ line.Item.Name }</b>
+							<small class="text-ink/70 font-mono text-xs">{ receiptLineDetail(line) }</small>
+						</span>
+						<span class="font-mono text-sm">{ receiptLinePerWear(line) }</span>
+					</li>
+				}
+			</ul>
+			<dl class="pt-3">
+				<div class="flex items-baseline justify-between gap-3 font-bold">
+					<dt>OUTFIT COST</dt>
+					<dd class="font-mono">{ receiptTotal(cost) }</dd>
+				</div>
+				<div class="flex items-baseline justify-between gap-3 text-lg font-bold">
+					<dt>COST PER WEAR</dt>
+					<dd class="font-mono">{ components.OutfitPerWear(cost) }</dd>
+				</div>
+			</dl>
+			<p class="text-ink/70 mt-1 text-xs">{ fmt.Sprintf("%d of %d pieces priced", cost.Priced, len(cost.Lines)) }</p>
+			<p class="border-ink/30 mt-4 border-t-2 border-dashed pt-3 text-center text-sm font-medium">{ receiptFooter(outfit) }</p>
+		</div>
+	</div>
+}

@@ -546,9 +546,9 @@ templ wardrobeFilters(view WardrobeView) {
 			@facetChips(view.destinationChips())
 		}
 		<fieldset aria-label="Clothing category" class="flex flex-wrap gap-2">
-			@categoryChip("", "All", view.Filter.Category)
+			@categoryChip(categoryChipInput{Label: "All", Selected: view.Filter.Category})
 			for _, cat := range categories {
-				@categoryChip(cat, cat, view.Filter.Category)
+				@categoryChip(categoryChipInput{Value: cat, Label: cat, Selected: view.Filter.Category, Count: view.Counts.Category[cat], ShowCount: true})
 			}
 		</fieldset>
 		<div class="flex flex-wrap items-center gap-3 empty:hidden">
@@ -849,11 +849,22 @@ templ facetChip(name, value, label, selected string) {
 	</label>
 }
 
-templ categoryChip(value, label, selected string) {
+type categoryChipInput struct {
+	Value     string
+	Label     string
+	Selected  string
+	Count     int
+	ShowCount bool
+}
+
+templ categoryChip(in categoryChipInput) {
 	<label class="relative flex-shrink-0 cursor-pointer">
-		<input type="radio" name="category" value={ value } checked?={ value == selected } class="peer sr-only"/>
+		<input type="radio" name="category" value={ in.Value } checked?={ in.Value == in.Selected } class="peer sr-only"/>
 		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
-			{ label }
+			{ in.Label }
+			if in.ShowCount {
+				<span class="tabular-nums opacity-70">{ fmt.Sprint(in.Count) }</span>
+			}
 		</span>
 	</label>
 }

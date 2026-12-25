@@ -197,6 +197,30 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeCategoryCounts(t *testing.T) {
+	t.Parallel()
+
+	counts := service.FacetCounts{Category: map[string]int{"Tops": 58, "Shoes": 7}}
+	html := render(t, pages.Wardrobe(pages.WardrobeView{Counts: counts, Filter: service.ItemFilter{Category: "Shoes"}}))
+
+	tests := []struct {
+		category string
+		want     string
+	}{
+		{category: "Tops", want: "58"},
+		{category: "Shoes", want: "7"},
+		{category: "Dresses", want: "0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.category, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Regexp(t, fmt.Sprintf(`value="%s"[^>]*>\s*<span[^>]*>\s*%s\s*<span class="tabular-nums opacity-70">%s</span>`, tt.category, tt.category, tt.want), html)
+		})
+	}
+	assert.Regexp(t, `value=""[^>]*>\s*<span[^>]*>\s*All\s*</span>`, html)
+}
+
 func TestUnitWardrobeFilterSheet(t *testing.T) {
 	t.Parallel()
 

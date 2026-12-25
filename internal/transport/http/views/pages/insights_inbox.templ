@@ -1,0 +1,384 @@
+package pages
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/url"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ InsightsInbox(in service.InboxView) {
+	@layouts.Base("Insights", "insights") {
+		<div id="insights-inbox" x-data="{ kind: 'all' }" class="mx-auto flex max-w-5xl flex-col gap-6">
+			<header>
+				<h1 class="text-foreground text-3xl font-bold md:text-4xl">Insights</h1>
+				@insightsLead(in, false)
+			</header>
+			if in.HasWears {
+				@insightsStrip(in.Strip)
+			} else {
+				<section aria-label="Your numbers" class="rounded-card border-border bg-card shadow-card flex items-center gap-4 border-3 p-5">
+					@components.Gopher(components.GopherHappy, "h-12 w-auto shrink-0")
+					<p class="text-foreground">
+						Log a few wears and this fills up.
+						<a href="/calendar" class="font-semibold underline">Open the calendar →</a>
+					</p>
+				</section>
+			}
+			@InsightCards(in, false)
+			@insightsCleared(in, false)
+			@insightsAsk()
+		</div>
+	}
+}
+
+templ InsightsInboxOOB(in service.InboxView) {
+	@insightsLead(in, true)
+	@insightsCleared(in, true)
+	if len(in.Cards) == 0 {
+		@InsightCards(in, true)
+	}
+}
+
+templ insightsLead(in service.InboxView, oob bool) {
+	<p
+		id="insights-lead"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-muted-foreground mt-1 text-lg"
+	>
+		if len(in.Cards) == 0 {
+			Nothing worth a look this week.
+		} else {
+			<b class="text-foreground">{ plural(len(in.Cards), "thing") }</b> worth a look this week.
+		}
+		if in.ClearedLastWeek > 0 {
+			{ fmt.Sprintf("You cleared %d last week.", in.ClearedLastWeek) }
+		}
+	</p>
+}
+
+templ insightsStrip(s service.InboxStrip) {
+	<section aria-label="Your numbers" class="flex flex-col gap-2">
+		<dl class="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+			@stripTile("Logged this week") {
+				<b>{ fmt.Sprint(s.LoggedThisWeek) }</b> <span class="text-muted-foreground text-sm font-medium">of 7 days</span>
+			}
+			@stripTile("Worn this month") {
+				<b>{ fmt.Sprint(s.WornThisMonth) }</b> <span class="text-muted-foreground text-sm font-medium">{ fmt.Sprintf("of %d pieces", s.TotalItems) }</span>
+			}
+			@stripTile("Cost per wear") {
+				if s.CostPerWear == nil {
+					<b>—</b>
+				} else {
+					<b>{ components.MoneyPerWear(*s.CostPerWear) }</b>
+					if s.CostPerWearDelta != nil {
+						<span class={ "text-sm font-medium", cpwDeltaClass(*s.CostPerWearDelta) } title="Compared with 30 days ago">{ cpwDelta(*s.CostPerWearDelta) }</span>
+					}
+				}
+			}
+			@stripTile("Logging streak") {
+				<b>{ plural(s.Streak, "day") }</b>
+			}
+			@stripTile("Away") {
+				<b>{ fmt.Sprint(s.Washing) }</b> <span class="text-muted-foreground text-sm font-medium">washing</span>
+				· <b>{ fmt.Sprint(s.AtRepair) }</b> <span class="text-muted-foreground text-sm font-medium">at repair</span>
+			}
+		</dl>
+		<a href="/insights/stats" class="text-foreground self-end text-sm font-semibold underline">All numbers →</a>
+	</section>
+}
+
+templ stripTile(label string) {
+	<div class="rounded-card border-border bg-card shadow-card min-w-40 shrink-0 border-3 px-4 py-3 whitespace-nowrap lg:min-w-0">
+		<dt class="text-muted-foreground text-sm">{ label }</dt>
+		<dd class="text-foreground text-xl font-bold">
+			{ children... }
+		</dd>
+	</div>
+}
+
+templ InsightCards(in service.InboxView, oob bool) {
+	<section
+		id="insight-cards"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-labelledby="insight-cards-heading"
+		class="flex flex-col gap-4"
+	>
+		<h2 id="insight-cards-heading" class="sr-only">Worth a look</h2>
+		if len(in.Cards) == 0 {
+			<div class="rounded-card border-border bg-card shadow-card flex items-center gap-4 border-3 p-6">
+				@components.Gopher(components.GopherHappy, "h-14 w-auto shrink-0")
+				<p class="text-foreground text-lg font-semibold">Nothing needs a look this week.</p>
+			</div>
+		} else {
+			<div role="group" aria-label="Show" class="flex flex-wrap gap-2">
+				@insightChip("all", "All", len(in.Cards))
+				for _, r := range insightRulesPresent(in.Cards) {
+					@insightChip(r.rule, service.InsightRuleLabel(r.rule), r.count)
+				}
+			</div>
+			<ol id="insight-list" class="flex flex-col gap-3">
+				for _, c := range in.Cards {
+					@insightRow(c)
+				}
+			</ol>
+		}
+	</section>
+}
+
+templ insightChip(kind, label string, n int) {
+	<button
+		type="button"
+		@click={ fmt.Sprintf("kind = '%s'", kind) }
+		:aria-pressed={ fmt.Sprintf("kind === '%s'", kind) }
+		:class={ fmt.Sprintf("kind === '%s' ? 'bg-secondary text-ink' : 'text-foreground'", kind) }
+		class="border-border flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold"
+	>
+		{ label }
+		<span class="text-xs opacity-80">{ fmt.Sprint(n) }</span>
+	</button>
+}
+
+templ insightRow(c service.Insight) {
+	<li
+		id={ insightDOMID(c.Key) }
+		data-rule={ c.Rule }
+		x-show={ fmt.Sprintf("kind === 'all' || kind === '%s'", c.Rule) }
+		x-cloak
+		class="rounded-card border-border bg-card shadow-card border-3"
+	>
+		<details
+			hx-get={ insightCardURL(c.Key) }
+			hx-trigger="toggle once"
+			hx-target="find [data-insight-body]"
+			hx-disinherit="*"
+			class="group"
+		>
+			<summary class="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4">
+				@components.IconTile(components.IconTileInput{Fill: insightFill(c.Rule), Size: components.IconTileMedium, Glyph: c.Badge})
+				<span class="min-w-0 flex-1 basis-0">
+					<span class="text-foreground block leading-snug font-semibold">{ c.Headline }</span>
+					<span class="text-muted-foreground block text-sm">{ c.Evidence }</span>
+				</span>
+				<span class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180 sm:order-last" aria-hidden="true">
+					@chevron()
+				</span>
+				<span class="order-last w-full pl-13 sm:order-none sm:w-auto sm:pl-0">
+					@insightAction(c)
+				</span>
+			</summary>
+			<div data-insight-body class="border-border-soft border-t-2 p-4">
+				<p class="text-muted-foreground text-sm">Loading…</p>
+			</div>
+		</details>
+	</li>
+}
+
+templ insightAction(c service.Insight) {
+	if c.Action.Post != "" {
+		<button
+			type="button"
+			hx-post={ c.Action.Post }
+			hx-vals={ insightPostVals(c) }
+			hx-target="closest li"
+			hx-swap="delete"
+			class={ insightButtonClass }
+		>{ c.Action.Label }</button>
+	} else if c.Action.ClearsOnSuccess {
+		<button
+			type="button"
+			hx-post={ insightFollowURL(c) }
+			hx-swap="none"
+			class={ insightButtonClass }
+		>{ c.Action.Label }</button>
+	} else if c.Action.Href != "" {
+		<a href={ templ.SafeURL(c.Action.Href) } class={ insightButtonClass }>{ c.Action.Label }</a>
+	}
+}
+
+templ InsightCardDetail(c service.Insight) {
+	<div class="flex flex-col gap-4">
+		if len(c.Items) > 0 {
+			<ul class="flex flex-wrap gap-3" aria-label="Pieces">
+				for _, item := range c.Items {
+					<li>
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex w-20 flex-col items-center gap-1 text-center">
+							<span class="border-border bg-photo flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2">
+								if item.ImageURL != "" {
+									<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
+								} else {
+									<span class="text-2xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+								}
+							</span>
+							<span class="text-foreground w-full truncate text-xs font-semibold group-hover:underline">{ item.Name }</span>
+							if item.Note != "" {
+								<span class="text-muted-foreground text-xs">{ item.Note }</span>
+							}
+						</a>
+					</li>
+				}
+			</ul>
+		}
+		if len(c.Facts) > 0 {
+			<dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+				for _, f := range c.Facts {
+					<div class="bg-surface rounded-xl px-3 py-2">
+						<dt class="text-muted-foreground text-xs">{ f.Label }</dt>
+						<dd class="text-foreground font-bold">{ f.Value }</dd>
+					</div>
+				}
+			</dl>
+		}
+		if c.Why != "" {
+			<p class="text-muted-foreground text-sm">{ c.Why }</p>
+		}
+		<div role="group" aria-label="Options" class="flex flex-wrap gap-2">
+			@insightMenuButton(c.Key, "clear", "Done")
+			@insightMenuButton(c.Key, "snooze", "Snooze a week")
+			@insightMenuButton(c.Key, "dismiss", "Not useful")
+		</div>
+	</div>
+}
+
+templ insightMenuButton(key, action, label string) {
+	<button
+		type="button"
+		hx-post={ fmt.Sprintf("%s/%s", insightCardURL(key), action) }
+		hx-target="closest li"
+		hx-swap="outerHTML"
+		class="border-border text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold"
+	>{ label }</button>
+}
+
+templ InsightCardGone() {
+	<p class="text-muted-foreground text-sm">This one has sorted itself out. Reload to see what's new.</p>
+}
+
+templ insightsCleared(in service.InboxView, oob bool) {
+	<div
+		id="insights-cleared"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if len(in.Cleared) > 0 {
+			<details class="rounded-card border-border-soft border-3 border-dashed p-4">
+				<summary class="text-foreground cursor-pointer font-semibold">{ fmt.Sprintf("Cleared this month · %d", len(in.Cleared)) }</summary>
+				<ul class="text-muted-foreground mt-3 flex flex-col gap-1.5 text-sm">
+					for _, c := range in.Cleared {
+						<li>✓ { c.Label }</li>
+					}
+				</ul>
+			</details>
+		}
+	</div>
+}
+
+templ insightsAsk() {
+	<form method="get" action="/ask" class="rounded-card border-border bg-highlight text-ink shadow-card flex flex-col gap-3 border-3 p-5 md:flex-row md:items-center md:gap-5">
+		@components.Gopher(components.GopherHappy, "hidden h-14 w-14 shrink-0 md:block")
+		<label for="insights-ask" class="font-bold md:w-56 md:shrink-0">Ask about your wardrobe</label>
+		<input
+			id="insights-ask"
+			name="q"
+			type="text"
+			maxlength="2000"
+			autocomplete="off"
+			placeholder="Which jumper do I wear least when it's cold?"
+			class="border-border bg-card text-foreground placeholder:text-muted-foreground w-full min-w-0 flex-1 rounded-xl border-2 px-4 py-3"
+		/>
+		<button type="submit" class={ insightButtonClass }>Ask the stylist</button>
+	</form>
+}
+
+const insightButtonClass = "rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block cursor-pointer border-3 px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all"
+
+type insightRuleCount struct {
+	rule  string
+	count int
+}
+
+func insightRulesPresent(cards []service.Insight) []insightRuleCount {
+	var out []insightRuleCount
+	for _, c := range cards {
+		found := false
+		for i := range out {
+			if out[i].rule == c.Rule {
+				out[i].count++
+				found = true
+			}
+		}
+		if !found {
+			out = append(out, insightRuleCount{rule: c.Rule, count: 1})
+		}
+	}
+	return out
+}
+
+func insightFill(rule string) components.IconTileFill {
+	switch rule {
+	case service.RuleStuckWash, "cold_snap":
+		return components.IconTileInfo
+	case service.RuleNeverWorn:
+		return components.IconTileAccent
+	case service.RuleHighCPW:
+		return components.IconTilePrimary
+	case "repair_due":
+		return components.IconTilePrimaryLight
+	case "spend_spike":
+		return components.IconTileHighlight
+	default:
+		return ""
+	}
+}
+
+func insightDOMID(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return fmt.Sprintf("insight-%s", hex.EncodeToString(sum[:4]))
+}
+
+func insightCardURL(key string) string {
+	return fmt.Sprintf("/insights/cards/%s", url.PathEscape(key))
+}
+
+func insightFollowURL(c service.Insight) string {
+	return fmt.Sprintf("%s/clear?next=%s&action=%s", insightCardURL(c.Key), url.QueryEscape(c.Action.Href), url.QueryEscape(c.Action.Record))
+}
+
+func insightPostVals(c service.Insight) string {
+	ids := make([]string, len(c.Items))
+	for i, item := range c.Items {
+		ids[i] = item.ID.String()
+	}
+	vals, err := templ.JSONString(map[string]any{"action": "washed", "ids": ids, "insight": c.Key})
+	if err != nil {
+		return "{}"
+	}
+	return vals
+}
+
+func cpwDelta(d service.Money) string {
+	arrow, minor := "↑", d.Minor
+	if minor < 0 {
+		arrow, minor = "↓", -minor
+	}
+	if d.Currency == "GBP" && minor < 100 {
+		return fmt.Sprintf("%s %dp", arrow, minor)
+	}
+	return fmt.Sprintf("%s %s", arrow, components.MoneyPerWear(service.Money{Minor: minor, Currency: d.Currency}))
+}
+
+func cpwDeltaClass(d service.Money) string {
+	if d.Minor < 0 {
+		return "text-success"
+	}
+	return "text-error"
+}

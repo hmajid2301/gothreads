@@ -172,6 +172,8 @@ packages:
       FormalityBackfillService:
       OccasionCounter:
       InsightsPager:
+      InsightsInbox:
+      InsightStates:
       ImageStore:
       SizesService:
       UnitsSetter:

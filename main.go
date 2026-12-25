@@ -317,6 +317,10 @@ func mainLogic() error {
 	tripService := service.NewTripService(tripStore).WithWash(tripStore).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
 		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client})
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
+	insightsService := service.NewInsightsService(service.NewInsightsServiceInput{
+		Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
+		Trips: tripService, Calendar: wearStore, States: insightStateService,
+	})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,
 		Analyzer:   aiClient,
@@ -558,12 +562,8 @@ func mainLogic() error {
 			Service: analysisService,
 		}),
 		Insights: handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
-			Logger: logger,
-			Insights: service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService, Trips: tripService,
-			}),
-			Analysis:  analysisService,
-			Occasions: occasionService,
+			Logger: logger, Insights: insightsService, Inbox: insightsService, States: insightStateService,
+			Analysis: analysisService, Occasions: occasionService,
 		}),
 		OutfitGaps: handlers.NewOutfitGapsHandler(handlers.NewOutfitGapsHandlerInput{
 			Logger: logger, Gaps: gapsService, AI: aiClient, Validate: httptransport.NewRequestValidator(),

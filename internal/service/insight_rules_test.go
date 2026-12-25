@@ -69,6 +69,7 @@ func TestUnitInboxStuckWash(t *testing.T) {
 			assert.Equal(t, tt.wantEvidence, card.Evidence)
 			assert.Equal(t, service.InsightAction{Label: tt.wantLabel, Post: "/items/bulk", Record: "marked_washed", ClearsOnSuccess: true}, card.Action)
 			assert.Equal(t, tt.wantItems, refNames(card.Items))
+			assert.Equal(t, fmt.Sprint(len(tt.wantItems)), card.Badge)
 		})
 	}
 }
@@ -113,6 +114,7 @@ func TestUnitInboxNeverWorn(t *testing.T) {
 			assert.Equal(t, fmt.Sprintf("never_worn:%s", knit.ID), cards[0].Key)
 			assert.Equal(t, tt.wantHeadline, cards[0].Headline)
 			assert.Equal(t, tt.wantEvidence, cards[0].Evidence)
+			assert.Equal(t, "0×", cards[0].Badge)
 			assert.Equal(t, service.InsightAction{
 				Label: "Style it", Href: fmt.Sprintf("/outfits/new?items=%s", knit.ID), Record: "styled", ClearsOnSuccess: true,
 			}, cards[0].Action)
@@ -198,6 +200,7 @@ func TestUnitInboxHighCPW(t *testing.T) {
 			assert.Equal(t, tt.wantHeadline, cards[0].Headline)
 			assert.Equal(t, tt.wantEvidence, cards[0].Evidence)
 			assert.Equal(t, tt.wantAction, cards[0].Action)
+			assert.Equal(t, "£", cards[0].Badge)
 		})
 	}
 }

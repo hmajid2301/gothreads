@@ -186,6 +186,9 @@ func NotWornItems(in NotWornItemsInput) []NotWornItem {
 func NotWornSince(items []Item, lastWorn map[uuid.UUID]time.Time, cutoff time.Time, limit int) []Item {
 	var out []Item
 	for _, item := range items {
+		if item.CreatedAt.After(cutoff) {
+			continue
+		}
 		if last, ok := lastWorn[item.ID]; !ok || last.Before(cutoff) {
 			out = append(out, item)
 		}

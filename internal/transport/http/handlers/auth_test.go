@@ -187,11 +187,33 @@ func TestAuthHandler_IsSecureRequest(t *testing.T) {
 	}
 }
 
+func TestUnitProviderName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{in: "authentik", want: "Authentik"},
+		{in: "keycloak", want: "Keycloak"},
+		{in: "Authentik", want: "Authentik"},
+		{in: "", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.want, providerName(tt.in))
+		})
+	}
+}
+
 func TestAuthHandler_ShowLogin(t *testing.T) {
 	t.Parallel()
 
-	handler := NewAuthHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, AuthConfig{})
+	handler := NewAuthHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, AuthConfig{Provider: "authentik"})
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
+	req.Host = "wardrobe.ahmed.home"
 	w := httptest.NewRecorder()
 
 	handler.ShowLogin(w, req)
@@ -199,6 +221,8 @@ func TestAuthHandler_ShowLogin(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
 	require.Contains(t, body, "Login")
+	require.Contains(t, body, "Continue with Authentik")
+	require.Contains(t, body, "wardrobe.ahmed.home")
 
 	var found bool
 	for _, v := range components.LoginGophers() {

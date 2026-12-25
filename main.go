@@ -451,6 +451,7 @@ func mainLogic() error {
 		AuthorizeURL:  oidcProvider.Endpoint().AuthURL,
 		TokenURL:      oidcProvider.Endpoint().TokenURL,
 		EndSessionURL: providerClaims.EndSessionEndpoint,
+		Provider:      conf.OAuth.Provider,
 		OIDCVerifier:  oidcProvider.Verifier(oidcConfig),
 	})
 

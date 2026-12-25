@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/a-h/templ"
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -37,6 +39,7 @@ type AuthHandler struct {
 	authorizeURL string
 	tokenURL     string
 	endSession   string
+	provider     string
 	verifier     *oidc.IDTokenVerifier
 }
 
@@ -46,6 +49,7 @@ type AuthConfig struct {
 	AuthorizeURL  string
 	TokenURL      string
 	EndSessionURL string
+	Provider      string
 	OIDCVerifier  *oidc.IDTokenVerifier
 }
 
@@ -58,15 +62,25 @@ func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, config AuthCon
 		authorizeURL: config.AuthorizeURL,
 		tokenURL:     config.TokenURL,
 		endSession:   config.EndSessionURL,
+		provider:     config.Provider,
 		verifier:     config.OIDCVerifier,
 	}
 }
 
 func (h *AuthHandler) ShowLogin(w http.ResponseWriter, r *http.Request) {
-	gophers := components.LoginGophers()
-	i := mrand.IntN(len(gophers))
-	gopher := gophers[i]
-	templ.Handler(pages.Login(gopher)).ServeHTTP(w, r)
+	templ.Handler(pages.Login(pages.LoginInput{
+		GopherIndex: mrand.IntN(len(components.LoginGophers())),
+		Provider:    providerName(h.provider),
+		Host:        r.Host,
+	})).ServeHTTP(w, r)
+}
+
+func providerName(provider string) string {
+	r, size := utf8.DecodeRuneInString(provider)
+	if size == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%c%s", unicode.ToUpper(r), provider[size:])
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {

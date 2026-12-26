@@ -265,6 +265,19 @@ func TestUnitBaseQuickChrome(t *testing.T) {
 	}
 }
 
+func TestUnitBaseInstallPrompt(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, t.Context(), "home")
+
+	root := section(t, html, `<html`, `<head>`)
+	assert.Regexp(t, `x-data="\{[^"]*installPrompt: null`, root)
+	assert.Contains(t, root, `@beforeinstallprompt.window.prevent="installPrompt = $event"`)
+	assert.Contains(t, root, `@appinstalled.window="installPrompt = null"`)
+	sheet := section(t, html, `<dialog id="more-sheet"`, `</dialog>`)
+	assert.Regexp(t, `<button type="button" x-show="installPrompt" x-cloak @click="installPrompt.prompt\(\); installPrompt = null"[^>]*>[\s\S]*Install go threads`, sheet)
+}
+
 func render(t *testing.T, ctx context.Context, page string) string {
 	t.Helper()
 

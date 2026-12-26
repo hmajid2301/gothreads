@@ -57,6 +57,7 @@ templ Settings(view SettingsView) {
 					@visualSearchRow(*view.VisualSearch)
 				}
 				@appearanceRow()
+				@components.InstallAppButton(components.InstallSettings)
 				@shareLinksRow(view.ShareLinkCount)
 				@ImportDataRow(view.Backups)
 				@accountRow()

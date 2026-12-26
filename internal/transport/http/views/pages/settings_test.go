@@ -27,7 +27,7 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 		{
 			name:  "settings offers appearance and log out",
 			page:  pages.Settings(pages.SettingsView{Settings: service.Settings{}}),
-			want:  []string{`aria-label="Theme"`, `value="light"`, `value="dark"`, `value="auto"`, `href="/logout"`, "Log out", "Delete account", "Weather location", "Share links"},
+			want:  []string{`aria-label="Theme"`, `value="light"`, `value="dark"`, `value="auto"`, `href="/logout"`, "Log out", "Delete account", "Weather location", "Share links", `x-show="installPrompt"`, "Install go threads"},
 			count: map[string]int{`x-model="theme"`: 3},
 		},
 		{

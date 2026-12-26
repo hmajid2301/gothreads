@@ -140,6 +140,7 @@ templ moreSheet(activePage string) {
 				</button>
 			</div>
 			<div class="flex flex-col gap-3">
+				@components.InstallAppButton(components.InstallSheet)
 				for i, group := range moreGroups {
 					<div role="group" aria-labelledby={ morePanelSheet.groupID(i) }>
 						<p id={ morePanelSheet.groupID(i) } class="text-muted-foreground mb-1 px-2 text-xs font-bold tracking-widest uppercase">{ group.title }</p>

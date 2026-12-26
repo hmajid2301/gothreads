@@ -61,6 +61,20 @@ type CleanoutStore interface {
 	UpsertCleanoutDecision(ctx context.Context, in CleanoutDecisionInput) error
 	UndoCleanoutDecision(ctx context.Context, sessionID uuid.UUID) (uuid.UUID, error)
 	DiscardCleanoutSession(ctx context.Context, sessionID uuid.UUID) error
+	ApplyCleanoutSession(ctx context.Context, sessionID uuid.UUID) error
+	LastCleanoutFollowUp(ctx context.Context) (CleanoutFollowUp, error)
+}
+
+type CleanoutFollowUpItem struct {
+	Item         Item
+	RepairLogged bool
+}
+
+type CleanoutFollowUp struct {
+	SessionID uuid.UUID
+	AppliedAt time.Time
+	Sell      []CleanoutFollowUpItem
+	Repair    []CleanoutFollowUpItem
 }
 
 type CleanoutItems interface {

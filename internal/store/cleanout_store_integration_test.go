@@ -168,6 +168,85 @@ func TestIntegrationCleanoutStore_RLS(t *testing.T) {
 	assert.Equal(t, []cleanoutPick{{shirt, service.CleanoutRepair}}, openPicks(t, ctx, cleanout))
 }
 
+func TestIntegrationCleanoutStore_ApplyIsIdempotent(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	cleanout := store.NewCleanoutStore(pool)
+	ownerID, strangerID := createUser(t, pool), createUser(t, pool)
+	ctx, strangerCtx := authContext(t.Context(), ownerID), authContext(t.Context(), strangerID)
+	session, err := cleanout.CreateCleanoutSession(ctx, service.CleanoutScope{})
+	require.NoError(t, err)
+
+	require.ErrorIs(t, cleanout.ApplyCleanoutSession(strangerCtx, session.ID), service.ErrNotFound)
+	require.NoError(t, cleanout.ApplyCleanoutSession(ctx, session.ID))
+	require.ErrorIs(t, cleanout.ApplyCleanoutSession(ctx, session.ID), service.ErrNotFound)
+
+	_, err = cleanout.OpenCleanoutSession(ctx)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	var applied int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM cleanout_sessions WHERE applied_at IS NOT NULL`).Scan(&applied))
+	assert.Equal(t, 1, applied)
+}
+
+func TestIntegrationCleanoutStore_FollowUp(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	cleanout := store.NewCleanoutStore(pool)
+	ownerID, strangerID := createUser(t, pool), createUser(t, pool)
+	ctx, strangerCtx := authContext(t.Context(), ownerID), authContext(t.Context(), strangerID)
+	loafers := insertCleanoutItem(t, ctx, pool, ownerID, "Suede loafers")
+	jacket := insertCleanoutItem(t, ctx, pool, ownerID, "Waxed jacket")
+	boots := insertCleanoutItem(t, ctx, pool, ownerID, "Chelsea boots")
+	knit := insertCleanoutItem(t, ctx, pool, ownerID, "Shetland jumper")
+	tee := insertCleanoutItem(t, ctx, pool, ownerID, "Grey tee")
+
+	_, err := cleanout.LastCleanoutFollowUp(ctx)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	session, err := cleanout.CreateCleanoutSession(ctx, service.CleanoutScope{})
+	require.NoError(t, err)
+	decide(t, ctx, cleanout, service.CleanoutDecisionInput{SessionID: session.ID, ItemID: loafers, Decision: service.CleanoutSell})
+	decide(t, ctx, cleanout, service.CleanoutDecisionInput{SessionID: session.ID, ItemID: jacket, Decision: service.CleanoutSell})
+	decide(t, ctx, cleanout, service.CleanoutDecisionInput{SessionID: session.ID, ItemID: boots, Decision: service.CleanoutRepair})
+	decide(t, ctx, cleanout, service.CleanoutDecisionInput{SessionID: session.ID, ItemID: knit, Decision: service.CleanoutRepair})
+	decide(t, ctx, cleanout, service.CleanoutDecisionInput{SessionID: session.ID, ItemID: tee, Decision: service.CleanoutDonate})
+	_, err = pool.Exec(ctx, `INSERT INTO item_repairs (user_id, item_id, kind, description, done_on, created_at) VALUES ($1, $2, 'repair', 'Darned elbow', CURRENT_DATE, now() - interval '1 day')`, ownerID, knit)
+	require.NoError(t, err)
+	require.NoError(t, cleanout.ApplyCleanoutSession(ctx, session.ID))
+	_, err = pool.Exec(ctx, `UPDATE items SET archived_at = now(), archive_destination = 'sold', archive_amount_minor = 4500, archive_currency = 'GBP', left_on = CURRENT_DATE WHERE id = $1`, loafers)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `INSERT INTO item_repairs (user_id, item_id, kind, description, dropped_on) VALUES ($1, $2, 'shoe_repair', 'Resole', CURRENT_DATE)`, ownerID, boots)
+	require.NoError(t, err)
+
+	followUp, err := cleanout.LastCleanoutFollowUp(ctx)
+	require.NoError(t, err)
+
+	assert.Equal(t, session.ID, followUp.SessionID)
+	assert.Equal(t, []followUpRow{{"Suede loafers", true, false}, {"Waxed jacket", false, false}}, followUpRows(followUp.Sell))
+	assert.Equal(t, []followUpRow{{"Chelsea boots", false, true}, {"Shetland jumper", false, false}}, followUpRows(followUp.Repair))
+	require.NotNil(t, followUp.Sell[0].Item.Archive.Amount)
+	assert.Equal(t, service.Money{Minor: 4500, Currency: "GBP"}, *followUp.Sell[0].Item.Archive.Amount)
+
+	_, err = cleanout.LastCleanoutFollowUp(strangerCtx)
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
+type followUpRow struct {
+	Name         string
+	Archived     bool
+	RepairLogged bool
+}
+
+func followUpRows(items []service.CleanoutFollowUpItem) []followUpRow {
+	rows := make([]followUpRow, len(items))
+	for i, it := range items {
+		rows[i] = followUpRow{Name: it.Item.Name, Archived: it.Item.Archived, RepairLogged: it.RepairLogged}
+	}
+	return rows
+}
+
 type cleanoutPick struct {
 	ItemID   uuid.UUID
 	Decision string

@@ -48,6 +48,63 @@ func (_m *MockCleanoutStore) EXPECT() *MockCleanoutStore_Expecter {
 	return &MockCleanoutStore_Expecter{mock: &_m.Mock}
 }
 
+// ApplyCleanoutSession provides a mock function for the type MockCleanoutStore
+func (_mock *MockCleanoutStore) ApplyCleanoutSession(ctx context.Context, sessionID uuid.UUID) error {
+	ret := _mock.Called(ctx, sessionID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApplyCleanoutSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, sessionID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCleanoutStore_ApplyCleanoutSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApplyCleanoutSession'
+type MockCleanoutStore_ApplyCleanoutSession_Call struct {
+	*mock.Call
+}
+
+// ApplyCleanoutSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - sessionID uuid.UUID
+func (_e *MockCleanoutStore_Expecter) ApplyCleanoutSession(ctx any, sessionID any) *MockCleanoutStore_ApplyCleanoutSession_Call {
+	return &MockCleanoutStore_ApplyCleanoutSession_Call{Call: _e.mock.On("ApplyCleanoutSession", ctx, sessionID)}
+}
+
+func (_c *MockCleanoutStore_ApplyCleanoutSession_Call) Run(run func(ctx context.Context, sessionID uuid.UUID)) *MockCleanoutStore_ApplyCleanoutSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCleanoutStore_ApplyCleanoutSession_Call) Return(err error) *MockCleanoutStore_ApplyCleanoutSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCleanoutStore_ApplyCleanoutSession_Call) RunAndReturn(run func(ctx context.Context, sessionID uuid.UUID) error) *MockCleanoutStore_ApplyCleanoutSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateCleanoutSession provides a mock function for the type MockCleanoutStore
 func (_mock *MockCleanoutStore) CreateCleanoutSession(ctx context.Context, scope service.CleanoutScope) (service.CleanoutSession, error) {
 	ret := _mock.Called(ctx, scope)
@@ -167,6 +224,66 @@ func (_c *MockCleanoutStore_DiscardCleanoutSession_Call) Return(err error) *Mock
 }
 
 func (_c *MockCleanoutStore_DiscardCleanoutSession_Call) RunAndReturn(run func(ctx context.Context, sessionID uuid.UUID) error) *MockCleanoutStore_DiscardCleanoutSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LastCleanoutFollowUp provides a mock function for the type MockCleanoutStore
+func (_mock *MockCleanoutStore) LastCleanoutFollowUp(ctx context.Context) (service.CleanoutFollowUp, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LastCleanoutFollowUp")
+	}
+
+	var r0 service.CleanoutFollowUp
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (service.CleanoutFollowUp, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) service.CleanoutFollowUp); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(service.CleanoutFollowUp)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCleanoutStore_LastCleanoutFollowUp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LastCleanoutFollowUp'
+type MockCleanoutStore_LastCleanoutFollowUp_Call struct {
+	*mock.Call
+}
+
+// LastCleanoutFollowUp is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockCleanoutStore_Expecter) LastCleanoutFollowUp(ctx any) *MockCleanoutStore_LastCleanoutFollowUp_Call {
+	return &MockCleanoutStore_LastCleanoutFollowUp_Call{Call: _e.mock.On("LastCleanoutFollowUp", ctx)}
+}
+
+func (_c *MockCleanoutStore_LastCleanoutFollowUp_Call) Run(run func(ctx context.Context)) *MockCleanoutStore_LastCleanoutFollowUp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCleanoutStore_LastCleanoutFollowUp_Call) Return(cleanoutFollowUp service.CleanoutFollowUp, err error) *MockCleanoutStore_LastCleanoutFollowUp_Call {
+	_c.Call.Return(cleanoutFollowUp, err)
+	return _c
+}
+
+func (_c *MockCleanoutStore_LastCleanoutFollowUp_Call) RunAndReturn(run func(ctx context.Context) (service.CleanoutFollowUp, error)) *MockCleanoutStore_LastCleanoutFollowUp_Call {
 	_c.Call.Return(run)
 	return _c
 }

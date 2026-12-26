@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const applyCleanoutSession = `-- name: ApplyCleanoutSession :execrows
+UPDATE cleanout_sessions SET applied_at = now() WHERE id = $1 AND applied_at IS NULL
+`
+
+func (q *Queries) ApplyCleanoutSession(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, applyCleanoutSession, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createCleanoutSession = `-- name: CreateCleanoutSession :one
 INSERT INTO cleanout_sessions (user_id, scope)
 VALUES (app_current_user_id(), $1::jsonb)
@@ -64,6 +76,22 @@ func (q *Queries) DeleteOpenCleanoutSession(ctx context.Context, id uuid.UUID) (
 	return result.RowsAffected(), nil
 }
 
+const getLastAppliedCleanoutSession = `-- name: GetLastAppliedCleanoutSession :one
+SELECT id, applied_at FROM cleanout_sessions WHERE applied_at IS NOT NULL ORDER BY applied_at DESC, id DESC LIMIT 1
+`
+
+type GetLastAppliedCleanoutSessionRow struct {
+	ID        uuid.UUID          `json:"id"`
+	AppliedAt pgtype.Timestamptz `json:"applied_at"`
+}
+
+func (q *Queries) GetLastAppliedCleanoutSession(ctx context.Context) (GetLastAppliedCleanoutSessionRow, error) {
+	row := q.db.QueryRow(ctx, getLastAppliedCleanoutSession)
+	var i GetLastAppliedCleanoutSessionRow
+	err := row.Scan(&i.ID, &i.AppliedAt)
+	return i, err
+}
+
 const getOpenCleanoutSession = `-- name: GetOpenCleanoutSession :one
 SELECT id, scope, started_at FROM cleanout_sessions WHERE applied_at IS NULL
 `
@@ -101,6 +129,99 @@ func (q *Queries) ListCleanoutDecisions(ctx context.Context, sessionID uuid.UUID
 	for rows.Next() {
 		var i ListCleanoutDecisionsRow
 		if err := rows.Scan(&i.ItemID, &i.Decision, &i.DecidedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCleanoutFollowUps = `-- name: ListCleanoutFollowUps :many
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, d.decision,
+    EXISTS (SELECT 1 FROM item_repairs r WHERE r.item_id = d.item_id AND r.created_at >= s.applied_at)::boolean AS repair_logged
+FROM cleanout_decisions d
+JOIN cleanout_sessions s ON s.id = d.session_id
+JOIN items i ON i.id = d.item_id
+WHERE d.session_id = $1 AND d.decision IN ('sell', 'repair')
+ORDER BY i.name, i.id
+`
+
+type ListCleanoutFollowUpsRow struct {
+	Item         Item   `json:"item"`
+	Decision     string `json:"decision"`
+	RepairLogged bool   `json:"repair_logged"`
+}
+
+func (q *Queries) ListCleanoutFollowUps(ctx context.Context, sessionID uuid.UUID) ([]ListCleanoutFollowUpsRow, error) {
+	rows, err := q.db.Query(ctx, listCleanoutFollowUps, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCleanoutFollowUpsRow
+	for rows.Next() {
+		var i ListCleanoutFollowUpsRow
+		if err := rows.Scan(
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
+			&i.Item.AccessoryType,
+			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
+			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
+			&i.Item.CareAi,
+			&i.Item.OutdoorLayer,
+			&i.Item.Favourite,
+			&i.Item.Seasons,
+			&i.Item.IsDraft,
+			&i.Item.SizeSystem,
+			&i.Item.SizeValue,
+			&i.Item.SizeExtra,
+			&i.Item.SizeFit,
+			&i.Item.SizeFitNote,
+			&i.Item.FitLevel,
+			&i.Item.FitSetAt,
+			&i.Item.FitSetBy,
+			&i.Item.FitCheckID,
+			&i.Item.CareInstructions,
+			&i.Item.InWash,
+			&i.Item.OuterwearType,
+			&i.Item.ColorSwatch,
+			&i.Item.GroupID,
+			&i.Item.ArchivedNote,
+			&i.Item.ArchiveDestination,
+			&i.Item.ArchiveWhy,
+			&i.Item.ArchiveAmountMinor,
+			&i.Item.ArchiveCurrency,
+			&i.Item.LeftOn,
+			&i.Item.Formality,
+			&i.Item.FormalityReviewedAt,
+			&i.Item.AtRepair,
+			&i.Item.RepairDueOn,
+			&i.Item.RepairNextDueOn,
+			&i.Item.Pattern,
+			&i.Item.InWashSince,
+			&i.Item.Retailer,
+			&i.Decision,
+			&i.RepairLogged,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

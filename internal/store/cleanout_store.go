@@ -90,6 +90,39 @@ func (s *CleanoutStore) DiscardCleanoutSession(ctx context.Context, sessionID uu
 	return nil
 }
 
+func (s *CleanoutStore) ApplyCleanoutSession(ctx context.Context, sessionID uuid.UUID) error {
+	n, err := db.New(s.pool).ApplyCleanoutSession(ctx, sessionID)
+	if err != nil {
+		return fmt.Errorf("failed to apply clean-out session: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("failed to apply clean-out session: %w", service.ErrNotFound)
+	}
+	return nil
+}
+
+func (s *CleanoutStore) LastCleanoutFollowUp(ctx context.Context) (service.CleanoutFollowUp, error) {
+	q := db.New(s.pool)
+	session, err := q.GetLastAppliedCleanoutSession(ctx)
+	if err != nil {
+		return service.CleanoutFollowUp{}, fmt.Errorf("failed to get last applied clean-out session: %w", mapNotFound(err))
+	}
+	rows, err := q.ListCleanoutFollowUps(ctx, session.ID)
+	if err != nil {
+		return service.CleanoutFollowUp{}, fmt.Errorf("failed to list clean-out follow-ups: %w", err)
+	}
+	followUp := service.CleanoutFollowUp{SessionID: session.ID, AppliedAt: timeFromTimestamptz(session.AppliedAt)}
+	for _, row := range rows {
+		item := service.CleanoutFollowUpItem{Item: service.ItemFromRow(row.Item), RepairLogged: row.RepairLogged}
+		if row.Decision == service.CleanoutSell {
+			followUp.Sell = append(followUp.Sell, item)
+		} else {
+			followUp.Repair = append(followUp.Repair, item)
+		}
+	}
+	return followUp, nil
+}
+
 func cleanoutSession(row db.GetOpenCleanoutSessionRow) (service.CleanoutSession, error) {
 	var scope service.CleanoutScope
 	if err := json.Unmarshal(row.Scope, &scope); err != nil {

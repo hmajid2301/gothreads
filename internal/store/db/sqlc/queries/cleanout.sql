@@ -33,3 +33,18 @@ RETURNING d.item_id;
 
 -- name: DeleteOpenCleanoutSession :execrows
 DELETE FROM cleanout_sessions WHERE id = $1 AND applied_at IS NULL;
+
+-- name: ApplyCleanoutSession :execrows
+UPDATE cleanout_sessions SET applied_at = now() WHERE id = $1 AND applied_at IS NULL;
+
+-- name: GetLastAppliedCleanoutSession :one
+SELECT id, applied_at FROM cleanout_sessions WHERE applied_at IS NOT NULL ORDER BY applied_at DESC, id DESC LIMIT 1;
+
+-- name: ListCleanoutFollowUps :many
+SELECT sqlc.embed(i), d.decision,
+    EXISTS (SELECT 1 FROM item_repairs r WHERE r.item_id = d.item_id AND r.created_at >= s.applied_at)::boolean AS repair_logged
+FROM cleanout_decisions d
+JOIN cleanout_sessions s ON s.id = d.session_id
+JOIN items i ON i.id = d.item_id
+WHERE d.session_id = $1 AND d.decision IN ('sell', 'repair')
+ORDER BY i.name, i.id;

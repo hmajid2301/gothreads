@@ -133,16 +133,17 @@ templ InsightCards(in service.InboxView, oob bool) {
 }
 
 templ insightChip(kind, label string, n int) {
-	<button
-		type="button"
-		@click={ fmt.Sprintf("kind = '%s'", kind) }
-		aria-pressed={ fmt.Sprint(kind == "all") }
-		:aria-pressed={ fmt.Sprintf("kind === '%s'", kind) }
-		class="border-border text-foreground aria-pressed:bg-secondary aria-pressed:text-ink flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold"
-	>
-		{ label }
-		<span class="text-xs opacity-80">{ fmt.Sprint(n) }</span>
-	</button>
+	@components.FilterChip(components.FilterChipInput{
+		Mode:   components.ChipToggle,
+		Kind:   components.FilterKindIs,
+		Label:  label,
+		Count:  fmt.Sprint(n),
+		Active: kind == "all",
+		Attrs: templ.Attributes{
+			"@click":        fmt.Sprintf("kind = '%s'", kind),
+			":aria-pressed": fmt.Sprintf("(kind === '%s').toString()", kind),
+		},
+	})
 }
 
 templ insightRow(c service.Insight) {

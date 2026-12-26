@@ -144,7 +144,7 @@ func TestE2EInsightsTogglesSurviveBack(t *testing.T) {
 		group string
 		probe string
 	}{
-		{name: "inbox chips", path: "/insights", width: 1440, group: "#insights-inbox [role=group][aria-label=Show]", probe: "bg-secondary text-ink"},
+		{name: "inbox chips", path: "/insights", width: 1440, group: "#insights-inbox [role=group][aria-label=Show]", probe: "bg-info text-ink shadow-sm"},
 		{name: "cost per wear sort", path: "/insights/stats", width: 1440, group: "#cost-per-wear", probe: "bg-secondary text-ink"},
 		{name: "closet ghosts", path: "/insights/stats?range=30d", width: 1440, group: "#closet-ghosts", probe: "bg-accent text-ink"},
 		{name: "season favourites", path: "/insights/stats", width: 390, group: "#season-favourites", probe: "bg-secondary text-ink"},

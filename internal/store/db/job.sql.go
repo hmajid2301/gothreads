@@ -107,13 +107,46 @@ func (q *Queries) DeleteJob(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const dismissAIJob = `-- name: DismissAIJob :execrows
+UPDATE jobs j SET payload = j.payload || '{"ai_dismissed":true}'::jsonb
+WHERE j.id = $1::uuid AND j.user_id = $2::uuid AND j.kind = $3::text
+  AND CASE j.kind
+    WHEN 'outfit.rate' THEN j.resource_id = $4::uuid
+    WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = $4::uuid
+    WHEN 'item.fit' THEN EXISTS (
+        SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = $4::uuid AND f.status <> 'saved'
+    )
+    ELSE false
+  END
+`
+
+type DismissAIJobParams struct {
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+	Kind       string    `json:"kind"`
+	ResourceID uuid.UUID `json:"resource_id"`
+}
+
+func (q *Queries) DismissAIJob(ctx context.Context, arg DismissAIJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dismissAIJob,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.ResourceID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getCurrentOutfitRatingAttempt = `-- name: GetCurrentOutfitRatingAttempt :one
 SELECT j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, j.needs_operator_at, j.operator_reason, j.failure_confirmed,
     (j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL))::boolean AS interrupted
 FROM jobs j
 LEFT JOIN river_job r ON r.id = j.river_job_id
 WHERE j.user_id = $1 AND j.resource_id = $2::uuid
-  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate'
+  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate' AND NOT (j.payload ? 'ai_dismissed')
 ORDER BY (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
     j.created_at DESC, j.id DESC
 LIMIT 1
@@ -274,7 +307,7 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 const listCompletedOutfitRatings = `-- name: ListCompletedOutfitRatings :many
 SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs
 WHERE user_id = $1 AND resource_id = $2::uuid
-  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed' AND NOT (payload ? 'ai_dismissed')
 ORDER BY updated_at DESC, id DESC
 `
 
@@ -323,7 +356,7 @@ func (q *Queries) ListCompletedOutfitRatings(ctx context.Context, arg ListComple
 const listCompletedRatingsForOutfits = `-- name: ListCompletedRatingsForOutfits :many
 SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs
 WHERE user_id = $1 AND resource_id = ANY($2::uuid[])
-  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed' AND NOT (payload ? 'ai_dismissed')
 ORDER BY resource_id, updated_at DESC, id DESC
 `
 
@@ -372,7 +405,7 @@ func (q *Queries) ListCompletedRatingsForOutfits(ctx context.Context, arg ListCo
 const listJobsForWants = `-- name: ListJobsForWants :many
 SELECT DISTINCT ON (want_id, j.status = 'completed') j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, j.needs_operator_at, j.operator_reason, j.failure_confirmed, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
 FROM jobs j
-WHERE j.kind = $1::text
+WHERE j.kind = $1::text AND NOT (j.payload ? 'ai_dismissed')
   AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY($2::uuid[])
 ORDER BY want_id, j.status = 'completed', j.created_at DESC
 `
@@ -651,6 +684,7 @@ FROM (
     FROM jobs j
     LEFT JOIN river_job r ON r.id = j.river_job_id
     WHERE j.user_id = $1 AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
+      AND NOT (j.payload ? 'ai_dismissed')
     ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
         j.created_at DESC, j.id DESC
 ) latest

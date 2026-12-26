@@ -81,10 +81,23 @@ type S3 struct {
 }
 
 type AI struct {
-	BaseURL     string `env:"BASE_URL, required"`
+	BaseURL     string `env:"BASE_URL"`
 	APIKey      string `env:"API_KEY"`
-	VisionModel string `env:"VISION_MODEL, required"`
-	TextModel   string `env:"TEXT_MODEL, required"`
+	VisionModel string `env:"VISION_MODEL"`
+	TextModel   string `env:"TEXT_MODEL"`
+}
+
+func (a AI) Enabled() bool { return strings.TrimSpace(a.BaseURL) != "" }
+
+type aiOffKey struct{}
+
+func WithoutAI(ctx context.Context) context.Context {
+	return context.WithValue(ctx, aiOffKey{}, true)
+}
+
+func AIOff(ctx context.Context) bool {
+	off, _ := ctx.Value(aiOffKey{}).(bool)
+	return off
 }
 
 type Embed struct {

@@ -80,6 +80,7 @@ type FitCheck struct {
 	ID         uuid.UUID
 	ItemID     uuid.UUID
 	JobID      uuid.UUID
+	Dismissed  bool
 	Status     string
 	Level      FitLevel
 	Verdict    string

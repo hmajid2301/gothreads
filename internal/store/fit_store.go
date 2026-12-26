@@ -436,6 +436,7 @@ func fitCheck(r db.GetFitCheckRow) (service.FitCheck, error) {
 		ID:        r.ID,
 		ItemID:    r.ItemID,
 		JobID:     r.JobID.UUID,
+		Dismissed: r.Dismissed,
 		Status:    r.Status,
 		Level:     levelFromRow(r.Level),
 		Verdict:   ptrToString(r.Verdict),

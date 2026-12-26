@@ -101,14 +101,16 @@ RETURNING id, category, item_id, kind, url, image_key, title, content, created_a
 INSERT INTO item_fit_checks (id, user_id, item_id, job_id, rules)
 SELECT COALESCE(sqlc.narg(id)::uuid, gen_random_uuid()), app_current_user_id(), i.id, sqlc.narg(job_id)::uuid, sqlc.arg(rules)::jsonb
 FROM items i WHERE i.id = sqlc.arg(item_id)::uuid
-RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at;
+RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at, false::boolean AS dismissed;
 
 -- name: GetFitCheck :one
-SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
-WHERE id = sqlc.arg(id)::uuid;
+SELECT f.id, f.item_id, f.job_id, f.status, f.level, f.verdict, f.tip, f.findings, f.rules, f.created_at, f.finished_at,
+    COALESCE(j.payload ? 'ai_dismissed', false)::boolean AS dismissed
+FROM item_fit_checks f LEFT JOIN jobs j ON j.id = f.job_id
+WHERE f.id = sqlc.arg(id)::uuid;
 
 -- name: LatestSavedFitCheck :one
-SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
+SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at, false::boolean AS dismissed FROM item_fit_checks
 WHERE item_id = sqlc.arg(item_id)::uuid AND status = 'saved'
 ORDER BY finished_at DESC NULLS LAST, created_at DESC
 LIMIT 1;
@@ -129,7 +131,8 @@ WHERE id = sqlc.arg(id)::uuid AND status = ANY(sqlc.arg(from_status)::text[]);
 
 -- name: SaveFitCheck :execrows
 UPDATE item_fit_checks SET status = 'saved', saved_level = sqlc.arg(level)::smallint
-WHERE id = sqlc.arg(id)::uuid AND item_id = sqlc.arg(item_id)::uuid AND status = 'done';
+WHERE id = sqlc.arg(id)::uuid AND item_id = sqlc.arg(item_id)::uuid AND status = 'done'
+  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = item_fit_checks.job_id AND j.payload ? 'ai_dismissed');
 
 -- name: GetFitCheckSave :one
 SELECT status, saved_level FROM item_fit_checks

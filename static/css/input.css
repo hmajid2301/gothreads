@@ -27,6 +27,10 @@
   display: none !important;
 }
 
+@utility bg-ai-stripes {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, var(--color-border-soft) 8px 16px);
+}
+
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @custom-variant tall (@media (min-height: 60rem));
 

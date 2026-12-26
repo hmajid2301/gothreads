@@ -57,6 +57,18 @@ func TestLoadConfig(t *testing.T) {
 		require.Equal(t, "u2net", cfg.Rembg.Model)
 	})
 
+	t.Run("loads without an AI provider", func(t *testing.T) {
+		setRequiredEnv(t)
+		for _, key := range []string{"GOTHREADS_AI_BASE_URL", "GOTHREADS_AI_API_KEY", "GOTHREADS_AI_VISION_MODEL", "GOTHREADS_AI_TEXT_MODEL"} {
+			t.Setenv(key, "")
+		}
+
+		cfg, err := LoadConfig(t.Context())
+
+		require.NoError(t, err)
+		require.False(t, cfg.AI.Enabled())
+	})
+
 	t.Run("fails validation for invalid port", func(t *testing.T) {
 		setRequiredEnv(t)
 		t.Setenv("GOTHREADS_SERVER_PORT", "70000")

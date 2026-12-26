@@ -126,6 +126,9 @@ func (h *FitHandler) Partial(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FitHandler) StartCheck(w http.ResponseWriter, r *http.Request) {
+	if aiActionOff(w, r) {
+		return
+	}
 	itemID, ok := parseFitUUID(w, r, "id")
 	if !ok {
 		return
@@ -173,7 +176,12 @@ func (h *FitHandler) ShowCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	in := pages.FitCheckPageInput{Item: view.Item, Check: check, Photos: view.Photos, Previous: view.Item.Fit}
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Boosted") != "true" {
-		templ.Handler(pages.FitCheckPanel(in)).ServeHTTP(w, r)
+		panel := pages.FitCheckPanel(in)
+		if check.Status == "failed" && r.URL.Query().Get("poll") == "1" {
+			response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: http.StatusOK, Message: "Couldn’t check the fit. Your fit wasn’t changed.", View: panel})
+			return
+		}
+		templ.Handler(panel).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(pages.FitCheckPage(in)).ServeHTTP(w, r)

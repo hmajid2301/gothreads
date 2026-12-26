@@ -389,11 +389,13 @@ func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
 }
 
 type BuyCheckState struct {
-	Latest   *BuyCheckResult
-	LatestAt time.Time
-	Running  bool
-	Failed   string
-	Stale    bool
+	Latest    *BuyCheckResult
+	LatestAt  time.Time
+	JobID     uuid.UUID
+	StartedAt time.Time
+	Running   bool
+	Failed    string
+	Stale     bool
 }
 
 type buyCheckPayload struct {
@@ -446,6 +448,7 @@ func (s *BuyCheckService) States(ctx context.Context, wants []Want) (map[uuid.UU
 	slices.SortStableFunc(rows, func(a, b BuyCheckJob) int { return a.Job.CreatedAt.Compare(b.Job.CreatedAt) })
 	for _, row := range rows {
 		state := out[row.WantID]
+		state.JobID, state.StartedAt = uuid.Nil, time.Time{}
 		switch row.Job.Status {
 		case JobStatusCompleted:
 			var result BuyCheckResult
@@ -461,6 +464,7 @@ func (s *BuyCheckService) States(ctx context.Context, wants []Want) (map[uuid.UU
 				state.Running, state.Failed = false, buyCheckFailedMessage
 			} else {
 				state.Running, state.Failed = true, ""
+				state.JobID, state.StartedAt = row.Job.ID, row.Job.CreatedAt
 			}
 		}
 		out[row.WantID] = state

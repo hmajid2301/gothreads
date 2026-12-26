@@ -1,0 +1,42 @@
+package pages
+
+import (
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type StyleMatchesActionInput struct {
+	ItemID  uuid.UUID
+	State   components.AIState
+	Matches []service.StyleMatch
+}
+
+templ StyleMatchesAction(in StyleMatchesActionInput) {
+	{{ url := fmt.Sprintf("/items/%s/style-matches", in.ItemID) }}
+	<div
+		id="item-style-matches"
+		class="flex flex-col gap-2"
+		aria-live="polite"
+		if in.State == components.AIPending {
+			hx-post={ fmt.Sprintf("%s?run=1", url) }
+			hx-trigger="load"
+			hx-target="this"
+			hx-swap="outerHTML"
+			hx-sync="this:drop"
+		}
+	>
+		@components.AIButton(components.AIButtonInput{
+			Label: "Find style matches", PendingLabel: "Finding style matches…", Action: service.AIStyleMatches,
+			State: in.State, Size: components.AIButtonSmall,
+			Attrs:  templ.Attributes{"hx-post": url, "hx-target": "#item-style-matches", "hx-swap": "outerHTML", "hx-disabled-elt": "this"},
+			Cancel: templ.Attributes{"hx-get": url, "hx-target": "#item-style-matches", "hx-swap": "outerHTML", "hx-sync": "#item-style-matches:replace"},
+		})
+		if in.State == components.AIDone {
+			@ItemStyleMatches(in.Matches)
+		}
+	</div>
+}

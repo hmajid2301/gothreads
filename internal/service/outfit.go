@@ -673,6 +673,11 @@ type NextSavedForDayInput struct {
 	Current      uuid.UUID
 }
 
+var localOutfitDisclosure = AIDisclosure{
+	Sends:   []string{"Nothing. Threads picks from your saved outfits without an AI provider."},
+	NotSent: []string{"Your wardrobe, calendar and photos."},
+}
+
 func (s *OutfitService) NextSavedForDay(ctx context.Context, in NextSavedForDayInput) (Outfit, error) {
 	ranked, err := s.SuggestSavedForDay(ctx, SuggestForDayInput{Day: in.Day, PrecipChance: in.PrecipChance, Limit: math.MaxInt})
 	if err != nil {
@@ -883,6 +888,11 @@ func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]Item, error)
 		return nil, fmt.Errorf("list items for builder: %w", err)
 	}
 	return items, nil
+}
+
+var outfitSuggestDisclosure = AIDisclosure{
+	Sends:   []string{"Wardrobe item details, selected pieces, saved outfit examples, and any supplied tags, styling brief or weather context."},
+	NotSent: []string{"Wardrobe covers, fit photos, outfit photos and calendar photos."},
 }
 
 func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequest) (ai.OutfitSuggestion, error) {

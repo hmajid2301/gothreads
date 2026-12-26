@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -45,6 +46,12 @@ templ Settings(view SettingsView) {
 				@laundryRow(view.Settings.Laundry)
 				@occasionsRow(view.OccasionCount)
 				@suggestionsRow(view.Settings.MinFit)
+				if config.AIOff(ctx) {
+					<section id="ai" class="border-border bg-card rounded-card scroll-mt-24 border-2 p-4">
+						<h2 class="text-foreground text-lg font-bold">AI provider</h2>
+						<p class="text-muted-foreground text-sm">AI is off. Ask the administrator of this Threads instance to configure an AI provider.</p>
+					</section>
+				}
 				@colourPairsRow(view.ColourPairs)
 				if view.VisualSearch != nil {
 					@visualSearchRow(*view.VisualSearch)

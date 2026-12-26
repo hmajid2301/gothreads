@@ -51,7 +51,7 @@ templ OutfitAIRateAppliedEvent(rating service.OutfitRatingResult) {
 templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 	<div x-data={ ratingAccordionState(reviewOpen) } class="flex min-w-0 flex-col gap-2">
 		<div class="flex items-center gap-3">
-			@ratingRowLabel("AI")
+			@components.AIBadge()
 			@scoreChip(scoreChipInput{Label: "AI rating", Score: &rating.Score, AI: true})
 			if rating.Harmony != nil {
 				@harmonyChip(rating.Harmony.Score)

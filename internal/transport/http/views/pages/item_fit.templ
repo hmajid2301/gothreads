@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -46,20 +47,14 @@ templ ItemFitTab(v service.ItemFitView) {
 			}
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
-			if len(v.Photos) > 0 {
-				<button
-					type="button"
-					hx-post={ fmt.Sprintf("/items/%s/fit/checks", item.ID) }
-					hx-swap="none"
-					class="rounded-btn border-border bg-primary text-ink shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
-				>
-					if v.LastCheck != nil {
-						Check fit again
-					} else {
-						Check fit
-					}
-				</button>
-			} else {
+			if len(v.Photos) > 0 || config.AIOff(ctx) {
+				if v.LastCheck != nil {
+					@components.AIButton(fitCheckButton(item.ID, "Check fit again"))
+				} else {
+					@components.AIButton(fitCheckButton(item.ID, "Check fit"))
+				}
+			}
+			if len(v.Photos) == 0 {
 				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="rounded-btn border-border bg-primary text-ink shadow-btn border-3 px-4 py-2 text-sm font-semibold">Add fit photos</a>
 				<span class="text-muted-foreground text-xs">Add a fit photo first to run a check.</span>
 			}
@@ -84,6 +79,20 @@ templ ItemFitTab(v service.ItemFitView) {
 			</section>
 		}
 	</section>
+}
+
+func fitPhotoCount(n int) string {
+	if n == 1 {
+		return "1 photo"
+	}
+	return fmt.Sprintf("%d photos", n)
+}
+
+func fitCheckButton(itemID uuid.UUID, label string) components.AIButtonInput {
+	return components.AIButtonInput{
+		Label: label, Action: service.AIItemFit,
+		Attrs: templ.Attributes{"hx-post": fmt.Sprintf("/items/%s/fit/checks", itemID), "hx-swap": "none", "hx-disabled-elt": "this"},
+	}
 }
 
 type FitCheckPageInput struct {
@@ -121,25 +130,34 @@ templ FitCheckPanel(in FitCheckPageInput) {
 			case "pending":
 				<div
 					class="border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center"
-					hx-get={ fmt.Sprintf("/items/%s/fit/checks/%s", item.ID, check.ID) }
-					hx-trigger="every 2s"
-					hx-select="#fit-check"
-					hx-target="#fit-check"
-					hx-swap="outerHTML"
+					if !config.AIOff(ctx) {
+						hx-get={ fmt.Sprintf("/items/%s/fit/checks/%s?poll=1", item.ID, check.ID) }
+						hx-trigger="every 2s"
+						hx-target="#fit-check"
+						hx-swap="outerHTML"
+						hx-sync="#fit-check:drop"
+					}
 				>
 					<div class="flex justify-center gap-2">
 						for _, p := range in.Photos {
 							<img src={ components.Thumb(p.ImageURL) } alt={ p.Pose.Label() } class="border-border h-20 w-16 animate-pulse rounded-xl border-2 object-cover"/>
 						}
 					</div>
-					<p class="text-foreground text-lg font-bold">Checking fit…</p>
-					<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Comparing %d photos against %d %s fit rules. You can leave this page.", len(in.Photos), len(check.Rules), item.Category) }</p>
+					@components.AIButton(components.AIButtonInput{
+						Label: "Check fit", PendingLabel: "Checking fit…", Action: service.AIItemFit, State: components.AIPending, StartedAt: check.CreatedAt,
+						Cancel: templ.Attributes{"hx-post": fmt.Sprintf("/items/%s/fit/cancel/%s", item.ID, check.JobID), "hx-swap": "none", "hx-sync": "#fit-check:replace", "hx-disabled-elt": "this"},
+					})
+					<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Comparing %s against %d %s fit rules. You can leave this page.", fitPhotoCount(len(in.Photos)), len(check.Rules), item.Category) }</p>
 				</div>
 			case "failed":
 				<div class="border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center">
 					<p class="text-foreground text-lg font-bold">Couldn't check the fit</p>
 					<p class="text-muted-foreground text-sm">Something went wrong. Your fit wasn't changed.</p>
-					<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks", item.ID) } hx-swap="none" class="rounded-btn border-border bg-primary text-ink shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Try again</button>
+					{{
+						retry := fitCheckButton(item.ID, "Check fit")
+						retry.State = components.AIError
+					}}
+					@components.AIButton(retry)
 				</div>
 			default:
 				@fitCheckResult(in)
@@ -172,7 +190,10 @@ templ fitCheckResult(in FitCheckPageInput) {
 		</div>
 		<form class="flex flex-col gap-4" hx-post={ fmt.Sprintf("/items/%s/fit/checks/%s/save", item.ID, check.ID) } hx-swap="none">
 			<div>
-				@components.FitBar(check.Level)
+				<div class="flex flex-wrap items-center gap-2">
+					@components.FitBar(check.Level)
+					@components.AIBadge()
+				</div>
 				if check.Verdict != "" {
 					<p class="text-foreground mt-1 text-lg font-bold">{ check.Verdict }</p>
 				}

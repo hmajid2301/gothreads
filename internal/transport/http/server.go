@@ -17,6 +17,7 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"gothreads/internal/config"
+	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
 	"gothreads/internal/service/outfitformula"
 	"gothreads/internal/store/s3"
@@ -31,6 +32,8 @@ import (
 )
 
 type Handlers struct {
+	AIOff               bool
+	DismissAIJob        func(context.Context, service.DismissAIJobInput) error
 	Health              *handlers.HealthHandler
 	RequestMetrics      middleware.RequestRecorder
 	Timezone            *middleware.TimezoneMiddleware
@@ -214,6 +217,13 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
+	if s.handlers.AIOff {
+		authed.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(config.WithoutAI(r.Context())))
+			})
+		})
+	}
 	if s.handlers.Timezone != nil {
 		authed.Use(s.handlers.Timezone.Middleware)
 	}
@@ -252,6 +262,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /search/looks-like", s.handlers.Visual.LooksLike)
 	authed.HandleFunc("POST /search/photo", s.handlers.Visual.SearchPhoto)
 	registerWishlistRoutes(authed, s.handlers.Wishlist)
+	if dismiss := s.handlers.DismissAIJob; dismiss != nil {
+		authed.HandleFunc("POST /wishlist/{id}/buy-check/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.BuyCheckJobKind, Next: s.handlers.Wishlist.BuyCheckStatus}))
+		authed.HandleFunc("POST /items/{id}/fit/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.ItemFitJobKind}))
+		authed.HandleFunc("POST /outfits/{id}/rating/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.OutfitRateJobKind, Next: s.handlers.Outfit.ShowRating}))
+	}
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)
 	authed.HandleFunc("GET /trips/new", s.handlers.Trip.NewTrip)
@@ -333,6 +348,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/pattern", s.handlers.Item.SuggestPattern)
 	authed.HandleFunc("POST /items/{id}/care-icons", s.handlers.Item.SuggestCareIcons)
 	authed.HandleFunc("POST /items/{id}/style-matches", s.handlers.Item.StyleMatches)
+	authed.HandleFunc("GET /items/{id}/style-matches", s.handlers.Item.StyleMatchesIdle)
 	authed.HandleFunc("GET /items/{id}/similar", s.handlers.Visual.Similar)
 	authed.HandleFunc("GET /items/{id}/duplicates", s.handlers.Visual.Duplicates)
 	authed.HandleFunc("POST /items/{id}/mark-copy", s.handlers.Visual.MarkCopy)

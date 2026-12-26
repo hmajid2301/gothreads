@@ -95,6 +95,7 @@ func TestUnitBuyCheckState(t *testing.T) {
 	require.NoError(t, err)
 	t0 := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
 	completed := service.JobSnapshot{Status: service.JobStatusCompleted, Result: encoded, CreatedAt: t0, UpdatedAt: t0.Add(time.Minute)}
+	jobID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name string
@@ -109,8 +110,8 @@ func TestUnitBuyCheckState(t *testing.T) {
 		},
 		{
 			name: "completed and newer running",
-			rows: []service.JobSnapshot{{Status: service.JobStatusQueued, CreatedAt: t0.Add(time.Minute)}, completed},
-			want: service.BuyCheckState{Latest: &result, LatestAt: completed.UpdatedAt, Running: true},
+			rows: []service.JobSnapshot{{ID: jobID, Status: service.JobStatusQueued, CreatedAt: t0.Add(time.Minute)}, completed},
+			want: service.BuyCheckState{Latest: &result, LatestAt: completed.UpdatedAt, JobID: jobID, StartedAt: t0.Add(time.Minute), Running: true},
 		},
 		{
 			name: "completed and newer failed",
@@ -124,8 +125,8 @@ func TestUnitBuyCheckState(t *testing.T) {
 		},
 		{
 			name: "running started before completed finished",
-			rows: []service.JobSnapshot{completed, {Status: service.JobStatusProcessing, CreatedAt: t0.Add(30 * time.Second)}},
-			want: service.BuyCheckState{Latest: &result, LatestAt: completed.UpdatedAt, Running: true},
+			rows: []service.JobSnapshot{completed, {ID: jobID, Status: service.JobStatusProcessing, CreatedAt: t0.Add(30 * time.Second)}},
+			want: service.BuyCheckState{Latest: &result, LatestAt: completed.UpdatedAt, JobID: jobID, StartedAt: t0.Add(30 * time.Second), Running: true},
 		},
 		{
 			name: "unfinished row older than the cutoff counts as failed",

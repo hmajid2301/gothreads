@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -86,7 +87,13 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear", Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}}}
 	rules := []service.FitRule{{Name: "Room to layer", Rule: "Over a hoodie"}}
 	pending := service.FitCheck{ID: checkID, ItemID: itemID, Status: "pending", Rules: rules}
-	photos := []service.FitPhoto{{Pose: service.FitPoseArmsUp, ImageKey: "k/arms.png"}}
+	photos := make([]service.FitPhoto, 0, len(service.FitPoses))
+	wantPhotos := make([]ai.FitPhotoInput, 0, len(service.FitPoses))
+	for _, pose := range service.FitPoses {
+		photos = append(photos, service.FitPhoto{Pose: pose, ImageKey: fmt.Sprintf("k/%s.png", pose)})
+		wantPhotos = append(wantPhotos, ai.FitPhotoInput{Pose: string(pose), Base64: "cG5n", ContentType: "image/png"})
+	}
+	require.Len(t, wantPhotos, service.AIActions[service.AIItemFit].MaxPhotos)
 	x := 0.4
 
 	tests := []struct {
@@ -123,7 +130,9 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 			default:
 				d.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 				d.store.EXPECT().ListFitPhotos(mock.Anything, itemID).Return(photos, nil)
-				d.images.EXPECT().GetImage(mock.Anything, "k/arms.png").Return([]byte("png"), "image/png", nil)
+				for _, photo := range photos {
+					d.images.EXPECT().GetImage(mock.Anything, photo.ImageKey).Return([]byte("png"), "image/png", nil).Once()
+				}
 				d.store.EXPECT().ListFitGuides(mock.Anything, "Outerwear", itemID).Return([]service.FitGuide{
 					{Kind: "link", Title: "Bomber fit", Content: "Room for a knit"},
 					{Kind: "photo", Title: "Ref", ImageKey: "k/ref.png"},
@@ -134,7 +143,7 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 					Size:     "M",
 					Rules:    []ai.FitRuleInput{{Name: "Room to layer", Rule: "Over a hoodie"}},
 					Guides:   []string{"Bomber fit: Room for a knit"},
-					Photos:   []ai.FitPhotoInput{{Pose: "arms_up", Base64: "cG5n", ContentType: "image/png"}},
+					Photos:   wantPhotos,
 				}).Return(ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
 					{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: "arms_up", X: &x},
 				}}, tt.aiErr)

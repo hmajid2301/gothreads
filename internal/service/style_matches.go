@@ -17,6 +17,15 @@ import (
 
 const maxStyleMatches = 5
 
+var styleMatchesDisclosure = AIDisclosure{
+	Sends: []string{
+		"Item names, categories and colours for the selected garment and candidate matches.",
+		fmt.Sprintf("If available, this item’s cover and up to %d wardrobe covers.", maxStyleMatches),
+	},
+	NotSent:   []string{"Fit, outfit or calendar photos."},
+	MaxPhotos: 1 + maxStyleMatches,
+}
+
 var ErrStyleMatchesUnavailable = errors.New("style matches unavailable")
 
 type StyleMatch struct {

@@ -23,6 +23,39 @@ import (
 	storequeue "gothreads/internal/store/queue"
 )
 
+func TestIntegrationDismissRatingKeepsPreviousResult(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	jobs := store.NewItemUploadStore(db.New(pool))
+	owner := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	outfitID := uuid.Must(uuid.NewV7())
+	for _, tc := range []struct {
+		name    string
+		dismiss bool
+	}{
+		{"previous", false},
+		{"dismissed", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: owner, Kind: service.OutfitRateJobKind, Status: service.JobStatusPending, ResourceType: "outfit", ResourceID: outfitID, Payload: []byte(`{}`)})
+			require.NoError(t, err)
+			if tc.dismiss {
+				require.NoError(t, jobs.DismissAIJob(ctx, service.DismissAIJobInput{ID: job.ID, UserID: owner, ResourceID: outfitID, Kind: service.OutfitRateJobKind}))
+			}
+
+			require.NoError(t, jobs.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, ResourceID: outfitID, ResourceType: "outfit", Result: []byte(`{"v":1,"score":8,"feedback":"Rated"}`)}))
+			completed, err := jobs.GetJob(ctx, owner, job.ID)
+			require.NoError(t, err)
+			require.Equal(t, service.JobStatusCompleted, completed.Status)
+			visible, err := jobs.ListCompletedOutfitRatings(ctx, owner, outfitID)
+			require.NoError(t, err)
+			require.Len(t, visible, 1)
+			require.Equal(t, tc.dismiss, visible[0].ID != job.ID)
+		})
+	}
+}
+
 func TestIntegrationOutfitRatingState(t *testing.T) {
 	t.Parallel()
 	pool := gothreadstest.NewDB(t)

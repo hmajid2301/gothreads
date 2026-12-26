@@ -11,6 +11,18 @@ import (
 	"gothreads/internal/service/ai"
 )
 
+const maxBuyWardrobeCovers = 3
+
+var buyCheckDisclosure = AIDisclosure{
+	Sends: []string{
+		"Product details, price and size chart; wardrobe item details, wear counts and pairing estimates.",
+		"Your saved sizes, body measurements and sizing notes, when available.",
+		fmt.Sprintf("If available, this product’s cover and up to %d wardrobe covers for comparison.", maxBuyWardrobeCovers),
+	},
+	NotSent:   []string{"Wishlist reference, fit, outfit or calendar photos."},
+	MaxPhotos: 1 + maxBuyWardrobeCovers,
+}
+
 type purchasePhotoFacts struct {
 	Facts buyFacts
 	Input ai.PurchaseInput
@@ -41,7 +53,7 @@ func (s *BuyCheckService) comparePhotoSimilarity(ctx context.Context, in purchas
 	}
 	request := ai.PurchasePhotoInput{Product: ai.PurchaseProduct{Title: in.Input.Product.Title, Category: in.Input.Product.Category}}
 	allowed := make(map[string]uuid.UUID)
-	for _, candidate := range in.Input.SameCategory[:min(len(in.Input.SameCategory), 3)] {
+	for _, candidate := range in.Input.SameCategory[:min(len(in.Input.SameCategory), maxBuyWardrobeCovers)] {
 		item, ok := items[candidate.ID]
 		if ok && batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, owner), Label: fmt.Sprintf("Wardrobe cover %s", item.ID)}) {
 			request.Candidates = append(request.Candidates, candidate)

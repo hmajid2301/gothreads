@@ -228,7 +228,7 @@ func (r *replacer) run(ctx context.Context) error {
 		{"item photos", r.itemPhotos}, {"fit", r.fit}, {"item links", r.itemLinks}, {"repairs", r.repairs},
 		{"outfits", r.outfits}, {"calendar", r.calendar}, {"wear history", r.wears}, {"wash events", r.washes},
 		{"colour overrides", r.colourOverrides}, {"insight states", r.insightStates},
-		{"collections", r.collections}, {"trips", r.trips}, {"achievements", r.achievements}, {"wishlist", r.wishlist}, {"ai ratings", r.ratings},
+		{"collections", r.collections}, {"trips", r.trips}, {"wishlist", r.wishlist}, {"ai ratings", r.ratings},
 		{"wear counts", func(ctx context.Context) error { return r.q.RecomputeWearCounts(ctx) }},
 	}
 	for _, st := range steps {
@@ -242,7 +242,7 @@ func (r *replacer) run(ctx context.Context) error {
 func (r *replacer) wipe(ctx context.Context) error {
 	q := r.q
 	for _, wipe := range []func(context.Context) error{
-		q.WipeUserAchievements, q.WipeUserAchievementBackfills, q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
+		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
 		q.WipeUserOutfitDays, q.WipeUserTrips, q.WipeUserWants, q.WipeUserCollectionItems, q.WipeUserCollections,
 		q.WipeUserColourOverrides, q.WipeUserInsightStates, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
@@ -559,26 +559,6 @@ func (r *replacer) insightStates(ctx context.Context) error {
 		if err := r.q.ImportInsightState(ctx, db.ImportInsightStateParams{
 			InsightKey: st.Key, Rule: st.Rule, State: st.State, Action: optionalString(st.Action), SnoozeUntil: dateParam(st.SnoozeUntil),
 			CreatedAt: tsOrNow(st.CreatedAt), UpdatedAt: tsOrNow(st.UpdatedAt),
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (r *replacer) achievements(ctx context.Context) error {
-	for _, a := range r.e.Achievements {
-		payload := a.Payload
-		if len(payload) == 0 {
-			payload = []byte("{}")
-		}
-		var seenAt pgtype.Timestamptz
-		if a.SeenAt != nil {
-			seenAt = pgtype.Timestamptz{Time: *a.SeenAt, Valid: true}
-		}
-		if err := r.q.ImportAchievement(ctx, db.ImportAchievementParams{
-			Kind: a.Kind, RefKey: a.RefKey, ItemID: nullUUID(a.ItemID), OutfitID: nullUUID(a.OutfitID), TripID: nullUUID(a.TripID),
-			Payload: payload, EarnedOn: dateParam(a.EarnedOn), SeenAt: seenAt, CreatedAt: tsOrNow(a.CreatedAt),
 		}); err != nil {
 			return err
 		}

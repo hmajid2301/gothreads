@@ -33,9 +33,6 @@ func exportSections(ctx context.Context, q *db.Queries, export *service.Export) 
 	if export.Trips, err = exportTrips(ctx, q); err != nil {
 		return err
 	}
-	if export.Achievements, err = exportAchievements(ctx, q); err != nil {
-		return err
-	}
 	export.Fit, err = exportFit(ctx, q)
 	return err
 }
@@ -307,21 +304,6 @@ func exportInsightStates(ctx context.Context, q *db.Queries) ([]service.ExportIn
 		out[i] = service.ExportInsightState{
 			Key: r.InsightKey, Rule: r.Rule, State: r.State, Action: ptrToString(r.Action), SnoozeUntil: dateString(r.SnoozeUntil),
 			CreatedAt: timeFromTimestamptz(r.CreatedAt), UpdatedAt: timeFromTimestamptz(r.UpdatedAt),
-		}
-	}
-	return out, nil
-}
-
-func exportAchievements(ctx context.Context, q *db.Queries) ([]service.ExportAchievement, error) {
-	rows, err := q.ExportAchievements(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to export achievements: %w", err)
-	}
-	out := make([]service.ExportAchievement, len(rows))
-	for i, r := range rows {
-		out[i] = service.ExportAchievement{
-			Kind: r.Kind, RefKey: r.RefKey, ItemID: uuidPtr(r.ItemID), OutfitID: uuidPtr(r.OutfitID), TripID: uuidPtr(r.TripID),
-			Payload: r.Payload, EarnedOn: dateString(r.EarnedOn), SeenAt: timePtr(r.SeenAt), CreatedAt: timeFromTimestamptz(r.CreatedAt),
 		}
 	}
 	return out, nil

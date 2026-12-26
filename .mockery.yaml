@@ -39,7 +39,6 @@ packages:
       WearStore:
       WearItems:
       WearRepairs:
-      AchievementsSweepEnqueuer:
       RepairCostAttacher:
       CalendarStore:
       OccasionStore:
@@ -109,9 +108,6 @@ packages:
       ItemEmbedEnqueuer:
       LookAlikeFilter:
       ProductLookAlikes:
-  gothreads/internal/service/achievements:
-    interfaces:
-      Store:
   gothreads/internal/service/ai:
     interfaces:
       Embedder:
@@ -119,8 +115,6 @@ packages:
     interfaces:
       ActiveUserLister:
       UserJobEnqueuer:
-      AchievementsSweeper:
-      TimezoneLookup:
       OutfitSuggestService:
       TripSuggestService:
   gothreads/internal/service/play:
@@ -218,7 +212,6 @@ packages:
       ImportProgressReader:
   gothreads/internal/transport/mcp:
     interfaces:
-      AchievementsService:
       CollectionService:
       UserLookup:
       ItemService:

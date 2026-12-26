@@ -988,27 +988,26 @@ func TestUnitMCPToolsSetIdentity(t *testing.T) {
 }
 
 type testEnv struct {
-	t            *testing.T
-	provider     *gothreadstest.TestOIDCProvider
-	handler      transportmcp.Handler
-	users        *mocks.MockUserLookup
-	items        *mocks.MockItemService
-	outfits      *mocks.MockOutfitService
-	calendar     *mocks.MockCalendarService
-	wear         *mocks.MockWearService
-	wantsR       *mocks.MockWishlistReader
-	wantsW       *mocks.MockWishlistWriter
-	weather      *mocks.MockWeatherService
-	repairs      *mocks.MockRepairService
-	colours      *mocks.MockColourOverrideService
-	collections  *mocks.MockCollectionService
-	gaps         *mocks.MockGapsService
-	insights     *mocks.MockInsightsService
-	achievements *mocks.MockAchievementsService
-	visual       *mocks.MockVisualSearch
-	imports      *mocks.MockImportLock
-	timezones    *mocks.MockTimezoneReader
-	zone         string
+	t           *testing.T
+	provider    *gothreadstest.TestOIDCProvider
+	handler     transportmcp.Handler
+	users       *mocks.MockUserLookup
+	items       *mocks.MockItemService
+	outfits     *mocks.MockOutfitService
+	calendar    *mocks.MockCalendarService
+	wear        *mocks.MockWearService
+	wantsR      *mocks.MockWishlistReader
+	wantsW      *mocks.MockWishlistWriter
+	weather     *mocks.MockWeatherService
+	repairs     *mocks.MockRepairService
+	colours     *mocks.MockColourOverrideService
+	collections *mocks.MockCollectionService
+	gaps        *mocks.MockGapsService
+	insights    *mocks.MockInsightsService
+	visual      *mocks.MockVisualSearch
+	imports     *mocks.MockImportLock
+	timezones   *mocks.MockTimezoneReader
+	zone        string
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -1026,24 +1025,23 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	env := &testEnv{
-		t:            t,
-		provider:     gothreadstest.NewTestOIDCProvider(t, resourceURL),
-		users:        mocks.NewMockUserLookup(t),
-		items:        mocks.NewMockItemService(t),
-		outfits:      mocks.NewMockOutfitService(t),
-		calendar:     mocks.NewMockCalendarService(t),
-		wear:         mocks.NewMockWearService(t),
-		wantsR:       mocks.NewMockWishlistReader(t),
-		wantsW:       mocks.NewMockWishlistWriter(t),
-		weather:      mocks.NewMockWeatherService(t),
-		repairs:      mocks.NewMockRepairService(t),
-		colours:      mocks.NewMockColourOverrideService(t),
-		collections:  mocks.NewMockCollectionService(t),
-		gaps:         mocks.NewMockGapsService(t),
-		insights:     mocks.NewMockInsightsService(t),
-		achievements: mocks.NewMockAchievementsService(t),
-		imports:      mocks.NewMockImportLock(t),
-		timezones:    mocks.NewMockTimezoneReader(t),
+		t:           t,
+		provider:    gothreadstest.NewTestOIDCProvider(t, resourceURL),
+		users:       mocks.NewMockUserLookup(t),
+		items:       mocks.NewMockItemService(t),
+		outfits:     mocks.NewMockOutfitService(t),
+		calendar:    mocks.NewMockCalendarService(t),
+		wear:        mocks.NewMockWearService(t),
+		wantsR:      mocks.NewMockWishlistReader(t),
+		wantsW:      mocks.NewMockWishlistWriter(t),
+		weather:     mocks.NewMockWeatherService(t),
+		repairs:     mocks.NewMockRepairService(t),
+		colours:     mocks.NewMockColourOverrideService(t),
+		collections: mocks.NewMockCollectionService(t),
+		gaps:        mocks.NewMockGapsService(t),
+		insights:    mocks.NewMockInsightsService(t),
+		imports:     mocks.NewMockImportLock(t),
+		timezones:   mocks.NewMockTimezoneReader(t),
 	}
 	env.imports.EXPECT().Running(mock.Anything).Return(importRunning, nil).Maybe()
 	env.timezones.EXPECT().LocationTimezone(mock.Anything).RunAndReturn(func(context.Context) (string, error) { return env.zone, nil }).Maybe()
@@ -1053,7 +1051,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Achievements: env.achievements, Imports: env.imports, Timezones: env.timezones,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Imports: env.imports, Timezones: env.timezones,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {

@@ -12,11 +12,7 @@ import (
 	storequeue "gothreads/internal/store/queue"
 )
 
-const (
-	AchievementsSweepAllKind = "achievements_sweep_all"
-	AchievementsSweepKind    = "achievements_sweep"
-	TasteProfileRefreshKind  = "taste_profile_refresh"
-)
+const TasteProfileRefreshKind = "taste_profile_refresh"
 
 type ActiveUserLister interface {
 	ListActiveUserIDs(ctx context.Context) ([]uuid.UUID, error)

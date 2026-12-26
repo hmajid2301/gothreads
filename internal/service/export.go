@@ -31,7 +31,6 @@ type Export struct {
 	Collections     []ExportCollection     `json:"collections"`
 	Wishlist        []ExportWant           `json:"wishlist"`
 	Trips           []ExportTrip           `json:"trips"`
-	Achievements    []ExportAchievement    `json:"achievements"`
 	Fit             ExportFitData          `json:"fit"`
 	MissingFiles    []string               `json:"missing_files,omitempty"`
 }
@@ -249,18 +248,6 @@ type ExportInsightState struct {
 	SnoozeUntil string    `json:"snooze_until,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
-}
-
-type ExportAchievement struct {
-	Kind      string          `json:"kind"`
-	RefKey    string          `json:"ref_key,omitempty"`
-	ItemID    *uuid.UUID      `json:"item_id,omitempty"`
-	OutfitID  *uuid.UUID      `json:"outfit_id,omitempty"`
-	TripID    *uuid.UUID      `json:"trip_id,omitempty"`
-	Payload   json.RawMessage `json:"payload,omitempty"`
-	EarnedOn  string          `json:"earned_on"`
-	SeenAt    *time.Time      `json:"seen_at,omitempty"`
-	CreatedAt time.Time       `json:"created_at"`
 }
 
 type ExportCollection struct {

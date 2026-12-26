@@ -12,53 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const exportAchievements = `-- name: ExportAchievements :many
-SELECT kind, ref_key, item_id, outfit_id, trip_id, payload, earned_on, seen_at, created_at
-FROM achievements WHERE user_id = app_current_user_id() ORDER BY earned_on, kind, ref_key
-`
-
-type ExportAchievementsRow struct {
-	Kind      string             `json:"kind"`
-	RefKey    string             `json:"ref_key"`
-	ItemID    uuid.NullUUID      `json:"item_id"`
-	OutfitID  uuid.NullUUID      `json:"outfit_id"`
-	TripID    uuid.NullUUID      `json:"trip_id"`
-	Payload   []byte             `json:"payload"`
-	EarnedOn  pgtype.Date        `json:"earned_on"`
-	SeenAt    pgtype.Timestamptz `json:"seen_at"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) ExportAchievements(ctx context.Context) ([]ExportAchievementsRow, error) {
-	rows, err := q.db.Query(ctx, exportAchievements)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ExportAchievementsRow
-	for rows.Next() {
-		var i ExportAchievementsRow
-		if err := rows.Scan(
-			&i.Kind,
-			&i.RefKey,
-			&i.ItemID,
-			&i.OutfitID,
-			&i.TripID,
-			&i.Payload,
-			&i.EarnedOn,
-			&i.SeenAt,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const exportCollectionItems = `-- name: ExportCollectionItems :many
 SELECT collection_id, item_id, added_at FROM collection_items WHERE user_id = app_current_user_id() ORDER BY collection_id, added_at, item_id
 `

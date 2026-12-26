@@ -63,7 +63,7 @@ func TestUnitUserFanOut_Process(t *testing.T) {
 			queue := mocks.NewMockUserJobEnqueuer(t)
 			tt.setup(users, queue)
 			p := &processors.UserFanOut{
-				Kind:   processors.AchievementsSweepKind,
+				Kind:   processors.TasteProfileRefreshKind,
 				Users:  users,
 				Queue:  queue,
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -83,9 +83,9 @@ func TestUnitUserFanOut_Process(t *testing.T) {
 
 func fanOutInput(userID uuid.UUID) storequeue.EnqueueInput {
 	return storequeue.EnqueueInput{
-		Kind:     processors.AchievementsSweepKind,
+		Kind:     processors.TasteProfileRefreshKind,
 		UserID:   userID.String(),
-		DedupKey: fmt.Sprintf("achievements_sweep:%s", userID),
+		DedupKey: fmt.Sprintf("%s:%s", processors.TasteProfileRefreshKind, userID),
 		Options:  storequeue.EnqueueOptions{UniquePeriod: 24 * time.Hour},
 	}
 }

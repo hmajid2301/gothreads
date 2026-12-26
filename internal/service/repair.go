@@ -153,11 +153,10 @@ type RepairStore interface {
 }
 
 type RepairService struct {
-	logger       *slog.Logger
-	store        RepairStore
-	images       ImageStorage
-	achievements AchievementsSweepEnqueuer
-	now          func() time.Time
+	logger *slog.Logger
+	store  RepairStore
+	images ImageStorage
+	now    func() time.Time
 }
 
 type NewRepairServiceInput struct {
@@ -175,11 +174,6 @@ func NewRepairService(in NewRepairServiceInput) *RepairService {
 		in.Logger = slog.Default()
 	}
 	return &RepairService{logger: in.Logger, store: in.Store, images: in.Images, now: in.Now}
-}
-
-func (s *RepairService) WithAchievements(enq AchievementsSweepEnqueuer) *RepairService {
-	s.achievements = enq
-	return s
 }
 
 func (s *RepairService) Today(ctx context.Context) time.Time {
@@ -224,9 +218,6 @@ func (s *RepairService) LogRepair(ctx context.Context, in LogRepairInput) (Repai
 			return Repair{}, ErrItemNotFound
 		}
 		return Repair{}, fmt.Errorf("failed to log repair: %w", err)
-	}
-	if !repair.Open() {
-		requestAchievementsSweep(ctx, s.achievements)
 	}
 	return repair, nil
 }
@@ -296,12 +287,7 @@ func (s *RepairService) CompleteRepair(ctx context.Context, in CompleteRepairInp
 	if err := s.validate(ctx, &write); err != nil {
 		return Repair{}, err
 	}
-	done, err := s.write(ctx, write)
-	if err != nil {
-		return Repair{}, err
-	}
-	requestAchievementsSweep(ctx, s.achievements)
-	return done, nil
+	return s.write(ctx, write)
 }
 
 func (s *RepairService) ReopenRepair(ctx context.Context, id uuid.UUID) (Repair, error) {

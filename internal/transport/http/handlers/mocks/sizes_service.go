@@ -238,16 +238,16 @@ func (_c *MockSizesService_SaveMySize_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // SetMeasurements provides a mock function for the type MockSizesService
-func (_mock *MockSizesService) SetMeasurements(ctx context.Context, userID uuid.UUID, inputs map[service.MeasurementKind]string) error {
-	ret := _mock.Called(ctx, userID, inputs)
+func (_mock *MockSizesService) SetMeasurements(ctx context.Context, in service.SetMeasurementsInput) error {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetMeasurements")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, map[service.MeasurementKind]string) error); ok {
-		r0 = returnFunc(ctx, userID, inputs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetMeasurementsInput) error); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -261,30 +261,24 @@ type MockSizesService_SetMeasurements_Call struct {
 
 // SetMeasurements is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-//   - inputs map[service.MeasurementKind]string
-func (_e *MockSizesService_Expecter) SetMeasurements(ctx any, userID any, inputs any) *MockSizesService_SetMeasurements_Call {
-	return &MockSizesService_SetMeasurements_Call{Call: _e.mock.On("SetMeasurements", ctx, userID, inputs)}
+//   - in service.SetMeasurementsInput
+func (_e *MockSizesService_Expecter) SetMeasurements(ctx any, in any) *MockSizesService_SetMeasurements_Call {
+	return &MockSizesService_SetMeasurements_Call{Call: _e.mock.On("SetMeasurements", ctx, in)}
 }
 
-func (_c *MockSizesService_SetMeasurements_Call) Run(run func(ctx context.Context, userID uuid.UUID, inputs map[service.MeasurementKind]string)) *MockSizesService_SetMeasurements_Call {
+func (_c *MockSizesService_SetMeasurements_Call) Run(run func(ctx context.Context, in service.SetMeasurementsInput)) *MockSizesService_SetMeasurements_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 service.SetMeasurementsInput
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 map[service.MeasurementKind]string
-		if args[2] != nil {
-			arg2 = args[2].(map[service.MeasurementKind]string)
+			arg1 = args[1].(service.SetMeasurementsInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -295,7 +289,7 @@ func (_c *MockSizesService_SetMeasurements_Call) Return(err error) *MockSizesSer
 	return _c
 }
 
-func (_c *MockSizesService_SetMeasurements_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, inputs map[service.MeasurementKind]string) error) *MockSizesService_SetMeasurements_Call {
+func (_c *MockSizesService_SetMeasurements_Call) RunAndReturn(run func(ctx context.Context, in service.SetMeasurementsInput) error) *MockSizesService_SetMeasurements_Call {
 	_c.Call.Return(run)
 	return _c
 }

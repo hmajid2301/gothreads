@@ -85,3 +85,41 @@ func TestUnitMeasurementImperialRoundTrip(t *testing.T) {
 		assert.Equal(t, want, service.FormatMeasurement(service.MeasureWaist, mm, service.UnitsImperial))
 	}
 }
+
+func TestUnitMeasurementInputRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		kind     service.MeasurementKind
+		units    service.Units
+		maxDrift int
+	}{
+		{kind: service.MeasureChest, units: service.UnitsMetric, maxDrift: 0},
+		{kind: service.MeasureChest, units: service.UnitsImperial, maxDrift: 2},
+		{kind: service.MeasureWeight, units: service.UnitsMetric, maxDrift: 50},
+		{kind: service.MeasureWeight, units: service.UnitsImperial, maxDrift: 50},
+	}
+
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s %s", tt.kind, tt.units), func(t *testing.T) {
+			t.Parallel()
+
+			for stored := 500; stored <= 2000; stored += 7 {
+				once, err := service.ParseMeasurement(tt.kind, service.MeasurementInput(tt.kind, stored, tt.units), tt.units)
+				require.NoError(t, err)
+				twice, err := service.ParseMeasurement(tt.kind, service.MeasurementInput(tt.kind, once, tt.units), tt.units)
+				require.NoError(t, err)
+
+				assert.LessOrEqual(t, abs(once-stored), tt.maxDrift, stored)
+				assert.Equal(t, once, twice, stored)
+			}
+		})
+	}
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}

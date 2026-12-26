@@ -22,7 +22,7 @@ import (
 
 type SizesService interface {
 	Page(ctx context.Context) (service.SizesPage, error)
-	SetMeasurements(ctx context.Context, userID uuid.UUID, inputs map[service.MeasurementKind]string) error
+	SetMeasurements(ctx context.Context, in service.SetMeasurementsInput) error
 	SaveMySize(ctx context.Context, userID uuid.UUID, in service.MySize) (service.MySize, error)
 	DeleteMySize(ctx context.Context, id uuid.UUID) error
 }
@@ -56,6 +56,7 @@ type setUnitsRequest struct {
 type setMeasurementRequest struct {
 	Kind  string `json:"kind" validate:"oneof=height chest waist hips inside_leg neck shoulder sleeve foot_length foot_width weight"`
 	Value string `json:"value" validate:"max=10"`
+	Units string `json:"units" validate:"omitempty,oneof=metric imperial"`
 }
 
 type saveMySizeRequest struct {
@@ -106,7 +107,12 @@ func (h *SizesHandler) SetMeasurements(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := service.MeasurementKind(req.Kind)
-	if err := h.sizes.SetMeasurements(ctx, user.UserID, map[service.MeasurementKind]string{kind: req.Value}); err != nil {
+	err := h.sizes.SetMeasurements(ctx, service.SetMeasurementsInput{
+		UserID: user.UserID,
+		Units:  service.Units(req.Units),
+		Values: map[service.MeasurementKind]string{kind: req.Value},
+	})
+	if err != nil {
 		var measurementErr service.MeasurementError
 		if errors.As(err, &measurementErr) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Check %s: enter a number above 0", strings.ToLower(measurementErr.Kind.Label())))
@@ -145,6 +151,12 @@ func (h *SizesHandler) SaveMySize(w http.ResponseWriter, r *http.Request) {
 	}
 	saved := service.SizeRowQuery{Category: req.Category, System: service.SizeSystem(req.System)}
 	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+		for _, row := range page.Rows {
+			if row.Category == saved.Category && row.System == saved.System {
+				return pages.SizesRow(row, true)
+			}
+		}
+		retargetSizesMine(w)
 		return pages.SizesMine(page, saved)
 	})
 }
@@ -166,9 +178,22 @@ func (h *SizesHandler) DeleteMySize(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to delete size")
 		return
 	}
+	rowKey := r.URL.Query().Get("row")
 	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
-		return templ.Join(pages.SizesMine(page, service.SizeRowQuery{}), components.Toast("Size removed", components.ToastSuccess))
+		toast := components.Toast("Size removed", components.ToastSuccess)
+		for _, row := range page.Rows {
+			if row.Key == rowKey {
+				return templ.Join(pages.SizesRow(row, false), toast)
+			}
+		}
+		retargetSizesMine(w)
+		return templ.Join(pages.SizesMine(page, service.SizeRowQuery{}), toast)
 	})
+}
+
+func retargetSizesMine(w http.ResponseWriter) {
+	w.Header().Set("HX-Retarget", "#sizes-mine")
+	w.Header().Set("HX-Reswap", "outerHTML")
 }
 
 func (h *SizesHandler) decode(w http.ResponseWriter, r *http.Request, req any) bool {

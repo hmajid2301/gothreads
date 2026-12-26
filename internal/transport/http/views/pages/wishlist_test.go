@@ -102,6 +102,8 @@ func TestUnitWishlistCardUsualSizes(t *testing.T) {
 	mine := []service.MySize{
 		{Category: "Shoes", Brand: "Red Wing", Size: service.Size{System: service.SizeUK, Value: "8.5"}},
 		{Category: "Shoes", Size: service.Size{System: service.SizeUK, Value: "9"}},
+		{Category: "Tops", Size: service.Size{System: service.SizeChest, Value: "40"}},
+		{Category: "Tops", Size: service.Size{System: service.SizeLetter, Value: "M"}},
 	}
 	for _, tt := range []struct {
 		name     string
@@ -116,6 +118,11 @@ func TestUnitWishlistCardUsualSizes(t *testing.T) {
 				Size: &service.Size{System: service.SizeUK, Value: "9"},
 			},
 			contains: []string{"You&#39;re usually UK 8.5 in Red Wing, UK 9 in shoes", "Planned: UK 9"},
+		},
+		{
+			name:     "tops and shirts",
+			want:     service.Want{Kind: service.WantStyle, Name: "Oxford shirt", Category: "Tops"},
+			contains: []string{"You&#39;re usually M in tops, Chest 40 in shirts"},
 		},
 		{
 			name:   "no category",

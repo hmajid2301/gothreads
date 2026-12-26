@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -18,7 +19,7 @@ func UsualSize(mine []MySize, in UsualSizeQuery) (Size, bool) {
 	if len(brand) == 1 {
 		return brand[0].Size, true
 	}
-	if len(brand) == 0 && len(general) == 1 {
+	if len(brand) == 0 && len(general) > 0 {
 		return general[0].Size, true
 	}
 	return Size{}, false
@@ -34,8 +35,22 @@ func UsualSizesText(mine []MySize, in UsualSizeQuery) string {
 	if len(brand) > 0 {
 		parts = append(parts, fmt.Sprintf("%s in %s", joinSizes(brand), brand[0].Brand))
 	}
-	if len(general) > 0 {
-		parts = append(parts, fmt.Sprintf("%s in %s", joinSizes(general), strings.ToLower(in.Category)))
+	switch {
+	case len(general) == 1:
+		parts = append(parts, fmt.Sprintf("%s in %s", general[0].Size.String(), strings.ToLower(in.Category)))
+	case len(general) > 1:
+		var names []string
+		byName := map[string][]MySize{}
+		for _, m := range general {
+			name := sizeGroupName(m)
+			if _, ok := byName[name]; !ok {
+				names = append(names, name)
+			}
+			byName[name] = append(byName[name], m)
+		}
+		for _, name := range names {
+			parts = append(parts, fmt.Sprintf("%s in %s", joinSizes(byName[name]), name))
+		}
 	}
 	if len(parts) == 0 {
 		return ""
@@ -56,7 +71,27 @@ func matchingSizes(mine []MySize, in UsualSizeQuery) (brand, general []MySize) {
 			brand = append(brand, m)
 		}
 	}
+	systems := CategorySizeSystems[in.Category]
+	slices.SortStableFunc(general, func(a, b MySize) int {
+		return systemRank(systems, a.Size.System) - systemRank(systems, b.Size.System)
+	})
 	return brand, general
+}
+
+func systemRank(systems []SizeSystem, s SizeSystem) int {
+	if i := slices.Index(systems, s); i >= 0 {
+		return i
+	}
+	return len(systems)
+}
+
+func sizeGroupName(m MySize) string {
+	for _, def := range sizeRowDefs {
+		if def.category == m.Category && def.system == m.Size.System {
+			return strings.ToLower(def.label)
+		}
+	}
+	return strings.ToLower(m.Category)
 }
 
 func joinSizes(entries []MySize) string {

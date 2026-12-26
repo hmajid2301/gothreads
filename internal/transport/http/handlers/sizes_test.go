@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -142,7 +143,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 			name: "saves one field and updates its group progress",
 			body: `{"kind":"chest","value":"100"}`,
 			setup: func(s *mocks.MockSizesService) {
-				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "100"}).Return(nil)
+				s.EXPECT().SetMeasurements(mock.Anything, service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureChest: "100"}}).Return(nil)
 				s.EXPECT().Page(mock.Anything).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -150,10 +151,26 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 			wantNot:    []string{`id="sizes-measurements"`, "toast-container"},
 		},
 		{
+			name: "parses in the units the form was rendered with",
+			body: `{"kind":"chest","value":"40","units":"imperial"}`,
+			setup: func(s *mocks.MockSizesService) {
+				s.EXPECT().SetMeasurements(mock.Anything, service.SetMeasurementsInput{UserID: userID, Units: service.UnitsImperial, Values: map[service.MeasurementKind]string{service.MeasureChest: "40"}}).Return(nil)
+				s.EXPECT().Page(mock.Anything).Return(saved, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Saved"},
+		},
+		{
+			name:       "unknown units",
+			body:       `{"kind":"chest","value":"40","units":"furlongs"}`,
+			setup:      func(*mocks.MockSizesService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name: "empty value clears the field",
 			body: `{"kind":"waist","value":""}`,
 			setup: func(s *mocks.MockSizesService) {
-				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureWaist: ""}).Return(nil)
+				s.EXPECT().SetMeasurements(mock.Anything, service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureWaist: ""}}).Return(nil)
 				s.EXPECT().Page(mock.Anything).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -163,7 +180,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 			name: "service names the invalid field",
 			body: `{"kind":"chest","value":"abc"}`,
 			setup: func(s *mocks.MockSizesService) {
-				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "abc"}).
+				s.EXPECT().SetMeasurements(mock.Anything, service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureChest: "abc"}}).
 					Return(service.MeasurementError{Kind: service.MeasureChest})
 			},
 			wantStatus: http.StatusBadRequest,
@@ -192,7 +209,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 			name: "store error",
 			body: `{"kind":"chest","value":"90"}`,
 			setup: func(s *mocks.MockSizesService) {
-				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "90"}).Return(assert.AnError)
+				s.EXPECT().SetMeasurements(mock.Anything, service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureChest: "90"}}).Return(assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
@@ -229,12 +246,13 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 		name       string
 		body       string
 		setup      func(*mocks.MockSizesService)
-		wantStatus int
-		wantInBody []string
-		wantNot    []string
+		wantStatus   int
+		wantInBody   []string
+		wantNot      []string
+		wantRetarget string
 	}{
 		{
-			name: "saves and lists",
+			name: "saves and re-renders only its row",
 			body: `{"category":"Shoes","system":"uk","value":"9","brand":" Nike "}`,
 			setup: func(s *mocks.MockSizesService) {
 				s.EXPECT().SaveMySize(mock.Anything, userID, service.MySize{Category: "Shoes", Brand: "Nike", Size: uk9}).Return(service.MySize{}, nil)
@@ -244,8 +262,20 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 				}}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="sizes-mine"`, "Nike: 9", `id="size-row-shoes-saved"`},
-			wantNot:    []string{"toast-container"},
+			wantInBody: []string{`id="size-row-shoes"`, "Nike: 9", `id="size-row-shoes-saved"`},
+			wantNot:    []string{`id="sizes-mine"`, "toast-container"},
+		},
+		{
+			name: "size outside the rows re-renders the section",
+			body: `{"category":"Accessories","system":"one_size","value":"One size"}`,
+			setup: func(s *mocks.MockSizesService) {
+				oneSize := service.Size{System: service.SizeOneSize, Value: "One size"}
+				s.EXPECT().SaveMySize(mock.Anything, userID, service.MySize{Category: "Accessories", Size: oneSize}).Return(service.MySize{}, nil)
+				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{Other: []service.MySize{{ID: uuid.Must(uuid.NewV7()), Category: "Accessories", Size: oneSize}}}, nil)
+			},
+			wantStatus:   http.StatusOK,
+			wantInBody:   []string{`id="sizes-mine"`, "Accessories · One size"},
+			wantRetarget: "#sizes-mine",
 		},
 		{
 			name: "system not allowed for category",
@@ -290,6 +320,7 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 			handler.SaveMySize(w, authedRequest(t, http.MethodPost, "/sizes/mine", strings.NewReader(tt.body), userID))
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRetarget, w.Header().Get("HX-Retarget"))
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
@@ -306,19 +337,35 @@ func TestUnitSizesHandler_DeleteMySize(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name       string
-		id         string
-		setup      func(*mocks.MockSizesService)
-		wantStatus int
+		name         string
+		id           string
+		row          string
+		setup        func(*mocks.MockSizesService)
+		wantStatus   int
+		wantInBody   []string
+		wantRetarget string
 	}{
 		{
-			name: "deletes and re-renders",
+			name: "deletes a brand exception and re-renders its row",
+			id:   id.String(),
+			row:  "shoes",
+			setup: func(s *mocks.MockSizesService) {
+				s.EXPECT().DeleteMySize(mock.Anything, id).Return(nil)
+				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{Rows: []service.SizeRow{{Key: "shoes", Label: "Shoes", Category: "Shoes", System: service.SizeUK}}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="size-row-shoes"`, "Size removed"},
+		},
+		{
+			name: "deletes another size and re-renders the section",
 			id:   id.String(),
 			setup: func(s *mocks.MockSizesService) {
 				s.EXPECT().DeleteMySize(mock.Anything, id).Return(nil)
 				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{}, nil)
 			},
-			wantStatus: http.StatusOK,
+			wantStatus:   http.StatusOK,
+			wantInBody:   []string{`id="sizes-mine"`, "Size removed"},
+			wantRetarget: "#sizes-mine",
 		},
 		{name: "invalid id", id: "nope", setup: func(*mocks.MockSizesService) {}, wantStatus: http.StatusBadRequest},
 		{
@@ -346,12 +393,16 @@ func TestUnitSizesHandler_DeleteMySize(t *testing.T) {
 			handler, svc, _ := setupSizesTest(t)
 			tt.setup(svc)
 
-			req := authedRequest(t, http.MethodDelete, "/sizes/mine/"+tt.id, nil, uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodDelete, fmt.Sprintf("/sizes/mine/%s?row=%s", tt.id, tt.row), nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.id)
 			w := httptest.NewRecorder()
 			handler.DeleteMySize(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRetarget, w.Header().Get("HX-Retarget"))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
 		})
 	}
 }

@@ -130,7 +130,7 @@ func TestUnitSizesService_SetMeasurements(t *testing.T) {
 		settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsMetric}, nil)
 		svc := service.NewSizesService(service.NewSizesServiceInput{Store: mocks.NewMockSizesStore(t), Settings: settings})
 
-		err := svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureHeight: "180", service.MeasureWaist: "abc"})
+		err := svc.SetMeasurements(t.Context(), service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureHeight: "180", service.MeasureWaist: "abc"}})
 		var me service.MeasurementError
 		require.ErrorAs(t, err, &me)
 		assert.Equal(t, service.MeasureWaist, me.Kind)
@@ -143,7 +143,7 @@ func TestUnitSizesService_SetMeasurements(t *testing.T) {
 		svc := service.NewSizesService(service.NewSizesServiceInput{Store: mocks.NewMockSizesStore(t), Settings: settings})
 
 		for range 20 {
-			err := svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureWeight: "x", service.MeasureChest: "abc", service.MeasureHips: "-1"})
+			err := svc.SetMeasurements(t.Context(), service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureWeight: "x", service.MeasureChest: "abc", service.MeasureHips: "-1"}})
 			var me service.MeasurementError
 			require.ErrorAs(t, err, &me)
 			assert.Equal(t, service.MeasureChest, me.Kind)
@@ -158,6 +158,15 @@ func TestUnitSizesService_SetMeasurements(t *testing.T) {
 		store.EXPECT().SetMeasurements(t.Context(), userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778, service.MeasureWaist: 0}).Return(nil)
 		svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: settings})
 
-		require.NoError(t, svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureHeight: "70", service.MeasureWaist: ""}))
+		require.NoError(t, svc.SetMeasurements(t.Context(), service.SetMeasurementsInput{UserID: userID, Values: map[service.MeasurementKind]string{service.MeasureHeight: "70", service.MeasureWaist: ""}}))
+	})
+
+	t.Run("parses with the units the form was rendered in", func(t *testing.T) {
+		t.Parallel()
+		store := mocks.NewMockSizesStore(t)
+		store.EXPECT().SetMeasurements(t.Context(), userID, map[service.MeasurementKind]int{service.MeasureChest: 1016}).Return(nil)
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: mocks.NewMockSettingsStore(t)})
+
+		require.NoError(t, svc.SetMeasurements(t.Context(), service.SetMeasurementsInput{UserID: userID, Units: service.UnitsImperial, Values: map[service.MeasurementKind]string{service.MeasureChest: "40"}}))
 	})
 }

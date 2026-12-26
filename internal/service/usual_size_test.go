@@ -13,6 +13,7 @@ func TestUnitUsualSize(t *testing.T) {
 	eu := func(v string) service.Size { return service.Size{System: service.SizeEU, Value: v} }
 	letterM := service.Size{System: service.SizeLetter, Value: "M"}
 	tailored := service.Size{System: service.SizeUKTailored, Value: "38R"}
+	chest40 := service.Size{System: service.SizeChest, Value: "40"}
 
 	tests := []struct {
 		name   string
@@ -25,7 +26,8 @@ func TestUnitUsualSize(t *testing.T) {
 		{"brand wins over general", []service.MySize{{Category: "Shoes", Size: uk("9")}, {Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Red Wing"}, uk("8.5"), true},
 		{"brand match trimmed", []service.MySize{{Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "  red wing "}, uk("8.5"), true},
 		{"unknown brand falls back to single general", []service.MySize{{Category: "Shoes", Size: uk("9")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Adidas"}, uk("9"), true},
-		{"ambiguous general", []service.MySize{{Category: "Outerwear", Size: letterM}, {Category: "Outerwear", Size: tailored}}, service.UsualSizeQuery{Category: "Outerwear"}, service.Size{}, false},
+		{"several general picks letter first", []service.MySize{{Category: "Outerwear", Size: tailored}, {Category: "Outerwear", Size: letterM}}, service.UsualSizeQuery{Category: "Outerwear"}, letterM, true},
+		{"tops and shirts picks letter before chest", []service.MySize{{Category: "Tops", Size: chest40}, {Category: "Tops", Size: letterM}}, service.UsualSizeQuery{Category: "Tops", Brand: "Uniqlo"}, letterM, true},
 		{"ambiguous brand", []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk("9")}, {Category: "Shoes", Brand: "Nike", Size: eu("43")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Nike"}, service.Size{}, false},
 		{"empty category", []service.MySize{{Category: "Shoes", Size: uk("9")}}, service.UsualSizeQuery{}, service.Size{}, false},
 		{"no entries", nil, service.UsualSizeQuery{Category: "Shoes"}, service.Size{}, false},
@@ -45,6 +47,7 @@ func TestUnitUsualSizesText(t *testing.T) {
 	uk := func(v string) service.Size { return service.Size{System: service.SizeUK, Value: v} }
 	letterM := service.Size{System: service.SizeLetter, Value: "M"}
 	tailored := service.Size{System: service.SizeUKTailored, Value: "38R"}
+	chest40 := service.Size{System: service.SizeChest, Value: "40"}
 
 	tests := []struct {
 		name string
@@ -54,7 +57,8 @@ func TestUnitUsualSizesText(t *testing.T) {
 	}{
 		{"brand only", []service.MySize{{Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Red Wing"}, "You're usually UK 8.5 in Red Wing"},
 		{"several brand entries", []service.MySize{{Category: "Shoes", Brand: "Red Wing", Size: uk("9")}, {Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Red Wing"}, "You're usually UK 8.5 or UK 9 in Red Wing"},
-		{"general only", []service.MySize{{Category: "Outerwear", Size: tailored}, {Category: "Outerwear", Size: letterM}}, service.UsualSizeQuery{Category: "Outerwear"}, "You're usually M or UK 38R in outerwear"},
+		{"general only", []service.MySize{{Category: "Outerwear", Size: tailored}, {Category: "Outerwear", Size: letterM}}, service.UsualSizeQuery{Category: "Outerwear"}, "You're usually M in outerwear, UK 38R in jackets & suits"},
+		{"tops and shirts", []service.MySize{{Category: "Tops", Size: chest40}, {Category: "Tops", Size: letterM}}, service.UsualSizeQuery{Category: "Tops"}, "You're usually M in tops, Chest 40 in shirts"},
 		{"brand and general", []service.MySize{{Category: "Shoes", Size: uk("9")}, {Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "Red Wing"}, "You're usually UK 8.5 in Red Wing, UK 9 in shoes"},
 		{"brand case-insensitive uses stored spelling", []service.MySize{{Category: "Shoes", Brand: "Red Wing", Size: uk("8.5")}}, service.UsualSizeQuery{Category: "Shoes", Brand: "red wing"}, "You're usually UK 8.5 in Red Wing"},
 		{"no match", []service.MySize{{Category: "Tops", Size: letterM}}, service.UsualSizeQuery{Category: "Shoes"}, ""},

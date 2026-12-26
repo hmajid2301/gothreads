@@ -96,6 +96,14 @@ func FormatMeasurement(kind MeasurementKind, value int, u Units) string {
 	}
 }
 
+func MeasurementInput(kind MeasurementKind, value int, u Units) string {
+	if !kind.isWeight() && u == UnitsImperial {
+		return trimTrailingZero(float64(value) / mmPerInch)
+	}
+	number, _, _ := strings.Cut(FormatMeasurement(kind, value, u), " ")
+	return number
+}
+
 func trimTrailingZero(v float64) string {
 	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0")
 }

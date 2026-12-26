@@ -95,11 +95,22 @@ func (s *SizesService) Page(ctx context.Context) (SizesPage, error) {
 	}, nil
 }
 
-func (s *SizesService) SetMeasurements(ctx context.Context, userID uuid.UUID, inputs map[MeasurementKind]string) error {
-	settings, err := s.settings.GetSettings(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get settings: %w", err)
+type SetMeasurementsInput struct {
+	UserID uuid.UUID
+	Units  Units
+	Values map[MeasurementKind]string
+}
+
+func (s *SizesService) SetMeasurements(ctx context.Context, in SetMeasurementsInput) error {
+	units := in.Units
+	if units == "" {
+		settings, err := s.settings.GetSettings(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to get settings: %w", err)
+		}
+		units = settings.Units
 	}
+	inputs := in.Values
 	for _, kind := range slices.Sorted(maps.Keys(inputs)) {
 		if !kind.known() {
 			return MeasurementError{Kind: kind}
@@ -111,13 +122,13 @@ func (s *SizesService) SetMeasurements(ctx context.Context, userID uuid.UUID, in
 		if !ok {
 			continue
 		}
-		v, err := ParseMeasurement(kind, input, settings.Units)
+		v, err := ParseMeasurement(kind, input, units)
 		if err != nil {
 			return err
 		}
 		values[kind] = v
 	}
-	if err := s.store.SetMeasurements(ctx, userID, values); err != nil {
+	if err := s.store.SetMeasurements(ctx, in.UserID, values); err != nil {
 		return fmt.Errorf("failed to save measurements: %w", err)
 	}
 	return nil

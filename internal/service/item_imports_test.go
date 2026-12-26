@@ -353,12 +353,13 @@ func TestUnitProcessImportPrefillsUsualSize(t *testing.T) {
 			wantSize: &uk9,
 		},
 		{
-			name:    "ambiguous outerwear stays empty",
-			details: service.ProductDetails{Title: "Coat", Category: "Outerwear"},
+			name:    "tops and shirts prefill the letter size",
+			details: service.ProductDetails{Title: "Oxford shirt", Category: "Tops"},
 			mine: []service.MySize{
-				{Category: "Outerwear", Size: service.Size{System: service.SizeLetter, Value: "M"}},
-				{Category: "Outerwear", Size: service.Size{System: service.SizeUKTailored, Value: "38R"}},
+				{Category: "Tops", Size: service.Size{System: service.SizeChest, Value: "40"}},
+				{Category: "Tops", Size: service.Size{System: service.SizeLetter, Value: "M"}},
 			},
+			wantSize: &service.Size{System: service.SizeLetter, Value: "M"},
 		},
 		{
 			name:    "listing fails but import completes",

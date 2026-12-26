@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -137,6 +138,40 @@ func TestUnitMCPAuth(t *testing.T) {
 			if tt.wantChallenge != "" {
 				assert.Contains(t, resp.Header.Get("WWW-Authenticate"), tt.wantChallenge)
 			}
+		})
+	}
+}
+
+func TestUnitMCPHostHeader(t *testing.T) {
+	t.Parallel()
+
+	loopback := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8556}
+	public := &net.TCPAddr{IP: net.IPv4(10, 0, 0, 5), Port: 8556}
+
+	tests := []struct {
+		name       string
+		localAddr  net.Addr
+		host       string
+		wantStatus int
+	}{
+		{name: "resource host behind a loopback proxy", localAddr: loopback, host: "wardrobe.example.com", wantStatus: http.StatusOK},
+		{name: "localhost on loopback", localAddr: loopback, host: "localhost:8556", wantStatus: http.StatusOK},
+		{name: "other host on loopback is rebinding", localAddr: loopback, host: "evil.example", wantStatus: http.StatusForbidden},
+		{name: "any host on a public listener", localAddr: public, host: "evil.example", wantStatus: http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newTestEnv(t)
+			env.users.EXPECT().GetUserByOAuthSub(mock.Anything, "user-sub").Return(service.User{ID: uuid.Must(uuid.NewV7()), Name: "Ada"}, nil).Maybe()
+			token := env.provider.IssueToken(t, map[string]any{"sub": "user-sub", "scope": readScope})
+			ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, tt.localAddr)
+
+			resp := env.postWith(ctx, t, postInput{Host: tt.host, Token: token, Body: `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`})
+
+			assert.Equal(t, tt.wantStatus, resp.StatusCode)
 		})
 	}
 }
@@ -1011,13 +1046,27 @@ func (env *testEnv) oidcVerifier(t *testing.T) *oidc.IDTokenVerifier {
 
 func (env *testEnv) post(t *testing.T, token, body string) *http.Response {
 	t.Helper()
+	return env.postWith(t.Context(), t, postInput{Token: token, Body: body})
+}
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", strings.NewReader(body))
+type postInput struct {
+	Host  string
+	Token string
+	Body  string
+}
+
+func (env *testEnv) postWith(ctx context.Context, t *testing.T, in postInput) *http.Response {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/mcp", strings.NewReader(in.Body))
+	if in.Host != "" {
+		req.Host = in.Host
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Mcp-Protocol-Version", "2025-06-18")
-	if token != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
+	if in.Token != "" {
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", in.Token))
 	}
 	w := httptest.NewRecorder()
 	env.handler.MCP.ServeHTTP(w, req)

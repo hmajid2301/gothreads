@@ -3,8 +3,10 @@ package mcp
 import (
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -43,6 +45,7 @@ func NewHandler(input NewHandlerInput) (Handler, error) {
 		Logger:                       input.Logger,
 		MaxRequestBodyBytes:          maxRequestBytes,
 		PropagateRequestCancellation: true,
+		DisableLocalhostProtection:   true,
 	})
 	protected := auth.RequireBearerToken(input.Verifier, &auth.RequireBearerTokenOptions{
 		ResourceMetadataURL: metadataURL,
@@ -50,7 +53,7 @@ func NewHandler(input NewHandlerInput) (Handler, error) {
 	})(streamable)
 
 	return Handler{
-		MCP: noStore(http.NewCrossOriginProtection().Handler(protected)),
+		MCP: noStore(rebindingGuard(resource.Host, http.NewCrossOriginProtection().Handler(protected))),
 		Metadata: auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
 			Resource:               input.ResourceURL,
 			AuthorizationServers:   []string{input.IssuerURL},
@@ -60,6 +63,31 @@ func NewHandler(input NewHandlerInput) (Handler, error) {
 		}),
 		MetadataPath: metadataPath,
 	}, nil
+}
+
+// rebindingGuard replaces the SDK's localhost check, which rejects every non-loopback Host on a
+// loopback listener and so breaks deployments behind a reverse proxy on the same machine.
+func rebindingGuard(resourceHost string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+		if ok && local != nil && isLoopback(local.String()) && !isLoopback(r.Host) && !strings.EqualFold(r.Host, resourceHost) {
+			http.Error(w, fmt.Sprintf("Forbidden: invalid Host header %q", r.Host), http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isLoopback(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func noStore(next http.Handler) http.Handler {

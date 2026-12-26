@@ -131,6 +131,7 @@ packages:
   gothreads/internal/transport/http/handlers:
     interfaces:
       AccountImporter:
+      CleanoutService:
       ImportBackupLister:
       DBPinger:
       BacklogReader:

@@ -65,6 +65,7 @@ type Handlers struct {
 	Insights            *handlers.InsightsHandler
 	OutfitGaps          *handlers.OutfitGapsHandler
 	Repair              *handlers.RepairHandler
+	Cleanout            *handlers.CleanoutHandler
 	Collection          *handlers.CollectionHandler
 	Visual              *handlers.VisualHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
@@ -244,6 +245,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /gaps", s.handlers.OutfitGaps.Show)
 	authed.HandleFunc("POST /gaps/rank", s.handlers.OutfitGaps.Rank)
 	authed.HandleFunc("POST /gaps/wishlist", s.handlers.OutfitGaps.AddToWishlist)
+	authed.HandleFunc("GET /wardrobe/clean-out", s.handlers.Cleanout.Show)
+	authed.HandleFunc("POST /wardrobe/clean-out", s.handlers.Cleanout.Start)
+	authed.HandleFunc("POST /wardrobe/clean-out/decisions", s.handlers.Cleanout.Decide)
+	authed.HandleFunc("POST /wardrobe/clean-out/undo", s.handlers.Cleanout.Undo)
+	authed.HandleFunc("DELETE /wardrobe/clean-out/{id}", s.handlers.Cleanout.Discard)
 	authed.HandleFunc("GET /wardrobe/analysis", handlers.RedirectToInsights)
 	authed.HandleFunc("POST /wardrobe/analysis", s.handlers.WardrobeAnalysis.Analyse)
 	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {

@@ -613,6 +613,11 @@ func mainLogic() error {
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
 			Logger: logger, Repairs: repairService, Items: itemService, Insights: insightStateService, Validate: httptransport.NewRequestValidator(),
 		}),
+		Cleanout: handlers.NewCleanoutHandler(handlers.NewCleanoutHandlerInput{
+			Logger:   logger,
+			Service:  service.NewCleanoutService(service.NewCleanoutServiceInput{Store: store.NewCleanoutStore(pool), Items: itemService, Wears: wearStore}),
+			Validate: httptransport.NewRequestValidator(),
+		}),
 		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{
 			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),

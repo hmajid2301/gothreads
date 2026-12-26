@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -24,6 +25,10 @@ func TestUnitBackSnapshotPagesHaveNoClassBindings(t *testing.T) {
 	}
 	photos := []service.FitPhoto{{Pose: service.FitPoseFront, ImageURL: "/images/f.png"}, {Pose: service.FitPoseArmsUp, ImageURL: "/images/a.png"}}
 	check := service.FitCheck{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Status: "done", Level: service.FitWell}
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
+	day := &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitName: "Boxing Day", Status: service.OutfitDayPlanned, Items: []service.Item{tee}}
+	sentence := service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceWorn, EntryID: day.ID, Name: "Boxing Day", Pieces: []service.SentencePiece{{Item: tee, Label: "white crew tee"}}}}
 
 	tests := []struct {
 		name string
@@ -49,6 +54,11 @@ func TestUnitBackSnapshotPagesHaveNoClassBindings(t *testing.T) {
 			name: "fit check poses and level",
 			page: pages.FitCheckPage(pages.FitCheckPageInput{Item: item, Check: check, Photos: photos}),
 			want: []string{`aria-pressed="true" :aria-pressed="pose === &#39;front&#39;"`, "aria-pressed:bg-foreground"},
+		},
+		{
+			name: "home swap mode",
+			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, OutfitItemIDs: []uuid.UUID{tee.ID}, HasOutfits: true, Sentence: sentence, SentenceOpen: true}),
+			want: []string{`:data-swapping="swapping"`, "data-swapping:ring-primary", "aria-pressed:ring-primary", `id="sentence-swap-chip-`},
 		},
 	}
 

@@ -56,8 +56,9 @@ templ ItemGallery(item service.Item, editable bool) {
 						<button
 							type="button"
 							@click={ fmt.Sprintf("active = %d", i) }
-							:class={ fmt.Sprintf("active === %d ? 'border-primary ring-2 ring-primary' : 'border-border'", i) }
-							class="border-border block h-16 w-16 cursor-pointer overflow-hidden rounded-xl border-2"
+							aria-pressed={ fmt.Sprint(i == 0) }
+							:aria-pressed={ fmt.Sprintf("active === %d", i) }
+							class="border-border aria-pressed:border-primary aria-pressed:ring-primary block h-16 w-16 cursor-pointer overflow-hidden rounded-xl border-2 aria-pressed:ring-2"
 							aria-label={ fmt.Sprintf("Show photo %d", i+1) }
 						>
 							<img src={ components.Thumb(img.URL) } alt="" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>

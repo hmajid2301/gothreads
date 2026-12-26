@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/seed"
 )
 
@@ -163,6 +164,26 @@ func TestE2EInsightsTogglesSurviveBack(t *testing.T) {
 	}
 }
 
+func TestE2EItemGalleryThumbSurvivesBack(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("gallery-back@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfit(t, email, "market")
+	user := resolveUser(t, email)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	_, err := seedPool.Exec(ctx, `INSERT INTO item_photos (user_id, item_id, image_url) SELECT user_id, id, image_url FROM items WHERE user_id = $1 AND name = 'Rust Bomber Jacket'`, user.ID)
+	require.NoError(t, err)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := page.Locator("#wardrobe-grid a[href*='/items/']:has-text('Rust Bomber Jacket')").First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, fmt.Sprintf("%s%s", webappURL, href))
+
+	thumbs := page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Item photos"})
+	assertToggleSurvivesBack(t, page, activeGroup{Group: thumbs, Items: "button[aria-pressed]", State: "aria-pressed", Probe: "border-2 border-primary"})
+}
+
 func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {
 	t.Helper()
 	require.NoError(t, expect.Locator(page.Locator("#main")).ToHaveCSS("opacity", "1"), "page content is dimmed")
@@ -219,13 +240,14 @@ func assertOnlyActive(t *testing.T, page playwright.Page, g activeGroup, want st
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		got, err := g.Group.Evaluate(`async (group, { items, state, probe }) => {
 			await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
-			const el = document.createElement('span');
+			const plain = document.body.appendChild(document.createElement('span'));
+			const el = document.body.appendChild(document.createElement('span'));
 			el.className = probe;
-			document.body.append(el);
-			const base = getComputedStyle(document.body);
+			const base = getComputedStyle(plain);
 			const wanted = getComputedStyle(el);
 			const props = ['backgroundColor', 'boxShadow', 'borderTopColor', 'color'].filter((p) => wanted[p] !== base[p] && (p !== 'borderTopColor' || wanted.borderTopWidth !== '0px'));
 			const expected = Object.fromEntries(props.map((p) => [p, wanted[p]]));
+			plain.remove();
 			el.remove();
 			const has = (node, p) => getComputedStyle(node)[p].includes(expected[p]);
 			return [...group.querySelectorAll(items)].map((item) => {

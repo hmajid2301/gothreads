@@ -79,18 +79,20 @@ templ Calendar(view CalendarView) {
 			hx-history="false"
 			x-data={ view.state() }
 		>
-			@components.PageHeader(components.PageHeaderInput{Title: "Calendar", Subtitle: "Log what you wore and plan what's next"}) {
-				<nav id="calendar-view" tabindex="-1" aria-label="Calendar view" class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
-					@viewToggle("Month", view.monthToggleLink(), !view.Week)
-					@viewToggle("Week", view.weekToggleLink(), view.Week)
-				</nav>
-				<button
-					type="button"
-					hx-post="/calendar/fill"
-					hx-swap="none"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
-				>✨ Fill empty days</button>
-			}
+			<div class="mx-auto max-w-280">
+				@components.PageHeader(components.PageHeaderInput{Title: "Calendar", Subtitle: "Log what you wore and plan what's next"}) {
+					<nav id="calendar-view" tabindex="-1" aria-label="Calendar view" class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
+						@viewToggle("Month", view.monthToggleLink(), !view.Week)
+						@viewToggle("Week", view.weekToggleLink(), view.Week)
+					</nav>
+					<button
+						type="button"
+						hx-post="/calendar/fill"
+						hx-swap="none"
+						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
+					>✨ Fill empty days</button>
+				}
+			</div>
 			<div class="rounded-card border-border bg-card shadow-card border-3 p-2 md:p-5">
 				if view.Week {
 					<nav class="mb-4 flex items-center justify-between" aria-label="Week">

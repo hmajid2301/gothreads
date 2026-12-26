@@ -400,39 +400,26 @@ templ outfitTagPicker(v OutfitsView, opts []railOption) {
 }
 
 templ outfitSegments(v OutfitsView, drafts bool) {
-	<nav id="outfit-segments" aria-label="Filter outfits" class="mb-4">
-		<div class="border-border flex w-fit overflow-hidden rounded-full border-2 text-xs font-semibold">
-			@outfitSegment(v.tabURL("season"), v.seasonSegmentLabel(), !drafts && v.Tab == "season", !drafts)
-			@outfitSegment(v.tabURL("all"), "All", !drafts && v.Tab == "all", !drafts)
-			@outfitSegment(v.tabURL("fav"), "★", !drafts && v.Tab == "fav", !drafts)
-			@outfitSegment(v.tabURL("archived"), "Archived", !drafts && v.Tab == "archived", !drafts)
-			@outfitSegment("/outfits?tab=drafts", "Drafts", drafts, false)
-		</div>
-	</nav>
+	<div class="mb-4">
+		@components.SegmentedTabs(components.SegmentedTabsInput{ID: "outfit-segments", Label: "Filter outfits", Variant: components.TabsPill, Tabs: outfitSegmentTabs(v, drafts)})
+	</div>
 }
 
-templ outfitSegment(href, label string, active, partial bool) {
-	if partial {
-		<a
-			href={ templ.SafeURL(href) }
-			hx-get={ href }
-			hx-select="#outfits-list"
-			hx-target="#outfits-list"
-			hx-swap="outerHTML"
-			hx-push-url="true"
-			if active {
-				aria-current="page"
-			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active) }
-		>{ label }</a>
-	} else {
-		<a
-			href={ templ.SafeURL(href) }
-			if active {
-				aria-current="page"
-			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active) }
-		>{ label }</a>
+func outfitSegmentTabs(v OutfitsView, drafts bool) []components.Tab {
+	partial := func(tab, label string) components.Tab {
+		href := v.tabURL(tab)
+		t := components.Tab{Label: label, Href: href, Active: !drafts && v.Tab == tab}
+		if !drafts {
+			t.Attrs = templ.Attributes{"hx-get": href, "hx-select": "#outfits-list", "hx-target": "#outfits-list", "hx-swap": "outerHTML", "hx-push-url": "true"}
+		}
+		return t
+	}
+	return []components.Tab{
+		partial("season", v.seasonSegmentLabel()),
+		partial("all", "All"),
+		partial("fav", "★"),
+		partial("archived", "Archived"),
+		{Label: "Drafts", Href: "/outfits?tab=drafts", Active: drafts},
 	}
 }
 

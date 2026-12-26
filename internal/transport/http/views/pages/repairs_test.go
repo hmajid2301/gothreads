@@ -145,34 +145,58 @@ func TestUnitRepairForm(t *testing.T) {
 
 	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
 	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Price: &service.Money{Minor: 12000, Currency: "EUR"}}
+	dropped, due := today.AddDate(0, 0, -3), today.AddDate(0, 0, 2)
+	open := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Kind: "repair", Description: "Resole", DoneBy: "Cobbler & Co", DroppedOn: &dropped, DueOn: &due}
+	done := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Kind: "care", Description: "Polish", DoneOn: &today}
+	shops := []service.RepairShop{{Name: "Cobbler & Co", TurnaroundDays: 10}, {Name: "Tailor Joe", TurnaroundDays: 7}}
 
 	tests := []struct {
 		name    string
-		mode    string
+		in      components.RepairFormInput
 		want    []string
 		notWant []string
 	}{
 		{
-			name: "away asks for drop-off, due date and affected days",
-			mode: service.RepairModeAway,
+			name: "new away defaults drop-off to today and due back to a week",
+			in:   components.RepairFormInput{Item: item, Mode: service.RepairModeAway, Today: today},
 			want: []string{
-				"s away now</h2>", `name="dropped_on" value="2026-12-12"`, `name="due_on"`, "/repairs/conflicts", `hx-trigger="load, change from:closest form"`,
+				"Log a repair</h2>", `name="dropped_on" value="2026-12-12"`, `name="due_on" value="2026-12-19"`, "/repairs/conflicts", `hx-trigger="load, change from:closest form"`,
 				"Tailoring / alteration", "Shoe repair", "Dry clean / professional clean", `<option value="EUR" selected`, "who = 'Me'",
+				`@click="mode = 'away'" aria-pressed="true"`, `@click="mode = 'done'" aria-pressed="false"`, `x-show="mode === 'done'"`,
 			},
-			notWant: []string{`name="done_on"`},
+			notWant: []string{"Which item?"},
 		},
 		{
-			name:    "done asks for done on and an optional drop-off",
-			mode:    service.RepairModeDone,
-			want:    []string{"Already done", `name="done_on" value="2026-12-12"`, `name="dropped_on" value=""`, "Dropped off (optional)"},
-			notWant: []string{"/repairs/conflicts", `name="due_on"`},
+			name: "new done enables done on and an optional drop-off",
+			in:   components.RepairFormInput{Item: item, Mode: service.RepairModeDone, Today: today},
+			want: []string{
+				`@click="mode = 'done'" aria-pressed="true"`, `name="done_on" value="2026-12-12" max="2026-12-13" required :disabled`,
+				`name="dropped_on" value="" max="2026-12-13" :disabled`, "Dropped off (optional)", `name="due_on" value="2026-12-19" x-model="due" disabled`,
+			},
+		},
+		{
+			name: "past shops become chips that set the due date from their turnaround",
+			in:   components.RepairFormInput{Item: item, Mode: service.RepairModeAway, Today: today, Shops: shops},
+			want: []string{"Where (optional)", `data-shop="Cobbler &amp; Co" data-due="2026-12-22"`, `data-shop="Tailor Joe" data-due="2026-12-19"`, `data-shop="Me"`},
+		},
+		{
+			name:    "editing an open repair keeps it away",
+			in:      components.RepairFormInput{Item: item, Repair: &open, Mode: service.RepairModeAway, Today: today, Shops: shops},
+			want:    []string{"Edit repair</h2>", `name="dropped_on" value="2026-12-09"`, `name="due_on" value="2026-12-14"`, `data-shop="Cobbler &amp; Co" aria-pressed="true"`},
+			notWant: []string{`data-repair-mode`, `name="mode"`, `name="done_on"`, "data-due="},
+		},
+		{
+			name:    "editing a done repair keeps it done",
+			in:      components.RepairFormInput{Item: item, Repair: &done, Mode: service.RepairModeDone, Today: today},
+			want:    []string{"Edit repair</h2>", `name="done_on" value="2026-12-12"`},
+			notWant: []string{`data-repair-mode`, `name="due_on"`, "/repairs/conflicts"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, components.RepairForm(components.RepairFormInput{Item: item, Mode: tt.mode, Today: today}))
+			html := render(t, components.RepairForm(tt.in))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

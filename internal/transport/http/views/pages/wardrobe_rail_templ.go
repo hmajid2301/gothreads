@@ -270,7 +270,7 @@ func railFill(kind components.FilterKind) string {
 		return "has-checked:bg-secondary has-checked:text-ink"
 	case components.FilterKindIs:
 		return "has-checked:bg-info has-checked:text-ink"
-	case components.FilterKindBrand:
+	case components.FilterKindBrand, components.FilterKindTag:
 		return "has-checked:bg-accent has-checked:text-ink"
 	case components.FilterKindCollection:
 		return "has-checked:bg-accent-light has-checked:text-ink"

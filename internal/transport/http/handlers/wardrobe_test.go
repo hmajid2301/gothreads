@@ -739,8 +739,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			url:            "/wardrobe?archived=1&q=coat",
 			wantFilter:     service.ItemFilter{Query: "coat", Archived: true, Sort: service.ItemSortBest},
 			results:        []service.Item{},
-			want:           []string{"No matches", `href="/wardrobe?archived=1"`},
-			emptyStateCopy: "No matches",
+			want:           []string{"No pieces match", `href="/wardrobe?archived=1"`},
+			emptyStateCopy: "No pieces match",
 		},
 		{
 			name:       "swatch filter",
@@ -796,9 +796,9 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			url:            "/wardrobe?q=sandals",
 			wantFilter:     service.ItemFilter{Query: "sandals", Sort: service.ItemSortBest},
 			results:        []service.Item{},
-			want:           []string{"No matches", "Clear filters", `href="/wardrobe"`, "0 items"},
+			want:           []string{"No pieces match", "Clear filters", `href="/wardrobe"`, "0 items"},
 			gridMissing:    []string{"Nike Tee", "Jeans"},
-			emptyStateCopy: "No matches",
+			emptyStateCopy: "No pieces match",
 		},
 	}
 

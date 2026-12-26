@@ -29,7 +29,7 @@ type railOption struct {
 type railGroup struct {
 	Name    string
 	Legend  string
-	Fill    string
+	Fill    components.FilterKind
 	Options []railOption
 	Open    bool
 }
@@ -150,12 +150,12 @@ func (v WardrobeView) moreGroups() []railGroup {
 	}
 
 	groups := []railGroup{
-		{Name: "brand", Legend: "Brand", Fill: "accent", Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Brands, f.Brand), Counts: c.Brand, Selected: f.Brand})},
-		{Name: "size", Legend: "Size", Options: v.facetOptions(railOptionsInput{Values: sizeValues, Labels: sizeLabels, Counts: c.Size, Selected: sizeKey(f.Size)})},
-		{Name: "material", Legend: "Material", Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Materials, f.Material), Counts: c.Material, Selected: f.Material})},
-		{Name: "season", Legend: "Season", Options: v.facetOptions(railOptionsInput{Values: service.Seasons, Labels: seasonLabels, Counts: c.Season, Selected: f.Season, Fixed: true})},
-		{Name: "formality", Legend: "Formality", Options: v.facetOptions(railOptionsInput{Values: formalityFilterValues(), Labels: formalityFilterLabels(), Counts: c.Formality, Selected: f.Formality, Fixed: true})},
-		{Name: "pattern", Legend: "Pattern", Options: v.facetOptions(railOptionsInput{Values: patternValues, Labels: patternLabels, Counts: patternCounts, Selected: f.Pattern, Fixed: true})},
+		{Name: "brand", Legend: "Brand", Fill: components.FilterKindBrand, Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Brands, f.Brand), Counts: c.Brand, Selected: f.Brand})},
+		{Name: "size", Legend: "Size", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: sizeValues, Labels: sizeLabels, Counts: c.Size, Selected: sizeKey(f.Size)})},
+		{Name: "material", Legend: "Material", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: withSelected(fv.Materials, f.Material), Counts: c.Material, Selected: f.Material})},
+		{Name: "season", Legend: "Season", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: service.Seasons, Labels: seasonLabels, Counts: c.Season, Selected: f.Season, Fixed: true})},
+		{Name: "formality", Legend: "Formality", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: formalityFilterValues(), Labels: formalityFilterLabels(), Counts: c.Formality, Selected: f.Formality, Fixed: true})},
+		{Name: "pattern", Legend: "Pattern", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: patternValues, Labels: patternLabels, Counts: patternCounts, Selected: f.Pattern, Fixed: true})},
 		v.fitGroup(),
 		v.collectionGroup(),
 	}
@@ -176,7 +176,7 @@ func (v WardrobeView) fitGroup() railGroup {
 		values[i], labels[i] = string(fit), fit.Label()
 		counts[string(fit)] = v.Counts.Fit[fit]
 	}
-	return railGroup{Name: "fit", Legend: "Fit", Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: string(v.Filter.Fit), Fixed: true})}
+	return railGroup{Name: "fit", Legend: "Fit", Fill: components.FilterKindAttribute, Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: string(v.Filter.Fit), Fixed: true})}
 }
 
 func (v WardrobeView) collectionGroup() railGroup {
@@ -186,7 +186,7 @@ func (v WardrobeView) collectionGroup() railGroup {
 		values[i], labels[i] = col.ID.String(), col.Name
 		counts[col.ID.String()] = v.Counts.Collection[col.ID]
 	}
-	return railGroup{Name: "collection", Legend: "Collection", Fill: "accent-light", Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: v.collectionParam(), Fixed: true})}
+	return railGroup{Name: "collection", Legend: "Collection", Fill: components.FilterKindCollection, Options: v.facetOptions(railOptionsInput{Values: values, Labels: labels, Counts: counts, Selected: v.collectionParam(), Fixed: true})}
 }
 
 func (v WardrobeView) destinationGroup() railGroup {
@@ -196,7 +196,7 @@ func (v WardrobeView) destinationGroup() railGroup {
 		values[i], labels[i] = o.Value, o.Label
 	}
 	return railGroup{
-		Name: "dest", Legend: "Destination", Open: true,
+		Name: "dest", Legend: "Destination", Fill: components.FilterKindAttribute, Open: true,
 		Options: railOptions(railOptionsInput{Values: values, Labels: labels, Counts: v.DestinationCounts, Selected: v.Filter.Destination, Fixed: true}),
 	}
 }
@@ -264,15 +264,15 @@ func (v WardrobeView) searchPlaceholder() string {
 
 const railRowClass = "text-foreground rounded-btn relative has-focus-visible:ring-primary flex cursor-pointer items-center justify-between gap-2 border-2 border-transparent px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface has-checked:border-border has-checked:shadow-sm has-focus-visible:ring-3"
 
-func railFill(fill string) string {
-	switch fill {
-	case "secondary":
+func railFill(kind components.FilterKind) string {
+	switch kind {
+	case components.FilterKindCategory:
 		return "has-checked:bg-secondary has-checked:text-ink"
-	case "info":
+	case components.FilterKindIs:
 		return "has-checked:bg-info has-checked:text-ink"
-	case "accent":
+	case components.FilterKindBrand:
 		return "has-checked:bg-accent has-checked:text-ink"
-	case "accent-light":
+	case components.FilterKindCollection:
 		return "has-checked:bg-accent-light has-checked:text-ink"
 	}
 	return "has-checked:bg-primary-light has-checked:text-ink"
@@ -361,7 +361,7 @@ func wardrobeFilters(view WardrobeView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = railRadioGroup(railGroup{Name: "category", Legend: "Category", Fill: "secondary", Options: view.categoryOptions()}, "Clothing category").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = railRadioGroup(railGroup{Name: "category", Legend: "Category", Fill: components.FilterKindCategory, Options: view.categoryOptions()}, "Clothing category").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -375,7 +375,7 @@ func wardrobeFilters(view WardrobeView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				for _, o := range opts {
-					templ_7745c5c3_Err = railRow("checkbox", o, "info").Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = railRow("checkbox", o, components.FilterKindIs).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -623,7 +623,7 @@ func railRadioGroup(g railGroup, label string) templ.Component {
 	})
 }
 
-func railRow(kind string, o railOption, fill string) templ.Component {
+func railRow(kind string, o railOption, fill components.FilterKind) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -769,7 +769,7 @@ func railRow(kind string, o railOption, fill string) templ.Component {
 	})
 }
 
-func railAnyRow(name string, selected bool, fill string) templ.Component {
+func railAnyRow(name string, selected bool, fill components.FilterKind) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

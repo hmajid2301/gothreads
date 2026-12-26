@@ -53,7 +53,7 @@ func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 
 	require.NoError(t, search.Fill("hoodie"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.Locator("#wardrobe-empty-state")).ToContainText("No matches"))
+	require.NoError(t, expect.Locator(page.Locator("#wardrobe-empty-state")).ToContainText("No pieces match"))
 	require.NoError(t, expect.Locator(selection).ToBeHidden())
 
 	_, err := page.GoBack()

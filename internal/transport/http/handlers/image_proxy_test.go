@@ -165,6 +165,34 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 	}
 }
 
+func TestUnitImageProxy_HidesOGCards(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		url  string
+	}{
+		{name: "og card key", url: "/images/og/0190a8a0-0000-7000-8000-000000000001/0190a8a0-0000-7000-8000-0000000000aa/abc.png"},
+		{name: "og card thumbnail", url: "/images/og/u/o/abc.png?w=480"},
+		{name: "escaped slashes", url: "/images/og%2Fu%2Fo%2Fabc.png"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockImageStore(t)
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /images/{key...}", handlers.NewImageProxyHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), store).Serve)
+
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.url, nil))
+
+			assert.Equal(t, http.StatusNotFound, w.Code)
+		})
+	}
+}
+
 func pngOfWidth(t *testing.T, width int) []byte {
 	t.Helper()
 	var buf bytes.Buffer

@@ -109,7 +109,13 @@ type ItemService struct {
 	objects      UploadObjectRecorder
 	embeds       ItemEmbedEnqueuer
 	lookAlikes   LookAlikeFilter
+	ogCards      OGCardPurger
 	now          func() time.Time
+}
+
+func (s *ItemService) WithOGCards(purger OGCardPurger) *ItemService {
+	s.ogCards = purger
+	return s
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {
@@ -704,6 +710,7 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 		return Item{}, fmt.Errorf("failed to set item image: %w", err)
 	}
 	s.queueEmbed(ctx, itemID)
+	purgeOGCards(ctx, s.logger, s.ogCards, userID)
 
 	return s.GetItem(ctx, itemID)
 }

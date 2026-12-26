@@ -57,6 +57,7 @@ packages:
       ExportImageReader:
       AccountStore:
       ObjectPurger:
+      OGCardPurger:
       ImportStore:
       ImportObjects:
       ImportExporter:

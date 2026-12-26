@@ -212,6 +212,11 @@ func mainLogic() error {
 	}
 	handler := jobs.NewJobHandler()
 	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
+	ogCards, err := newOGCardService(logger, s3Client)
+	if err != nil {
+		return err
+	}
+
 	calendarService := service.NewCalendarService(wearStore).WithPhotoStorage(s3Client)
 
 	itemService := service.NewItemService(service.NewItemServiceInput{
@@ -233,7 +238,7 @@ func mainLogic() error {
 		},
 		Jobs:    itemJobEnqueuer,
 		Objects: uploadObjectStore,
-	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries))
+	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries)).WithOGCards(ogCards)
 
 	var webBotSigner *webbotauth.Signer
 	var webBotDirectory []byte
@@ -303,7 +308,8 @@ func mainLogic() error {
 		WithPhotoStorage(s3Client).
 		WithNamer(aiClient).
 		WithMinFit(settingsService).
-		WithColourOverrides(store.NewColourOverrideStore(pool))
+		WithColourOverrides(store.NewColourOverrideStore(pool)).
+		WithOGCards(ogCards)
 
 	collectionService := service.NewCollectionService(service.NewCollectionServiceInput{
 		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,
@@ -485,10 +491,6 @@ func mainLogic() error {
 	})
 
 	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
-	ogCards, err := newOGCardService(logger, s3Client)
-	if err != nil {
-		return err
-	}
 	httpHandlers := httptransport.Handlers{
 		AIOff:        !conf.AI.Enabled(),
 		DismissAIJob: itemUploadStore.DismissAIJob,

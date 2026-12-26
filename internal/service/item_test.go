@@ -1032,8 +1032,12 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 
 			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
 			tt.setup(store.MockItemQueries, store.transactions, photos, rembg)
+			purger := mocks.NewMockOGCardPurger(t)
+			if tt.wantErr == nil {
+				purger.EXPECT().PurgeOwner(mock.Anything, userID).Return(nil)
+			}
 
-			_, err := svc.ReplaceItemImage(t.Context(), userID, itemID, testPNG)
+			_, err := svc.WithOGCards(purger).ReplaceItemImage(t.Context(), userID, itemID, testPNG)
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

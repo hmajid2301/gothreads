@@ -4,7 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"path"
 	"strconv"
+	"strings"
 
 	"gothreads/internal/service/imageprocessing"
 )
@@ -26,7 +28,8 @@ func NewImageProxyHandler(logger *slog.Logger, store ImageStore) *ImageProxyHand
 func (h *ImageProxyHandler) Serve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	key := r.PathValue("key")
-	if key == "" {
+	// Rendered share cards are only served through /s/{token}/og.png, which checks the link.
+	if key == "" || strings.HasPrefix(path.Clean("/"+key), "/og/") {
 		http.NotFound(w, r)
 		return
 	}

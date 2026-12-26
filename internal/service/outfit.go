@@ -119,6 +119,12 @@ type OutfitService struct {
 	now        func() time.Time
 
 	colourOverrides ColourOverrideStore
+	ogCards         OGCardPurger
+}
+
+func (s *OutfitService) WithOGCards(purger OGCardPurger) *OutfitService {
+	s.ogCards = purger
+	return s
 }
 
 func (s *OutfitService) WithClock(now func() time.Time) *OutfitService {
@@ -868,6 +874,7 @@ func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID
 			}
 		}
 	}
+	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 
 	return nil
 }
@@ -880,6 +887,7 @@ func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) er
 		}
 		return fmt.Errorf("delete outfit: %w", err)
 	}
+	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 	return nil
 }
 

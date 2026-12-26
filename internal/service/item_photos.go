@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
@@ -89,6 +90,7 @@ func (s *ItemService) DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.
 		}
 		return fmt.Errorf("failed to delete item photo: %w", err)
 	}
+	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 	return nil
 }
 

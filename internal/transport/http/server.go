@@ -49,6 +49,7 @@ type Handlers struct {
 	Outfit              *handlers.OutfitHandler
 	Wear                *handlers.WearHandler
 	Calendar            *handlers.CalendarHandler
+	Quick               *handlers.QuickHandler
 	Sharing             *handlers.SharingHandler
 	Nav                 *handlers.NavHandler
 	Settings            *handlers.SettingsHandler
@@ -394,6 +395,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /fit/guides/{guideID}/suggestions/{jobID}", s.handlers.Fit.RuleSuggestions)
 	authed.HandleFunc("DELETE /items/{id}/wears/{wearID}", s.handlers.Wear.DeleteWear)
 
+	authed.HandleFunc("GET /quick", s.handlers.Quick.ShowQuick)
+	authed.HandleFunc("POST /quick/wear", s.handlers.Quick.Wear)
+	authed.HandleFunc("POST /quick/undo", s.handlers.Quick.Undo)
 	authed.HandleFunc("GET /calendar", s.handlers.Calendar.ShowCalendar)
 	authed.HandleFunc("POST /calendar/fill", s.handlers.Calendar.FillEmptyDays)
 	authed.HandleFunc("GET /calendar/summary", s.handlers.Calendar.ShowSummary)

@@ -235,6 +235,36 @@ func TestUnitMoreHintsSwapIntoBothPanels(t *testing.T) {
 	assert.Equal(t, 4, strings.Count(html, `hx-swap-oob="true"`))
 }
 
+func TestUnitBaseQuickChrome(t *testing.T) {
+	t.Parallel()
+
+	mobileBar := `<div class="border-border bg-card px-safe-4 fixed top-0 right-0 left-0 z-40 flex h-14`
+	mainClass := regexp.MustCompile(`<main id="main"[^>]*class="([^"]*)"`)
+
+	tests := []struct {
+		page       string
+		wantBar    bool
+		wantTopPad string
+	}{
+		{page: "home", wantBar: true, wantTopPad: "pt-20"},
+		{page: "quick", wantBar: false, wantTopPad: "pt-6"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.page, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, t.Context(), tt.page)
+
+			assert.Equal(t, tt.wantBar, strings.Contains(html, mobileBar))
+			assert.Contains(t, html, `<nav aria-label="Main" class="border-border bg-card pb-safe-area`, "the tab bar stays")
+			m := mainClass.FindStringSubmatch(html)
+			require.NotNil(t, m)
+			assert.Contains(t, strings.Fields(m[1]), tt.wantTopPad)
+		})
+	}
+}
+
 func render(t *testing.T, ctx context.Context, page string) string {
 	t.Helper()
 

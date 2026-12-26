@@ -554,6 +554,13 @@ func mainLogic() error {
 			Taste:     tasteService,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
+		Quick: handlers.NewQuickHandler(handlers.NewQuickHandlerInput{
+			Logger:   logger,
+			Calendar: calendarService,
+			Outfits:  outfitService,
+			Weather:  weatherService,
+			Validate: httptransport.NewRequestValidator(),
+		}),
 		Sharing: handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
 		Nav: handlers.NewNavHandler(handlers.NewNavHandlerInput{
 			Logger: logger, Items: itemService, Repairs: repairService, Trips: tripService,

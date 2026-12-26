@@ -146,6 +146,8 @@ packages:
       ItemRepairLister:
       CalendarService:
       CalendarForecaster:
+      QuickCalendar:
+      QuickOutfits:
       TripForecaster:
       CalendarTrips:
       HomeTrips:

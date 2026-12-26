@@ -1,0 +1,180 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type QuickView struct {
+	Today       time.Time
+	Worn        []service.OutfitDay
+	Planned     *service.OutfitDay
+	Alternative *service.HomeAlternative
+	Again       []service.OutfitDay
+	Logged      *QuickLogged
+}
+
+type QuickLogged struct {
+	Entry service.OutfitDay
+	Undo  bool
+}
+
+type quickTile struct {
+	OutfitID uuid.UUID
+	Name     string
+	Items    []service.Item
+	Cover    string
+	Note     string
+}
+
+func quickWearVals(id uuid.UUID) map[string]string {
+	return map[string]string{"outfit_id": id.String()}
+}
+
+func quickUndoVals(l QuickLogged) map[string]string {
+	return map[string]string{"entry_id": l.Entry.ID.String(), "date": l.Entry.Day.Format(time.DateOnly)}
+}
+
+func wornNames(days []service.OutfitDay) string {
+	names := make([]string, len(days))
+	for i, d := range days {
+		names[i] = d.OutfitName
+	}
+	return strings.Join(names, " + ")
+}
+
+func againTile(d service.OutfitDay, today time.Time) quickTile {
+	days := int(today.Sub(d.Day) / (24 * time.Hour))
+	note := fmt.Sprintf("%d days ago", days)
+	if days == 1 {
+		note = "Yesterday"
+	}
+	return quickTile{OutfitID: d.OutfitID, Name: d.OutfitName, Items: d.Items, Cover: calendarCover(d), Note: note}
+}
+
+templ Quick(view QuickView) {
+	@layouts.Base("Log today", "quick") {
+		<div class="mx-auto max-w-xl">
+			@QuickPanel(view)
+		</div>
+	}
+}
+
+templ QuickPanel(view QuickView) {
+	<section id="quick-log" aria-labelledby="quick-heading" class="flex flex-col gap-5">
+		<div>
+			<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ view.Today.Format("Monday 2 January") }</p>
+			<h1 id="quick-heading" class="text-foreground text-3xl leading-tight font-bold">Log today</h1>
+		</div>
+		<div id="quick-errors" class="empty:hidden"></div>
+		if view.Logged != nil {
+			@quickLogged(*view.Logged)
+		} else {
+			if len(view.Worn) > 0 {
+				<div role="status" class="border-border bg-secondary text-ink rounded-card shadow-card flex items-center gap-3 border-3 p-4">
+					<span aria-hidden="true" class="text-2xl">✓</span>
+					<p class="min-w-0 font-semibold">Logged today: { wornNames(view.Worn) }</p>
+				</div>
+				<h2 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Log another</h2>
+			}
+			<div class="grid grid-cols-2 gap-3">
+				if view.Planned != nil {
+					@quickPlanTile(quickTile{OutfitID: view.Planned.OutfitID, Name: view.Planned.OutfitName, Items: view.Planned.Items, Cover: calendarCover(*view.Planned)})
+				}
+				if view.Alternative != nil {
+					@quickTileButton(quickTile{OutfitID: view.Alternative.Outfit.ID, Name: view.Alternative.Outfit.Name, Items: view.Alternative.Outfit.Items, Cover: view.Alternative.Outfit.Cover, Note: view.Alternative.Reason}, "Or try")
+				}
+				for _, d := range view.Again {
+					@quickTileButton(againTile(d, view.Today), "Again")
+				}
+				<a href="/outfits/new" class="border-border text-foreground hover:bg-surface rounded-card flex min-h-40 flex-col items-center justify-center gap-2 border-3 border-dashed p-3 text-center font-semibold">
+					@components.Icon("add", "h-7 w-7")
+					Pick pieces
+				</a>
+			</div>
+		}
+	</section>
+}
+
+templ quickPlanTile(tile quickTile) {
+	<button
+		type="button"
+		hx-post="/quick/wear"
+		hx-vals={ templ.JSONString(quickWearVals(tile.OutfitID)) }
+		hx-target="#quick-log"
+		hx-swap="outerHTML"
+		hx-disabled-elt="this"
+		aria-label={ fmt.Sprintf("Wear it: %s", tile.Name) }
+		class="border-border bg-card text-foreground hover:shadow-card-hover rounded-card shadow-card col-span-2 flex cursor-pointer items-center gap-4 border-3 p-4 text-left transition-all duration-150 ease-out"
+	>
+		<span class="w-28 shrink-0 sm:w-36">
+			@quickPreview(tile)
+		</span>
+		<span class="flex min-w-0 flex-1 flex-col gap-2">
+			<span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Planned for today</span>
+			<span class="text-foreground text-xl leading-tight font-semibold">{ tile.Name }</span>
+			<span class="bg-primary text-ink border-border rounded-btn shadow-btn self-start border-3 px-4 py-2 text-base font-semibold">Wear it</span>
+		</span>
+	</button>
+}
+
+templ quickTileButton(tile quickTile, label string) {
+	<button
+		type="button"
+		hx-post="/quick/wear"
+		hx-vals={ templ.JSONString(quickWearVals(tile.OutfitID)) }
+		hx-target="#quick-log"
+		hx-swap="outerHTML"
+		hx-disabled-elt="this"
+		aria-label={ fmt.Sprintf("%s: %s", label, tile.Name) }
+		class="border-border bg-card text-foreground hover:shadow-card-hover rounded-card flex min-w-0 cursor-pointer flex-col gap-2 border-3 p-3 text-left shadow-sm transition-all duration-150 ease-out"
+	>
+		<span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ label }</span>
+		@quickPreview(tile)
+		<span class="text-foreground line-clamp-2 text-sm font-semibold">{ tile.Name }</span>
+		if tile.Note != "" {
+			<span class="text-muted-foreground text-xs">{ tile.Note }</span>
+		}
+	</button>
+}
+
+templ quickPreview(tile quickTile) {
+	if len(tile.Items) > 0 || tile.Cover != "" {
+		@components.OutfitPreview(components.OutfitPreviewInput{Items: tile.Items, Photo: tile.Cover, Size: components.PreviewMedium})
+	} else {
+		<span class="border-border bg-surface text-muted-foreground flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
+	}
+}
+
+templ quickLogged(l QuickLogged) {
+	<div role="status" class="border-border bg-card rounded-card shadow-card flex flex-col items-center gap-4 border-3 p-6 text-center">
+		<span aria-hidden="true" class="border-border bg-secondary text-ink flex h-16 w-16 items-center justify-center rounded-full border-3 text-3xl font-bold">✓</span>
+		if l.Undo {
+			<p class="text-foreground text-xl font-semibold">Logged { l.Entry.OutfitName }</p>
+		} else {
+			<p class="text-foreground text-xl font-semibold">Already logged today</p>
+			<p class="text-muted-foreground">{ l.Entry.OutfitName }</p>
+		}
+		<div class="flex flex-wrap justify-center gap-3">
+			if l.Undo {
+				<button
+					type="button"
+					hx-post="/quick/undo"
+					hx-vals={ templ.JSONString(quickUndoVals(l)) }
+					hx-target="#quick-log"
+					hx-swap="outerHTML"
+					hx-disabled-elt="this"
+					class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm"
+				>Undo</button>
+			}
+			<a href="/calendar" class="border-border bg-card text-foreground hover:bg-surface rounded-btn border-3 px-4 py-2 text-sm font-semibold shadow-sm">Open calendar</a>
+		</div>
+	</div>
+}

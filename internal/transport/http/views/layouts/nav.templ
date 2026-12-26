@@ -7,39 +7,45 @@ import (
 
 templ mobileNav(activePage string) {
 	<div id="mobile-nav" x-data="{ moreOpen: false }" class="md:hidden">
-		<div class="border-border bg-card px-safe-4 fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-2 border-b-3">
-			<a href="/" class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 text-base font-bold shadow-sm">
-				<img src="/static/favicon.svg" alt="" class="h-6 w-6"/>
-				go threads
-			</a>
-			<div class="flex-1"></div>
-			<a
-				href="/ask"
-				aria-label="Ask threads"
-				if activePage == "ask" {
-					aria-current="page"
-				}
-				class={ iconLinkClass(activePage == "ask") }
-			>
-				@components.Icon("ask", "h-5 w-5")
-			</a>
-			@mobileSearchButton()
-			<button
-				type="button"
-				x-ref="moreButton"
-				@click="$refs.more.showModal(); moreOpen = true; $dispatch('nav-more-open')"
-				aria-label="More"
-				aria-haspopup="dialog"
-				aria-controls="more-sheet"
-				:aria-expanded="moreOpen.toString()"
-				aria-expanded="false"
-				class="border-border bg-info text-ink flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold"
-			>
-				@avatar()
-			</button>
-		</div>
+		if activePage != "quick" {
+			@mobileTopBar(activePage)
+		}
 		@tabBar(activePage)
 		@moreSheet(activePage)
+	</div>
+}
+
+templ mobileTopBar(activePage string) {
+	<div class="border-border bg-card px-safe-4 fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-2 border-b-3">
+		<a href="/" class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 text-base font-bold shadow-sm">
+			<img src="/static/favicon.svg" alt="" class="h-6 w-6"/>
+			go threads
+		</a>
+		<div class="flex-1"></div>
+		<a
+			href="/ask"
+			aria-label="Ask threads"
+			if activePage == "ask" {
+				aria-current="page"
+			}
+			class={ iconLinkClass(activePage == "ask") }
+		>
+			@components.Icon("ask", "h-5 w-5")
+		</a>
+		@mobileSearchButton()
+		<button
+			type="button"
+			x-ref="moreButton"
+			@click="$refs.more.showModal(); moreOpen = true; $dispatch('nav-more-open')"
+			aria-label="More"
+			aria-haspopup="dialog"
+			aria-controls="more-sheet"
+			:aria-expanded="moreOpen.toString()"
+			aria-expanded="false"
+			class="border-border bg-info text-ink flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold"
+		>
+			@avatar()
+		</button>
 	</div>
 }
 

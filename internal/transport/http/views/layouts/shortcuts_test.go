@@ -25,7 +25,7 @@ func TestUnitBaseShortcuts(t *testing.T) {
 		t.Parallel()
 		assert.Contains(t, page, `id="global-search"`)
 		assert.Contains(t, page, `hx-get="/search"`)
-		assert.Contains(t, page, `Type to search your wardrobe and outfits`)
+		assert.Contains(t, page, `Type to search clothes and outfits, or jump to a page`)
 		assert.Contains(t, page, `aria-keyshortcuts="Control+K"`)
 	})
 

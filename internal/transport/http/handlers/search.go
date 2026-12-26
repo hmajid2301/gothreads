@@ -63,6 +63,8 @@ func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	templ.Handler(components.SearchResults(components.SearchResultsData{
 		Query:   query,
+		Pages:   components.MatchJumps(components.JumpPages, query),
+		Actions: components.MatchJumps(components.JumpActions, query),
 		Items:   pinExact(items, query, func(i service.Item) string { return i.Name }),
 		Outfits: pinExact(outfits, query, func(o service.Outfit) string { return o.Name }),
 	})).ServeHTTP(w, r)

@@ -14,6 +14,8 @@ type SearchHit[T any] struct {
 
 type SearchResultsData struct {
 	Query   string
+	Pages   []Jump
+	Actions []Jump
 	Items   []SearchHit[service.Item]
 	Outfits []SearchHit[service.Outfit]
 }
@@ -30,19 +32,29 @@ type searchRow struct {
 templ SearchResults(data SearchResultsData) {
 	<div id="search-results" data-query={ data.Query } role="listbox" aria-label="Search results">
 		if data.Query == "" {
-			<p class="text-muted-foreground px-3 py-6 text-center text-sm">Type to search your wardrobe and outfits</p>
-		} else if len(data.Items) == 0 && len(data.Outfits) == 0 {
+			<p class="text-muted-foreground px-3 py-6 text-center text-sm">Type to search clothes and outfits, or jump to a page</p>
+		} else if len(data.Pages)+len(data.Actions)+len(data.Items)+len(data.Outfits) == 0 {
 			<p class="text-muted-foreground px-3 py-6 text-center text-sm">Nothing matches “{ data.Query }”</p>
 		} else {
+			{{ offset := 0 }}
+			if len(data.Pages) > 0 {
+				@searchGroup("Go to", jumpRows(data.Pages), offset)
+				{{ offset += len(data.Pages) }}
+			}
+			if len(data.Actions) > 0 {
+				@searchGroup("Do", jumpRows(data.Actions), offset)
+				{{ offset += len(data.Actions) }}
+			}
 			if len(data.Items) > 0 {
-				@searchGroup("Items", itemRows(data.Items), 0)
+				@searchGroup("Items", itemRows(data.Items), offset)
+				{{ offset += len(data.Items) }}
 			}
 			if len(data.Outfits) > 0 {
-				@searchGroup("Outfits", outfitRows(data.Outfits), len(data.Items))
+				@searchGroup("Outfits", outfitRows(data.Outfits), offset)
 			}
 		}
 		if VisualSearchOn(ctx) && len([]rune(data.Query)) >= LooksLikeMinQuery {
-			@LooksLikePlaceholder(data.Query, len(data.Items)+len(data.Outfits))
+			@LooksLikePlaceholder(data.Query, len(data.Pages)+len(data.Actions)+len(data.Items)+len(data.Outfits))
 		}
 	</div>
 }
@@ -79,6 +91,14 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 			}
 		</a>
 	}
+}
+
+func jumpRows(jumps []Jump) []searchRow {
+	rows := make([]searchRow, len(jumps))
+	for i, j := range jumps {
+		rows[i] = searchRow{href: j.Href, name: j.Label, subtitle: j.Blurb, icon: j.Icon}
+	}
+	return rows
 }
 
 func itemRows(hits []SearchHit[service.Item]) []searchRow {

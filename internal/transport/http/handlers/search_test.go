@@ -45,7 +45,7 @@ func TestUnitSearchHandler_Search(t *testing.T) {
 			name:       "blank query prompts without searching",
 			query:      "   ",
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Type to search your wardrobe and outfits"},
+			wantInBody: []string{"Type to search clothes and outfits, or jump to a page"},
 		},
 		{
 			name:       "lists items then outfits",
@@ -81,6 +81,14 @@ func TestUnitSearchHandler_Search(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantOrder:  []string{itemHref(bomber), outfitHref(twin)},
 			wantExact:  []string{itemHref(bomber), outfitHref(twin)},
+		},
+		{
+			name:       "pages and actions come before items",
+			query:      "rep",
+			items:      []service.Item{bomber},
+			wantStatus: http.StatusOK,
+			wantOrder:  []string{"/repairs", "/repairs", itemHref(bomber)},
+			wantInBody: []string{"Go to", "Clothes at the tailor or cobbler", "Do", "Log a repair"},
 		},
 		{
 			name:       "nothing found",

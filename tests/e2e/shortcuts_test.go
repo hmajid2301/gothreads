@@ -69,6 +69,19 @@ func TestE2EShortcuts(t *testing.T) {
 			},
 		},
 		{
+			name:  "JumpToRepairs",
+			start: "/outfits",
+			run: func(t *testing.T, page playwright.Page) {
+				pressKeys(t, page, "/")
+				require.NoError(t, page.Keyboard().Type("rep"))
+				jump := page.Locator("#search-results[data-query=rep] [data-search-result]").First()
+				require.NoError(t, expect.Locator(jump).ToContainText("Repairs"))
+				require.NoError(t, expect.Locator(jump).ToHaveAttribute("aria-selected", "true"))
+				pressKeys(t, page, "Enter")
+				require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/repairs", webappURL)))
+			},
+		},
+		{
 			name:  "EnterBeforeResultsLoadStillOpensMatch",
 			start: "/calendar",
 			run: func(t *testing.T, page playwright.Page) {

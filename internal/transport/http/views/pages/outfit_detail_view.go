@@ -18,6 +18,46 @@ type OutfitDetailInput struct {
 	Today     time.Time
 	ShareRows []ShareLinkView
 	Weather   *service.Weather
+	Entries   []service.OutfitDay
+}
+
+type outfitWearState int
+
+const (
+	wearStateWear outfitWearState = iota
+	wearStateWorn
+	wearStatePlanned
+	wearStateWash
+)
+
+type outfitPrimary struct {
+	State outfitWearState
+	Entry service.OutfitDay
+	Away  []service.Item
+}
+
+func outfitPrimaryState(in OutfitDetailInput) outfitPrimary {
+	primary := outfitPrimary{Away: awayPieces(in.Outfit.Items)}
+	var next *service.OutfitDay
+	for i, entry := range in.Entries {
+		if entry.OutfitID != in.Outfit.ID || entry.Day.Before(in.Today) {
+			continue
+		}
+		if entry.Status == service.OutfitDayWorn && entry.Day.Equal(in.Today) {
+			primary.State, primary.Entry = wearStateWorn, entry
+			return primary
+		}
+		if entry.Status == service.OutfitDayPlanned && (next == nil || entry.Day.Before(next.Day)) {
+			next = &in.Entries[i]
+		}
+	}
+	switch {
+	case next != nil:
+		primary.State, primary.Entry = wearStatePlanned, *next
+	case len(primary.Away) > 0:
+		primary.State = wearStateWash
+	}
+	return primary
 }
 
 func outfitStatusLine(outfit service.Outfit, today time.Time) string {
@@ -214,4 +254,34 @@ func receiptFooter(outfit service.Outfit) string {
 		return "Wear it to start the count"
 	}
 	return fmt.Sprintf("Thanks for re-wearing ♻ · worn %d×", outfit.WornCount)
+}
+
+func wearPrimaryClass() string {
+	return "rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active focus-within:ring-ink flex-1 cursor-pointer border-3 px-4 py-3 text-center text-sm font-bold transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 max-md:order-last md:flex-none md:px-8 md:text-base"
+}
+
+func wearSecondaryClass() string {
+	return "rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-3 text-sm font-semibold transition-all duration-150 ease-out"
+}
+
+func plannedDayLabel(day, today time.Time) string {
+	if day.Equal(today) {
+		return "Today"
+	}
+	return day.Format("Mon 2 Jan")
+}
+
+func planDateLabel(state outfitWearState) string {
+	if state == wearStatePlanned {
+		return "Move to date"
+	}
+	return "Plan for date"
+}
+
+func movePlanURL(outfit service.Outfit) string {
+	return fmt.Sprintf("/outfits/%s/plan/move", outfit.ID)
+}
+
+func movePlanVals(entry service.OutfitDay, date string) map[string]string {
+	return map[string]string{"entry_id": entry.ID.String(), "from": entry.Day.Format(time.DateOnly), "date": date}
 }

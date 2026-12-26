@@ -84,6 +84,10 @@ func TestUnitOutfitDetailActions(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops", Laundry: service.Laundry{Threshold: 1, WearsSinceWash: 1}}
 	poncho := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cream Knit Poncho", Category: "Outerwear", OuterwearType: "Poncho"}
+	washing := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", InWash: true}
+	worn := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: id, Status: service.OutfitDayWorn}
+	planned := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, 5), OutfitID: id, Status: service.OutfitDayPlanned, Items: []service.Item{tee, washing}}
+	plannedToday := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: id, Status: service.OutfitDayPlanned}
 
 	tests := []struct {
 		name    string
@@ -128,7 +132,73 @@ func TestUnitOutfitDetailActions(t *testing.T) {
 		{
 			name: "rain nudge sits under the actions",
 			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee, poncho}}, Today: today, Weather: &service.Weather{Code: 63, TempMax: 8}},
-			want: []string{`id="outfit-wear-actions"`, `<p id="outfit-nudge" class="text-muted-foreground text-sm">🌧️ 8° today: the Cream Knit Poncho will get wet</p>`},
+			want: []string{`id="outfit-wear-actions"`, `<p id="outfit-nudge" class="text-muted-foreground text-sm">🌧️ 8° today: the Cream Knit Poncho will get wet`}, missing: []string{"swap it"},
+		},
+		{
+			name: "worn today shows the receipt with undo and add a photo as the primary",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{washing}}, Today: today, Entries: []service.OutfitDay{worn}},
+			want: []string{
+				`id="outfit-wear" x-data=`,
+				`hx-select="#outfit-wear" hx-swap="outerHTML" hx-trigger="calendar-day-changed from:body"`,
+				`class="bg-secondary text-ink`,
+				"<span>✓ Worn today</span>",
+				`hx-delete="/calendar/days/2026-12-26/entries/` + worn.ID.String() + `"`,
+				">Undo</button>",
+				`hx-post="/outfits/` + id.String() + `/photos"`,
+				`hx-target="#outfit-photos"`,
+				"bg-primary text-ink",
+				"📷 Add a photo",
+				`type="file" name="image"`,
+			},
+			missing: []string{"Wear today", "Plan a day", `id="outfit-nudge"`},
+		},
+		{
+			name: "planned later offers move and wear today instead",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee}}, Today: today, Entries: []service.OutfitDay{planned}},
+			want: []string{
+				"📅 Thu 31 Dec · Move",
+				`hx-post="/outfits/` + id.String() + `/plan/move"`,
+				`hx-vals="{&#34;date&#34;:&#34;2026-12-26&#34;,&#34;entry_id&#34;:&#34;` + planned.ID.String() + `&#34;,&#34;from&#34;:&#34;2026-12-31&#34;}"`,
+				"bg-primary text-ink",
+				"Wear today instead",
+				`aria-label="Move to date"`,
+				`hx-post="/outfits/` + id.String() + `/plan/move"`,
+				">Move</button>",
+			},
+			missing: []string{"Plan a day", `hx-post="/calendar/entries"`},
+		},
+		{
+			name: "planned today confirms the plan",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee}}, Today: today, Entries: []service.OutfitDay{plannedToday}},
+			want: []string{
+				"📅 Today · Move",
+				`hx-post="/calendar/days/2026-12-26/entries/` + plannedToday.ID.String() + `/worn"`,
+				"Wear today",
+			},
+			missing: []string{"Wear today instead"},
+		},
+		{
+			name: "a planned outfit with a piece in the wash swaps it for that day",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee, washing}}, Today: today, Entries: []service.OutfitDay{planned}},
+			want: []string{
+				"Wear today instead",
+				`<p id="outfit-nudge" class="text-muted-foreground text-sm">🧺 Oxford Shirt is in the wash · <button type="button" id="outfit-swap"`,
+				`hx-get="/calendar/entries/` + planned.ID.String() + `/swap?date=2026-12-31&amp;item=` + washing.ID.String() + `"`,
+				`hx-target="#day-editor"`,
+				">swap it</button>",
+				`<div id="day-editor"`,
+			},
+		},
+		{
+			name: "a piece in the wash keeps wear today and links a swap",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee, washing}}, Today: today},
+			want: []string{
+				`hx-put="/calendar/days/2026-12-26"`,
+				"Wear today",
+				"Plan a day",
+				`🧺 Oxford Shirt is in the wash · <a href="/outfits/` + id.String() + `/edit"`,
+				">swap it</a>",
+			},
 		},
 	}
 
@@ -147,7 +217,7 @@ func TestUnitOutfitDetailActions(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
-			assert.Equal(t, 1, strings.Count(html, "Wear today"), "one Wear today on the page")
+			assert.LessOrEqual(t, strings.Count(html, "Wear today"), 1, "at most one Wear today on the page")
 		})
 	}
 }

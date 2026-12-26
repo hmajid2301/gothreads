@@ -162,6 +162,7 @@ func TestUnitSuggestOutfitPrompt(t *testing.T) {
 			_, err := aiClient.SuggestOutfit(t.Context(), tt.input)
 
 			require.NoError(t, err)
+			assert.NotContains(t, prompt, `"image_url"`)
 			for _, s := range tt.want {
 				assert.Contains(t, prompt, s)
 			}

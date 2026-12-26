@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/components"
@@ -47,9 +48,9 @@ templ FitPhotosPanel(in FitPhotosPageInput) {
 			<p class="border-border bg-surface text-foreground rounded-2xl border-2 p-3 text-sm"><b>Arms up</b> shows if the hem rides up. <b>Sitting</b> shows pulling across the back and thighs.</p>
 			<div class="flex flex-wrap items-center gap-2">
 				if len(in.Photos) > 0 {
-					<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks", item.ID) } hx-swap="none" class="rounded-btn border-border bg-primary text-ink shadow-btn flex-1 cursor-pointer border-3 px-4 py-2 text-sm font-semibold">
-						{ fmt.Sprintf("Check fit with %d photos", len(in.Photos)) }
-					</button>
+					@components.AIButton(fitCheckButton(item.ID, fmt.Sprintf("Check fit with %s", fitPhotoCount(len(in.Photos)))))
+				} else if config.AIOff(ctx) {
+					@components.AIButton(fitCheckButton(item.ID, "Check fit"))
 				} else {
 					<span class="text-muted-foreground text-sm">Add at least one photo to check the fit.</span>
 				}

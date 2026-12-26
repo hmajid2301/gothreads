@@ -43,13 +43,12 @@ templ wishlistContent(view WishlistView) {
 		<details class="mb-5">
 			<summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-semibold">Check a shop link</summary>
 			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" class="border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2">
-				<label class="min-w-0 flex-1">
+				<label class="min-w-0 flex-1 basis-64">
 					<span class="sr-only">Should I buy this? Paste a shop link</span>
 					<input type="url" name="url" placeholder="Should I buy this? Paste a shop link" maxlength="2048" required class={ wishlistField }/>
 				</label>
-				<button type="submit" class={ wishlistAction }>Check a link</button>
+				@components.AIButton(components.AIButtonInput{Label: "Check a link", Action: service.AIBuyCheck, Submit: true})
 			</form>
-			@buyCheckPhotoDisclosure()
 		</details>
 		<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 		if view.Notice != "" {

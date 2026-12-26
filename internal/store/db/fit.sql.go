@@ -31,7 +31,7 @@ const createFitCheck = `-- name: CreateFitCheck :one
 INSERT INTO item_fit_checks (id, user_id, item_id, job_id, rules)
 SELECT COALESCE($1::uuid, gen_random_uuid()), app_current_user_id(), i.id, $2::uuid, $3::jsonb
 FROM items i WHERE i.id = $4::uuid
-RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at
+RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at, false::boolean AS dismissed
 `
 
 type CreateFitCheckParams struct {
@@ -53,6 +53,7 @@ type CreateFitCheckRow struct {
 	Rules      []byte             `json:"rules"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	Dismissed  bool               `json:"dismissed"`
 }
 
 func (q *Queries) CreateFitCheck(ctx context.Context, arg CreateFitCheckParams) (CreateFitCheckRow, error) {
@@ -75,6 +76,7 @@ func (q *Queries) CreateFitCheck(ctx context.Context, arg CreateFitCheckParams) 
 		&i.Rules,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Dismissed,
 	)
 	return i, err
 }
@@ -257,8 +259,10 @@ func (q *Queries) FitRuleStats(ctx context.Context, category string) (FitRuleSta
 }
 
 const getFitCheck = `-- name: GetFitCheck :one
-SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
-WHERE id = $1::uuid
+SELECT f.id, f.item_id, f.job_id, f.status, f.level, f.verdict, f.tip, f.findings, f.rules, f.created_at, f.finished_at,
+    COALESCE(j.payload ? 'ai_dismissed', false)::boolean AS dismissed
+FROM item_fit_checks f LEFT JOIN jobs j ON j.id = f.job_id
+WHERE f.id = $1::uuid
 `
 
 type GetFitCheckRow struct {
@@ -273,6 +277,7 @@ type GetFitCheckRow struct {
 	Rules      []byte             `json:"rules"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	Dismissed  bool               `json:"dismissed"`
 }
 
 func (q *Queries) GetFitCheck(ctx context.Context, id uuid.UUID) (GetFitCheckRow, error) {
@@ -290,6 +295,7 @@ func (q *Queries) GetFitCheck(ctx context.Context, id uuid.UUID) (GetFitCheckRow
 		&i.Rules,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Dismissed,
 	)
 	return i, err
 }
@@ -435,7 +441,7 @@ func (q *Queries) InsertFitRule(ctx context.Context, arg InsertFitRuleParams) (I
 }
 
 const latestSavedFitCheck = `-- name: LatestSavedFitCheck :one
-SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
+SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at, false::boolean AS dismissed FROM item_fit_checks
 WHERE item_id = $1::uuid AND status = 'saved'
 ORDER BY finished_at DESC NULLS LAST, created_at DESC
 LIMIT 1
@@ -453,6 +459,7 @@ type LatestSavedFitCheckRow struct {
 	Rules      []byte             `json:"rules"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	Dismissed  bool               `json:"dismissed"`
 }
 
 func (q *Queries) LatestSavedFitCheck(ctx context.Context, itemID uuid.UUID) (LatestSavedFitCheckRow, error) {
@@ -470,6 +477,7 @@ func (q *Queries) LatestSavedFitCheck(ctx context.Context, itemID uuid.UUID) (La
 		&i.Rules,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Dismissed,
 	)
 	return i, err
 }
@@ -680,6 +688,7 @@ func (q *Queries) MarkFitCheck(ctx context.Context, arg MarkFitCheckParams) (int
 const saveFitCheck = `-- name: SaveFitCheck :execrows
 UPDATE item_fit_checks SET status = 'saved', saved_level = $1::smallint
 WHERE id = $2::uuid AND item_id = $3::uuid AND status = 'done'
+  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = item_fit_checks.job_id AND j.payload ? 'ai_dismissed')
 `
 
 type SaveFitCheckParams struct {

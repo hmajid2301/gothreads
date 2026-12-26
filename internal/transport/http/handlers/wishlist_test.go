@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 	httptransport "gothreads/internal/transport/http"
@@ -393,6 +394,7 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 		method     string
 		enqueueErr error
 		getErr     error
+		aiOff      bool
 		state      service.BuyCheckState
 		wantStatus int
 		contains   []string
@@ -420,6 +422,16 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 			absent: []string{"every 2s", "<article", `name="image"`, `name="brand"`},
 		},
 		{
+			name: "unconfigured check is off", method: http.MethodGet, aiOff: true,
+			wantStatus: http.StatusOK, contains: []string{"Set up AI in Settings", "disabled"},
+			absent: []string{`hx-trigger="every 2s"`, `hx-post=`},
+		},
+		{
+			name: "poll failure swaps retry and a toast", method: http.MethodGet, state: service.BuyCheckState{Failed: "Provider unavailable"},
+			wantStatus: http.StatusOK, contains: []string{"Try again", "Provider unavailable", `id="toast-container" hx-swap-oob="true"`},
+			absent: []string{`hx-trigger="every 2s"`},
+		},
+		{
 			name: "poll for missing want", method: http.MethodGet, getErr: service.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 		},
@@ -441,6 +453,9 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 			}
 			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Checks: checks})
 			r := authedRequest(t, tt.method, "/wishlist/"+want.ID.String()+"/buy-check", nil, userID)
+			if tt.aiOff {
+				r = r.WithContext(config.WithoutAI(r.Context()))
+			}
 			r.Header.Set("HX-Request", "true")
 			r.SetPathValue("id", want.ID.String())
 			w := httptest.NewRecorder()

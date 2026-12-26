@@ -269,7 +269,9 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	require.NoError(t, rateButton.Click())
 
 	panel := page.Locator("#outfit-rating-panel")
-	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rating…"})).ToBeDisabled())
+	pending := panel.Locator(`[aria-busy="true"]`)
+	require.NoError(t, expect.Locator(pending).ToContainText("Rating…"))
+	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Cancel", Exact: playwright.Bool(true)})).ToBeEnabled())
 	draftURL := page.URL()
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 	dock := page.Locator("#item-upload-queue-panel")
@@ -288,7 +290,7 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	require.Equal(t, "1", marker, "the dock poll replaced the link a click may be landing on")
 	require.NoError(t, openLink.Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(draftURL))
-	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rating…"})).ToBeDisabled())
+	require.NoError(t, expect.Locator(pending).ToContainText("Rating…"))
 
 	waitForText(t, page, "#rating-result", "Smocker says this is a balanced outfit.")
 	result := page.Locator("#rating-result")
@@ -330,7 +332,8 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 	require.NoError(t, rateButton.Click())
 
 	waitForText(t, page, "#outfit-rating-panel", "AI couldn't rate this outfit right now.")
-	require.NoError(t, expect.Locator(rateButton).ToBeEnabled())
+	retry := page.Locator("#outfit-rating-panel").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Try again", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(retry).ToBeEnabled())
 }
 
 func setupSmockerMocks(t *testing.T, path string) {

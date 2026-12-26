@@ -442,22 +442,41 @@ func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ItemCare(item, true)).ServeHTTP(w, r)
 }
 
-func (h *ItemHandler) StyleMatches(w http.ResponseWriter, r *http.Request) {
+func (h *ItemHandler) StyleMatchesIdle(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.FromString(r.PathValue("id"))
 	if err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
-	matches, err := h.service.StyleMatches(r.Context(), id)
-	if errors.Is(err, service.ErrItemNotFound) {
-		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+	templ.Handler(pages.StyleMatchesAction(pages.StyleMatchesActionInput{ItemID: id})).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) StyleMatches(w http.ResponseWriter, r *http.Request) {
+	if aiActionOff(w, r) {
 		return
 	}
+	id, err := uuid.FromString(r.PathValue("id"))
 	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn’t find style matches right now. Try again later.")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
-	templ.Handler(pages.ItemStyleMatches(matches)).ServeHTTP(w, r)
+	in := pages.StyleMatchesActionInput{ItemID: id, State: components.AIPending}
+	if r.URL.Query().Get("run") != "1" {
+		templ.Handler(pages.StyleMatchesAction(in)).ServeHTTP(w, r)
+		return
+	}
+	matches, err := h.service.StyleMatches(r.Context(), id)
+	if err != nil {
+		status, reason := http.StatusBadGateway, "Couldn’t find style matches right now."
+		if errors.Is(err, service.ErrItemNotFound) {
+			status, reason = http.StatusNotFound, "Item not found"
+		}
+		in.State = components.AIError
+		response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: status, Message: reason, View: pages.StyleMatchesAction(in)})
+		return
+	}
+	in.State, in.Matches = components.AIDone, matches
+	templ.Handler(pages.StyleMatchesAction(in)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) SuggestSwatch(w http.ResponseWriter, r *http.Request) {

@@ -160,7 +160,7 @@ func TestE2EVisualSearchHiddenWhenOff(t *testing.T) {
 	ids := seedItemIDs(t, email, "cat-tee")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", webappURL, ids["cat-tee"]))
-	require.NoError(t, expect.Locator(page.GetByText("Find style matches")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Find style matches"})).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#item-similar")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("input[type='file'][name='photo']")).ToHaveCount(0))
 

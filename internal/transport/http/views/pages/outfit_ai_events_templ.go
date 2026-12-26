@@ -198,7 +198,7 @@ func OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) templ.
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ratingRowLabel("AI").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AIBadge().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

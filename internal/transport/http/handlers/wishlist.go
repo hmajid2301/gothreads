@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
@@ -510,6 +511,9 @@ func (h *WishlistHandler) checks(ctx context.Context, wants []service.Want) (map
 }
 
 func (h *WishlistHandler) BuyCheck(w http.ResponseWriter, r *http.Request) {
+	if aiActionOff(w, r) {
+		return
+	}
 	id, err := uuid.FromString(r.PathValue("id"))
 	if err != nil {
 		h.finish(w, r, service.ErrNotFound)
@@ -544,7 +548,12 @@ func (h *WishlistHandler) BuyCheckStatus(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
 	}
-	templ.Handler(pages.BuyCheckDone(pages.WishlistCardInput{Want: want, Check: state, Items: items, Mine: mine, Outfits: h.wantOutfits(r.Context(), want)})).ServeHTTP(w, r)
+	view := pages.BuyCheckDone(pages.WishlistCardInput{Want: want, Check: state, Items: items, Mine: mine, Outfits: h.wantOutfits(r.Context(), want)})
+	if state.Failed != "" && r.Method == http.MethodGet && r.Header.Get("HX-Request") == "true" {
+		response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: http.StatusOK, Message: state.Failed, View: view})
+		return
+	}
+	templ.Handler(view).ServeHTTP(w, r)
 }
 
 func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {
@@ -563,8 +572,10 @@ func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {
 		h.finish(w, r, err)
 		return
 	}
-	if err := h.buyCheck.Enqueue(r.Context(), auth.MustGetFromContext(r.Context()).UserID, want.ID); err != nil {
-		h.logger.ErrorContext(r.Context(), "failed to start buy check", slog.Any("error", err))
+	if !config.AIOff(r.Context()) {
+		if err := h.buyCheck.Enqueue(r.Context(), auth.MustGetFromContext(r.Context()).UserID, want.ID); err != nil {
+			h.logger.ErrorContext(r.Context(), "failed to start buy check", slog.Any("error", err))
+		}
 	}
 	wishlistRedirect(w, r, wishlistDetailPath(want.ID))
 }

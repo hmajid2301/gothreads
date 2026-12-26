@@ -277,7 +277,7 @@ func (s *FitService) GetCheck(ctx context.Context, itemID, checkID uuid.UUID) (F
 	if err != nil {
 		return FitCheck{}, err
 	}
-	if check.ItemID != itemID {
+	if check.ItemID != itemID || check.Dismissed {
 		return FitCheck{}, ErrFitCheckNotFound
 	}
 	return check, nil

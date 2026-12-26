@@ -7,7 +7,9 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 )
 
 type OutfitRatingPanelInput struct {
@@ -86,11 +88,12 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 		id="outfit-rating-panel"
 		aria-label="AI rating"
 		class="flex min-w-0 flex-col gap-3"
-		if in.active() {
+		if in.active() && !config.AIOff(ctx) {
 			hx-get={ in.pollURL() }
 			hx-trigger="every 2s"
 			hx-swap="outerHTML"
 			hx-target="this"
+			hx-sync="this:drop"
 		}
 	>
 		if !in.Builder {
@@ -114,8 +117,7 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 				@ratingRowLabel("AI")
 				@scoreChip(scoreChipInput{Label: "AI rating", AI: true})
 				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-					@rateButton(in)
-					@ratingPrivacyNote()
+					@components.AIButton(rateButton(in))
 				</div>
 			</div>
 		}
@@ -124,49 +126,41 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 		}
 		if in.State.Rating != nil {
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-				@rateButton(in)
-				@ratingPrivacyNote()
+				@components.AIButton(rateButton(in))
 			</div>
 		}
 	</section>
 }
 
-templ rateButton(in OutfitRatingPanelInput) {
-	<button
-		type="button"
-		if in.active() || (!in.Builder && len(in.ItemIDs) == 0) {
-			disabled
+func rateButton(in OutfitRatingPanelInput) components.AIButtonInput {
+	attrs := templ.Attributes{
+		"hx-post": in.url("rate"), "hx-target": "#outfit-rating-panel", "hx-swap": "outerHTML",
+		"hx-ext": "ignore:json-enc", "hx-disabled-elt": "this", "hx-include": "#outfit-rating-panel input[name='item_ids']",
+	}
+	if in.Builder {
+		attrs["hx-include"] = "#selected-items-list input[name='item_ids']"
+		attrs[":disabled"] = "selectedItems.length === 0"
+	}
+	button := components.AIButtonInput{
+		Label: "Get an AI rating", Action: service.AIOutfitRate, Attrs: attrs, Disabled: !in.Builder && len(in.ItemIDs) == 0,
+	}
+	switch {
+	case in.active():
+		button.State, button.StartedAt = components.AIPending, in.State.Attempt.CreatedAt
+		button.PendingLabel = "Rating…"
+		if in.status() != service.JobStatusProcessing {
+			button.PendingLabel = "Queued"
 		}
-		if in.Builder && !in.active() {
-			:disabled="selectedItems.length === 0"
+		button.Cancel = templ.Attributes{
+			"hx-post":   in.url(fmt.Sprintf("rating/cancel/%s", in.State.Attempt.ID)),
+			"hx-target": "#outfit-rating-panel", "hx-swap": "outerHTML", "hx-sync": "#outfit-rating-panel:replace", "hx-disabled-elt": "this",
 		}
-		hx-post={ in.url("rate") }
-		hx-target="#outfit-rating-panel"
-		hx-swap="outerHTML"
-		hx-ext="ignore:json-enc"
-		hx-disabled-elt="this"
-		if in.Builder {
-			hx-include="#selected-items-list input[name='item_ids']"
-		} else {
-			hx-include="#outfit-rating-panel input[name='item_ids']"
-		}
-		class="border-border rounded-btn bg-card text-foreground shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-	>
-		switch  {
-			case in.status() == service.JobStatusPending, in.status() == service.JobStatusQueued:
-				Queued
-			case in.status() == service.JobStatusProcessing:
-				Rating…
-			case in.State.Rating != nil:
-				Re-rate
-			default:
-				Get an AI rating
-		}
-	</button>
-}
-
-templ ratingPrivacyNote() {
-	<p class="text-muted-foreground min-w-0 flex-1 basis-48 text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
+	case in.status() == service.JobStatusFailed:
+		button.State = components.AIError
+	case in.State.Rating != nil:
+		button.State, button.Label = components.AIDone, "Re-rate"
+	}
+	return button
 }
 
 templ ratingRowLabel(label string) {

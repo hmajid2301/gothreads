@@ -815,6 +815,9 @@ func nonEmpty(values []string) []string {
 }
 
 func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
+	if aiActionOff(w, r) {
+		return
+	}
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
@@ -887,7 +890,12 @@ func (h *OutfitHandler) ShowRating(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	templ.Handler(pages.OutfitRatingPanel(in)).ServeHTTP(w, r)
+	view := pages.OutfitRatingPanel(in)
+	if in.Fresh && state.Attempt != nil && state.Attempt.Status == service.JobStatusFailed {
+		response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: http.StatusOK, Message: state.Attempt.ErrorMessage, View: view})
+		return
+	}
+	templ.Handler(view).ServeHTTP(w, r)
 }
 
 type manualRatingRequest struct {

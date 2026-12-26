@@ -41,7 +41,7 @@ func TestE2EItemFit(t *testing.T) {
 	photos := page.Locator("#fit-photos")
 	require.NoError(t, expect.Locator(photos).ToContainText("1 of 5 poses"))
 
-	require.NoError(t, photos.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Check fit with 1 photos"}).Click())
+	require.NoError(t, photos.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Check fit with 1 photo"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/fit/checks/[0-9a-f-]+$`)))
 	check := page.Locator("#fit-check")
 	require.NoError(t, expect.Locator(check).ToContainText("Too tight to layer", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(20000)}))

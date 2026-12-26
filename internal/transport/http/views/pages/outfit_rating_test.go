@@ -60,7 +60,8 @@ func TestUnitOutfitRatingPanel(t *testing.T) {
 			html = out.String()
 			assert.NotContains(t, html, " else")
 			if tc.poll {
-				assert.Contains(t, html, `<button type="button" disabled`)
+				assert.Contains(t, html, `aria-busy="true"`)
+				assert.Contains(t, html, `/rating/cancel/`)
 				assert.NotContains(t, html, `:disabled=`)
 				assert.Contains(t, html, fmt.Sprintf(`hx-get="/outfits/%s/rating?builder=1&amp;fresh=1"`, id))
 			} else {
@@ -80,7 +81,7 @@ func TestUnitOutfitRatingPanelUnrated(t *testing.T) {
 
 	html := out.String()
 	assert.Contains(t, html, "Get an AI rating")
-	assert.Contains(t, html, "sent to the configured AI provider")
+	assert.Contains(t, html, "Up to 8 photos total")
 	assert.Contains(t, html, "AI rating: ")
 	assert.Contains(t, html, ">–<")
 	assert.NotContains(t, html, `id="rating-result"`)

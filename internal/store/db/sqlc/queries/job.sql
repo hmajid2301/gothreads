@@ -152,13 +152,25 @@ DELETE FROM jobs WHERE id = $1;
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
 
+-- name: DismissAIJob :execrows
+UPDATE jobs j SET payload = j.payload || '{"ai_dismissed":true}'::jsonb
+WHERE j.id = sqlc.arg(id)::uuid AND j.user_id = sqlc.arg(user_id)::uuid AND j.kind = sqlc.arg(kind)::text
+  AND CASE j.kind
+    WHEN 'outfit.rate' THEN j.resource_id = sqlc.arg(resource_id)::uuid
+    WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = sqlc.arg(resource_id)::uuid
+    WHEN 'item.fit' THEN EXISTS (
+        SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = sqlc.arg(resource_id)::uuid AND f.status <> 'saved'
+    )
+    ELSE false
+  END;
+
 -- name: GetCurrentOutfitRatingAttempt :one
 SELECT sqlc.embed(j),
     (j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL))::boolean AS interrupted
 FROM jobs j
 LEFT JOIN river_job r ON r.id = j.river_job_id
 WHERE j.user_id = sqlc.arg(user_id) AND j.resource_id = sqlc.arg(outfit_id)::uuid
-  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate'
+  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate' AND NOT (j.payload ? 'ai_dismissed')
 ORDER BY (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
     j.created_at DESC, j.id DESC
 LIMIT 1;
@@ -166,13 +178,13 @@ LIMIT 1;
 -- name: ListCompletedOutfitRatings :many
 SELECT * FROM jobs
 WHERE user_id = sqlc.arg(user_id) AND resource_id = sqlc.arg(outfit_id)::uuid
-  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed' AND NOT (payload ? 'ai_dismissed')
 ORDER BY updated_at DESC, id DESC;
 
 -- name: ListCompletedRatingsForOutfits :many
 SELECT * FROM jobs
 WHERE user_id = sqlc.arg(user_id) AND resource_id = ANY(sqlc.arg(outfit_ids)::uuid[])
-  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed' AND NOT (payload ? 'ai_dismissed')
 ORDER BY resource_id, updated_at DESC, id DESC;
 
 -- name: ListRecentOutfitRatingActivity :many
@@ -186,6 +198,7 @@ FROM (
     FROM jobs j
     LEFT JOIN river_job r ON r.id = j.river_job_id
     WHERE j.user_id = sqlc.arg(user_id) AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
+      AND NOT (j.payload ? 'ai_dismissed')
     ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
         j.created_at DESC, j.id DESC
 ) latest
@@ -225,6 +238,6 @@ WHERE j.id = $1 AND j.user_id = $2;
 -- name: ListJobsForWants :many
 SELECT DISTINCT ON (want_id, j.status = 'completed') j.*, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
 FROM jobs j
-WHERE j.kind = sqlc.arg(kind)::text
+WHERE j.kind = sqlc.arg(kind)::text AND NOT (j.payload ? 'ai_dismissed')
   AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY(sqlc.arg(want_ids)::uuid[])
 ORDER BY want_id, j.status = 'completed', j.created_at DESC;

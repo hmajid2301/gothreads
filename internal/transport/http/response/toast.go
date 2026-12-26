@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
 
 	"gothreads/internal/transport/http/views/components"
@@ -12,9 +13,24 @@ import (
 
 func ErrorWithToast(w http.ResponseWriter, r *http.Request, statusCode int, message string) {
 	w.Header().Set("HX-Reswap", "none")
-	w.WriteHeader(statusCode)
-	if err := components.Toast(message, components.ToastError).Render(r.Context(), w); err != nil {
-		slog.ErrorContext(r.Context(), "failed to render error toast", slog.Any("error", err))
+	ErrorFragmentWithToast(w, r, ErrorFragment{Status: statusCode, Message: message})
+}
+
+type ErrorFragment struct {
+	Status  int
+	Message string
+	View    templ.Component
+}
+
+func ErrorFragmentWithToast(w http.ResponseWriter, r *http.Request, in ErrorFragment) {
+	view := components.Toast(in.Message, components.ToastError)
+	if in.View != nil {
+		view = templ.Join(in.View, view)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(in.Status)
+	if err := view.Render(r.Context(), w); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render error fragment", slog.Any("error", err))
 	}
 }
 

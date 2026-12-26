@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/config"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -18,41 +19,30 @@ type BuyCheckPanelInput struct {
 
 templ BuyCheckPanel(in BuyCheckPanelInput) {
 	{{ state := in.State }}
-	if state.Running {
-		<section
-			aria-label="Buy check"
+	<section
+		aria-label="Buy check"
+		class="border-border-soft mt-3 border-t-2 pt-3"
+		if state.Running && !config.AIOff(ctx) {
 			hx-get={ wantURL(in.Want, "buy-check") }
 			hx-trigger="every 2s"
 			hx-target="this"
 			hx-swap="outerHTML"
 			hx-disabled-elt="unset"
-			class="border-border-soft mt-3 border-t-2 pt-3"
-		>
-			<p role="status" class="text-ink bg-info rounded-xl px-3 py-2 text-sm font-semibold">Checking… usually under a minute</p>
-			@buyCheckResult(in)
-		</section>
-	} else {
-		<section aria-label="Buy check" class="border-border-soft mt-3 border-t-2 pt-3">
-			if state.Failed != "" {
-				<p role="alert" class="text-error text-sm font-semibold">{ state.Failed }</p>
-			}
-			<form method="post" action={ wantURL(in.Want, "buy-check") } hx-post={ wantURL(in.Want, "buy-check") } class="mt-2">
-				<button type="submit" class={ wishlistPrimary }>{ buyCheckButton(state) }</button>
-				@buyCheckPhotoDisclosure()
-			</form>
-			@buyCheckResult(in)
-		</section>
-	}
-}
-
-templ buyCheckPhotoDisclosure() {
-	<p class="text-muted-foreground mt-1 text-xs">AI may compare this product’s cover with up to three wardrobe covers; sizing uses size data.</p>
+		}
+	>
+		if state.Failed != "" {
+			<p role="alert" class="text-error mb-2 text-sm font-semibold">{ state.Failed }</p>
+		}
+		@components.AIButton(buyCheckButton(in))
+		@buyCheckResult(in)
+	</section>
 }
 
 templ buyCheckResult(in BuyCheckPanelInput) {
 	if result := in.State.Latest; result != nil {
 		<div class="border-border bg-surface mt-3 grid gap-2 rounded-xl border-2 p-3">
 			<div class="flex flex-wrap items-center gap-2">
+				@components.AIBadge()
 				<span class={ "border-border rounded-full border-2 px-3 py-0.5 text-sm font-bold", verdictClass(result.Verdict) }>{ verdictLabel(result.Verdict) }</span>
 				if in.State.Stale {
 					<span class="border-border text-ink bg-highlight rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Out of date: re-check</span>
@@ -112,15 +102,25 @@ templ buyCheckItems(label string, ids []uuid.UUID, items map[uuid.UUID]service.I
 	}
 }
 
-func buyCheckButton(state service.BuyCheckState) string {
-	switch {
-	case state.Failed != "":
-		return "Try again"
-	case state.Latest != nil:
-		return "Re-check"
-	default:
-		return "Should I buy this?"
+func buyCheckButton(in BuyCheckPanelInput) components.AIButtonInput {
+	state := in.State
+	button := components.AIButtonInput{
+		Label: "Should I buy this?", PendingLabel: "Checking… usually under a minute", Action: service.AIBuyCheck,
+		Attrs: templ.Attributes{"hx-post": wantURL(in.Want, "buy-check")},
 	}
+	switch {
+	case state.Running:
+		button.State, button.StartedAt = components.AIPending, state.StartedAt
+		button.Cancel = templ.Attributes{
+			"hx-post":   wantURL(in.Want, fmt.Sprintf("buy-check/cancel/%s", state.JobID)),
+			"hx-target": "closest section", "hx-swap": "outerHTML", "hx-sync": "closest article:replace", "hx-disabled-elt": "this",
+		}
+	case state.Failed != "":
+		button.State = components.AIError
+	case state.Latest != nil:
+		button.State, button.Label = components.AIDone, "Re-check"
+	}
+	return button
 }
 
 func verdictClass(v service.BuyVerdict) string {

@@ -194,7 +194,7 @@ func TestUnitProcessRateOutfitJobHarmony(t *testing.T) {
 			outfitPhotos: 1,
 			rate: func(rater *mocks.MockOutfitRater, items []service.Item) {
 				rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
-					if len(in.Items) != 9 || len(in.Photos) != 8 {
+					if len(in.Items) != 9 || len(in.Photos) != service.AIActions[service.AIOutfitRate].MaxPhotos {
 						return false
 					}
 					for i, photo := range in.Photos {

@@ -39,9 +39,9 @@ func TestUnitItemFitViews(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "fit tab unchecked without photos",
-			page: pages.ItemFitTab(service.ItemFitView{Item: item, RuleCount: 5}),
-			want: []string{"Fit on you", "Not checked yet", "Add a fit photo first", fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), "5 Outerwear fit rules", `href="/fit/rules/Outerwear?item=` + itemID.String()},
+			name:    "fit tab unchecked without photos",
+			page:    pages.ItemFitTab(service.ItemFitView{Item: item, RuleCount: 5}),
+			want:    []string{"Fit on you", "Not checked yet", "Add a fit photo first", fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), "5 Outerwear fit rules", `href="/fit/rules/Outerwear?item=` + itemID.String()},
 			missing: []string{fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "History"},
 		},
 		{
@@ -60,8 +60,13 @@ func TestUnitItemFitViews(t *testing.T) {
 		{
 			name:    "pending check polls",
 			page:    pages.FitCheckPage(pages.FitCheckPageInput{Item: item, Check: service.FitCheck{ID: checkID, Status: "pending"}, Photos: photos}),
-			want:    []string{"Checking fit…", `hx-trigger="every 2s"`, fmt.Sprintf(`hx-get="/items/%s/fit/checks/%s"`, itemID, checkID), "You can leave this page"},
+			want:    []string{"Checking fit…", `hx-trigger="every 2s"`, fmt.Sprintf(`hx-get="/items/%s/fit/checks/%s?poll=1"`, itemID, checkID), "You can leave this page", "Cancel"},
 			missing: []string{"Save"},
+		},
+		{
+			name: "one fit photo in pending copy",
+			page: pages.FitCheckPage(pages.FitCheckPageInput{Item: item, Check: service.FitCheck{ID: checkID, Status: "pending"}, Photos: photos[:1]}),
+			want: []string{"Comparing 1 photo against"},
 		},
 		{
 			name: "done check offers save with the proposed level",
@@ -87,15 +92,15 @@ func TestUnitItemFitViews(t *testing.T) {
 			missing: []string{"Wear history", "?tab=fit", "?tab=wear", "?tab=overview"},
 		},
 		{
-			name: "item page history tab loads wears",
-			page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "history"}),
-			want: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID)},
+			name:    "item page history tab loads wears",
+			page:    pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "history"}),
+			want:    []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID)},
 			missing: []string{`id="fit"`, `id="care-repairs"`},
 		},
 		{
-			name: "fit row with a check uses its date and tip",
-			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{Tip: "Size up to an L", CreatedAt: setAt}, Today: setAt}, false),
-			want: []string{"Fits badly</span>", ">checked 17 Dec · Size up to an L</p>", fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "Re-check"},
+			name:    "fit row with a check uses its date and tip",
+			page:    pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{Tip: "Size up to an L", CreatedAt: setAt}, Today: setAt}, false),
+			want:    []string{"Fits badly</span>", ">checked 17 Dec · Size up to an L</p>", fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "Re-check"},
 			missing: []string{"hx-swap-oob", "Add fit photos"},
 		},
 		{

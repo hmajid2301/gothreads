@@ -166,6 +166,17 @@ func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (
 	return snapshotFromJob(job), nil
 }
 
+func (s *ItemUploadStore) DismissAIJob(ctx context.Context, in service.DismissAIJobInput) error {
+	n, err := s.queries.DismissAIJob(ctx, db.DismissAIJobParams{ID: in.ID, UserID: in.UserID, ResourceID: in.ResourceID, Kind: in.Kind})
+	if err != nil {
+		return fmt.Errorf("failed to dismiss AI job: %w", err)
+	}
+	if n == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
 func (s *ItemUploadStore) GetCurrentOutfitRatingAttempt(ctx context.Context, userID, outfitID uuid.UUID) (service.JobSnapshot, error) {
 	row, err := s.queries.GetCurrentOutfitRatingAttempt(ctx, db.GetCurrentOutfitRatingAttemptParams{UserID: userID, OutfitID: outfitID})
 	if err != nil {

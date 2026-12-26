@@ -81,6 +81,7 @@ func TestUnitRankGaps(t *testing.T) {
 			assert.Contains(t, sent, `- bottom:Navy:smart_casual | bottoms | Navy | smart_casual | +14`)
 			assert.Contains(t, sent, `- shoes::smart | shoes | any | smart | +9`)
 			assert.Contains(t, sent, `- tops | Grey | casual | 3`)
+			assert.NotContains(t, sent, `"image_url"`)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return

@@ -1,5 +1,14 @@
 package service
 
+import "github.com/gofrs/uuid/v5"
+
+type DismissAIJobInput struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ResourceID uuid.UUID
+	Kind       string
+}
+
 type AIAction uint8
 
 const (

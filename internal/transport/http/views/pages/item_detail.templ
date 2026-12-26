@@ -209,9 +209,7 @@ templ itemOverview(in ItemDetailInput) {
 	}
 	if !item.Archived && !item.IsDraft {
 		<section class="space-y-2" aria-label="Style matches">
-			<button type="button" hx-post={ fmt.Sprintf("/items/%s/style-matches", item.ID) } hx-target="#item-style-matches" hx-disabled-elt="this" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm disabled:opacity-50">Find style matches</button>
-			<p class="text-muted-foreground text-xs">AI may use this item’s cover and up to five wardrobe covers.</p>
-			<div id="item-style-matches" aria-live="polite"></div>
+			@StyleMatchesAction(StyleMatchesActionInput{ItemID: item.ID})
 		</section>
 		if components.VisualSearchOn(ctx) {
 			@components.ItemSimilarPlaceholder(item.ID.String())
@@ -257,13 +255,11 @@ templ ItemFitRow(in ItemFitRowInput, oob bool) {
 		@components.FitBar(in.Item.Fit.Level)
 		<p class="text-muted-foreground min-w-0 flex-1 text-sm">{ fitRowLine(in) }</p>
 		if in.LastCheck != nil {
-			<button
-				type="button"
-				hx-post={ fmt.Sprintf("/items/%s/fit/checks", in.Item.ID) }
-				hx-swap="none"
-				hx-disabled-elt="this"
-				class="text-foreground cursor-pointer text-sm font-semibold underline disabled:opacity-50"
-			>Re-check</button>
+			{{
+				button := fitCheckButton(in.Item.ID, "Re-check fit")
+				button.Size = components.AIButtonSmall
+			}}
+			@components.AIButton(button)
 		} else {
 			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", in.Item.ID)) } class="text-foreground text-sm font-semibold underline">Add fit photos</a>
 		}
@@ -598,6 +594,10 @@ templ ItemStyleMatches(matches []service.StyleMatch) {
 	if len(matches) == 0 {
 		<p class="text-muted-foreground text-sm">No style matches found.</p>
 	} else {
+		<h3 class="text-foreground flex items-center gap-2 text-sm font-semibold">
+			Style matches
+			@components.AIBadge()
+		</h3>
 		<ul class="grid gap-2 sm:grid-cols-2">
 			for _, match := range matches {
 				<li class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-2">

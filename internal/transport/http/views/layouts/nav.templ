@@ -1,0 +1,251 @@
+package layouts
+
+import (
+	"gothreads/internal/identity"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ mobileNav(activePage string) {
+	<div id="mobile-nav" x-data="{ moreOpen: false }" class="md:hidden">
+		<div class="border-border bg-card px-safe-4 fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-2 border-b-3">
+			<a href="/" class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 text-base font-bold shadow-sm">
+				<img src="/static/favicon.svg" alt="" class="h-6 w-6"/>
+				go threads
+			</a>
+			<div class="flex-1"></div>
+			<a
+				href="/ask"
+				aria-label="Ask threads"
+				if activePage == "ask" {
+					aria-current="page"
+				}
+				class={ iconLinkClass(activePage == "ask") }
+			>
+				@components.Icon("ask", "h-5 w-5")
+			</a>
+			@mobileSearchButton()
+			<button
+				type="button"
+				x-ref="moreButton"
+				@click="$refs.more.showModal(); moreOpen = true; $dispatch('nav-more-open')"
+				aria-label="More"
+				aria-haspopup="dialog"
+				aria-controls="more-sheet"
+				:aria-expanded="moreOpen.toString()"
+				aria-expanded="false"
+				class="border-border bg-info text-ink flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold"
+			>
+				@avatar()
+			</button>
+		</div>
+		@tabBar(activePage)
+		@moreSheet(activePage)
+	</div>
+}
+
+templ avatar() {
+	if letter := initial(identity.GetFromContext(ctx).Name); letter != "" {
+		<span aria-hidden="true">{ letter }</span>
+	} else {
+		@components.Icon("account", "h-5 w-5")
+	}
+}
+
+templ tabBar(activePage string) {
+	<nav aria-label="Main" class="border-border bg-card pb-safe-area fixed inset-x-0 bottom-0 z-40 border-t-3">
+		<ul class="grid h-tab-bar grid-cols-5 items-end px-2 pb-1">
+			for _, tab := range tabBarStart {
+				@tabLink(tab, activePage == tab.page)
+			}
+			<li>
+				<a
+					href="/items/new"
+					aria-keyshortcuts="n i"
+					if activePage == "add" {
+						aria-current="page"
+					}
+					class="text-foreground flex flex-col items-center gap-0.5 py-1 text-xs font-semibold"
+				>
+					<span class="border-border bg-primary text-ink -mt-6 flex h-13 w-13 items-center justify-center rounded-full border-3 shadow-sm">
+						@components.Icon("add", "h-6 w-6")
+					</span>
+					Add
+				</a>
+			</li>
+			for _, tab := range tabBarEnd {
+				@tabLink(tab, activePage == tab.page)
+			}
+		</ul>
+	</nav>
+}
+
+templ tabLink(tab navTab, active bool) {
+	<li>
+		<a
+			href={ templ.SafeURL(tab.href) }
+			if active {
+				aria-current="page"
+			}
+			class="flex flex-col items-center gap-0.5 rounded-xl py-1 text-xs font-semibold"
+		>
+			<span class={ tabIconClass(active) }>
+				@components.Icon(tab.icon, "h-5 w-5")
+			</span>
+			<span class={ tabLabelClass(active) }>{ tab.label }</span>
+		</a>
+	</li>
+}
+
+templ moreSheet(activePage string) {
+	<dialog
+		id="more-sheet"
+		x-ref="more"
+		aria-labelledby="more-sheet-title"
+		@click.self="$refs.more.close()"
+		@close="moreOpen = false"
+		@htmx:before-history-save.window="$refs.more.close()"
+		class="backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+	>
+		<div @click="if ($event.target.closest('a')) $refs.more.close()" class="border-border bg-card shadow-raised pb-safe fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-t-3 px-4 pt-3">
+			<div aria-hidden="true" class="bg-border-soft mx-auto mb-3 h-1.5 w-12 rounded-full"></div>
+			<div class="border-border-soft mb-3 flex items-center gap-3 border-b-2 pb-3">
+				<span aria-hidden="true" class="border-border bg-info text-ink flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 font-bold">
+					@avatar()
+				</span>
+				<div class="min-w-0 flex-1">
+					<h2 id="more-sheet-title" class="text-foreground truncate font-bold">{ accountName(ctx) }</h2>
+					if email := identity.GetFromContext(ctx).Email; email != "" {
+						<p class="text-muted-foreground truncate text-xs">{ email }</p>
+					}
+				</div>
+				@themeToggle()
+				<a
+					href="/settings"
+					aria-label="Settings"
+					if activePage == "settings" {
+						aria-current="page"
+					}
+					class={ iconLinkClass(activePage == "settings") }
+				>
+					@components.Icon("settings", "h-5 w-5")
+				</a>
+				<button type="button" autofocus @click="$refs.more.close()" aria-label="Close" class="text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">
+					@components.Icon("close", "h-5 w-5")
+				</button>
+			</div>
+			<div class="flex flex-col gap-3">
+				for i, group := range moreGroups {
+					<div role="group" aria-labelledby={ morePanelSheet.groupID(i) }>
+						<p id={ morePanelSheet.groupID(i) } class="text-muted-foreground mb-1 px-2 text-xs font-bold tracking-widest uppercase">{ group.title }</p>
+						<ul class="grid grid-cols-2 gap-1">
+							for _, d := range group.destinations {
+								@moreLink(morePanelSheet, d, activePage == d.page)
+							}
+							if i == len(moreGroups)-1 {
+								<li>
+									<a href="/logout" class={ moreLinkClass(false) }>
+										@moreIcon("logout")
+										<span class="min-w-0 flex-1 text-sm font-bold">Log out</span>
+									</a>
+								</li>
+							}
+						</ul>
+					</div>
+				}
+			</div>
+		</div>
+	</dialog>
+}
+
+templ moreMenu(activePage string) {
+	<div data-menu="more" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="if (open) { open = false; $refs.toggle.focus() }">
+		<button
+			type="button"
+			x-ref="toggle"
+			@click="open = !open; if (open) $dispatch('nav-more-open')"
+			aria-controls="more-panel"
+			:aria-expanded="open.toString()"
+			aria-expanded="false"
+			class={ moreButtonClass(isMorePage(activePage)) }
+		>More <span aria-hidden="true" x-text="open ? '▴' : '▾'">▾</span></button>
+		<div x-show="open" x-cloak @click="if ($event.target.closest('a')) open = false" class="absolute top-full left-1/2 z-50 mt-2 w-176 max-w-full -translate-x-1/2">
+			<div id="more-panel" class="border-border bg-card shadow-raised rounded-card border-3 p-5">
+				<div class="grid grid-cols-3 gap-5">
+					for i, group := range moreGroups {
+						<div role="group" aria-labelledby={ morePanelDesktop.groupID(i) }>
+							<p id={ morePanelDesktop.groupID(i) } class="text-muted-foreground mb-1.5 px-2 text-xs font-bold tracking-widest uppercase">{ group.title }</p>
+							<ul class="flex flex-col gap-1">
+								for _, d := range group.destinations {
+									@moreLink(morePanelDesktop, d, activePage == d.page)
+								}
+							</ul>
+						</div>
+					}
+				</div>
+				<p class="border-border-soft text-muted-foreground mt-4 flex flex-wrap items-center gap-1 border-t-2 pt-3 text-xs">
+					Tip: press
+					@keys("g")
+					then a letter to jump, like
+					@keys("g r")
+					{ "for Repairs. Press" }
+					@keys("?")
+					{ "for every shortcut." }
+				</p>
+			</div>
+		</div>
+	</div>
+}
+
+templ moreLink(panel morePanel, d moreDestination, active bool) {
+	<li>
+		<a
+			href={ templ.SafeURL(d.href) }
+			if active {
+				aria-current="page"
+			}
+			aria-labelledby={ panel.labelID(d.page) }
+			aria-describedby={ panel.hintID(d.page) }
+			if keys := shortcutFor(d.href); keys != "" {
+				aria-keyshortcuts={ keys }
+			}
+			class={ moreLinkClass(active) }
+		>
+			@moreIcon(d.icon)
+			<span class="min-w-0 flex-1">
+				<span id={ panel.labelID(d.page) } class="block text-sm font-bold">{ d.label }</span>
+				@moreHint(panel, MoreHint{Page: d.page, Text: d.blurb}, false)
+			</span>
+			if keys := shortcutFor(d.href); keys != "" && panel == morePanelDesktop {
+				<span class={ moreKeysClass(active) } aria-hidden="true">{ keys }</span>
+			}
+		</a>
+	</li>
+}
+
+templ moreIcon(icon string) {
+	<span aria-hidden="true" class="border-border bg-surface text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2">
+		@components.Icon(icon, "h-4 w-4")
+	</span>
+}
+
+templ moreHint(panel morePanel, hint MoreHint, oob bool) {
+	<span
+		id={ panel.hintID(hint.Page) }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="block text-xs leading-snug opacity-80"
+	>
+		{ hint.Text }
+		if hint.Alert != "" {
+			<span class="border-border bg-accent text-ink text-2xs ml-1 inline-block rounded-full border-2 px-1.5 font-bold whitespace-nowrap">{ hint.Alert }</span>
+		}
+	</span>
+}
+
+templ MoreHints(hints []MoreHint) {
+	for _, hint := range hints {
+		@moreHint(morePanelDesktop, hint, true)
+		@moreHint(morePanelSheet, hint, true)
+	}
+}

@@ -47,6 +47,7 @@ type Handlers struct {
 	Wear                *handlers.WearHandler
 	Calendar            *handlers.CalendarHandler
 	Sharing             *handlers.SharingHandler
+	Nav                 *handlers.NavHandler
 	Settings            *handlers.SettingsHandler
 	Occasion            *handlers.OccasionHandler
 	ColourOverride      *handlers.ColourOverrideHandler
@@ -221,6 +222,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.Use(s.handlers.Import.WriteLock)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
+	authed.HandleFunc("GET /nav/more", s.handlers.Nav.More)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
 	authed.HandleFunc("GET /insights", s.handlers.Insights.Inbox)
 	authed.HandleFunc("GET /insights/stats", s.handlers.Insights.Stats)

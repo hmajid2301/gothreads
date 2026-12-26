@@ -699,7 +699,7 @@ func itemDock(item service.Item) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div id=\"item-dock\" role=\"group\" aria-label=\"Actions\" class=\"border-border bg-card pb-safe fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t-3 px-4 pt-3 md:static md:z-auto md:flex-wrap md:border-t-0 md:bg-transparent md:p-0\"><button type=\"button\" hx-post=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div id=\"item-dock\" role=\"group\" aria-label=\"Actions\" class=\"border-border bg-card dock-above-tabs fixed inset-x-0 z-30 flex items-center gap-2 border-t-3 px-4 pt-3 pb-5 md:static md:z-auto md:flex-wrap md:border-t-0 md:bg-transparent md:p-0\"><button type=\"button\" hx-post=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

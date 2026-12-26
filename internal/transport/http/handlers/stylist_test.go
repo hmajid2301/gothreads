@@ -292,7 +292,7 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			},
 			wantCode:   http.StatusOK,
 			contains:   []string{"Ask me what to wear and I", `name="conversation_id" value=""`, "Interview outfit"},
-			notContain: []string{`aria-current="page"`},
+			notContain: []string{fmt.Sprintf(`href="/ask/%s" aria-current="page"`, conversationID)},
 		},
 		{
 			name:     "conversation by id",

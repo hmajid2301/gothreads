@@ -205,7 +205,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				} else if input.mode() == builderModeEdit {
 					@builderLeaveGuard(input.outfitID())
 				}
-				<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
+				<div class="border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden">
 					if input.Trip != nil {
 						@builderTripSubmit(*input.Trip, true)
 					} else {

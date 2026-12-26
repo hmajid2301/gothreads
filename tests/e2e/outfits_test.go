@@ -70,17 +70,12 @@ func TestE2EOutfits(t *testing.T) {
 		gotoAndWait(t, page, webappURL)
 		waitForAlpine(t, page)
 
-		menu := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Main"})
-		require.NoError(t, expect.Locator(menu).ToBeHidden())
-		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open menu"}).Click())
-		require.NoError(t, menu.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Outfits"}).Click())
+		tabs := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Main"})
+		require.NoError(t, expect.Locator(tabs).ToBeVisible())
+		require.NoError(t, tabs.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Outfits"}).Click())
 
 		require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/outfits", webappURL)))
-		require.NoError(t, expect.Locator(menu).ToBeHidden())
-		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open menu"}).Click())
-		require.NoError(t, expect.Locator(menu.Locator("a[aria-current='page']")).ToHaveText("Outfits"))
-		require.NoError(t, page.Keyboard().Press("Escape"))
-		require.NoError(t, expect.Locator(menu).ToBeHidden())
+		require.NoError(t, expect.Locator(tabs.Locator("a[aria-current='page']")).ToHaveText("Outfits"))
 	})
 }
 

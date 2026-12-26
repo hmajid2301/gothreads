@@ -516,7 +516,7 @@ func OutfitBuilder(input OutfitBuilderInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<div class=\"border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<div class=\"border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

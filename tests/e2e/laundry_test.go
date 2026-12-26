@@ -28,7 +28,7 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, expect.Locator(link("Wishlist")).ToBeVisible())
 	require.NoError(t, link("Laundry").Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
-	require.NoError(t, expect.Locator(page.Locator("#more-links")).ToBeHidden())
+	require.NoError(t, expect.Locator(page.Locator("#more-panel")).ToBeHidden())
 	require.NoError(t, expect.Locator(button("Mark all shown as washed")).ToBeVisible())
 
 	filters := page.Locator("#wardrobe-filters")
@@ -71,8 +71,8 @@ func TestE2ELaundry(t *testing.T) {
 	require.Contains(t, page.URL(), "fit=unset")
 
 	require.NoError(t, page.SetViewportSize(390, 844))
-	require.NoError(t, button("Open menu").Click())
-	require.NoError(t, expect.Locator(page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "More"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Laundry"})).ToHaveAttribute("aria-current", "page"))
+	require.NoError(t, button("More").Click())
+	require.NoError(t, expect.Locator(page.Locator("#more-sheet").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Laundry"})).ToHaveAttribute("aria-current", "page"))
 	require.NoError(t, link("Laundry").Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Dark Straight Jeans"))

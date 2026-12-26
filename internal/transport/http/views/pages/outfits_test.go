@@ -79,7 +79,7 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:    "cards drop item count and category pills",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, beanie, scarf}},
-			notWant: []string{"3 items", "2× Accessories", "> Accessories <"},
+			notWant: []string{">3 items", "2× Accessories", "> Accessories <"},
 		},
 	}
 

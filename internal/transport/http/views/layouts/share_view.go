@@ -12,6 +12,7 @@ type ShareView struct {
 	OutfitID     *uuid.UUID
 	CollectionID *uuid.UUID
 	ShowSizes    bool
+	URL          string
 }
 
 func OwnerLabel(name string) string {

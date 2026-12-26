@@ -200,7 +200,7 @@ func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.SharedOutfitDetail(shareView(ctx), outfit)).ServeHTTP(w, r)
+	templ.Handler(pages.SharedOutfitDetail(shareView(r), outfit)).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {
@@ -226,7 +226,7 @@ func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.SharedCollectionDetail(shareView(ctx), collection, service.GroupBySlot(items))).ServeHTTP(w, r)
+	templ.Handler(pages.SharedCollectionDetail(shareView(r), collection, service.GroupBySlot(items))).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) NotFound(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +238,7 @@ func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ShareNotFound()).ServeHTTP(w, r)
 }
 
-func shareView(ctx context.Context) layouts.ShareView {
-	share, _ := identity.GetShareFromContext(ctx)
-	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, CollectionID: share.CollectionID, ShowSizes: share.ShowSizes}
+func shareView(r *http.Request) layouts.ShareView {
+	share, _ := identity.GetShareFromContext(r.Context())
+	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, CollectionID: share.CollectionID, ShowSizes: share.ShowSizes, URL: shareURL(r, share.Token)}
 }

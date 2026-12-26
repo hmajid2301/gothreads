@@ -252,7 +252,7 @@ func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
 		{
 			name: "items are not links and there are no actions", pathID: outfitID.String(), callSvc: true,
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Weekend", "Blue Shirt", "Sam", "outfit"},
+			wantInBody:    []string{"Weekend", "Blue Shirt", "Sam", "outfit", `id="shared-receipt"`, `aria-label="QR code to the shared outfit"`},
 			wantNotInBody: []string{`href="/items/`, "/s/tok/items/", `href="/s/tok/outfits"`, "/wardrobe", "Wear Today", "Delete", "hx-delete", `aria-label="Favourite"`, "/favourite"},
 		},
 		{name: "not visible", pathID: outfitID.String(), callSvc: true, err: service.ErrOutfitNotFound, wantStatus: http.StatusNotFound},

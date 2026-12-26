@@ -81,6 +81,10 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					@components.OutfitCard(components.OutfitCardInput{Outfit: outfit, Public: true})
 				</section>
 			}
+			<section aria-labelledby="shared-receipt-heading" class="mt-10 flex flex-col items-center gap-3">
+				<h2 id="shared-receipt-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Receipt</h2>
+				@sharedReceipt(outfit, view.URL)
+			</section>
 			if len(items) > 0 {
 				@sharedItemDialog(items)
 			}
@@ -89,6 +93,26 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 			}
 		</div>
 	}
+}
+
+templ sharedReceipt(outfit service.Outfit, shareURL string) {
+	<div id="shared-receipt" class="w-full max-w-sm">
+		<div class="bg-photo text-ink border-border shadow-card rounded-xl border-3 px-6 pt-6 pb-5">
+			<header class="border-ink/30 border-b-2 border-dashed pb-3 text-center">
+				<h3 class="text-2xl font-bold tracking-widest">GO THREADS</h3>
+				<p class="text-ink/70 text-sm font-medium break-words">{ outfit.Name }</p>
+			</header>
+			<ul>
+				for _, item := range outfit.Items {
+					<li class="border-ink/20 flex items-baseline justify-between gap-3 border-b-2 border-dotted py-2.5">
+						<b class="min-w-0 truncate text-sm font-semibold">{ item.Name }</b>
+						<small class="text-ink/70 shrink-0 font-mono text-xs">{ item.Category }</small>
+					</li>
+				}
+			</ul>
+			@receiptCodes(outfit, shareURL)
+		</div>
+	</div>
 }
 
 templ sharedSentenceHeader(items []service.Item) {

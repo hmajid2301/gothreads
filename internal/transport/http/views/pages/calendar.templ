@@ -79,7 +79,7 @@ templ Calendar(view CalendarView) {
 			hx-history="false"
 			x-data={ view.state() }
 		>
-			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
+			@components.PageHeader(components.PageHeaderInput{Title: "Calendar", Subtitle: "Log what you wore and plan what's next"}) {
 				<nav id="calendar-view" tabindex="-1" aria-label="Calendar view" class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
 					@viewToggle("Month", view.monthToggleLink(), !view.Week)
 					@viewToggle("Week", view.weekToggleLink(), view.Week)

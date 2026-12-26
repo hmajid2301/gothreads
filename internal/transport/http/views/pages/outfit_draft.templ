@@ -125,7 +125,7 @@ templ draftOutfitCard(outfit service.Outfit) {
 templ OutfitDrafts(drafts []service.Outfit, season string) {
 	@layouts.Base("Outfit drafts", "outfits") {
 		<div>
-			@components.PageHeader("Outfits", fmt.Sprintf("%d drafts", len(drafts))) {
+			@components.PageHeader(components.PageHeaderInput{Title: "Outfits", Subtitle: fmt.Sprintf("%d drafts", len(drafts))}) {
 				@components.ButtonLink("+ New Outfit", "/outfits/new")
 			}
 			@outfitSegments(OutfitsView{Season: season}, true)

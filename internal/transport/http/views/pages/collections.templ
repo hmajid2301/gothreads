@@ -36,7 +36,7 @@ templ Collections(v CollectionsView) {
 	@layouts.Base("Collections", "wardrobe") {
 		<div>
 			@WardrobeTabs("collections")
-			@components.PageHeader("Collections", "Capsules and sets you pick yourself. See how many outfits they make.") {
+			@components.PageHeader(components.PageHeaderInput{Title: "Collections", Subtitle: "Capsules and sets you pick yourself. See how many outfits they make."}) {
 				@newCollectionButton()
 			}
 			<nav aria-label="Filter by season" class="mb-6 flex flex-wrap gap-2">

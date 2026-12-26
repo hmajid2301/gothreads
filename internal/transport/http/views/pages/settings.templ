@@ -40,7 +40,7 @@ templ Settings(view SettingsView) {
 		<div class="lg:flex lg:items-start lg:gap-8">
 			@settingsNav(view.VisualSearch != nil)
 			<div class="flex flex-col gap-3 lg:min-w-0 lg:flex-1">
-				@components.PageHeader("Settings", "Preferences for your wardrobe.") {
+				@components.PageHeader(components.PageHeaderInput{Title: "Settings", Subtitle: "Preferences for your wardrobe."}) {
 				}
 				@weatherRow(view.Settings.Location)
 				@laundryRow(view.Settings.Laundry)

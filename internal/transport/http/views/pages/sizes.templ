@@ -15,7 +15,7 @@ const sizesInputClass = "border-border bg-card text-foreground shadow-inset plac
 templ Sizes(page service.SizesPage) {
 	@layouts.Base("Sizes", "sizes") {
 		<div class="max-w-3xl">
-			@components.PageHeader("Sizes", "Your measurements and the sizes you usually buy.") {
+			@components.PageHeader(components.PageHeaderInput{Title: "Sizes", Subtitle: "Your measurements and the sizes you usually buy."}) {
 			}
 			<div x-data="{ dirty: false }" @measurements-dirty="dirty = $event.detail">
 				<section aria-labelledby="units-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">

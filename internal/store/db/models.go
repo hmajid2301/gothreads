@@ -165,6 +165,22 @@ type CategoryLaundryThreshold struct {
 	Threshold int32     `json:"threshold"`
 }
 
+type CleanoutDecision struct {
+	SessionID uuid.UUID          `json:"session_id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ItemID    uuid.UUID          `json:"item_id"`
+	Decision  string             `json:"decision"`
+	DecidedAt pgtype.Timestamptz `json:"decided_at"`
+}
+
+type CleanoutSession struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Scope     []byte             `json:"scope"`
+	StartedAt pgtype.Timestamptz `json:"started_at"`
+	AppliedAt pgtype.Timestamptz `json:"applied_at"`
+}
+
 type Collection struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`

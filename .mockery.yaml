@@ -117,9 +117,6 @@ packages:
       UserJobEnqueuer:
       OutfitSuggestService:
       TripSuggestService:
-  gothreads/internal/service/play:
-    interfaces:
-      Store:
   gothreads/internal/service/visual:
     interfaces:
       Store:

@@ -215,6 +215,17 @@ func TestUnitOutfitCard(t *testing.T) {
 		}
 	})
 
+	t.Run("foil paints under the card text", func(t *testing.T) {
+		t.Parallel()
+
+		html := renderOutfitCard(t, components.OutfitCardInput{Outfit: rated})
+
+		foil := strings.Index(html, "mix-blend-overlay")
+		require.NotEqual(t, -1, foil)
+		assert.Less(t, foil, strings.Index(html, "<h3"))
+		assert.Equal(t, 5, strings.Count(html, `class="bg-card text-foreground border-border relative`)+strings.Count(html, `class="relative mt-`)+strings.Count(html, `class="border-border bg-card relative`))
+	})
+
 	t.Run("stars fill to the rating", func(t *testing.T) {
 		t.Parallel()
 

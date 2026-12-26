@@ -286,7 +286,7 @@ func TestUnitItemTabs(t *testing.T) {
 				"<!doctype html>", ">Details<", `aria-label="Item sections"`, `id="fit"`, `id="care-repairs"`,
 				fmt.Sprintf(`hx-get="/items/%s/fit"`, itemID), `hx-trigger="toggle once from:closest details"`, "Fit details",
 				fmt.Sprintf(`hx-get="/items/%s/repairs"`, itemID), `hx-trigger="revealed"`,
-				"Fits well · checked 3 Nov · Sleeves a touch long", "Re-check",
+				"Fits well</span>", ">checked 3 Nov · Sleeves a touch long</p>", "Re-check",
 			},
 		},
 		{

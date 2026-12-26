@@ -201,9 +201,14 @@ func TestIntegrationTasteStore_Forget(t *testing.T) {
 	taste := store.NewTasteStore(pool)
 	userID, strangerID := createUser(t, pool), createUser(t, pool)
 	ctx, strangerCtx := authContext(t.Context(), userID), authContext(t.Context(), strangerID)
-	for _, c := range []context.Context{ctx, strangerCtx} {
-		require.NoError(t, taste.InsertTasteSignals(c, []service.TasteSignal{{Kind: service.TasteSkipSuggestion, Weight: 1}}))
-		_, err := taste.SaveTasteSummary(c, "- Likes navy")
+	for _, u := range []struct {
+		ctx context.Context
+		id  uuid.UUID
+	}{{ctx, userID}, {strangerCtx, strangerID}} {
+		require.NoError(t, taste.InsertTasteSignals(u.ctx, []service.TasteSignal{{Kind: service.TasteSkipSuggestion, Weight: 1}}))
+		_, err := taste.SaveTasteSummary(u.ctx, "- Likes navy")
+		require.NoError(t, err)
+		_, err = pool.Exec(u.ctx, `INSERT INTO jobs (user_id, kind, status) VALUES ($1, $2, 'processing')`, u.id, service.TasteProfileRefreshJobKind)
 		require.NoError(t, err)
 	}
 
@@ -216,9 +221,12 @@ func TestIntegrationTasteStore_Forget(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, service.TasteProfile{}, profile)
 
+	assert.True(t, tasteRefreshJobDismissed(t, ctx, pool, userID), "an in-flight refresh is dismissed")
+
 	strangerStats, err := taste.GetTasteSignalStats(strangerCtx)
 	require.NoError(t, err)
 	assert.Equal(t, 1, strangerStats.Count)
+	assert.False(t, tasteRefreshJobDismissed(t, strangerCtx, pool, strangerID))
 	strangerProfile, err := taste.GetTasteProfile(strangerCtx)
 	require.NoError(t, err)
 	assert.Equal(t, "- Likes navy", strangerProfile.Summary)
@@ -254,4 +262,14 @@ func addOutfitItems(t *testing.T, ctx context.Context, pool *pgxpool.Pool, row o
 		_, err := pool.Exec(ctx, `INSERT INTO outfit_items (outfit_id, item_id, position) VALUES ($1, $2, $3)`, row.OutfitID, id, i)
 		require.NoError(t, err)
 	}
+}
+
+func tasteRefreshJobDismissed(t *testing.T, ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID) bool {
+	t.Helper()
+
+	var dismissed bool
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT payload ? 'ai_dismissed' FROM jobs WHERE user_id = $1 AND kind = $2`, userID, service.TasteProfileRefreshJobKind,
+	).Scan(&dismissed))
+	return dismissed
 }

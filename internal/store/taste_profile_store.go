@@ -109,6 +109,9 @@ func (s *TasteStore) ForgetTaste(ctx context.Context) error {
 		if err := q.DeleteTasteProfile(ctx); err != nil {
 			return fmt.Errorf("failed to delete taste profile: %w", err)
 		}
+		if err := q.DismissTasteRefreshJobs(ctx, service.TasteProfileRefreshJobKind); err != nil {
+			return fmt.Errorf("failed to dismiss taste refresh jobs: %w", err)
+		}
 		return nil
 	})
 }

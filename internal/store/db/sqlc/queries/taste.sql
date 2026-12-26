@@ -70,3 +70,7 @@ DELETE FROM taste_profiles WHERE user_id = app_current_user_id();
 
 -- name: DeleteTasteSignals :exec
 DELETE FROM taste_signals WHERE user_id = app_current_user_id();
+
+-- name: DismissTasteRefreshJobs :exec
+UPDATE jobs SET payload = payload || '{"ai_dismissed":true}'::jsonb
+WHERE user_id = app_current_user_id() AND kind = sqlc.arg(kind)::text AND NOT (payload ? 'ai_dismissed');

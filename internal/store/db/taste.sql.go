@@ -58,6 +58,16 @@ func (q *Queries) DismissPendingTasteSummary(ctx context.Context) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const dismissTasteRefreshJobs = `-- name: DismissTasteRefreshJobs :exec
+UPDATE jobs SET payload = payload || '{"ai_dismissed":true}'::jsonb
+WHERE user_id = app_current_user_id() AND kind = $1::text AND NOT (payload ? 'ai_dismissed')
+`
+
+func (q *Queries) DismissTasteRefreshJobs(ctx context.Context, kind string) error {
+	_, err := q.db.Exec(ctx, dismissTasteRefreshJobs, kind)
+	return err
+}
+
 const getTasteProfile = `-- name: GetTasteProfile :one
 SELECT user_id, summary, pending_summary, facts, signal_count, generated_at, edited_at, updated_at FROM taste_profiles WHERE user_id = app_current_user_id()
 `

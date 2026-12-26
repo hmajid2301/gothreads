@@ -22,6 +22,7 @@ const (
 	AICalendarFill
 	AIHomeSurprise
 	AIStylistChat
+	AITasteRefresh
 	aiActionEnd
 )
 
@@ -44,4 +45,5 @@ var AIActions = map[AIAction]AIDisclosure{
 	AICalendarFill:   localOutfitDisclosure,
 	AIHomeSurprise:   localOutfitDisclosure,
 	AIStylistChat:    stylistChatDisclosure,
+	AITasteRefresh:   tasteRefreshDisclosure,
 }

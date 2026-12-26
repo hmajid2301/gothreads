@@ -7,6 +7,10 @@ packages:
     interfaces:
       UserStore:
       TasteStore:
+      TasteProfileStore:
+      TasteSummarizer:
+      TasteJobStore:
+      TasteRefreshDispatcher:
       CleanoutStore:
       CleanoutItems:
       CleanoutWears:

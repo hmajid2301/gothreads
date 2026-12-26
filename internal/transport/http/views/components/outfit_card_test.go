@@ -286,62 +286,21 @@ func TestUnitOutfitCard(t *testing.T) {
 	})
 }
 
-func TestUnitOutfitCardVariants(t *testing.T) {
+func TestUnitOutfitCardFoil(t *testing.T) {
 	t.Parallel()
 
-	outfit := service.Outfit{
-		ID:           uuid.Must(uuid.FromString("0193abcd-1234-7000-8000-00007f3a9c21")),
-		Name:         "Rust & denim",
-		WornCount:    4,
-		ManualRating: ptr(7),
-		Items: []service.Item{
-			{Name: "Bomber", Category: "Outerwear", Brand: "Alpha", ColorSwatch: "Orange", Formality: "casual", WearCount: 10},
-			{Name: "Jeans", Category: "Bottoms", Brand: "Levi's", ColorSwatch: "Navy", WearCount: 40},
-		},
-	}
+	outfit := service.Outfit{ID: uuid.Must(uuid.FromString("0193abcd-1234-7000-8000-00007f3a9c21")), Name: "Rust & denim"}
 	favourite := outfit
 	favourite.Favourite = true
-	covered := outfit
-	covered.Cover = "/images/outfit-photos/cover.png"
 
 	tests := []struct {
-		name    string
-		in      components.OutfitCardInput
-		want    []string
-		missing []string
+		name string
+		in   components.OutfitCardInput
+		want bool
 	}{
-		{
-			name:    "mini shows frame name hero number and rarity only",
-			in:      components.OutfitCardInput{Outfit: outfit, Size: components.CardMini, Rarity: rarity(service.RarityRare), Number: 2},
-			want:    []string{"w-44", "Rust &amp; denim", "№002", ">Rare<", "Rust &amp; denim, Rare rarity", components.OutfitCardKindFor(outfit.ID).FrameClass()},
-			missing: []string{`id="outfit-card"`, "Bomber</b>", ">Worn</dt>", "Level 7", "Normal Monster", "Effect Monster", "Spell Card", "Trap Card", "Ritual Monster", "attribute"},
-		},
-		{
-			name: "mini hero uses the cover photo",
-			in:   components.OutfitCardInput{Outfit: covered, Size: components.CardMini},
-			want: []string{"cover.png", "Rust &amp; denim photo"},
-		},
-		{
-			name:    "mini without a number falls back to the outfit code",
-			in:      components.OutfitCardInput{Outfit: outfit, Size: components.CardMini},
-			want:    []string{components.OutfitCode(outfit.ID), "Rust &amp; denim trading card"},
-			missing: []string{"№", "rarity"},
-		},
-		{
-			name:    "secret mini is foil and outlined",
-			in:      components.OutfitCardInput{Outfit: outfit, Size: components.CardMini, Rarity: rarity(service.RaritySecret), Number: 1},
-			want: []string{"animate-foil", "Secret ✦", "outline-highlight"},
-		},
-		{
-			name: "full card shows the rarity beside the code",
-			in:   components.OutfitCardInput{Outfit: outfit, Rarity: rarity(service.RaritySuperRare)},
-			want: []string{`id="outfit-card"`, ">Super Rare<", components.OutfitCode(outfit.ID), "Bomber</b>", "Level 7"},
-		},
-		{
-			name:    "full card without rarity has no pill",
-			in:      components.OutfitCardInput{Outfit: outfit},
-			missing: []string{">Common<", ">Rare<", "outline-highlight"},
-		},
+		{name: "favourite is foil", in: components.OutfitCardInput{Outfit: favourite}, want: true},
+		{name: "plain is not foil", in: components.OutfitCardInput{Outfit: outfit}},
+		{name: "public favourite is not foil", in: components.OutfitCardInput{Outfit: favourite, Public: true}},
 	}
 
 	for _, tt := range tests {
@@ -350,37 +309,9 @@ func TestUnitOutfitCardVariants(t *testing.T) {
 
 			html := renderOutfitCard(t, tt.in)
 
-			for _, w := range tt.want {
-				assert.Contains(t, html, w)
-			}
-			for _, m := range tt.missing {
-				assert.NotContains(t, html, m)
-			}
+			assert.Equal(t, tt.want, strings.Contains(html, "animate-foil"))
 		})
 	}
-
-	t.Run("foil rule", func(t *testing.T) {
-		t.Parallel()
-
-		foilTests := []struct {
-			name   string
-			outfit service.Outfit
-			rarity *service.Rarity
-			want   bool
-		}{
-			{name: "favourite without rarity", outfit: favourite, want: true},
-			{name: "plain without rarity", outfit: outfit},
-			{name: "favourite ultra is not foil", outfit: favourite, rarity: rarity(service.RarityUltra)},
-			{name: "plain secret is foil", outfit: outfit, rarity: rarity(service.RaritySecret), want: true},
-		}
-		for _, ft := range foilTests {
-			for _, size := range []components.OutfitCardSize{components.CardFull, components.CardMini} {
-				html := renderOutfitCard(t, components.OutfitCardInput{Outfit: ft.outfit, Rarity: ft.rarity, Size: size})
-
-				assert.Equal(t, ft.want, strings.Contains(html, "animate-foil"), "%s (size %d)", ft.name, size)
-			}
-		}
-	})
 }
 
 func TestUnitOutfitCardKindFor(t *testing.T) {
@@ -432,7 +363,6 @@ func renderOutfitCard(t *testing.T, in components.OutfitCardInput) string {
 
 func ptr(n int) *int { return &n }
 
-func rarity(r service.Rarity) *service.Rarity { return &r }
 
 func withFeedback(o service.Outfit, feedback string) service.Outfit {
 	o.AIRatingFeedback = feedback

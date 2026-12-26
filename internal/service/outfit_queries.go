@@ -33,7 +33,6 @@ type OutfitQueries interface {
 	ListOutfitWornDates(context.Context, uuid.UUID) ([]pgtype.Date, error)
 	ListOutfitOccasionCounts(context.Context, uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)
 	ListOutfitWearStats(context.Context) ([]db.ListOutfitWearStatsRow, error)
-	CountOutfitWornDaysByMonth(context.Context) ([]db.CountOutfitWornDaysByMonthRow, error)
 	CreateOutfitPhoto(context.Context, db.CreateOutfitPhotoParams) (db.CreateOutfitPhotoRow, error)
 	ListOutfitPhotos(context.Context, uuid.UUID) ([]db.ListOutfitPhotosRow, error)
 	DeleteOutfitPhoto(context.Context, db.DeleteOutfitPhotoParams) (string, error)

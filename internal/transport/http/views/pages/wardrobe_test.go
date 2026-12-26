@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -46,6 +47,30 @@ func TestUnitWardrobeSingleGrid(t *testing.T) {
 			} {
 				assert.NotContains(t, html, obsolete)
 			}
+		})
+	}
+}
+
+func TestUnitWardrobeCleanoutLink(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
+	tests := []struct {
+		name string
+		view pages.WardrobeView
+		want bool
+	}{
+		{name: "wardrobe with items", view: pages.WardrobeView{Items: []service.Item{tee}}, want: true},
+		{name: "empty wardrobe", view: pages.WardrobeView{}},
+		{name: "archive", view: pages.WardrobeView{Items: []service.Item{tee}, Filter: service.ItemFilter{Archived: true}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(tt.view))
+
+			assert.Equal(t, tt.want, regexp.MustCompile(`<a href="/wardrobe/clean-out"[^>]*>\s*<svg[^>]*>.*?</svg>\s*Clean out\s*</a>`).MatchString(html))
 		})
 	}
 }

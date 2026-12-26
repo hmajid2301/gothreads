@@ -47,6 +47,7 @@ var moreGroups = []moreGroup{
 	{title: "Care", destinations: []moreDestination{
 		{href: "/wardrobe?due=1", page: "laundry", icon: "laundry", label: "Laundry", blurb: "Opens Wardrobe filtered to what's due"},
 		{href: "/repairs", page: "repairs", icon: "repairs", label: "Repairs", blurb: "Clothes at the tailor or cobbler"},
+		{href: "/wardrobe/clean-out", page: "cleanout", icon: "cleanout", label: "Clean-out", blurb: "Keep, sell, donate or repair, card by card"},
 	}},
 	{title: "Plan & shop", destinations: []moreDestination{
 		{href: "/trips", page: "trips", icon: "trips", label: "Trips", blurb: "Plan and pack for a trip"},

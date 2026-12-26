@@ -23,6 +23,8 @@ func TestUnitMatchJumps(t *testing.T) {
 		{name: "alias prefix", jumps: components.JumpPages, query: "measure", want: []string{"Sizes"}},
 		{name: "alias wash", jumps: components.JumpPages, query: "wash", want: []string{"Laundry"}},
 		{name: "alias wants", jumps: components.JumpPages, query: "wants", want: []string{"Wishlist"}},
+		{name: "clean-out by label", jumps: components.JumpPages, query: "clean", want: []string{"Clean-out"}},
+		{name: "alias declutter", jumps: components.JumpPages, query: "declutter", want: []string{"Clean-out"}},
 		{name: "alias stats", jumps: components.JumpPages, query: "stats", want: []string{"Insights"}},
 		{name: "substring", jumps: components.JumpPages, query: "lect", want: []string{"Collections"}},
 		{name: "prefix ranks before substring", jumps: components.JumpPages, query: "s", want: []string{"Sizes", "Sharing", "Settings", "Insights"}},

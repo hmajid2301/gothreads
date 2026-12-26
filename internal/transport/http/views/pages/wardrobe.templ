@@ -334,6 +334,12 @@ templ Wardrobe(view WardrobeView) {
 							>Select</button>
 						}
 					</div>
+					if len(items) > 0 && !view.Filter.Archived {
+						<a href="/wardrobe/clean-out" class="border-border bg-card text-foreground hover:bg-surface rounded-btn hidden shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-1.5 text-sm font-semibold shadow-sm md:inline-flex">
+							@components.Icon("cleanout", "")
+							Clean out
+						</a>
+					}
 					<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
 						+ Add Item
 					</a>

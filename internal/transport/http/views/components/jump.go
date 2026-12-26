@@ -18,6 +18,7 @@ type Jump struct {
 var JumpPages = []Jump{
 	{Href: "/wardrobe?due=1", Icon: "laundry", Label: "Laundry", Blurb: "Opens Wardrobe filtered to what's due", Aliases: []string{"wash"}},
 	{Href: "/repairs", Icon: "repairs", Label: "Repairs", Blurb: "Clothes at the tailor or cobbler", Aliases: []string{"tailor", "cobbler"}},
+	{Href: "/wardrobe/clean-out", Icon: "cleanout", Label: "Clean-out", Blurb: "Keep, sell, donate or repair, card by card", Aliases: []string{"declutter"}},
 	{Href: "/trips", Icon: "trips", Label: "Trips", Blurb: "Plan and pack for a trip"},
 	{Href: "/wishlist", Icon: "wishlist", Label: "Wishlist", Blurb: "Things you want to buy", Aliases: []string{"wants"}},
 	{Href: "/insights", Icon: "insights", Label: "Insights", Blurb: "How you wear your wardrobe", Aliases: []string{"stats"}},

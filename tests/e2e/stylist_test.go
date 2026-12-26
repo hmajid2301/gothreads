@@ -91,7 +91,7 @@ func TestE2EStylistItemMention(t *testing.T) {
 			waitForAlpine(t, page)
 			box := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Message threads", Exact: playwright.Bool(true)})
 			require.NoError(t, box.Fill(message))
-			require.NoError(t, box.Press("Enter"))
+			waitForStylistReplySaved(t, page, func() error { return box.Press("Enter") })
 		} else {
 			require.NoError(t, expect.Locator(page.Locator("#ask-conversations > li")).ToHaveCount(1))
 			_, err := page.Reload()
@@ -140,7 +140,7 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 
 	box := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Message threads", Exact: playwright.Bool(true)})
 	require.NoError(t, box.Fill(message))
-	require.NoError(t, box.Press("Enter"))
+	waitForStylistReplySaved(t, page, func() error { return box.Press("Enter") })
 
 	thread := page.Locator("#ask-thread")
 	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
@@ -246,6 +246,25 @@ func TestE2EStylistStartScreen(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "What haven't I worn lately?", form.Get("message"))
 	require.Equal(t, "start", form.Get("view"))
+}
+
+// The stream handler saves the reply before it sends the sse-close "done" event, so a reload
+// after htmx:sseClose sees the saved reply. Seeing the streamed text is not enough.
+func waitForStylistReplySaved(t *testing.T, page playwright.Page, send func() error) {
+	t.Helper()
+
+	_, err := page.Evaluate(`() => {
+		window.__stylistReplySaved = false;
+		document.addEventListener('htmx:sseClose', (e) => {
+			if (e.detail.type === 'message') window.__stylistReplySaved = true;
+		});
+	}`)
+	require.NoError(t, err)
+
+	require.NoError(t, send())
+
+	_, err = page.WaitForFunction("() => window.__stylistReplySaved === true", nil)
+	require.NoError(t, err, "failed to wait for the stylist stream to close")
 }
 
 func stylistStreamMock(message string, chunks []string) string {

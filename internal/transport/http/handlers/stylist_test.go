@@ -140,6 +140,36 @@ func TestUnitStylistHandlerAskViews(t *testing.T) {
 			},
 		},
 		{
+			name: "start screen message swaps in the whole chat and pushes its URL",
+			body: "message=dress+me&view=start",
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Message: "dress me"}).
+					Return(service.StylistTurn{ID: turnID, UserID: userID, ConversationID: conversationID, NewConversation: true}, nil)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(conversations, nil)
+			},
+			wantCode: http.StatusOK,
+			wantPush: "/ask/" + conversationID.String(),
+			contains: []string{
+				`id="ask-root"`, connect, "dress me", ">Dress me</h2>",
+				`id="ask-sidebar"`, `aria-current="page"`,
+				`id="ask-conversation-id" name="conversation_id" value="` + conversationID.String() + `"`,
+			},
+			notContain: []string{"hx-swap-oob", "<!doctype", "What are we dressing for?"},
+		},
+		{
+			name: "start screen still swaps in the chat when the chat list fails",
+			body: "message=dress+me&view=start",
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Message: "dress me"}).
+					Return(service.StylistTurn{ID: turnID, UserID: userID, ConversationID: conversationID, NewConversation: true}, nil)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, assert.AnError)
+			},
+			wantCode:   http.StatusOK,
+			wantPush:   "/ask/" + conversationID.String(),
+			contains:   []string{`id="ask-root"`, connect, `value="` + conversationID.String() + `"`},
+			notContain: []string{`id="ask-sidebar"`},
+		},
+		{
 			name: "follow-up goes to the posted conversation without pushing a URL",
 			body: "message=dress+me&view=chat&conversation_id=" + conversationID.String(),
 			setup: func(svc *mocks.MockStylistService) {
@@ -248,50 +278,55 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			wantCode:    http.StatusOK,
 			wantOutfits: 1,
 			contains:    []string{"What for Thursday?", "Try the shirt", "Blue shirt", `value="` + conversationID.String() + `"`},
-			notContain: []string{"Ask me what to wear and I"},
+			notContain: []string{"What are we dressing for?"},
 		},
 		{
-			name:   "ask with no conversations shows the greeting",
+			name:   "ask with no conversations shows the start screen without a sidebar",
 			path:   "/ask",
 			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
-			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+			setup: func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
 				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(service.StylistConversation{}, service.ErrConversationNotFound)
 				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 			},
-			wantCode: http.StatusOK,
-			contains: []string{"Ask me what to wear and I", `id="ask-thread"`, `name="view" value="chat"`, "No chats yet"},
+			wantCode:   http.StatusOK,
+			contains:   []string{"What are we dressing for?", `id="ask-root"`, `name="view" value="start"`, `hx-target="#ask-root"`},
+			notContain: []string{`id="ask-sidebar"`, "Recent chats", `id="ask-thread"`},
 		},
 		{
 			name:   "q prefills the composer",
 			path:   fmt.Sprintf("/ask?q=%s", url.QueryEscape(`Which "jumper" do I wear least?`)),
 			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
-			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+			setup: func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
 				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(service.StylistConversation{}, service.ErrConversationNotFound)
 				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 			},
 			wantCode: http.StatusOK,
 			contains: []string{`x-data="{ message: &#34;Which \&#34;jumper\&#34; do I wear least?&#34;, drawer: false }"`},
 		},
 		{
-			name:   "greeting date is today in the user's zone",
+			name:   "start prompts use today in the user's zone",
 			path:   "/ask/new",
 			zone:   kiritimati,
 			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.New },
-			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+			setup: func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
 				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 			},
 			wantCode: http.StatusOK,
-			contains: []string{time.Now().In(kiritimati).Format("Monday 2 January")},
+			contains: []string{askGreetingAt(time.Now().In(kiritimati))},
 		},
 		{
-			name:   "new chat shows the blank composer and the sidebar",
+			name:   "new chat with history shows the start screen and recent chats",
 			path:   "/ask/new",
 			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.New },
-			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+			setup: func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
 				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return([]service.StylistConversation{conversation}, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 			},
 			wantCode:   http.StatusOK,
-			contains:   []string{"Ask me what to wear and I", `name="conversation_id" value=""`, "Interview outfit"},
+			contains:   []string{"What are we dressing for?", "Recent chats", `id="ask-sidebar"`, "Interview outfit"},
 			notContain: []string{fmt.Sprintf(`href="/ask/%s" aria-current="page"`, conversationID)},
 		},
 		{
@@ -626,4 +661,15 @@ func newStylistHandler(svc handlers.StylistService, items handlers.StylistItems)
 		Items:    items,
 		Validate: validator.New(),
 	})
+}
+
+func askGreetingAt(now time.Time) string {
+	switch h := now.Hour(); {
+	case h < 12:
+		return "Morning!"
+	case h < 18:
+		return "Afternoon!"
+	default:
+		return "Evening!"
+	}
 }

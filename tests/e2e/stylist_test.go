@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/seed"
@@ -134,7 +135,8 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 	require.NoError(t, page.WaitForURL(webappURL+"/ask"))
 	waitForAlpine(t, page)
 
-	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Plan an outfit for tomorrow", Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "What are we dressing for?"})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#ask-sidebar")).ToHaveCount(0))
 
 	box := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Message threads", Exact: playwright.Bool(true)})
 	require.NoError(t, box.Fill(message))
@@ -167,7 +169,8 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New chat", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+"/ask/new"))
 	waitForAlpine(t, page)
-	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(thread).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("aside", playwright.PageLocatorOptions{HasText: "Recent chats"})).ToContainText("chat outfit for"))
 
 	require.NoError(t, box.Fill(second))
 	require.NoError(t, box.Press("Enter"))
@@ -206,7 +209,43 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 	require.NoError(t, rows.First().Locator("button[aria-label^='Delete']").Click())
 	require.NoError(t, page.WaitForURL(webappURL+"/ask"))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Chat deleted"))
-	require.NoError(t, expect.Locator(page.Locator("#ask-conversations")).ToContainText("No chats yet"))
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "What are we dressing for?"})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#ask-sidebar")).ToHaveCount(0))
+}
+
+func TestE2EStylistStartScreen(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("stylist-start@example.com"))
+	require.NoError(t, page.SetViewportSize(390, 844))
+	gotoAndWait(t, page, webappURL+"/ask")
+	waitForAlpine(t, page)
+
+	composer := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Message threads", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(composer).ToBeInViewport())
+	box, err := composer.BoundingBox()
+	require.NoError(t, err)
+	require.Less(t, box.Y+box.Height, 844.0, "composer sits on the first screen")
+
+	cards := page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Try asking"}).GetByRole("button")
+	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
+	first, err := cards.Nth(0).BoundingBox()
+	require.NoError(t, err)
+	second, err := cards.Nth(1).BoundingBox()
+	require.NoError(t, err)
+	assert.InDelta(t, first.X, second.X, 0.5, "cards stack one per row")
+	assert.Greater(t, second.Y, first.Y+first.Height-1)
+	require.NoError(t, expect.Locator(page.GetByText("threads sees your wardrobe", playwright.PageGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+
+	card := cards.Filter(playwright.LocatorFilterOptions{HasText: "What haven't I worn lately?"})
+	req, err := page.ExpectRequest(webappURL+"/ask", func() error { return card.Click() })
+	require.NoError(t, err)
+	body, err := req.PostData()
+	require.NoError(t, err)
+	form, err := url.ParseQuery(body)
+	require.NoError(t, err)
+	require.Equal(t, "What haven't I worn lately?", form.Get("message"))
+	require.Equal(t, "start", form.Get("view"))
 }
 
 func stylistStreamMock(message string, chunks []string) string {

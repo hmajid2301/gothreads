@@ -126,37 +126,152 @@ templ askItemThumb(item service.Item) {
 
 templ AskPage(in AskPageInput) {
 	@layouts.Base("Ask threads", "ask") {
-		@components.PageHeader(components.PageHeaderInput{Title: "Ask threads", Subtitle: "Ask what to wear and threads puts outfits together from your wardrobe."})
-		<div
-			x-data={ askPageData(in.Prefill) }
-			if len(in.Messages) > 0 {
-				x-init="$nextTick(() => $refs.end.scrollIntoView({ block: 'end' }))"
+		@AskRoot(in)
+	}
+}
+
+templ AskRoot(in AskPageInput) {
+	if in.Starting() {
+		@askStart(in)
+	} else {
+		@askChat(in)
+	}
+}
+
+templ askStart(in AskPageInput) {
+	<div id="ask-root" x-data={ askPageData(in.Prefill) } @keydown.escape.window="drawer = false">
+		if len(in.Conversations) > 0 {
+			@askSidebar(in, true)
+		}
+		<div class="lg:flex lg:items-start lg:gap-12">
+			<div class="flex max-w-3xl min-w-0 flex-1 flex-col">
+				@components.PageHeader(components.PageHeaderInput{Eyebrow: "threads · your stylist", Title: askGreeting(in.Now)}) {
+					@components.Gopher(components.GopherHappy, "h-auto w-14 md:w-20")
+				}
+				<form
+					x-ref="composer"
+					hx-post="/ask"
+					hx-ext="ignore:json-enc"
+					hx-target="#ask-root"
+					hx-swap="outerHTML"
+					hx-disabled-elt="find button"
+					class="border-border bg-card rounded-card shadow-card flex items-center gap-3 border-3 p-2 md:p-3"
+				>
+					<input type="hidden" name="view" value="start"/>
+					<input
+						type="text"
+						name="message"
+						x-model="message"
+						required
+						maxlength="2000"
+						autocomplete="off"
+						aria-label="Message threads"
+						placeholder="Ask threads anything…"
+						class="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2 py-2 text-base focus:outline-none"
+					/>
+					<button
+						type="submit"
+						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:opacity-60"
+					>Send</button>
+				</form>
+				<div id="ask-errors" class="mt-2 text-sm empty:hidden"></div>
+				<ul aria-label="Try asking" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+					for _, p := range in.Prompts {
+						<li class="flex">
+							@askPromptCard(p)
+						</li>
+					}
+				</ul>
+				if len(in.Conversations) > 0 {
+					<button
+						type="button"
+						@click="drawer = true"
+						:aria-expanded="drawer"
+						aria-controls="ask-sidebar"
+						class="text-foreground border-border bg-card rounded-btn hover:bg-surface mt-4 cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-semibold shadow-sm lg:hidden"
+					>☰ Chats</button>
+				}
+				<div class="mt-5">
+					@components.AIPrivacyLine(service.AIStylistChat)
+				</div>
+			</div>
+			if len(in.Conversations) > 0 {
+				@askRecentChats(in)
 			}
-			@htmx:after-swap="$nextTick(() => $refs.end.scrollIntoView({ block: 'end', behavior: 'smooth' }))"
-			@htmx:sse-message="$refs.end.scrollIntoView({ block: 'end', behavior: 'smooth' })"
-			@keydown.escape.window="drawer = false"
-			class="lg:flex lg:items-start lg:gap-6"
-		>
-			@askSidebar(in)
+		</div>
+	</div>
+}
+
+templ askPromptCard(p AskPrompt) {
+	<button
+		type="button"
+		data-prompt={ p.Message }
+		@click="message = $el.dataset.prompt; $nextTick(() => $refs.composer.requestSubmit())"
+		class="border-border bg-card rounded-card hover:bg-surface flex w-full cursor-pointer items-start gap-3 border-2 px-3 py-2.5 text-left shadow-sm transition-colors md:px-4 md:py-3.5"
+	>
+		<span aria-hidden="true" class={ askPromptIconClass(p.Tone) }>{ p.Icon }</span>
+		<span class="flex min-w-0 flex-col">
+			<span class="text-foreground font-semibold break-words">{ p.Title }</span>
+			<span class="text-muted-foreground text-xs break-words">{ p.Detail }</span>
+		</span>
+	</button>
+}
+
+templ askRecentChats(in AskPageInput) {
+	<aside aria-labelledby="ask-recent-heading" class="hidden lg:block lg:w-64 lg:shrink-0">
+		<h2 id="ask-recent-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Recent chats</h2>
+		<ul class="mt-2">
+			for _, c := range askRecent(in.Conversations) {
+				<li class="border-border-soft border-t-2 first:border-t-0">
+					<a href={ templ.SafeURL(fmt.Sprintf("/ask/%s", c.ID)) } class="group flex items-center gap-3 py-2.5 text-sm">
+						<span class="text-foreground min-w-0 flex-1 truncate font-semibold group-hover:underline">{ c.Title }</span>
+						<span class="text-muted-foreground shrink-0 text-xs">{ askConversationDate(c.UpdatedAt, in.Now) }</span>
+					</a>
+				</li>
+			}
+		</ul>
+		<button
+			type="button"
+			@click="drawer = true"
+			:aria-expanded="drawer"
+			aria-controls="ask-sidebar"
+			class="text-foreground mt-2 cursor-pointer text-sm font-semibold underline underline-offset-4"
+		>All chats →</button>
+	</aside>
+}
+
+templ askChat(in AskPageInput) {
+	<div
+		id="ask-root"
+		x-data={ askPageData(in.Prefill) }
+		if len(in.Messages) > 0 || in.Pending != nil {
+			x-init="$nextTick(() => $refs.end.scrollIntoView({ block: 'end' }))"
+		}
+		@htmx:after-swap="$nextTick(() => $refs.end.scrollIntoView({ block: 'end', behavior: 'smooth' }))"
+		@htmx:sse-message="$refs.end.scrollIntoView({ block: 'end', behavior: 'smooth' })"
+		@keydown.escape.window="drawer = false"
+	>
+		@components.PageHeader(components.PageHeaderInput{Title: "Ask threads", Subtitle: "Ask what to wear and threads puts outfits together from your wardrobe."})
+		<div class="lg:flex lg:items-start lg:gap-6">
+			if len(in.Conversations) > 0 {
+				@askSidebar(in, false)
+			}
 			<div class="flex min-w-0 flex-1 flex-col gap-5">
 				<div class="mx-auto flex w-full max-w-3xl flex-col gap-5">
 					<div class="bg-background sticky top-14 z-20 -my-2 flex items-center gap-3 py-2 md:top-16 lg:static lg:my-0 lg:py-0">
-						<button
-							type="button"
-							@click="drawer = true"
-							:aria-expanded="drawer"
-							aria-controls="ask-sidebar"
-							class="text-foreground border-border bg-card rounded-btn hover:bg-surface cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm lg:hidden"
-						>☰ Chats</button>
+						if len(in.Conversations) > 0 {
+							<button
+								type="button"
+								@click="drawer = true"
+								:aria-expanded="drawer"
+								aria-controls="ask-sidebar"
+								class="text-foreground border-border bg-card rounded-btn hover:bg-surface cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm lg:hidden"
+							>☰ Chats</button>
+						}
 						@askHeadingTitle(in.Active, false)
 					</div>
 					<p class="text-muted-foreground text-center text-sm font-semibold tracking-wider uppercase">{ in.Now.Format("Monday 2 January") }</p>
 					<div id="ask-thread" aria-live="polite" class="flex flex-col gap-5">
-						if len(in.Messages) == 0 {
-							@askThreadMessage() {
-								@AskProse("Hi! I'm threads. Ask me what to wear and I'll put outfits together from your wardrobe.")
-							}
-						}
 						for _, m := range in.Messages {
 							if m.FromUser {
 								@askUserBubble(askMessageText(m))
@@ -174,54 +289,59 @@ templ AskPage(in AskPageInput) {
 								}
 							}
 						}
+						if in.Pending != nil {
+							@askPendingTurn(in.Pending.Message, in.Pending.TurnID)
+						}
 					</div>
 					<div x-ref="end" class="h-48"></div>
 				</div>
 			</div>
-			<div class="max-md:dock-above-tabs pointer-events-none fixed inset-x-0 bottom-0 z-30">
-				<div class="mx-auto max-w-6xl px-4 lg:flex lg:gap-6">
+		</div>
+		<div class="max-md:dock-above-tabs pointer-events-none fixed inset-x-0 bottom-0 z-30">
+			<div class="mx-auto max-w-6xl px-4 lg:flex lg:gap-6">
+				if len(in.Conversations) > 0 {
 					<div class="hidden lg:block lg:w-72 lg:shrink-0"></div>
-					<div class="bg-background pointer-events-auto min-w-0 flex-1 pt-3 pb-6 md:pb-4">
-						<div class="mx-auto flex max-w-3xl flex-col gap-3">
-							<div class="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-								for _, s := range askSuggestions {
-									@askChip(s)
-								}
-							</div>
-							<div id="ask-errors" class="text-sm"></div>
-							<form
-								x-ref="composer"
-								hx-post="/ask"
-								hx-ext="ignore:json-enc"
-								hx-target="#ask-thread"
-								hx-swap="beforeend"
-								hx-disabled-elt="find button"
-								@htmx:after-request="if ($event.detail.successful) message = ''"
-								class="border-border bg-card rounded-card shadow-card flex items-center gap-3 border-3 p-2"
-							>
-								<input type="hidden" name="view" value="chat"/>
-								@AskConversationField(in.Active.ID, false)
-								<input
-									type="text"
-									name="message"
-									x-model="message"
-									maxlength="2000"
-									autocomplete="off"
-									aria-label="Message threads"
-									placeholder="Ask threads anything…"
-									class="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2 py-1 text-base focus:outline-none"
-								/>
-								<button
-									type="submit"
-									class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:opacity-60"
-								>Send</button>
-							</form>
+				}
+				<div class="bg-background pointer-events-auto min-w-0 flex-1 pt-3 pb-6 md:pb-4">
+					<div class="mx-auto flex max-w-3xl flex-col gap-3">
+						<div class="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+							for _, s := range askSuggestions {
+								@askChip(s)
+							}
 						</div>
+						<div id="ask-errors" class="text-sm"></div>
+						<form
+							x-ref="composer"
+							hx-post="/ask"
+							hx-ext="ignore:json-enc"
+							hx-target="#ask-thread"
+							hx-swap="beforeend"
+							hx-disabled-elt="find button"
+							@htmx:after-request="if ($event.detail.successful) message = ''"
+							class="border-border bg-card rounded-card shadow-card flex items-center gap-3 border-3 p-2"
+						>
+							<input type="hidden" name="view" value="chat"/>
+							@AskConversationField(in.Active.ID, false)
+							<input
+								type="text"
+								name="message"
+								x-model="message"
+								maxlength="2000"
+								autocomplete="off"
+								aria-label="Message threads"
+								placeholder="Ask threads anything…"
+								class="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2 py-1 text-base focus:outline-none"
+							/>
+							<button
+								type="submit"
+								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:opacity-60"
+							>Send</button>
+						</form>
 					</div>
 				</div>
 			</div>
 		</div>
-	}
+	</div>
 }
 
 templ AskHeadingOOB(active service.StylistConversation) {
@@ -251,6 +371,11 @@ templ AskConversationField(id uuid.UUID, oob bool) {
 }
 
 templ AskChatTurn(message string, turnID uuid.UUID) {
+	@askPendingTurn(message, turnID)
+	<div id="ask-errors" hx-swap-oob="innerHTML"></div>
+}
+
+templ askPendingTurn(message string, turnID uuid.UUID) {
 	@askUserBubble(message)
 	@askThreadMessage() {
 		<div x-data="{ waiting: true }" @htmx:sse-message="waiting = false" @htmx:sse-close="waiting = false">
@@ -262,7 +387,6 @@ templ AskChatTurn(message string, turnID uuid.UUID) {
 			@AskConnect(turnID)
 		</div>
 	}
-	<div id="ask-errors" hx-swap-oob="innerHTML"></div>
 }
 
 templ askUserBubble(message string) {
@@ -273,7 +397,9 @@ templ askUserBubble(message string) {
 
 templ askThreadMessage() {
 	<div class="flex items-end gap-3">
-		<span aria-hidden="true" class="border-border bg-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border-3 text-lg shadow-sm sm:h-11 sm:w-11 sm:text-xl">🧵</span>
+		<span aria-hidden="true" class="border-border bg-primary flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 shadow-sm sm:size-11">
+			@components.Gopher(components.GopherHappy, "size-8 sm:size-10")
+		</span>
 		<div class="border-border bg-card text-foreground rounded-card shadow-btn max-w-xl min-w-0 rounded-bl-card-tail border-3 px-5 py-3">
 			{ children... }
 		</div>

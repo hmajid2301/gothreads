@@ -48,6 +48,68 @@ func (_m *MockStylistItems) EXPECT() *MockStylistItems_Expecter {
 	return &MockStylistItems_Expecter{mock: &_m.Mock}
 }
 
+// ListItems provides a mock function for the type MockStylistItems
+func (_mock *MockStylistItems) ListItems(ctx context.Context) ([]service.Item, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItems")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.Item, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.Item); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStylistItems_ListItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItems'
+type MockStylistItems_ListItems_Call struct {
+	*mock.Call
+}
+
+// ListItems is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockStylistItems_Expecter) ListItems(ctx any) *MockStylistItems_ListItems_Call {
+	return &MockStylistItems_ListItems_Call{Call: _e.mock.On("ListItems", ctx)}
+}
+
+func (_c *MockStylistItems_ListItems_Call) Run(run func(ctx context.Context)) *MockStylistItems_ListItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistItems_ListItems_Call) Return(items []service.Item, err error) *MockStylistItems_ListItems_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockStylistItems_ListItems_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockStylistItems_ListItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItemsByID provides a mock function for the type MockStylistItems
 func (_mock *MockStylistItems) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error) {
 	ret := _mock.Called(ctx, itemIDs)

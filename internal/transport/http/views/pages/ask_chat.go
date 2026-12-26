@@ -21,12 +21,40 @@ type AskThreadMessage struct {
 	Parts    []AskThreadPart
 }
 
+type AskTone uint8
+
+const (
+	AskToneMint AskTone = iota
+	AskToneInfo
+	AskToneButter
+	AskTonePink
+)
+
+type AskPrompt struct {
+	Icon    string
+	Title   string
+	Detail  string
+	Message string
+	Tone    AskTone
+}
+
 type AskPageInput struct {
 	Now           time.Time
 	Prefill       string
+	Prompts       []AskPrompt
+	Pending       *AskPendingTurn
 	Active        service.StylistConversation
 	Messages      []AskThreadMessage
 	Conversations []service.StylistConversation
+}
+
+type AskPendingTurn struct {
+	Message string
+	TurnID  uuid.UUID
+}
+
+func (in AskPageInput) Starting() bool {
+	return in.Active.ID == uuid.Nil && in.Pending == nil
 }
 
 type AskStreamProseInput struct {
@@ -131,4 +159,55 @@ func askPageData(prefill string) string {
 		message = []byte(`""`)
 	}
 	return fmt.Sprintf("{ message: %s, drawer: false }", message)
+}
+
+const askRecentLimit = 3
+
+func askRecent(conversations []service.StylistConversation) []service.StylistConversation {
+	return conversations[:min(len(conversations), askRecentLimit)]
+}
+
+func askGreeting(now time.Time) string {
+	switch h := now.Hour(); {
+	case h < 12:
+		return "Morning! What are we dressing for?"
+	case h < 18:
+		return "Afternoon! What are we dressing for?"
+	default:
+		return "Evening! What are we dressing for?"
+	}
+}
+
+func askPromptIconClass(tone AskTone) string {
+	switch tone {
+	case AskToneInfo:
+		return "border-border bg-info text-ink flex size-9 shrink-0 items-center justify-center rounded-xl border-2 text-lg"
+	case AskToneButter:
+		return "border-border bg-highlight text-ink flex size-9 shrink-0 items-center justify-center rounded-xl border-2 text-lg"
+	case AskTonePink:
+		return "border-border bg-accent text-ink flex size-9 shrink-0 items-center justify-center rounded-xl border-2 text-lg"
+	default:
+		return "border-border bg-secondary text-ink flex size-9 shrink-0 items-center justify-center rounded-xl border-2 text-lg"
+	}
+}
+
+func askScrimClass(drawerOnly bool) string {
+	if drawerOnly {
+		return "bg-ink/50 fixed inset-0 z-50"
+	}
+	return "bg-ink/50 fixed inset-0 z-50 lg:hidden"
+}
+
+func askCloseClass(drawerOnly bool) string {
+	if drawerOnly {
+		return "text-muted-foreground hover:text-foreground cursor-pointer px-1 text-lg"
+	}
+	return "text-muted-foreground hover:text-foreground cursor-pointer px-1 text-lg lg:hidden"
+}
+
+func askSidebarClass(drawerOnly bool) string {
+	if drawerOnly {
+		return "border-border bg-card fixed inset-y-0 left-0 z-50 flex w-80 max-w-4/5 -translate-x-full flex-col gap-3 overflow-y-auto border-r-3 p-4 transition-transform duration-200 data-open:translate-x-0"
+	}
+	return "border-border bg-card lg:rounded-card lg:shadow-card fixed inset-y-0 left-0 z-50 flex w-80 max-w-4/5 -translate-x-full flex-col gap-3 overflow-y-auto border-r-3 p-4 transition-transform duration-200 data-open:translate-x-0 lg:sticky lg:top-24 lg:bottom-auto lg:z-auto lg:w-72 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:border-3"
 }

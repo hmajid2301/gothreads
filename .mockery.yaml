@@ -157,6 +157,7 @@ packages:
       InsightStateSetter:
       CalendarOccasions:
       CalendarItems:
+      TasteRecorder:
       CalendarRepairs:
       OccasionService:
       ColourOverrideService:

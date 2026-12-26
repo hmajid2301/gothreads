@@ -242,8 +242,8 @@ func TestUnitHomeAlternatives(t *testing.T) {
 		`src="/images/coat.png?w=480"`, `src="/images/commute.png?w=480"`,
 		`aria-label="Outfit alternatives"`,
 		`hx-put="/calendar/days/2026-12-11"`,
-		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, boots.ID),
-		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, never.ID),
+		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;,&#34;source&#34;:&#34;alternative&#34;}"`, boots.ID),
+		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;,&#34;source&#34;:&#34;alternative&#34;}"`, never.ID),
 		`hx-post="/outfits/suggest"`, `hx-swap="none"`, "✨ Suggest an outfit for today",
 	} {
 		assert.Contains(t, html, s)

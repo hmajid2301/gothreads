@@ -75,6 +75,7 @@ type CalendarForecaster interface {
 type setOutfitDayRequest struct {
 	OutfitID string `json:"outfit_id" validate:"required,uuid"`
 	Today    string `json:"today"`
+	Source   string `json:"source" validate:"omitempty,oneof=alternative"`
 }
 
 type localTodayRequest struct {
@@ -95,6 +96,7 @@ type CalendarHandler struct {
 	items     CalendarItems
 	lastWorn  LastWornLister
 	repairs   CalendarRepairs
+	taste     TasteRecorder
 	validate  *validator.Validate
 }
 
@@ -108,6 +110,7 @@ type NewCalendarHandlerInput struct {
 	Items     CalendarItems
 	LastWorn  LastWornLister
 	Repairs   CalendarRepairs
+	Taste     TasteRecorder
 	Validate  *validator.Validate
 }
 
@@ -122,6 +125,7 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 		items:     input.Items,
 		lastWorn:  input.LastWorn,
 		repairs:   input.Repairs,
+		taste:     input.Taste,
 		validate:  input.Validate,
 	}
 }
@@ -450,7 +454,9 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	od, err := h.calendar.SetOutfitDay(ctx, ref.Day, h.cutoff(ctx, req.Today), uuid.FromStringOrNil(req.OutfitID))
+	outfitID := uuid.FromStringOrNil(req.OutfitID)
+	previous := h.dayBeforeChange(ctx, ref.Day)
+	od, err := h.calendar.SetOutfitDay(ctx, ref.Day, h.cutoff(ctx, req.Today), outfitID)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrOutfitDayNotFound):
@@ -463,11 +469,31 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	day := ref.Day
+	signals := skipSuggestionSignals(skipSuggestionInput{Previous: previous, Replacement: outfitID, Day: day, Source: tasteSourceDayEditor})
+	if req.Source == tasteSourceAlternative {
+		signals = append(signals, service.TasteSignal{
+			Kind: service.TastePickSuggestion, OutfitID: outfitID, Weight: 1, Context: tasteContext(day, tasteSourceAlternative),
+		})
+	}
+	recordTaste(ctx, h.taste, signals...)
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) dayBeforeChange(ctx context.Context, day time.Time) *service.OutfitDay {
+	// Only taste signals need the previous day, so a failed lookup never fails the save.
+	if h.taste == nil {
+		return nil
+	}
+	current, err := h.calendar.GetDay(ctx, day)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to load day before change for taste signals", slog.Any("error", err))
+		return nil
+	}
+	return current
 }
 
 func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {

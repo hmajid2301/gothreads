@@ -55,6 +55,8 @@ func (h *CalendarHandler) SurpriseDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	recordTaste(ctx, h.taste, skipSuggestionSignals(skipSuggestionInput{Previous: current, Replacement: next.ID, Day: day, Source: tasteSourceSurprise})...)
+
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(components.ToastWithAction(setDayToast(od), components.ToastSuccess, surpriseUndo(day, current))).ServeHTTP(w, r)
 }

@@ -130,6 +130,8 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	recordTaste(ctx, h.taste, swapSignals(swapSignalsInput{Before: *before, After: ids, Day: day})...)
+
 	previous := make([]uuid.UUID, len(before.Items))
 	for i, item := range before.Items {
 		previous[i] = item.ID

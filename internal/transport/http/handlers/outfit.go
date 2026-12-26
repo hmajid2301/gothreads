@@ -85,6 +85,7 @@ type OutfitHandler struct {
 	weather     BuilderWeather
 	planner     OutfitPlanner
 	lastWorn    LastWornLister
+	taste       TasteRecorder
 	validate    *validator.Validate
 }
 
@@ -100,6 +101,11 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 
 func (h *OutfitHandler) WithWeather(weather BuilderWeather) *OutfitHandler {
 	h.weather = weather
+	return h
+}
+
+func (h *OutfitHandler) WithTaste(taste TasteRecorder) *OutfitHandler {
+	h.taste = taste
 	return h
 }
 
@@ -959,6 +965,11 @@ func (h *OutfitHandler) SetManualRating(w http.ResponseWriter, r *http.Request) 
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save your rating")
 		}
 		return
+	}
+	if in.Score != nil {
+		recordTaste(ctx, h.taste, service.TasteSignal{
+			Kind: service.TasteRating, OutfitID: outfitID, Weight: *in.Score - 5, Context: tasteContext(time.Time{}, tasteSourceManual),
+		})
 	}
 	templ.Handler(pages.ManualOutfitRating(outfitID, in.Score)).ServeHTTP(w, r)
 }

@@ -55,6 +55,7 @@ type StylistHandler struct {
 	calendar StylistCalendar
 	weather  WeatherReporter
 	lastWorn LastWornLister
+	taste    TasteRecorder
 	validate *validator.Validate
 	now      func() time.Time
 }
@@ -67,6 +68,7 @@ type NewStylistHandlerInput struct {
 	Calendar StylistCalendar
 	Weather  WeatherReporter
 	LastWorn LastWornLister
+	Taste    TasteRecorder
 	Validate *validator.Validate
 }
 
@@ -79,6 +81,7 @@ func NewStylistHandler(input NewStylistHandlerInput) *StylistHandler {
 		calendar: input.Calendar,
 		weather:  input.Weather,
 		lastWorn: input.LastWorn,
+		taste:    input.Taste,
 		validate: input.Validate,
 		now:      time.Now,
 	}
@@ -457,6 +460,9 @@ func (h *StylistHandler) Wear(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't add it to your calendar")
 		return
 	}
+	recordTaste(ctx, h.taste, service.TasteSignal{
+		Kind: service.TastePickSuggestion, OutfitID: outfit.ID, Weight: 1, Context: tasteContext(day, tasteSourceAsk),
+	})
 
 	label := "Worn today"
 	if day.After(today) {

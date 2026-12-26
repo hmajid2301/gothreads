@@ -2562,7 +2562,7 @@ func occasionSelected(o service.Occasion, selected []service.Occasion) bool {
 }
 
 func outfitVals(id fmt.Stringer) string {
-	return fmt.Sprintf(`{"outfit_id":%q}`, id.String())
+	return fmt.Sprintf(`{"outfit_id":%q,"source":"alternative"}`, id.String())
 }
 
 func lastWornLabel(o service.Outfit, day time.Time) string {

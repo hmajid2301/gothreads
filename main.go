@@ -539,7 +539,8 @@ func mainLogic() error {
 			WithPlanner(calendarService).
 			WithLastWorn(wearStore).
 			WithShares(shareService).
-			WithCollections(collectionService),
+			WithCollections(collectionService).
+			WithTaste(tasteService),
 		Wear: handlers.NewWearHandler(logger, wearService),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
@@ -551,6 +552,7 @@ func mainLogic() error {
 			Items:     itemService,
 			LastWorn:  wearStore,
 			Repairs:   repairService,
+			Taste:     tasteService,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
 		Sharing: handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
@@ -599,7 +601,7 @@ func mainLogic() error {
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
 		Stylist: handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
 			Logger: logger, Service: stylistService, Items: itemService, Outfits: outfitService, Calendar: calendarService,
-			Weather: weatherService, LastWorn: wearStore, Validate: httptransport.NewRequestValidator(),
+			Weather: weatherService, LastWorn: wearStore, Taste: tasteService, Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEStylist: transport_sse.NewStylistStreamHandler(logger, stylistService, itemService),
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{

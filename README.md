@@ -10,11 +10,14 @@ A self-hosted, privacy-first digital wardrobe. Snap a photo of a piece of clothi
   <img src="https://forgejo.haseebmajid.dev/hmajid2301/gothreads/releases/download/demo/gothreads-demo-poster.png" alt="Watch the 2-minute demo" width="800">
 </a>
 
-<img src="docs/screens/wardrobe-light.png" alt="Wardrobe" width="1000">
+<img src="docs/screens/wardrobe.png" alt="Wardrobe page with category filters and item cards" width="1000">
 
-| Dark | Mobile |
-|---|---|
-| <img src="docs/screens/wardrobe-dark.png" alt="Wardrobe in dark mode" width="600"> | <img src="docs/screens/wardrobe-mobile.png" alt="Wardrobe on mobile" width="200"> |
+| | | |
+|---|---|---|
+| <img src="docs/screens/home.png" alt="Home" width="320"><br>Home: today's outfit and what needs doing | <img src="docs/screens/item.png" alt="Item detail" width="320"><br>Item: wears, cost per wear, wash state | <img src="docs/screens/outfits.png" alt="Outfits" width="320"><br>Outfits, filtered by season and tag |
+| <img src="docs/screens/outfit.png" alt="Outfit detail" width="320"><br>Outfit: flat lay, ratings, pieces | <img src="docs/screens/calendar.png" alt="Calendar" width="320"><br>Calendar: logged and planned days | <img src="docs/screens/ask.png" alt="Ask threads" width="320"><br>Ask: chat with the stylist |
+| <img src="docs/screens/wishlist.png" alt="Wishlist" width="320"><br>Wishlist, with prices from shop links | <img src="docs/screens/repairs.png" alt="Repairs" width="320"><br>Repairs and what they cost | <img src="docs/screens/sizes.png" alt="Sizes" width="320"><br>Sizes, with per-brand exceptions |
+| <img src="docs/screens/wardrobe-dark.png" alt="Wardrobe in dark mode" width="320"><br>Dark mode | <img src="docs/screens/mobile-wardrobe.png" alt="Wardrobe on mobile" width="160"><br>Mobile wardrobe | <img src="docs/screens/mobile-outfit.png" alt="Outfit on mobile" width="160"><br>Mobile outfit |
 
 ## Features
 

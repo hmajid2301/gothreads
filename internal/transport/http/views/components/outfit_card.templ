@@ -1,20 +1,8 @@
 package components
 
-import (
-	"fmt"
-
-	"gothreads/internal/service"
-)
+import "fmt"
 
 templ OutfitCard(in OutfitCardInput) {
-	if in.Size == CardMini {
-		@outfitCardMini(in)
-	} else {
-		@outfitCardFull(in)
-	}
-}
-
-templ outfitCardFull(in OutfitCardInput) {
 	{{ moves, more := outfitCardMoves(in.Outfit.Items) }}
 	{{ formality := outfitCardFormality(in) }}
 	<article id="outfit-card" aria-label={ fmt.Sprintf("%s trading card", in.Outfit.Name) } class={ "border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", OutfitCardKindFor(in.Outfit.ID).FrameClass() }>
@@ -47,14 +35,7 @@ templ outfitCardFull(in OutfitCardInput) {
 				</div>
 			}
 		</div>
-		if in.Rarity != nil {
-			<p class="relative mt-1 flex items-center justify-between gap-2 px-1 font-mono text-xs font-bold tracking-widest">
-				@outfitCardRarityPill(*in.Rarity)
-				if !in.Outfit.ID.IsNil() {
-					<span>{ OutfitCode(in.Outfit.ID) }</span>
-				}
-			</p>
-		} else if !in.Outfit.ID.IsNil() {
+		if !in.Outfit.ID.IsNil() {
 			<p class="relative mt-1 pr-1 text-right font-mono text-xs font-bold tracking-widest">{ OutfitCode(in.Outfit.ID) }</p>
 		}
 		<div class="bg-card text-foreground border-border relative mt-1 rounded-lg border-3 px-3 py-2">
@@ -125,36 +106,6 @@ templ outfitCardFull(in OutfitCardInput) {
 			</dl>
 		</div>
 	</article>
-}
-
-templ outfitCardMini(in OutfitCardInput) {
-	<article aria-label={ outfitCardMiniLabel(in) } class={ outfitCardMiniClass(in) }>
-		if outfitCardFoil(in) {
-			@outfitCardFoilLayer()
-		}
-		<h3 class="bg-card text-foreground border-border relative flex min-h-9 items-center rounded-lg border-2 px-1.5 py-0.5 text-xs leading-tight font-bold tracking-wide break-words uppercase">
-			<span class="line-clamp-2">{ in.Outfit.Name }</span>
-		</h3>
-		<div class="border-border bg-card relative rounded-md border-2 p-0.5">
-			if hero := OutfitCardHero(in.Outfit); hero != "" {
-				<img src={ Thumb(hero) } alt={ fmt.Sprintf("%s photo", in.Outfit.Name) } loading="lazy" class="aspect-square w-full rounded-sm object-cover dark:brightness-90"/>
-			} else {
-				<div class="bg-surface grid aspect-square place-items-center rounded-sm p-2">
-					@OutfitPreview(OutfitPreviewInput{Items: in.Outfit.Items, Size: PreviewMedium})
-				</div>
-			}
-		</div>
-		<p class="text-2xs relative flex min-h-5 items-center justify-between gap-1 px-0.5 font-mono font-bold tracking-widest">
-			<span>{ outfitCardNumber(in) }</span>
-			if in.Rarity != nil {
-				@outfitCardRarityPill(*in.Rarity)
-			}
-		</p>
-	</article>
-}
-
-templ outfitCardRarityPill(r service.Rarity) {
-	<span class="bg-card text-foreground border-border text-2xs rounded-full border-2 px-1.5 font-sans font-bold tracking-widest whitespace-nowrap uppercase">{ r.Label() }</span>
 }
 
 templ outfitCardFoilLayer() {

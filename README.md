@@ -196,8 +196,6 @@ With visual search on, `find_similar_items` returns items that look like a given
 
 `list_insights` returns the Insights inbox cards, most urgent first (`cold_snap`, `stuck_wash`, `repair_due`, `high_cpw`, `never_worn`, `spend_spike`; at most 2 per rule and 7 in total), each with a `key`, `rule`, `headline`, `evidence`, `action_label` and, for link actions, `action_href`. Cards marked done, snoozed or dismissed in the app are left out. It's read-only.
 
-`list_achievements` returns earned achievements, newest first, each with a `kind`, `ref_key`, optional `item_id`/`outfit_id`/`trip_id`, `payload`, `earned_on` (the real day it happened) and `seen`. Filter with `since` (YYYY-MM-DD) and `kind`. It's read-only.
-
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |

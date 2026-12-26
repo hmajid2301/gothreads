@@ -152,26 +152,6 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
-type Achievement struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	Kind      string             `json:"kind"`
-	RefKey    string             `json:"ref_key"`
-	ItemID    uuid.NullUUID      `json:"item_id"`
-	OutfitID  uuid.NullUUID      `json:"outfit_id"`
-	TripID    uuid.NullUUID      `json:"trip_id"`
-	Payload   []byte             `json:"payload"`
-	EarnedOn  pgtype.Date        `json:"earned_on"`
-	SeenAt    pgtype.Timestamptz `json:"seen_at"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-type AchievementBackfill struct {
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	BackfilledAt pgtype.Timestamptz `json:"backfilled_at"`
-}
-
 type BodyMeasurement struct {
 	UserID    uuid.UUID          `json:"user_id"`
 	Kind      string             `json:"kind"`
@@ -209,16 +189,6 @@ type ColourOverride struct {
 	SwatchB   string             `json:"swatch_b"`
 	Verdict   string             `json:"verdict"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-type DailyPlay struct {
-	UserID      uuid.UUID          `json:"user_id"`
-	Game        string             `json:"game"`
-	Day         pgtype.Date        `json:"day"`
-	State       []byte             `json:"state"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 type FitGuide struct {

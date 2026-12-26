@@ -189,7 +189,6 @@ func (s *ItemService) writeArchived(ctx context.Context, params db.SetItemArchiv
 		}
 		return Item{}, fmt.Errorf("failed to set item archived: %w", err)
 	}
-	requestAchievementsSweep(ctx, s.achievements)
 	return ItemFromRow(row), nil
 }
 

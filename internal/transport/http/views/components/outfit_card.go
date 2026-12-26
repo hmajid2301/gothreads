@@ -18,19 +18,9 @@ const (
 	outfitCardUnknown  = "?"
 )
 
-type OutfitCardSize int
-
-const (
-	CardFull OutfitCardSize = iota
-	CardMini
-)
-
 type OutfitCardInput struct {
 	Outfit service.Outfit
 	Public bool
-	Size   OutfitCardSize
-	Rarity *service.Rarity
-	Number int
 }
 
 type outfitCardStat struct {
@@ -165,35 +155,7 @@ func outfitCardFlavour(in OutfitCardInput) string {
 }
 
 func outfitCardFoil(in OutfitCardInput) bool {
-	if in.Rarity != nil {
-		return *in.Rarity == service.RaritySecret
-	}
 	return in.Outfit.Favourite && !in.Public
-}
-
-func outfitCardNumber(in OutfitCardInput) string {
-	if in.Number > 0 {
-		return fmt.Sprintf("№%03d", in.Number)
-	}
-	if in.Outfit.ID.IsNil() {
-		return ""
-	}
-	return OutfitCode(in.Outfit.ID)
-}
-
-func outfitCardMiniLabel(in OutfitCardInput) string {
-	if in.Rarity == nil {
-		return fmt.Sprintf("%s trading card", in.Outfit.Name)
-	}
-	return fmt.Sprintf("%s, %s rarity", in.Outfit.Name, in.Rarity.Label())
-}
-
-func outfitCardMiniClass(in OutfitCardInput) string {
-	const base = "border-border relative flex w-44 shrink-0 flex-col gap-1 overflow-hidden rounded-xl border-2 p-1.5 shadow-sm"
-	if in.Rarity != nil && *in.Rarity == service.RaritySecret {
-		return fmt.Sprintf("%s %s outline-3 outline-offset-2 outline-highlight", base, OutfitCardKindFor(in.Outfit.ID).FrameClass())
-	}
-	return fmt.Sprintf("%s %s", base, OutfitCardKindFor(in.Outfit.ID).FrameClass())
 }
 
 func outfitCardWorn(o service.Outfit) string {

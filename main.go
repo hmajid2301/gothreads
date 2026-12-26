@@ -23,7 +23,6 @@ import (
 	"gothreads/internal/jobs"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
-	"gothreads/internal/service/achievements"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/productpage"
 	"gothreads/internal/service/visual"
@@ -212,8 +211,7 @@ func mainLogic() error {
 	}
 	handler := jobs.NewJobHandler()
 	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
-	sweepEnqueuer := &jobprocessors.AchievementsSweepEnqueuer{Queue: queueStore}
-	calendarService := service.NewCalendarService(wearStore).WithAchievements(sweepEnqueuer).WithPhotoStorage(s3Client)
+	calendarService := service.NewCalendarService(wearStore).WithPhotoStorage(s3Client)
 
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:       logger,
@@ -310,7 +308,7 @@ func mainLogic() error {
 		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,
 		Formula: service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
 	})
-	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client}).WithAchievements(sweepEnqueuer)
+	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
@@ -408,19 +406,12 @@ func mainLogic() error {
 		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
 		Periodic: []jobs.Periodic{
 			{
-				Name:      jobprocessors.AchievementsSweepAllKind,
-				Schedule:  jobs.Daily(3, 0),
-				Processor: &jobprocessors.UserFanOut{Kind: jobprocessors.AchievementsSweepKind, Users: userStore, Queue: queueStore, Logger: logger},
-			},
-			{
 				Name:      jobprocessors.TasteProfileRefreshKind,
 				Schedule:  jobs.Daily(3, 30),
 				Processor: &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger},
 			},
 		},
 	}
-	achievementsService := achievements.NewService(achievements.NewServiceInput{Store: store.NewAchievementStore(pool)})
-	handler.Register(jobprocessors.AchievementsSweepKind, &jobprocessors.AchievementsSweep{Svc: achievementsService, Zones: settingsStore, Logger: logger})
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
 	if conf.Embed.Enabled() {
@@ -485,8 +476,7 @@ func mainLogic() error {
 		TokenRefresher: authHandler,
 	})
 
-	itemService.WithAchievements(sweepEnqueuer)
-	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService).WithAchievements(sweepEnqueuer)
+	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
 	httpHandlers := httptransport.Handlers{
 		Health: handlers.NewHealthHandler(handlers.NewHealthHandlerInput{
 			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
@@ -622,7 +612,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: calendarService,
 			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Achievements: achievementsService, Visual: visualService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Visual: visualService,
 			Imports: importService, Timezones: settingsStore,
 		})
 		if err != nil {
@@ -713,7 +703,6 @@ type newMCPHandlerInput struct {
 	Collections    transport_mcp.CollectionService
 	Gaps           transport_mcp.GapsService
 	Insights       transport_mcp.InsightsService
-	Achievements   transport_mcp.AchievementsService
 	Visual         *visual.Service
 	Imports        transport_mcp.ImportLock
 	Timezones      transport_mcp.TimezoneReader
@@ -725,7 +714,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Achievements: in.Achievements, Imports: in.Imports, Timezones: in.Timezones,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Imports: in.Imports, Timezones: in.Timezones,
 	}
 	if in.Visual != nil {
 		serverInput.Visual = in.Visual

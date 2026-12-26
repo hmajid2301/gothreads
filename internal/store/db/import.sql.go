@@ -126,38 +126,6 @@ func (q *Queries) GetImport(ctx context.Context, id uuid.UUID) (Import, error) {
 	return i, err
 }
 
-const importAchievement = `-- name: ImportAchievement :exec
-INSERT INTO achievements (user_id, kind, ref_key, item_id, outfit_id, trip_id, payload, earned_on, seen_at, created_at)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-`
-
-type ImportAchievementParams struct {
-	Kind      string             `json:"kind"`
-	RefKey    string             `json:"ref_key"`
-	ItemID    uuid.NullUUID      `json:"item_id"`
-	OutfitID  uuid.NullUUID      `json:"outfit_id"`
-	TripID    uuid.NullUUID      `json:"trip_id"`
-	Payload   []byte             `json:"payload"`
-	EarnedOn  pgtype.Date        `json:"earned_on"`
-	SeenAt    pgtype.Timestamptz `json:"seen_at"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) ImportAchievement(ctx context.Context, arg ImportAchievementParams) error {
-	_, err := q.db.Exec(ctx, importAchievement,
-		arg.Kind,
-		arg.RefKey,
-		arg.ItemID,
-		arg.OutfitID,
-		arg.TripID,
-		arg.Payload,
-		arg.EarnedOn,
-		arg.SeenAt,
-		arg.CreatedAt,
-	)
-	return err
-}
-
 const importBodyMeasurement = `-- name: ImportBodyMeasurement :exec
 INSERT INTO body_measurements (user_id, kind, value, updated_at) VALUES (app_current_user_id(), $1, $2, $3)
 `
@@ -1326,24 +1294,6 @@ func (q *Queries) StartImport(ctx context.Context, id uuid.UUID) (int64, error) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const wipeUserAchievementBackfills = `-- name: WipeUserAchievementBackfills :exec
-DELETE FROM achievement_backfills WHERE user_id = app_current_user_id()
-`
-
-func (q *Queries) WipeUserAchievementBackfills(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, wipeUserAchievementBackfills)
-	return err
-}
-
-const wipeUserAchievements = `-- name: WipeUserAchievements :exec
-DELETE FROM achievements WHERE user_id = app_current_user_id()
-`
-
-func (q *Queries) WipeUserAchievements(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, wipeUserAchievements)
-	return err
 }
 
 const wipeUserBodyMeasurements = `-- name: WipeUserBodyMeasurements :exec

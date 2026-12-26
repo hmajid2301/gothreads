@@ -28,6 +28,11 @@ func TestE2EImport_ReplacesWardrobe(t *testing.T) {
 	require.NoError(t, expect.Locator(summary).ToContainText("Ready to import"))
 	require.NoError(t, expect.Locator(summary).ToContainText("Export version 4"))
 	require.NoError(t, expect.Locator(summary.Locator("dd").First()).Not().ToHaveText("0"))
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove file"}).Click())
+	require.NoError(t, expect.Locator(summary).ToHaveCount(0))
+
+	uploadImport(t, page, exported)
 	replaceWardrobe(t, page)
 
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wardrobe replaced from your import"))
@@ -83,6 +88,27 @@ func TestE2EImport_DownloadBackup(t *testing.T) {
 	require.Contains(t, exportJSON(t, path), doomed, "the backup holds the wardrobe from before the import")
 }
 
+func TestE2EImport_DropsFile(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("import-drop@example.com"))
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings#data", webappURL))
+	waitForAlpine(t, page)
+	label := page.Locator("#data form label")
+
+	_, err := label.Evaluate(`label => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['zip'], '<shirt>.zip', { type: 'application/zip' }));
+		label.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+	}`, nil)
+	require.NoError(t, err)
+
+	require.NoError(t, expect.Locator(page.GetByText("<shirt>.zip", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("3 bytes", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator(`#data input[type="file"]`)).ToHaveValue(`C:\fakepath\<shirt>.zip`))
+	require.NoError(t, expect.Locator(page.Locator("#import-summary")).ToHaveCount(0))
+}
+
 func downloadExport(t *testing.T, page playwright.Page) []byte {
 	t.Helper()
 
@@ -103,10 +129,30 @@ func uploadImport(t *testing.T, page playwright.Page, data []byte) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings#data", webappURL))
 	waitForAlpine(t, page)
-	require.NoError(t, page.Locator("#import-file").SetInputFiles([]playwright.InputFile{
-		{Name: "gothreads-export.zip", MimeType: "application/zip", Buffer: data},
-	}))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Check file"}).Click())
+	form := page.Locator(`#data form[hx-post="/settings/import"]`)
+	input := form.Locator(`input[type="file"]`)
+	picker := form.GetByText("Drop an export ZIP here or choose a file")
+	review := form.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Review import →", IncludeHidden: playwright.Bool(true)})
+	remove := form.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove file"})
+	fileName := form.GetByText("gothreads-export.zip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})
+	files := []playwright.InputFile{{Name: "gothreads-export.zip", MimeType: "application/zip", Buffer: data}}
+
+	require.NoError(t, expect.Locator(picker).ToBeVisible())
+	require.NoError(t, expect.Locator(review).ToBeHidden())
+	require.NoError(t, input.SetInputFiles(files))
+	require.NoError(t, expect.Locator(fileName).ToBeVisible())
+	require.NoError(t, expect.Locator(form.GetByText(fmt.Sprintf("%d bytes", len(data)))).ToBeVisible())
+	require.NoError(t, expect.Locator(review).ToBeVisible())
+	require.NoError(t, expect.Locator(picker).ToBeHidden())
+
+	require.NoError(t, remove.Click())
+	require.NoError(t, expect.Locator(picker).ToBeVisible())
+	require.NoError(t, expect.Locator(review).ToBeHidden())
+	require.NoError(t, expect.Locator(input).ToHaveValue(""))
+	require.NoError(t, input.SetInputFiles(files))
+	require.NoError(t, expect.Locator(fileName).ToBeVisible())
+
+	require.NoError(t, review.Click())
 	require.NoError(t, expect.Locator(page.Locator("#import-summary")).ToBeVisible())
 }
 

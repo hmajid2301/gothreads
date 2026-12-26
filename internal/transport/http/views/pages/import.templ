@@ -56,7 +56,7 @@ func importStepState(imp service.Import, step service.ImportStep) string {
 }
 
 templ ImportDataRow(backups []service.Import) {
-	<div id="data" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-col gap-4 border-3 p-5">
+	<div id="data" x-data @file-drop-cleared="$refs.importResult.replaceChildren()" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-col gap-4 border-3 p-5">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<span class="text-foreground text-base font-semibold">Your data</span>
 			<a
@@ -68,32 +68,24 @@ templ ImportDataRow(backups []service.Import) {
 				Download (zip with photos)
 			</a>
 		</div>
-		<form
-			hx-post="/settings/import"
-			hx-encoding="multipart/form-data"
-			hx-ext="ignore:json-enc"
-			hx-target={ fmt.Sprintf("#%s", ImportResultID) }
-			hx-swap="innerHTML"
-			hx-disabled-elt="find button"
-			class="border-border-soft flex flex-col gap-3 border-t-2 pt-4"
-			x-data="{ chosen: false }"
-		>
-			<label class="text-foreground text-sm font-semibold" for="import-file">Import from a gothreads export…</label>
-			<p class="text-muted-foreground text-sm">Pick an export ZIP. You'll see what's in it before anything changes.</p>
-			<div class="flex flex-wrap items-center gap-3">
-				<input
-					id="import-file"
-					type="file"
-					name="file"
-					accept=".zip,application/zip,application/json"
-					required
-					@change="chosen = $event.target.files.length > 0"
-					class="text-foreground file:border-border file:bg-surface file:text-foreground file:rounded-btn text-sm file:mr-3 file:cursor-pointer file:border-2 file:px-3 file:py-1.5 file:text-sm file:font-semibold"
-				/>
-				@components.ButtonGhost("Check file", templ.Attributes{"type": "submit", ":disabled": "!chosen"})
-			</div>
-		</form>
-		<div id={ ImportResultID }></div>
+		<div class="border-border-soft flex flex-col gap-2 border-t-2 pt-4">
+			<h3 class="text-foreground text-sm font-semibold">Import a gothreads export</h3>
+			@components.FileDrop(components.FileDropInput{
+				Name:   "file",
+				Accept: ".zip,application/zip,application/json",
+				Label:  "Drop an export ZIP here or choose a file",
+				Hint:   "You'll see what's in it before anything changes.",
+				Attrs: templ.Attributes{
+					"hx-post":         "/settings/import",
+					"hx-target":       fmt.Sprintf("#%s", ImportResultID),
+					"hx-swap":         "innerHTML",
+					"hx-disabled-elt": "find button[type=submit], find button[type=button]",
+				},
+			}) {
+				@components.ButtonGhost("Review import →", templ.Attributes{"type": "submit"})
+			}
+		</div>
+		<div id={ ImportResultID } x-ref="importResult"></div>
 		if len(backups) > 0 {
 			<div class="border-border-soft border-t-2 pt-4">
 				<h3 class="text-foreground mb-2 text-sm font-semibold">Backups</h3>

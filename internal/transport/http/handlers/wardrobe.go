@@ -290,7 +290,10 @@ func wardrobeSeason(value string) string {
 	return season
 }
 
-const homeAlternativeCandidates = 20
+const (
+	homeAlternativeCandidates = 20
+	homeAskLookaheadDays      = 14
+)
 
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -332,9 +335,9 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	alternatives := service.HomeAlternatives(notWorn, today, precip, 3)
 
 	weekStart := service.WeekStart(today)
-	entries, err := h.calendar.ListRange(ctx, weekStart, weekStart.AddDate(0, 0, 6))
+	entries, err := h.calendar.ListRange(ctx, weekStart, today.AddDate(0, 0, homeAskLookaheadDays))
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list this week's outfits", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to list upcoming outfits", slog.Any("error", err))
 		entries = nil
 	}
 	week := service.WeekOf(today, entries)
@@ -386,7 +389,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sentence := service.BuildHomeSentence(service.HomeSentenceInput{
-		Today: today, Weather: report, Day: day, HasOutfits: hasOutfits,
+		Today: today, Weather: report, Day: day, HasOutfits: hasOutfits, Upcoming: entries,
 	})
 
 	view := pages.HomeView{

@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -14,16 +15,53 @@ import (
 func TestUnitAskCardRenders(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.AskCard())
-	assert.Contains(t, html, `hx-post="/ask"`)
-	assert.Contains(t, html, `name="message"`)
-	assert.Contains(t, html, `id="ask-answer"`)
-	assert.Contains(t, html, `href="/ask"`)
-	assert.Contains(t, html, `x-model="message"`)
-	for _, prompt := range []string{"What should I wear today?", "Plan an outfit for tomorrow", "Dress me for a job interview", "What haven&#39;t I worn lately?"} {
-		assert.Contains(t, html, `data-prompt="`+prompt+`"`)
+	today := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		next    *service.UpcomingOccasion
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "no upcoming occasion shows no suggestion",
+			missing: []string{"data-prompt="},
+		},
+		{
+			name: "tomorrow",
+			next: &service.UpcomingOccasion{Day: today.AddDate(0, 0, 1), Name: "Work"},
+			want: []string{`data-prompt="What should I wear for Work tomorrow?"`},
+		},
+		{
+			name: "later this week uses the weekday",
+			next: &service.UpcomingOccasion{Day: today.AddDate(0, 0, 4), Name: "Friday prayer"},
+			want: []string{`data-prompt="What should I wear for Friday prayer on Monday?"`},
+		},
+		{
+			name: "a week or more away uses the date",
+			next: &service.UpcomingOccasion{Day: today.AddDate(0, 0, 9), Name: "Date"},
+			want: []string{`data-prompt="What should I wear for Date on Saturday 2 January?"`},
+		},
 	}
-	assert.Contains(t, html, `$refs.composer.requestSubmit()`)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.AskCard(today, tt.next))
+
+			for _, s := range append([]string{
+				`hx-post="/ask"`, `name="message"`, `id="ask-answer"`, `href="/ask"`, `x-model="message"`,
+				`placeholder="What should I wear to…"`,
+			}, tt.want...) {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range append([]string{"Plan an outfit for tomorrow", "Dress me for a job interview"}, tt.missing...) {
+				assert.NotContains(t, html, s)
+			}
+			assert.LessOrEqual(t, strings.Count(html, "data-prompt="), 1)
+		})
+	}
 }
 
 func TestUnitAskPageRenders(t *testing.T) {

@@ -423,6 +423,57 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeHandler_ShowHomeAskSuggestion(t *testing.T) {
+	t.Parallel()
+
+	today := todayUTC()
+	userID := uuid.Must(uuid.NewV7())
+	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
+
+	tests := []struct {
+		name    string
+		entries []service.OutfitDay
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "the next entry with an occasion becomes the one suggestion",
+			entries: []service.OutfitDay{{Day: today.AddDate(0, 0, 1), OutfitName: "Office", Occasions: []service.Occasion{work}}},
+			want:    []string{`data-prompt="What should I wear for Work tomorrow?"`, `placeholder="What should I wear to…"`},
+		},
+		{
+			name:    "no upcoming occasion shows no suggestion",
+			want:    []string{`placeholder="What should I wear to…"`},
+			missing: []string{"data-prompt="},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, m := setupWardrobeHandler(t)
+			m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+			m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
+			m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+			m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil)
+			m.calendar.EXPECT().ListRange(mock.Anything, service.WeekStart(today), today.AddDate(0, 0, 14)).Return(tt.entries, nil)
+			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestShowWardrobe(t *testing.T) {
 	t.Parallel()
 

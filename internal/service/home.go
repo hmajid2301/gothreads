@@ -308,6 +308,12 @@ type HomeSentenceInput struct {
 	Weather    WeatherReport
 	Day        *OutfitDay
 	HasOutfits bool
+	Upcoming   []OutfitDay
+}
+
+type UpcomingOccasion struct {
+	Day  time.Time
+	Name string
 }
 
 type SentencePiece struct {
@@ -330,16 +336,18 @@ type SentenceOutfit struct {
 }
 
 type HomeSentence struct {
-	Today    time.Time
-	Location string
-	Weather  *SentenceWeather
-	Outfit   SentenceOutfit
+	Today        time.Time
+	Location     string
+	Weather      *SentenceWeather
+	Outfit       SentenceOutfit
+	NextOccasion *UpcomingOccasion
 }
 
 func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
 	s := HomeSentence{
-		Today:  in.Today,
-		Outfit: sentenceOutfit(in.Day, in.HasOutfits),
+		Today:        in.Today,
+		Outfit:       sentenceOutfit(in.Day, in.HasOutfits),
+		NextOccasion: nextOccasion(in.Upcoming, in.Today),
 	}
 	if loc := in.Weather.Location; loc != nil {
 		short, _, _ := strings.Cut(loc.Name, ",")
@@ -350,6 +358,22 @@ func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
 		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %s", emoji, w.Range()), Phrase: w.Phrase()}
 	}
 	return s
+}
+
+func nextOccasion(entries []OutfitDay, today time.Time) *UpcomingOccasion {
+	var next *UpcomingOccasion
+	for _, e := range entries {
+		if !e.Day.After(today) || (next != nil && !e.Day.Before(next.Day)) {
+			continue
+		}
+		for _, o := range e.Occasions {
+			if !o.Archived {
+				next = &UpcomingOccasion{Day: e.Day, Name: o.Name}
+				break
+			}
+		}
+	}
+	return next
 }
 
 func ListSep(i, n int) string {

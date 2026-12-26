@@ -10,7 +10,9 @@ import (
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/seed"
+	"gothreads/internal/store"
 )
 
 func TestE2EHomeSentenceSwapsAPiece(t *testing.T) {
@@ -79,4 +81,21 @@ func TestE2EHomeSentenceSurpriseMePlansAndUndoes(t *testing.T) {
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(sentence).ToContainText("Nothing's planned for today yet."))
+}
+
+type occasionDayInput struct {
+	Email    string
+	Outfit   string
+	Day      time.Time
+	Occasion string
+}
+
+func planOccasionDay(t *testing.T, in occasionDayInput) {
+	t.Helper()
+
+	planPastDay(t, in.Email, in.Outfit, in.Day)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: resolveUser(t, in.Email).ID, IsAuthenticated: true})
+	occasion, err := store.NewOccasionStore(seedPool).EnsureOccasion(ctx, in.Occasion)
+	require.NoError(t, err)
+	require.NoError(t, store.NewWearStore(seedPool).SetOutfitDayOccasions(ctx, in.Day, []uuid.UUID{occasion.ID}))
 }

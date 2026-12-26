@@ -74,7 +74,7 @@ templ Home(view HomeView) {
 				</div>
 				<aside aria-label="At a glance" class="flex min-w-0 flex-col gap-6 lg:col-span-2">
 					@NeedsYou(view.Summary, view.Today)
-					@AskCard()
+					@AskCard(view.Today, view.Sentence.NextOccasion)
 				</aside>
 			</div>
 			if len(view.Week) > 0 {

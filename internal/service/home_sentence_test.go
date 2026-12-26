@@ -150,6 +150,52 @@ func TestUnitBuildHomeSentence_Outfit(t *testing.T) {
 	}
 }
 
+func TestUnitBuildHomeSentence_NextOccasion(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
+	date := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Date"}
+	old := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Old Job", Archived: true}
+	entry := func(daysAhead int, occasions ...service.Occasion) service.OutfitDay {
+		return service.OutfitDay{Day: today.AddDate(0, 0, daysAhead), OutfitName: "Fit", Occasions: occasions}
+	}
+
+	tests := []struct {
+		name     string
+		upcoming []service.OutfitDay
+		want     *service.UpcomingOccasion
+	}{
+		{name: "no entries"},
+		{name: "entries without occasions", upcoming: []service.OutfitDay{entry(1), entry(2)}},
+		{
+			name:     "first future entry with an occasion wins",
+			upcoming: []service.OutfitDay{entry(5, date), entry(1), entry(3, work, date)},
+			want:     &service.UpcomingOccasion{Day: today.AddDate(0, 0, 3), Name: "Work"},
+		},
+		{
+			name:     "today and past entries are skipped",
+			upcoming: []service.OutfitDay{entry(-2, work), entry(0, work), entry(4, date)},
+			want:     &service.UpcomingOccasion{Day: today.AddDate(0, 0, 4), Name: "Date"},
+		},
+		{
+			name:     "archived occasions are skipped",
+			upcoming: []service.OutfitDay{entry(1, old), entry(2, old, date)},
+			want:     &service.UpcomingOccasion{Day: today.AddDate(0, 0, 2), Name: "Date"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Upcoming: tt.upcoming})
+
+			assert.Equal(t, tt.want, got.NextOccasion)
+		})
+	}
+}
+
 func TestUnitListSep(t *testing.T) {
 	t.Parallel()
 

@@ -53,11 +53,15 @@ func TestE2EStylistAsk(t *testing.T) {
 func TestE2EStylistAskCardChip(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, uniqueEmail("stylist-chip@example.com"))
+	email := uniqueEmail("stylist-chip@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Office Monday", "white-tee", "dark-jeans")
+	planOccasionDay(t, occasionDayInput{Email: email, Outfit: "Office Monday", Day: utcDay(1), Occasion: "Work"})
 	gotoAndWait(t, page, webappURL+"/")
 	waitForAlpine(t, page)
 
-	chip := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Plan an outfit for tomorrow", Exact: playwright.Bool(true)})
+	const prompt = "What should I wear for Work tomorrow?"
+	chip := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: prompt, Exact: playwright.Bool(true)})
 	require.NoError(t, expect.Locator(chip).ToBeVisible())
 
 	req, err := page.ExpectRequest(webappURL+"/ask", func() error { return chip.Click() })
@@ -66,8 +70,8 @@ func TestE2EStylistAskCardChip(t *testing.T) {
 	require.NoError(t, err)
 	form, err := url.ParseQuery(body)
 	require.NoError(t, err)
-	require.Equal(t, "Plan an outfit for tomorrow", form.Get("message"))
-	require.NoError(t, expect.Locator(page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Ask threads question", Exact: playwright.Bool(true)})).ToHaveValue("Plan an outfit for tomorrow"))
+	require.Equal(t, prompt, form.Get("message"))
+	require.NoError(t, expect.Locator(page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Ask threads question", Exact: playwright.Bool(true)})).ToHaveValue(prompt))
 }
 
 func TestE2EStylistItemMention(t *testing.T) {

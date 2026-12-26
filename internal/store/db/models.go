@@ -191,6 +191,16 @@ type ColourOverride struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type DailyPlay struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	Game        string             `json:"game"`
+	Day         pgtype.Date        `json:"day"`
+	State       []byte             `json:"state"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type FitGuide struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

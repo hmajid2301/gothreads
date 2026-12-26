@@ -173,10 +173,7 @@ templ SizeField(in SizeFieldInput) {
 				<p class="text-muted-foreground mb-1 text-xs font-medium">Fit</p>
 				<div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Fit">
 					for _, fit := range []service.Fit{service.FitSmall, service.FitTrue, service.FitLarge} {
-						<label
-							:class={ fmt.Sprintf("fit === '%s' ? 'bg-primary text-ink' : 'bg-card text-foreground'", fit) }
-							class="border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold"
-						>
+						<label class="border-border bg-card text-foreground has-checked:bg-primary has-checked:text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold">
 							<input type="radio" name="size_fit" value={ string(fit) } x-model="fit" class="sr-only"/>
 							{ fit.Label() }
 						</label>

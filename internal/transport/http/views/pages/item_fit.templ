@@ -182,7 +182,7 @@ templ fitCheckResult(in FitCheckPageInput) {
 			}
 			<div class="flex gap-2">
 				for _, p := range in.Photos {
-					<button type="button" @click={ fmt.Sprintf("pose = '%s'", p.Pose) } :class={ fmt.Sprintf("pose === '%s' && 'ring-2 ring-primary'", p.Pose) } class="cursor-pointer rounded-xl" aria-label={ fmt.Sprintf("Show %s photo", p.Pose.Label()) }>
+					<button type="button" @click={ fmt.Sprintf("pose = '%s'", p.Pose) } aria-pressed={ fmt.Sprint(string(p.Pose) == firstPose(in.Photos)) } :aria-pressed={ fmt.Sprintf("pose === '%s'", p.Pose) } class="aria-pressed:ring-primary cursor-pointer rounded-xl aria-pressed:ring-2" aria-label={ fmt.Sprintf("Show %s photo", p.Pose.Label()) }>
 						<img src={ components.Thumb(p.ImageURL) } alt="" class="border-border h-12 w-12 rounded-xl border-2 object-cover"/>
 					</button>
 				}

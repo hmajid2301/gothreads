@@ -22,7 +22,7 @@ func TestE2EHomeSurpriseMeCyclesAndUndoes(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+"/")
 	todayCard := page.Locator("#today-card")
-	heading := todayCard.Locator("p.text-2xl")
+	heading := todayCard.Locator("figcaption a")
 	surprise := func(previous string) string {
 		t.Helper()
 		resp, err := page.ExpectResponse("**/surprise", func() error {

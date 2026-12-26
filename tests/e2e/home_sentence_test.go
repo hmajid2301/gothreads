@@ -2,58 +2,45 @@ package e2e
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
-	"gothreads/internal/seed"
 	"gothreads/internal/store"
 )
 
-func TestE2EHomeSentenceSwapsAPiece(t *testing.T) {
+func TestE2EHomeSentenceLogsAndUndoes(t *testing.T) {
 	t.Parallel()
 
-	email := uniqueEmail("home-sentence-swap@example.com")
+	email := uniqueEmail("home-sentence-log@example.com")
 	page := setupTestWithLogin(t, email)
-	seedOutfitWithItems(t, email, "Sentence Day", "white-tee", "dark-jeans")
-	_, err := seed.LoadItems(t.Context(), seedPool, seedS3, resolveUser(t, email).ID, "grey-tee")
-	require.NoError(t, err)
 	require.NoError(t, page.SetViewportSize(1440, 1000))
-
-	gotoAndWait(t, page, webappURL+"/outfits")
-	outfitHref, err := page.Locator("a[href^='/outfits/']:has-text('Sentence Day')").First().GetAttribute("href")
-	require.NoError(t, err)
-	resp, err := page.Request().Put(fmt.Sprintf("%s/calendar/days/%s", webappURL, time.Now().UTC().Format(time.DateOnly)), playwright.APIRequestContextPutOptions{
-		Data: map[string]string{"outfit_id": strings.TrimPrefix(outfitHref, "/outfits/")},
-	})
-	require.NoError(t, err)
-	require.Equal(t, 200, resp.Status())
+	seedOutfitWithItems(t, email, "Market Run", "bomber", "white-tee", "dark-jeans")
+	planPastDay(t, email, "Market Run", utcDay(0))
 
 	gotoAndWait(t, page, webappURL+"/")
-	waitForAlpine(t, page)
-	sentence := page.Locator("#home-sentence")
-	dialog := page.GetByRole("dialog")
-	chip := func(name string) playwright.Locator {
-		return sentence.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Swap %s", name), Exact: playwright.Bool(true)})
+	card := page.Locator("#today-card")
+	button := func(name string) playwright.Locator {
+		return card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
 	}
+	require.NoError(t, expect.Locator(card).ToContainText("Today you've planned your"))
+	for _, name := range []string{"Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans"} {
+		require.NoError(t, expect.Locator(button(fmt.Sprintf("Swap %s", name))).ToBeVisible())
+	}
+	require.NoError(t, expect.Locator(button("Undo log")).ToHaveCount(0))
 
-	swap := sentence.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "↻ Swap a piece"})
-	require.NoError(t, swap.Click())
-	require.NoError(t, expect.Locator(swap).ToHaveAttribute("aria-pressed", "true"))
-	require.NoError(t, expect.Locator(sentence.GetByText("Tap a piece to swap it for today.")).ToBeVisible())
+	require.NoError(t, button("✓ Log as worn").Click())
+	require.NoError(t, expect.Locator(card).ToContainText("Today you're wearing your"))
+	require.NoError(t, expect.Locator(button("✓ Log as worn")).ToHaveCount(0))
 
-	require.NoError(t, chip("White Crew Tee").Click())
-	require.NoError(t, expect.Locator(dialog.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Swap your White Crew Tee"})).ToBeVisible())
-	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Grey Everyday Tee"}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped a piece for today"))
-	require.NoError(t, expect.Locator(dialog).ToBeHidden())
-	require.NoError(t, expect.Locator(chip("Grey Everyday Tee")).ToBeVisible())
-	require.NoError(t, expect.Locator(chip("White Crew Tee")).ToBeHidden())
+	require.NoError(t, button("Undo log").Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Outfit removed"))
+	require.NoError(t, expect.Locator(card).ToContainText("Nothing's planned for today yet."))
 }
 
 func TestE2EHomeSentenceSurpriseMePlansAndUndoes(t *testing.T) {
@@ -66,21 +53,55 @@ func TestE2EHomeSentenceSurpriseMePlansAndUndoes(t *testing.T) {
 	createOutfitViaUI(t, page, fmt.Sprintf("Sentence Surprise Fit %s", suffix), item)
 
 	gotoAndWait(t, page, webappURL+"/")
-	sentence := page.Locator("#home-sentence")
+	card := page.Locator("#today-card")
 	toast := page.Locator("#toast-container")
-	require.NoError(t, expect.Locator(sentence).ToContainText("Nothing's planned for today yet."))
+	require.NoError(t, expect.Locator(card).ToContainText("Nothing's planned for today yet."))
 
 	resp, err := page.ExpectResponse("**/surprise", func() error {
-		return sentence.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Surprise me"}).Click()
+		return card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Surprise me"}).Click()
 	})
 	require.NoError(t, err)
 	require.Equal(t, 200, resp.Status())
 	require.NoError(t, expect.Locator(toast).ToContainText(fmt.Sprintf("Planned Sentence Surprise Fit %s", suffix)))
-	require.NoError(t, expect.Locator(sentence).ToContainText("Today you've planned your"))
-	require.NoError(t, expect.Locator(sentence.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Swap %s", item)})).ToBeVisible())
+	require.NoError(t, expect.Locator(card).ToContainText("Today you've planned your"))
+	require.NoError(t, expect.Locator(card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Swap %s", item)})).ToBeVisible())
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(sentence).ToContainText("Nothing's planned for today yet."))
+	require.NoError(t, expect.Locator(card).ToContainText("Nothing's planned for today yet."))
+}
+
+func TestE2EHomeSaysItOnceOnMobile(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("home-once-mobile@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Five Piece", "leather", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	seedOutfitWithItems(t, email, "Office Monday", "chambray", "suit", "boots")
+	backdateItems(t, email, 60)
+	planPastDay(t, email, "Five Piece", utcDay(0))
+	planOccasionDay(t, occasionDayInput{Email: email, Outfit: "Office Monday", Day: utcDay(2), Occasion: "Work"})
+	require.NoError(t, page.SetViewportSize(390, 844))
+
+	gotoAndWait(t, page, webappURL+"/")
+	waitForAlpine(t, page)
+	main := page.Locator("#main")
+	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Swap White Crew Tee", Exact: playwright.Bool(true)})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change outfit"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Surprise me"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Ask threads question"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.Locator("[data-prompt]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByText("left the wardrobe in a month")).ToHaveCount(1))
+
+	result, err := page.Evaluate(`async () => {
+		await document.fonts.ready;
+		const { scrollHeight, scrollWidth, clientWidth } = document.documentElement;
+		return { height: scrollHeight, short: scrollHeight < 1900, fits: scrollWidth <= clientWidth };
+	}`)
+	require.NoError(t, err)
+	layout, ok := result.(map[string]any)
+	require.True(t, ok, "unexpected layout result: %v", result)
+	assert.Equal(t, true, layout["fits"], "page overflows sideways: %v", layout)
+	assert.Equal(t, true, layout["short"], "Home is too tall at 390px: %v", layout)
 }
 
 type occasionDayInput struct {

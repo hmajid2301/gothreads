@@ -13,74 +13,97 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestUnitHomeSentence(t *testing.T) {
+func TestUnitTodayCardSentence(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	outfitID := uuid.Must(uuid.NewV7())
 	entryID := uuid.Must(uuid.NewV7())
-	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", Color: "Orange", ImageURL: "/images/bomber.png"}
+	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", Category: "Outerwear", Color: "Orange", ImageURL: "/images/bomber.png"}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
-	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans"}
-	pieces := []service.SentencePiece{{Item: bomber, Label: "rust bomber jacket"}, {Item: tee, Label: "white crew tee"}, {Item: jeans, Label: "dark jeans"}}
-	weather := &service.SentenceWeather{Chip: "☁️ 12–14°C", Phrase: "grey out"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
+	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Chinos", Category: "Bottoms"}
+	weather := service.WeatherReport{
+		Location: &service.Location{Name: "London, England", Latitude: 51.5},
+		Weather:  &service.Weather{Code: 3, TempMin: 11.6, TempMax: 14.2},
+	}
+	day := func(status service.OutfitDayStatus, swapped bool, items ...service.Item) *service.OutfitDay {
+		return &service.OutfitDay{ID: entryID, Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: status, Swapped: swapped, Items: items}
+	}
+	view := func(d *service.OutfitDay, report service.WeatherReport) pages.HomeView {
+		return pages.HomeView{
+			Today: today, Day: d, WornCount: 3, HasOutfits: true, Weather: report,
+			OutfitItemIDs: []uuid.UUID{bomber.ID, tee.ID, jeans.ID},
+			Sentence:      service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: report, Day: d, HasOutfits: true}),
+		}
+	}
+	chip := func(item service.Item) string {
+		return fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, item.ID)
+	}
+	surprise := `hx-post="/calendar/days/2026-12-25/surprise"`
+	undo := fmt.Sprintf(`hx-delete="/calendar/days/2026-12-25/entries/%s"`, entryID)
 
 	tests := []struct {
-		name     string
-		sentence service.HomeSentence
-		want     []string
-		missing  []string
+		name    string
+		view    pages.HomeView
+		want    []string
+		missing []string
 	}{
 		{
-			name: "worn today reads as one sentence",
-			sentence: service.HomeSentence{
-				Today: today, Location: "London", Weather: weather,
-				Outfit: service.SentenceOutfit{State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
-			},
+			name: "worn today reads as one sentence beside the collage",
+			view: view(day(service.OutfitDayWorn, false, bomber, tee, jeans), weather),
 			want: []string{
-				"Friday 25 December · London", "It&#39;s", "☁️ 12–14°C", "and grey out.",
-				"Today you&#39;re", `wearing</span> your`,
-				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, bomber.ID),
-				fmt.Sprintf(`id="sentence-swap-chip-%s"`, bomber.ID), `data-day-editor-fallback="home-sentence"`,
-				`aria-label="Swap Rust Bomber Jacket"`, `title="Rust Bomber Jacket"`, "rust bomber jacket</span></button>, ",
-				"white crew tee</span></button> and ", "dark jeans</span></button>.",
-				`@click="swapping = !swapping"`, "Tap a piece to swap it for today.",
-				`src="/images/bomber.png?w=480"`, "bg-secondary text-ink", "bg-cat-tops text-ink", "bg-swatch-orange",
-				"↻ Swap a piece", "Change outfit", "✨ Surprise me", `hx-post="/calendar/days/2026-12-25/surprise"`,
-				`hx-get="/calendar/days/2026-12-25/edit"`, `hx-target="#day-editor"`,
-				"Hey threads,", `href="/ask"`, `aria-label="Ask threads"`,
+				"It&#39;s", "☁️ 12–14°C", "and grey out.", "Today you&#39;re", `wearing</span> your`,
+				chip(bomber), chip(tee), chip(jeans), fmt.Sprintf(`id="swap-chip-%s"`, bomber.ID), `data-day-editor-fallback="today-card"`,
+				`aria-label="Swap Rust Bomber Jacket"`, `title="Rust Bomber Jacket"`,
+				"rust bomber jacket</span></button>, ", "white crew tee</span></button> and ", "dark jeans</span></button>.",
+				`src="/images/bomber.png?w=480"`, "bg-cat-outerwear text-ink", "bg-cat-tops text-ink",
+				fmt.Sprintf(`href="/outfits/%s"`, outfitID), ">City Commute</a>", "Worn 3×",
+				"Change outfit", `id="home-today-change"`, `hx-get="/calendar/days/2026-12-25/edit"`, `hx-target="#day-editor"`,
+				surprise, "Surprise me", "What threads sends",
+				"Undo log", undo,
 			},
-			missing: []string{"you&#39;ve planned", "Nothing&#39;s planned", "bg-swatch-soft-"},
+			missing: []string{"Log as worn", "Mark as worn", "you&#39;ve planned", "Swap a piece", "swapping", "Reset to outfit", "Worn today ✓", "Planned today"},
 		},
 		{
-			name: "planned today says planned",
-			sentence: service.HomeSentence{
-				Today:  today,
-				Outfit: service.SentenceOutfit{State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces[:1], More: 3},
+			name: "planned today offers to log it",
+			view: view(day(service.OutfitDayPlanned, false, bomber, tee), service.WeatherReport{}),
+			want: []string{
+				"Today you&#39;ve", `planned</span> your`, chip(bomber),
+				"✓ Log as worn", `hx-post="/calendar/days/2026-12-25/worn"`, "Change outfit", surprise,
 			},
-			want:    []string{"Today you&#39;ve", `planned</span> your`, "rust bomber jacket</span></button> and 3 more."},
-			missing: []string{"wearing</span>", "It&#39;s", " · "},
+			missing: []string{"Undo log", undo, "It&#39;s", "wearing</span>"},
 		},
 		{
-			name: "an entry without pieces names the outfit",
-			sentence: service.HomeSentence{
-				Today:  today,
-				Outfit: service.SentenceOutfit{State: service.SentencePlanned, OutfitID: outfitID, Name: "Gig Night"},
+			name: "swapped day offers a reset in the action row",
+			view: view(day(service.OutfitDayPlanned, true, bomber, chinos), service.WeatherReport{}),
+			want: []string{
+				chip(chinos), "Reset to outfit", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), ">swapped<",
 			},
-			want:    []string{fmt.Sprintf(`href="/outfits/%s"`, outfitID), ">Gig Night</a>.", "Change outfit"},
-			missing: []string{"↻ Swap a piece"},
 		},
 		{
-			name:     "nothing planned invites a pick",
-			sentence: service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}},
-			want:     []string{"Nothing&#39;s planned for today yet.", "Pick an outfit", "✨ Surprise me"},
-			missing:  []string{"↻ Swap a piece", "Change outfit", "needs a wash", "haven&#39;t left"},
+			name:    "an entry without pieces names the outfit",
+			view:    view(day(service.OutfitDayPlanned, false), service.WeatherReport{}),
+			want:    []string{"Today you&#39;ve", "City Commute", "Change outfit"},
+			missing: []string{"/swap?"},
 		},
 		{
-			name:     "no outfits points to the builder",
-			sentence: service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNoOutfits}},
-			want:     []string{`href="/outfits/new"`, "Build your first one"},
-			missing:  []string{"✨ Surprise me", "Pick an outfit"},
+			name: "nothing planned invites a pick",
+			view: pages.HomeView{
+				Today: today, HasOutfits: true, Weather: weather,
+				Sentence: service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: weather, HasOutfits: true}),
+			},
+			want:    []string{"☁️ 12–14°C", "Nothing&#39;s planned for today yet.", "Pick an outfit", surprise, "Surprise me"},
+			missing: []string{"Change outfit", "Log as worn", "Undo log", "/swap?", "Suggest an outfit for today"},
+		},
+		{
+			name: "no outfits points to the builder",
+			view: pages.HomeView{
+				Today:    today,
+				Sentence: service.BuildHomeSentence(service.HomeSentenceInput{Today: today}),
+			},
+			want:    []string{`href="/outfits/new"`, "Build your first one"},
+			missing: []string{"Surprise me", "Pick an outfit", "Change outfit"},
 		},
 	}
 
@@ -88,36 +111,53 @@ func TestUnitHomeSentence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.HomeSentence(tt.sentence))
+			html := render(t, pages.TodayCard(tt.view))
 
 			for _, s := range append([]string{
-				`id="home-sentence"`, `hx-get="/"`, `hx-select="#home-sentence"`, `hx-swap="outerHTML"`,
+				`id="today-card"`, `hx-get="/"`, `hx-select="#today-card"`, `hx-swap="outerHTML"`,
 				`hx-trigger="calendar-day-changed from:body"`, `hx-disinherit="*"`,
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}
-			for _, s := range append([]string{"/settings/home-sentence", "<details", `id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`, "wash", "left the wardrobe", "/wardrobe?"}, tt.missing...) {
+			for _, s := range append([]string{`id="home-sentence"`, "Hey threads", `id="ask-answer"`, "wash", "left the wardrobe", "/wardrobe?"}, tt.missing...) {
 				assert.NotContains(t, html, s)
 			}
-			assert.Equal(t, 1, strings.Count(html, "<p "), "the Sentence is one paragraph")
 		})
 	}
 }
 
-func TestUnitHomeShowsSentenceBelowWeek(t *testing.T) {
+func TestUnitHomeSaysItOnce(t *testing.T) {
 	t.Parallel()
 
-	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
-	html := render(t, pages.Home(pages.HomeView{
-		Today:        today,
-		Week:         service.WeekOf(today, nil),
-		Sentence:     service.HomeSentence{Today: today},
-	}))
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
+	day := &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitName: "Market Run", Status: service.OutfitDayWorn, Items: []service.Item{tee}}
+	report := service.WeatherReport{
+		Location: &service.Location{Name: "London", Latitude: 51.5},
+		Weather:  &service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45},
+	}
+	summary := service.HomeSummary{
+		Repairs: &service.SummaryRepairs{Open: []service.Repair{{ID: uuid.Must(uuid.NewV7()), ItemName: "Navy Check Suit", DoneBy: "Tailor Joe"}}},
+		Laundry: &service.SummaryLaundry{Count: 13, Example: service.Item{Name: "Brown Work Boots"}},
+		Idle:    &service.SummaryIdle{Count: 5, Examples: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Grey Runners"}}},
+	}
+	work := []service.OutfitDay{{Day: today.AddDate(0, 0, 2), Occasions: []service.Occasion{{Name: "Work"}}}}
+	sentence := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: report, Day: day, HasOutfits: true, Upcoming: work})
 
-	week := strings.Index(html, `id="home-week"`)
-	sentence := strings.Index(html, `id="home-sentence"`)
-	assert.Positive(t, week)
-	assert.Greater(t, sentence, week)
-	assert.Contains(t, html, `id="today-card"`)
-	assert.Equal(t, 1, strings.Count(html, `id="ask-answer"`))
+	html := render(t, pages.Home(pages.HomeView{
+		Today: today, Day: day, HasOutfits: true, Weather: report, Week: service.WeekOf(today, []service.OutfitDay{*day}),
+		Summary: summary, Sentence: sentence,
+	}))
+	_, html, found := strings.Cut(html, `id="main"`)
+	assert.True(t, found)
+
+	for _, s := range []string{
+		"13 things", "wash", "Navy Check Suit", "left the wardrobe", `href="/wardrobe?due=1"`, `href="/wardrobe?notworn=1"`,
+		fmt.Sprintf("id=\"swap-chip-%s\"", tee.ID), "Change outfit", "Surprise me</span>", "7–10°", `id="ask-answer"`, "data-prompt=",
+	} {
+		assert.Equal(t, 1, strings.Count(html, s), s)
+	}
+	for _, s := range []string{`id="home-sentence"`, `id="weather-sticker"`, "Swap a piece", "Today&#39;s pieces", "Hey threads"} {
+		assert.NotContains(t, html, s)
+	}
 }

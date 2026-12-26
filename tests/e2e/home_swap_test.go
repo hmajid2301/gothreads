@@ -36,15 +36,10 @@ func TestE2EHomeSwapAPiece(t *testing.T) {
 	card := page.Locator("#today-card")
 	toast := page.Locator("#toast-container")
 	dialog := page.GetByRole("dialog")
-	require.NoError(t, expect.Locator(card).ToContainText("Worn today ✓"))
+	require.NoError(t, expect.Locator(card).ToContainText("Today you're wearing your"))
 	chip := func(name string) playwright.Locator {
 		return card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Swap %s", name), Exact: playwright.Bool(true)})
 	}
-
-	swap := card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "↻ Swap a piece"})
-	require.NoError(t, swap.Click())
-	require.NoError(t, expect.Locator(swap).ToHaveAttribute("aria-pressed", "true"))
-	require.NoError(t, expect.Locator(card.GetByText("Tap a piece to swap it for today.")).ToBeVisible())
 
 	require.NoError(t, chip("White Crew Tee").Click())
 	require.NoError(t, expect.Locator(dialog.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Swap your White Crew Tee"})).ToBeVisible())

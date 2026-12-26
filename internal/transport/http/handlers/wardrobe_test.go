@@ -116,7 +116,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Build your first outfit", `href="/outfits/new"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`},
+			want:       []string{"Build your first one", `href="/outfits/new"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`},
 			missing: []string{
 				"Or change to", "Suggest an outfit for today",
 				"to wash", `href="/wardrobe?filter=drafts"`, `href="/wardrobe?notworn=1"`,
@@ -135,10 +135,10 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"Worn today ✓", "Worn 3×", "City Commute", "Change outfit",
+				"Today you&#39;re", "Worn 3×", "City Commute", "Change outfit",
 				fmt.Sprintf(`hx-get="/calendar/days/%s/edit"`, today.Format(time.DateOnly)),
 			},
-			missing: []string{"Mark as worn", "Planned today"},
+			missing: []string{"Log as worn", "you&#39;ve"},
 		},
 		{
 			name: "planned today shows planned state and mark as worn",
@@ -153,10 +153,10 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"Planned today", "Mark as worn", "Worn 1×",
+				"Today you&#39;ve", "✓ Log as worn", "Worn 1×",
 				fmt.Sprintf(`hx-post="/calendar/days/%s/worn"`, today.Format(time.DateOnly)),
 			},
-			missing: []string{"Worn today ✓"},
+			missing: []string{"you&#39;re"},
 		},
 		{
 			name: "swapped today resets to the outfit's own pieces",
@@ -171,7 +171,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				">swapped<", "Reset to outfit", `title="Chinos"`, "↻ Swap a piece",
+				">swapped<", "Reset to outfit", `title="Chinos"`, `aria-label="Swap Chinos"`,
 				fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]`, tee.ID, jeans.ID),
 			},
 		},
@@ -188,7 +188,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"London", "Rain, 6–10°C, 45% chance of rain.", `id="weather-sticker"`,
+				"London", "🌧️ 6–10°C", "and wet out.",
 				"Or change to", "Raincoat Look", "Has an outer layer, for rain",
 			},
 			missing: []string{"England", "United Kingdom"},
@@ -218,7 +218,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{`id="today-card"`, "✨ Suggest an outfit for today"},
+			want:       []string{`id="today-card"`, "Nothing&#39;s planned for today yet."},
 			missing:    []string{"Or change to"},
 		},
 		{
@@ -233,7 +233,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Worn today ✓", "Worn 0×", "City Commute"},
+			want:       []string{"Today you&#39;re", "City Commute"},
+			missing:    []string{"Worn 0×"},
 		},
 		{
 			name: "outfit check error still renders the empty state",
@@ -246,7 +247,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Build your first outfit"},
+			want:       []string{"Build your first one"},
 		},
 		{
 			name: "calendar errors still render the page",
@@ -259,8 +260,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{`id="today-card"`, "Suggest an outfit for today"},
-			missing:    []string{"Mark as worn"},
+			want:       []string{`id="today-card"`, "Nothing&#39;s planned for today yet."},
+			missing:    []string{"Log as worn"},
 		},
 		{
 			name: "last worn error hides the not worn chip",
@@ -355,10 +356,10 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 		{
 			name: "the sentence leaves the chores to Needs you",
 			want: []string{
-				`id="home-sentence"`, "Today you&#39;re", "grey tee</span></button>",
+				"Today you&#39;re", "grey tee</span></button>",
 				`id="needs-you"`, "1 thing</b> needs a wash: your Grey Tee", "1 thing</b> hasn&#39;t left the wardrobe in a month", "Wool Coat",
 			},
-			missing: []string{"wool coat</span></a>", "1 thing</a>", "<details", "/settings/home-sentence"},
+			missing: []string{"wool coat</span>", "1 thing</a>", `id="home-sentence"`},
 		},
 		{
 			name:    "a last worn error drops the idle row",
@@ -622,9 +623,9 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 		},
 		{
 			name: "destination chips show counts and hide zero counts", url: "/wardrobe?archived=1", archived: []service.Item{sold, donated, archived[0]},
-			counts:      map[string]int{"sold": 1, "donated": 1, "none": 1},
-			want:        []string{`data-facet="dest" open`, `name="dest" value="sold"`, `name="dest" value="donated"`, `name="dest" value="none"`, "Sold · £35", ">Donated</span>", ">No reason</span>"},
-			missing:     []string{`name="dest" value="lost"`, `name="dest" value="recycled"`},
+			counts:  map[string]int{"sold": 1, "donated": 1, "none": 1},
+			want:    []string{`data-facet="dest" open`, `name="dest" value="sold"`, `name="dest" value="donated"`, `name="dest" value="none"`, "Sold · £35", ">Donated</span>", ">No reason</span>"},
+			missing: []string{`name="dest" value="lost"`, `name="dest" value="recycled"`},
 		},
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,

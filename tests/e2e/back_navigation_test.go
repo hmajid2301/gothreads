@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -183,39 +182,6 @@ func TestE2EItemGalleryThumbSurvivesBack(t *testing.T) {
 
 	thumbs := page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Item photos"})
 	assertToggleSurvivesBack(t, page, activeGroup{Group: thumbs, Items: "button[aria-pressed]", State: "aria-pressed", Probe: "border-2 border-primary"})
-}
-
-func TestE2EHomeSwapModeEndsOnBack(t *testing.T) {
-	t.Parallel()
-	email := uniqueEmail("home-swap-back@example.com")
-	page := setupTestWithLogin(t, email)
-	seedOutfitWithItems(t, email, "Boxing Day", "white-tee", "dark-jeans")
-	require.NoError(t, page.SetViewportSize(1440, 900))
-
-	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
-	outfitHref, err := page.Locator("a[href^='/outfits/']:has-text('Boxing Day')").First().GetAttribute("href")
-	require.NoError(t, err)
-	resp, err := page.Request().Put(fmt.Sprintf("%s/calendar/days/%s", webappURL, time.Now().UTC().Format(time.DateOnly)), playwright.APIRequestContextPutOptions{
-		Data: map[string]string{"outfit_id": strings.TrimPrefix(outfitHref, "/outfits/")},
-	})
-	require.NoError(t, err)
-	require.Equal(t, 200, resp.Status())
-
-	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
-	card := page.Locator("#today-card")
-	swapping := activeGroup{Group: card, Items: "button", State: "aria-pressed", Probe: "ring-3 ring-primary"}
-	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "↻ Swap a piece"}).Click())
-	require.NoError(t, expect.Locator(card.GetByText("Tap a piece to swap it for today.")).ToBeVisible())
-
-	require.NoError(t, page.Locator("header nav").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Wardrobe", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe", webappURL)))
-	_, err = page.GoBack()
-	require.NoError(t, err)
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/", webappURL)))
-	waitForAlpine(t, page)
-
-	require.NoError(t, expect.Locator(card.GetByText("Tap a piece to swap it for today.")).ToBeHidden())
-	assertOnlyActive(t, page, swapping, "")
 }
 
 func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {

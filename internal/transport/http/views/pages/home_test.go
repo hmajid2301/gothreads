@@ -2,7 +2,6 @@ package pages_test
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -31,10 +30,8 @@ func TestUnitHomeHeadline(t *testing.T) {
 				Location: london,
 				Weather:  &service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45},
 			},
-			want: []string{
-				"Friday 11 December", "London", "Rain, 7–10°C, 45% chance of rain.", "45% rain", `id="weather-sticker"`, `href="/settings"`,
-			},
-			missing: []string{"England", "United Kingdom"},
+			want:    []string{"Friday 11 December", "London", "🌧️ 7–10°C", "and wet out.", `href="/settings"`},
+			missing: []string{"England", "United Kingdom", `id="weather-sticker"`, "chance of rain"},
 		},
 		{
 			name: "imperial summary and sticker",
@@ -43,7 +40,7 @@ func TestUnitHomeHeadline(t *testing.T) {
 				Weather:  &service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45, Units: service.UnitsImperial},
 				Units:    service.UnitsImperial,
 			},
-			want:    []string{"Rain, 45–50°F, 45% chance of rain.", "45–50°"},
+			want:    []string{"🌧️ 45–50°F"},
 			missing: []string{"°C", "7–10°"},
 		},
 		{
@@ -64,151 +61,12 @@ func TestUnitHomeHeadline(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.Home(pages.HomeView{Today: today, Weather: tt.weather}))
+			sentence := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: tt.weather, HasOutfits: true})
+			html := render(t, pages.Home(pages.HomeView{Today: today, Weather: tt.weather, HasOutfits: true, Sentence: sentence}))
 			for _, s := range append([]string{
 				`id="today-card"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`, `hx-get="/"`, `hx-select="#today-card"`,
 				`hx-swap="outerHTML"`, `hx-trigger="calendar-day-changed from:body"`, `hx-disinherit="*"`, `id="day-editor"`,
 			}, tt.want...) {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.missing {
-				assert.NotContains(t, html, s)
-			}
-		})
-	}
-}
-
-func TestUnitTodayCard(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
-	outfitID := uuid.Must(uuid.NewV7())
-	items := []service.Item{
-		{Name: "Oat Knit", Category: "Tops", ImageURL: "/images/knit.png"},
-		{Name: "Old Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png", Archived: true},
-	}
-	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "Cold Morning Walk", Status: service.OutfitDayPlanned, Items: items}
-	worn := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "Cold Morning Walk", Status: service.OutfitDayWorn, Items: items}
-	surprise := `hx-post="/calendar/days/2026-12-11/surprise"`
-
-	tests := []struct {
-		name    string
-		view    pages.HomeView
-		want    []string
-		missing []string
-	}{
-		{
-			name: "worn today shows it as done",
-			view: pages.HomeView{Today: today, Day: worn, WornCount: 3, HasOutfits: true},
-			want: []string{
-				"Cold Morning Walk", `src="/images/knit.png?w=480"`, `src="/images/jeans.png?w=480"`,
-				"Worn today ✓", "Worn 3×", "Change outfit",
-				`hx-get="/calendar/days/2026-12-11/edit"`, `hx-target="#day-editor"`,
-				surprise, "✨ Surprise me",
-			},
-			missing: []string{`/worn"`, "Mark as worn", "Planned today"},
-		},
-		{
-			name: "planned today offers mark as worn",
-			view: pages.HomeView{Today: today, Day: planned, WornCount: 1, HasOutfits: true},
-			want: []string{
-				"Cold Morning Walk", "Planned today", `hx-post="/calendar/days/2026-12-11/worn"`, "Mark as worn",
-				"Worn 1×", "Change outfit", surprise,
-			},
-			missing: []string{"Worn today ✓"},
-		},
-		{
-			name:    "no outfits at all points to the builder",
-			view:    pages.HomeView{Today: today},
-			want:    []string{`href="/outfits/new"`, "Build your first outfit"},
-			missing: []string{"Or change to", "Suggest an outfit for today", "Surprise me"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.Home(tt.view))
-			for _, s := range tt.want {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.missing {
-				assert.NotContains(t, html, s)
-			}
-		})
-	}
-}
-
-func TestUnitTodayCardSwap(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
-	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Uniqlo Supima Cotton Crew Neck T-Shirt", Category: "Tops"}
-	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark jeans", Category: "Bottoms"}
-	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"}
-	entryID := uuid.Must(uuid.NewV7())
-	day := func(status service.OutfitDayStatus, swapped bool, items ...service.Item) *service.OutfitDay {
-		return &service.OutfitDay{ID: entryID, Day: today, OutfitName: "Boxing Day", Status: status, Swapped: swapped, Items: items}
-	}
-	chip := func(item service.Item) string {
-		return fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, item.ID)
-	}
-	reset := fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-25&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]}"`, tee.ID, jeans.ID)
-
-	tests := []struct {
-		name    string
-		view    pages.HomeView
-		want    []string
-		missing []string
-	}{
-		{
-			name: "planned day shows a chip per piece",
-			view: pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, false, tee, jeans), OutfitItemIDs: []uuid.UUID{tee.ID, jeans.ID}, HasOutfits: true},
-			want: []string{
-				"↻ Swap a piece", `x-data="{ swapping: false }"`, `@click="swapping = !swapping"`, `:aria-pressed="swapping.toString()"`,
-				`title="Uniqlo Supima Cotton Crew Neck T-Shirt"`, `title="Dark jeans"`, chip(tee), chip(jeans), `hx-target="#day-editor"`,
-				`data-day-editor-fallback="today-card"`,
-			},
-			missing: []string{">swapped<", "Reset to outfit"},
-		},
-		{
-			name:    "worn day still swaps",
-			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayWorn, false, tee, jeans), HasOutfits: true},
-			want:    []string{"↻ Swap a piece", chip(tee)},
-			missing: []string{"Mark as worn"},
-		},
-		{
-			name: "swapped day offers a reset to the outfit's pieces",
-			view: pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, true, tee, chinos), OutfitItemIDs: []uuid.UUID{tee.ID, jeans.ID}, HasOutfits: true},
-			want: []string{
-				">swapped<", "Reset to outfit", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), reset, chip(chinos),
-			},
-		},
-		{
-			name:    "swapped day without the outfit's pieces hides reset",
-			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, true, tee, chinos), HasOutfits: true},
-			want:    []string{">swapped<"},
-			missing: []string{"Reset to outfit"},
-		},
-		{
-			name:    "nothing planned hides the chips",
-			view:    pages.HomeView{Today: today, HasOutfits: true},
-			missing: []string{"Swap a piece", "/swap?"},
-		},
-		{
-			name:    "an entry without pieces hides the chips",
-			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, false), HasOutfits: true},
-			missing: []string{"Swap a piece", "/swap?"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.TodayCard(tt.view))
-			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
 			for _, s := range tt.missing {
@@ -235,7 +93,7 @@ func TestUnitHomeAlternatives(t *testing.T) {
 		{Outfit: never, Reason: "Never worn"},
 	}
 
-	html := render(t, pages.Home(pages.HomeView{Today: today, HasOutfits: true, Alternatives: alternatives}))
+	html := render(t, pages.Home(pages.HomeView{Today: today, HasOutfits: true, Alternatives: alternatives, Sentence: nothingPlanned(today)}))
 
 	for _, s := range []string{
 		"Or change to", "Rain Day", "Has boots, for rain", "City Commute", "Never worn",
@@ -244,7 +102,6 @@ func TestUnitHomeAlternatives(t *testing.T) {
 		`hx-put="/calendar/days/2026-12-11"`,
 		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;,&#34;source&#34;:&#34;alternative&#34;}"`, boots.ID),
 		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;,&#34;source&#34;:&#34;alternative&#34;}"`, never.ID),
-		`hx-post="/outfits/suggest"`, `hx-swap="none"`, "✨ Suggest an outfit for today",
 	} {
 		assert.Contains(t, html, s)
 	}
@@ -255,14 +112,14 @@ func TestUnitHomeEmptyAlternatives(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
-	html := render(t, pages.Home(pages.HomeView{Today: today, HasOutfits: true}))
+	html := render(t, pages.Home(pages.HomeView{Today: today, HasOutfits: true, Sentence: nothingPlanned(today)}))
 
 	assert.NotContains(t, html, "Or change to")
 	assert.NotContains(t, html, `aria-label="Outfit alternatives"`)
 	assert.NotContains(t, html, "Build your first outfit")
-	assert.Contains(t, html, "✨ Suggest an outfit for today")
+	assert.NotContains(t, html, "Suggest an outfit for today")
 	assert.Contains(t, html, `hx-post="/calendar/days/2026-12-11/surprise"`)
-	assert.Contains(t, html, "✨ Surprise me")
+	assert.Contains(t, html, "Surprise me")
 }
 
 func TestUnitHomeWeek(t *testing.T) {
@@ -330,9 +187,9 @@ func TestUnitHomeHourHints(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "outfit layer hints per hour",
-			view: pages.HomeView{Today: today, Day: worn, Weather: service.WeatherReport{Hours: hours}},
-			want: []string{`aria-label="Hourly forecast"`, "Through the day", "8am", "10°", "jacket on", "6pm", "rain likely"},
+			name:    "outfit layer hints per hour",
+			view:    pages.HomeView{Today: today, Day: worn, Weather: service.WeatherReport{Hours: hours}},
+			want:    []string{`aria-label="Hourly forecast"`, "Through the day", "8am", "10°", "jacket on", "6pm", "rain likely"},
 			missing: []string{"9am"},
 		},
 		{
@@ -438,22 +295,6 @@ func TestUnitHomeNeedsYou(t *testing.T) {
 	}
 }
 
-func TestUnitHomeSaysItOnce(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
-	summary := service.HomeSummary{
-		Repairs: &service.SummaryRepairs{Open: []service.Repair{{ID: uuid.Must(uuid.NewV7()), ItemName: "Navy Check Suit", DoneBy: "Tailor Joe"}}},
-		Laundry: &service.SummaryLaundry{Count: 13, Example: service.Item{Name: "Brown Work Boots"}},
-		Idle:    &service.SummaryIdle{Count: 5, Examples: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Grey Runners"}}},
-	}
-	sentence := service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}}
-
-	html := render(t, pages.Home(pages.HomeView{Today: today, Summary: summary, Sentence: sentence}))
-	_, html, found := strings.Cut(html, `id="main"`)
-	assert.True(t, found)
-
-	for _, s := range []string{"13 things", "wash", "Navy Check Suit", "left the wardrobe", `href="/wardrobe?due=1"`, `href="/wardrobe?notworn=1"`} {
-		assert.Equal(t, 1, strings.Count(html, s), s)
-	}
+func nothingPlanned(today time.Time) service.HomeSentence {
+	return service.BuildHomeSentence(service.HomeSentenceInput{Today: today, HasOutfits: true})
 }

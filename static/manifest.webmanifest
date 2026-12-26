@@ -13,6 +13,11 @@
     { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "shortcuts": [
+    { "name": "Log today's outfit", "short_name": "Log today", "url": "/quick", "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Add an item", "short_name": "Add item", "url": "/items/new", "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Calendar", "short_name": "Calendar", "url": "/calendar", "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
   "share_target": {
     "action": "/items/new",
     "method": "GET",

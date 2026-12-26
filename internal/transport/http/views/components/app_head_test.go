@@ -89,6 +89,48 @@ func TestUnitManifest(t *testing.T) {
 	assert.True(t, purposes["512x512 maskable"], "android adaptive icon")
 }
 
+func TestUnitManifestShortcuts(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(staticPath(t, "/static/manifest.webmanifest"))
+	require.NoError(t, err)
+
+	var manifest struct {
+		Shortcuts []struct {
+			Name      string `json:"name"`
+			ShortName string `json:"short_name"`
+			URL       string `json:"url"`
+			Icons     []struct {
+				Src   string `json:"src"`
+				Sizes string `json:"sizes"`
+				Type  string `json:"type"`
+			} `json:"icons"`
+		} `json:"shortcuts"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &manifest))
+
+	got := map[string]string{}
+	for _, s := range manifest.Shortcuts {
+		got[s.Name] = s.URL
+		assert.NotEmpty(t, s.ShortName, s.Name)
+		require.NotEmpty(t, s.Icons, s.Name)
+		for _, icon := range s.Icons {
+			f, err := os.Open(staticPath(t, icon.Src))
+			require.NoError(t, err, icon.Src)
+			cfg, err := png.DecodeConfig(f)
+			_ = f.Close()
+			require.NoError(t, err, icon.Src)
+			assert.Equal(t, "image/png", icon.Type)
+			assert.Equal(t, icon.Sizes, fmt.Sprintf("%dx%d", cfg.Width, cfg.Height))
+		}
+	}
+	assert.Equal(t, map[string]string{
+		"Log today's outfit": "/quick",
+		"Add an item":        "/items/new",
+		"Calendar":           "/calendar",
+	}, got)
+}
+
 func staticPath(t *testing.T, href string) string {
 	t.Helper()
 

@@ -15,12 +15,14 @@ type DayPaneInput struct {
 	Day         time.Time
 	Cutoff      time.Time
 	Week        bool
+	Panel       bool
 	Entries     []service.OutfitDay
 	Outfits     []service.Outfit
 	Suggestions []service.OutfitSuggestion
 	Forecast    *service.Weather
 	Trip        *CalendarTrip
 	Occasions   []service.Occasion
+	Conflicts   []DayConflict
 }
 
 type dayPaneOption struct {
@@ -123,12 +125,14 @@ templ DayPane(in DayPaneInput) {
 					@calendarTripLine(in.Trip)
 				</div>
 			}
-			if away := service.AwayOnDay(in.Entries, in.Day, in.Cutoff); len(away) > 0 {
-				<div class="mt-2 flex flex-wrap gap-1">
-					@components.RepairWarnings(away)
-				</div>
-			}
 		</header>
+		if len(in.Conflicts) > 0 {
+			<ul aria-label="Needs attention" class="flex flex-col gap-2">
+				for _, c := range in.Conflicts {
+					@dayPaneConflict(in, c)
+				}
+			</ul>
+		}
 		<section aria-label="Outfits on this day" class="flex flex-col gap-2">
 			for _, entry := range in.Entries {
 				@dayPaneEntry(in, entry)
@@ -143,6 +147,39 @@ templ DayPane(in DayPaneInput) {
 		@dayPaneAdd(in)
 	</div>
 }
+
+func (in DayPaneInput) swapVals(c DayConflict) (string, error) {
+	vals := SwapVals(in.Day, service.SwapItemIDs(service.SwapItemIDsInput{Items: c.Entry.Items, From: c.Item.ID, To: c.Swap.ID}))
+	vals["panel"] = in.Panel
+	return templ.JSONString(vals)
+}
+
+templ dayPaneConflict(in DayPaneInput, c DayConflict) {
+	<li data-conflict class="border-border bg-highlight text-ink flex gap-2 rounded-2xl border-3 p-3">
+		<span aria-hidden="true" class="font-bold">⚠</span>
+		<div class="min-w-0 flex-1">
+			<p class="font-bold">{ c.title() }</p>
+			if detail := c.detail(); detail != "" {
+				<p class="text-sm">{ detail }</p>
+			}
+			<div class="mt-2 flex flex-wrap gap-2">
+				if c.Swap != nil {
+					<button
+						type="button"
+						hx-put={ SwapItemsURL(c.Entry.ID) }
+						hx-vals={ in.swapVals(c) }
+						hx-swap="none"
+						hx-disabled-elt="this"
+						class={ conflictButtonClass }
+					>{ fmt.Sprintf("Swap for %s", c.Swap.Name) }</button>
+				}
+				<a href="#day-add-title" class={ conflictButtonClass }>Change outfit</a>
+			</div>
+		</div>
+	</li>
+}
+
+const conflictButtonClass = "border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
 
 templ dayPaneDeck(in DayPaneInput, deck []dayPaneOption) {
 	<section data-suggestion-deck aria-labelledby="day-deck-title" x-data={ deckXData(deck) } class="flex flex-col gap-3">
@@ -186,7 +223,7 @@ templ dayPaneDeck(in DayPaneInput, deck []dayPaneOption) {
 		<div class="flex items-center justify-center gap-3">
 			<button
 				type="button"
-				hx-post="/calendar/entries"
+				hx-post={ in.entriesURL() }
 				:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: [ids[i]], today })", in.Day.Format(time.DateOnly)) }
 				hx-target={ dayPaneTarget }
 				hx-swap="innerHTML"
@@ -223,7 +260,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 			</div>
 			<button
 				type="button"
-				hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
+				hx-delete={ in.entryURL(entry.ID, "") }
 				:hx-vals={ todayVals }
 				hx-target={ dayPaneTarget }
 				hx-swap="innerHTML"
@@ -235,7 +272,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 			<div class="mt-2 flex flex-wrap gap-2">
 				<button
 					type="button"
-					hx-post={ entryMutationURL(in.Day, in.Week, entry.ID, "/worn") }
+					hx-post={ in.entryURL(entry.ID, "/worn") }
 					:hx-vals={ todayVals }
 					hx-target={ dayPaneTarget }
 					hx-swap="innerHTML"
@@ -244,7 +281,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				if entry.Unconfirmed(in.Cutoff) {
 					<button
 						type="button"
-						hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
+						hx-delete={ in.entryURL(entry.ID, "") }
 						:hx-vals={ skippedVals }
 						hx-target={ dayPaneTarget }
 						hx-swap="innerHTML"
@@ -259,7 +296,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 
 templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 	<form
-		hx-put={ entryMutationURL(in.Day, in.Week, entry.ID, "/occasions") }
+		hx-put={ in.entryURL(entry.ID, "/occasions") }
 		:hx-vals={ todayVals }
 		hx-ext="ignore:json-enc"
 		hx-target={ dayPaneTarget }
@@ -339,7 +376,7 @@ templ dayPaneAdd(in DayPaneInput) {
 			if len(options) > 0 {
 				<button
 					type="button"
-					hx-post="/calendar/entries"
+					hx-post={ in.entriesURL() }
 					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: picked, today })", in.Day.Format(time.DateOnly)) }
 					hx-target={ dayPaneTarget }
 					hx-swap="innerHTML"

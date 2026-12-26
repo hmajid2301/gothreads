@@ -29,22 +29,23 @@ func TestUnitCalendarPage(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "month view has the grid and the day drawer, with no docked pane",
+			name: "month view opens days in the panel beside the grid instead of a drawer",
 			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
 				{Day: today.AddDate(0, 0, -2), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 2), Status: service.OutfitDayPlanned},
 			}},
 			want: []string{
-				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit"`, `hx-target="#day-editor"`,
-				`id="day-editor" data-day-pane`, `<dialog `, `hx-post="/calendar/fill"`,
-				`selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "1 of 10 days logged",
+				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-panel"`,
+				`hx-push-url="/calendar?day=2026-12-10"`, `hx-sync="#day-panel:replace"`,
+				`aria-label="Selected day"`, `id="day-panel"`, "data-day-pane", `hx-disinherit="*"`, `hx-trigger="load"`,
+				`hx-post="/calendar/fill"`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "1 of 10 days logged",
 			},
-			missing: []string{"calendar-panel", "Coming up", "day-pane-content", "w-day-pane", "wide:", "hx-trigger=\"load["},
+			missing: []string{`aria-labelledby="day-editor-title"`, `id="day-editor"`, `hx-target="#day-editor"`},
 		},
 		{
-			name:    "week view stacks days on phones and lays them out in columns on desktop",
+			name:    "week view stacks days on phones, lays them out in columns on desktop and keeps the drawer",
 			view:    pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
-			want:    []string{"grid-cols-1 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`},
-			missing: []string{" grid-cols-7", "Calendar key", "days logged"},
+			want:    []string{"grid-cols-1 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`},
+			missing: []string{" grid-cols-7", "Calendar key", "days logged", `id="day-panel"`, "hx-push-url"},
 		},
 	}
 
@@ -53,6 +54,63 @@ func TestUnitCalendarPage(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.Calendar(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarEmptyDaysList(t *testing.T) {
+	t.Parallel()
+
+	month := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	planned := []service.OutfitDay{{Day: time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayPlanned}}
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		missing []string
+	}{
+		{
+			name: "month panel lists the empty days ahead with a plan button and a forecast slot",
+			page: pages.Calendar(pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: planned}),
+			want: []string{
+				`id="calendar-empty-days"`, "Empty days ahead", ">Sun 27<", ">Thu 31<", `id="forecast-ahead-2026-12-27"`,
+				`hx-get="/calendar/forecast?days=2026-12-27,2026-12-28,2026-12-29,2026-12-31"`,
+				`aria-label="Plan Sunday 27 December"`, `hx-get="/calendar/days/2026-12-27/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-27"`,
+				`@click="selected = &#34;2026-12-27&#34;"`, "＋ Plan",
+			},
+			missing: []string{">Wed 30<", `id="forecast-ahead-2026-12-30"`},
+		},
+		{
+			name:    "a past month keeps an empty slot for the summary to fill",
+			page:    pages.Calendar(pages.CalendarView{Anchor: month, Today: time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC), Selected: month, Grid: pages.MonthGrid(month)}),
+			want:    []string{`id="calendar-empty-days"`},
+			missing: []string{"Empty days ahead"},
+		},
+		{
+			name:    "week view has no list",
+			page:    pages.Calendar(pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)}),
+			missing: []string{"calendar-empty-days"},
+		},
+		{
+			name: "summary refreshes the list out of band",
+			page: pages.CalendarSummary(pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month), Days: planned}),
+			want: []string{`id="calendar-empty-days" hx-swap-oob="true"`, ">Sun 27<"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -184,7 +242,7 @@ func TestUnitDayCell(t *testing.T) {
 			name: "empty past day selects itself with no chips or prompt",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true},
 			want: []string{
-				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit"`, `@click="selected = &#34;2026-12-01&#34;"`,
+				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-01"`, `@click="selected = &#34;2026-12-01&#34;"`,
 				"border-border-soft border-2", "has-aria-pressed:outline-3",
 			},
 			missing: []string{"/outfits/", "＋", ":class=", "data-worn-mark"},
@@ -192,7 +250,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "empty future day offers to plan",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today, InMonth: true},
-			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit"`},
+			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit?panel=1"`},
 			missing: []string{"data-worn-mark", "data-attention"},
 		},
 		{
@@ -406,6 +464,22 @@ func TestUnitDayPane(t *testing.T) {
 			},
 		},
 		{
+			name: "panel keeps its mode on every write",
+			in:   pages.DayPaneInput{Day: today, Cutoff: today, Panel: true, Entries: []service.OutfitDay{plannedToday}, Outfits: []service.Outfit{work}},
+			want: []string{
+				`hx-post="/calendar/entries?panel=1"`,
+				fmt.Sprintf(`hx-post="/calendar/days/2026-12-10/entries/%s/worn?panel=1"`, plannedToday.ID),
+				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-10/entries/%s?panel=1"`, plannedToday.ID),
+				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/occasions?panel=1"`, plannedToday.ID),
+			},
+		},
+		{
+			name:    "week pane posts new entries back to the week",
+			in:      pages.DayPaneInput{Day: today, Cutoff: today, Week: true, Outfits: []service.Outfit{work}},
+			want:    []string{`hx-post="/calendar/entries?view=week"`},
+			missing: []string{"panel=1"},
+		},
+		{
 			name:    "outfits already on the day are not offered again",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{plannedToday}, Outfits: []service.Outfit{sleep, work}},
 			want:    []string{`data-name="Work"`},
@@ -443,6 +517,79 @@ func TestUnitDayPane(t *testing.T) {
 		})
 	}
 	assert.Equal(t, 1, strings.Count(render(t, pages.DayPane(tests[0].in)), `id="day-editor-title"`))
+}
+
+func TestUnitDayPaneConflicts(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	day := today.AddDate(0, 0, 4)
+	due := today.AddDate(0, 0, 6)
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Work Boots", Category: "Shoes", AtRepair: true, RepairDueOn: &due}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans", Category: "Bottoms"}
+	chelsea := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes"}
+	entry := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Items: []service.Item{boots, jeans}}
+	conflict := pages.DayConflicts([]service.OutfitDay{entry}, day, today)[0]
+	conflict.Shop, conflict.Swap = "the cobbler", &chelsea
+	noSwap := conflict
+	noSwap.Swap = nil
+	swapVals := func(panel bool) string {
+		return fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-30&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;],&#34;panel&#34;:%t}"`, chelsea.ID, jeans.ID, panel)
+	}
+
+	tests := []struct {
+		name    string
+		in      pages.DayPaneInput
+		want    []string
+		missing []string
+	}{
+		{
+			name: "spells out the conflict with a swap and a change",
+			in:   pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
+			want: []string{
+				`aria-label="Needs attention"`, "data-conflict", "Brown Work Boots are at the cobbler", "Due back 1 Jan, two days after this.",
+				fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entry.ID), swapVals(true), "Swap for Chelsea Boots",
+				`href="#day-add-title"`, "Change outfit", "bg-highlight text-ink",
+			},
+			missing: []string{"data-repair-warning", "truncate"},
+		},
+		{
+			name:    "drawer swaps leave the panel out",
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
+			want:    []string{swapVals(false)},
+			missing: []string{"data-repair-warning"},
+		},
+		{
+			name:    "no free piece means no swap",
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{noSwap}},
+			want:    []string{"Brown Work Boots are at the cobbler", "Change outfit"},
+			missing: []string{"Swap for", "hx-put"},
+		},
+		{
+			name:    "no conflicts, no box",
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}},
+			missing: []string{"data-conflict", "Needs attention", "data-repair-warning"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayPane(tt.in))
+			conflicts := html
+			if start := strings.Index(html, `aria-label="Needs attention"`); start >= 0 {
+				conflicts = html[start:strings.Index(html, `aria-label="Outfits on this day"`)]
+			}
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, conflicts, s)
+			}
+		})
+	}
 }
 
 func TestUnitDayPaneDeck(t *testing.T) {

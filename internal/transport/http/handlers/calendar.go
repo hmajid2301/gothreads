@@ -47,6 +47,10 @@ type CalendarOutfits interface {
 	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
 }
 
+type CalendarRepairs interface {
+	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
+}
+
 type CalendarOccasions interface {
 	Active(ctx context.Context) ([]service.Occasion, error)
 	Ensure(ctx context.Context, name string) (service.Occasion, error)
@@ -87,6 +91,7 @@ type CalendarHandler struct {
 	trips     CalendarTrips
 	items     CalendarItems
 	lastWorn  LastWornLister
+	repairs   CalendarRepairs
 	validate  *validator.Validate
 }
 
@@ -99,6 +104,7 @@ type NewCalendarHandlerInput struct {
 	Trips     CalendarTrips
 	Items     CalendarItems
 	LastWorn  LastWornLister
+	Repairs   CalendarRepairs
 	Validate  *validator.Validate
 }
 
@@ -112,6 +118,7 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 		trips:     input.Trips,
 		items:     input.Items,
 		lastWorn:  input.LastWorn,
+		repairs:   input.Repairs,
 		validate:  input.Validate,
 	}
 }
@@ -138,6 +145,7 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 	today := clock.Today(ctx)
 
 	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week"}
+	focus := today
 	if view.Week {
 		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
 		if err != nil {
@@ -147,14 +155,26 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 		view.Anchor = day
 		view.Grid = pages.WeekGrid(day)
 	} else {
-		month, ok := h.parseMonth(w, r, today)
+		picked, err := parseOptionalDate(r.URL.Query().Get("day"), time.Time{})
+		if err != nil {
+			http.Error(w, "Invalid date", http.StatusBadRequest)
+			return view, false
+		}
+		fallback := today
+		if !picked.IsZero() {
+			fallback = picked
+		}
+		month, ok := h.parseMonth(w, r, fallback)
 		if !ok {
 			return view, false
 		}
 		view.Anchor = month
 		view.Grid = pages.MonthGrid(month)
+		if !picked.IsZero() && picked.Year() == month.Year() && picked.Month() == month.Month() {
+			focus = picked
+		}
 	}
-	view.Selected = selectedDay(view, today)
+	view.Selected = selectedDay(view, focus)
 
 	days, err := h.calendar.ListRange(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 	if err != nil {
@@ -187,7 +207,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
 		return
 	}
-	in := pages.DayPaneInput{Day: day, Cutoff: h.cutoff(r.Context(), r.URL.Query().Get("today")), Week: isWeekView(r), Entries: entries}
+	in := pages.DayPaneInput{Day: day, Cutoff: h.cutoff(r.Context(), r.URL.Query().Get("today")), Week: isWeekView(r), Panel: isPanel(r), Entries: entries}
 	if in, ok := h.completeDayPane(w, r, in); ok {
 		templ.Handler(pages.DayPane(in)).ServeHTTP(w, r)
 	}
@@ -219,7 +239,50 @@ func (h *CalendarHandler) completeDayPane(w http.ResponseWriter, r *http.Request
 	}
 	in.Trip, in.Occasions = h.tripOn(ctx, in.Day), h.pickerOccasions(ctx, selected)
 	in.Outfits, in.Forecast, in.Suggestions = outfits, forecast, suggestions
+	in.Conflicts = h.dayConflicts(ctx, in, precip)
 	return in, true
+}
+
+func (h *CalendarHandler) dayConflicts(ctx context.Context, in pages.DayPaneInput, precip int) []pages.DayConflict {
+	conflicts := pages.DayConflicts(in.Entries, in.Day, in.Cutoff)
+	if len(conflicts) == 0 {
+		return nil
+	}
+	items, err := h.items.ListItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list items for day conflicts", slog.Any("error", err))
+	}
+	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list last worn dates for day conflicts", slog.Any("error", err))
+	}
+	shops := h.repairShops(ctx)
+	for i, c := range conflicts {
+		conflicts[i].Shop = shops[c.Item.ID]
+		piece := c.Item
+		if full, ok := findItem(items, piece.ID); ok {
+			piece = full
+		}
+		swaps := service.SwapCandidates(service.SwapCandidatesInput{Piece: piece, Items: items, Outfit: c.Entry.Items, LastWorn: lastWorn, PrecipChance: precip})
+		if len(swaps) > 0 {
+			conflicts[i].Swap = &swaps[0].Item
+		}
+	}
+	return conflicts
+}
+
+func (h *CalendarHandler) repairShops(ctx context.Context) map[uuid.UUID]string {
+	open := true
+	repairs, err := h.repairs.ListRepairs(ctx, service.RepairFilter{Open: &open})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list open repairs for day conflicts", slog.Any("error", err))
+		return nil
+	}
+	shops := make(map[uuid.UUID]string, len(repairs))
+	for _, r := range repairs {
+		shops[r.ItemID] = r.DoneBy
+	}
+	return shops
 }
 
 func selectedDay(view pages.CalendarView, today time.Time) time.Time {
@@ -236,6 +299,10 @@ func selectedDay(view pages.CalendarView, today time.Time) time.Time {
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if listed := r.URL.Query().Get("days"); listed != "" {
+		h.showAheadForecast(w, r, listed)
+		return
+	}
 	from, to, ok := h.parseForecastRange(w, r)
 	if !ok {
 		return
@@ -248,6 +315,32 @@ func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.ForecastBadges(from, to, clock.Today(ctx), forecast)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) showAheadForecast(w http.ResponseWriter, r *http.Request, listed string) {
+	ctx := r.Context()
+	parts := strings.Split(listed, ",")
+	if len(parts) > forecastWindowDays {
+		http.Error(w, "Too many days", http.StatusBadRequest)
+		return
+	}
+	days := make([]time.Time, len(parts))
+	for i, p := range parts {
+		day, err := time.Parse(time.DateOnly, p)
+		if err != nil {
+			http.Error(w, "Invalid date", http.StatusBadRequest)
+			return
+		}
+		days[i] = day
+	}
+
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
+		return
+	}
+
+	templ.Handler(pages.AheadForecasts(days, clock.Today(ctx), forecast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) {
@@ -602,6 +695,10 @@ func parseOptionalDate(value string, fallback time.Time) (time.Time, error) {
 
 func isWeekView(r *http.Request) bool {
 	return r.URL.Query().Get("view") == "week"
+}
+
+func isPanel(r *http.Request) bool {
+	return r.URL.Query().Get("panel") == "1"
 }
 
 func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {

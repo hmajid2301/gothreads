@@ -137,8 +137,8 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			},
 		},
 		{
-			name: "calendar view toggle and drawer close are tappable on phones",
-			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Grid: pages.MonthGrid(day)}),
+			name: "calendar view toggle and week drawer close are tappable on phones",
+			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Week: true, Grid: pages.WeekGrid(day)}),
 			classes: [][]string{
 				{"rounded-full", "px-4", "py-2.5", "md:py-1.5"},
 				{"absolute", "h-10", "w-10", "md:h-8", "md:w-8"},

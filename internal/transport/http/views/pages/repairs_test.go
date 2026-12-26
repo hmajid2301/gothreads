@@ -341,12 +341,12 @@ func TestUnitCalendarRepairWarnings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			cell := render(t, pages.DayCell(pages.DayCellInput{Day: tt.day, Today: today, InMonth: true, Entries: entry(tt.day, tt.st)}))
-			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entry(tt.day, tt.st)}))
+			entries := entry(tt.day, tt.st)
+			cell := render(t, pages.DayCell(pages.DayCellInput{Day: tt.day, Today: today, InMonth: true, Entries: entries}))
+			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entries, Conflicts: pages.DayConflicts(entries, tt.day, today)}))
 
-			for _, html := range []string{cell, pane} {
-				assert.Equal(t, tt.want, strings.Contains(html, "⚠ Blazer at repair"))
-			}
+			assert.Equal(t, tt.want, strings.Contains(cell, "⚠ Blazer at repair"))
+			assert.Equal(t, tt.want, strings.Contains(pane, "Blazer is at repair"))
 		})
 	}
 }

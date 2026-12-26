@@ -81,6 +81,65 @@ func TestUnitDayAttention(t *testing.T) {
 	}
 }
 
+func TestUnitDayConflicts(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	at := func(days int) *time.Time {
+		d := today.AddDate(0, 0, days)
+		return &d
+	}
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Work Boots", AtRepair: true, RepairDueOn: at(6)}
+	suit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Check Suit", AtRepair: true}
+	overdue := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Waxed Jacket", AtRepair: true, RepairDueOn: at(-2)}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", InWash: true}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans"}
+	plan := func(days int, items ...service.Item) service.OutfitDay {
+		return service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, days), Status: service.OutfitDayPlanned, Items: items}
+	}
+
+	tests := []struct {
+		name       string
+		days       int
+		entries    []service.OutfitDay
+		shop       string
+		wantTitles []string
+		wantDetail string
+	}{
+		{name: "boots at the cobbler two days past the day", days: 4, entries: []service.OutfitDay{plan(4, boots, jeans)}, shop: "the cobbler", wantTitles: []string{"Brown Work Boots are at the cobbler"}, wantDetail: "Due back 1 Jan, two days after this."},
+		{name: "due back the day after", days: 5, entries: []service.OutfitDay{plan(5, boots)}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 1 Jan, the day after this."},
+		{name: "due back that day", days: 6, entries: []service.OutfitDay{plan(6, boots)}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 1 Jan, the same day."},
+		{name: "a long wait uses digits", days: 1, entries: []service.OutfitDay{plan(1, service.Item{ID: boots.ID, Name: boots.Name, AtRepair: true, RepairDueOn: at(20)})}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 15 Jan, 19 days after this."},
+		{name: "no due date", days: 2, entries: []service.OutfitDay{plan(2, suit)}, wantTitles: []string{"Navy Check Suit is at repair"}, wantDetail: "No due date yet."},
+		{name: "overdue and not collected", days: 1, entries: []service.OutfitDay{plan(1, overdue)}, wantTitles: []string{"Waxed Jacket is at repair"}, wantDetail: "Was due back 24 Dec and isn't collected yet."},
+		{name: "in the wash tomorrow", days: 1, entries: []service.OutfitDay{plan(1, tee, jeans)}, wantTitles: []string{"White Crew Tee is in the wash"}},
+		{name: "each piece once across outfits", days: 1, entries: []service.OutfitDay{plan(1, boots, tee), plan(1, boots)}, wantTitles: []string{"Brown Work Boots are at repair", "White Crew Tee is in the wash"}, wantDetail: "Due back 1 Jan, five days after this."},
+		{name: "back by the day", days: 7, entries: []service.OutfitDay{plan(7, boots)}},
+		{name: "worn entries need nothing", entries: []service.OutfitDay{{Day: today, Status: service.OutfitDayWorn, Items: []service.Item{boots}}}},
+		{name: "past days need nothing", days: -1, entries: []service.OutfitDay{plan(-1, boots, tee)}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := DayConflicts(tt.entries, today.AddDate(0, 0, tt.days), today)
+
+			titles := make([]string, len(got))
+			for i := range got {
+				got[i].Shop = tt.shop
+				titles[i] = got[i].title()
+			}
+			assert.Equal(t, len(tt.wantTitles), len(got))
+			if len(got) > 0 {
+				assert.Equal(t, tt.wantTitles, titles)
+				assert.Equal(t, tt.entries[0].ID, got[0].Entry.ID)
+				assert.Equal(t, tt.wantDetail, got[0].detail())
+			}
+		})
+	}
+}
+
 func TestUnitCalendarLoggedDays(t *testing.T) {
 	t.Parallel()
 
@@ -116,6 +175,45 @@ func TestUnitCalendarLoggedDays(t *testing.T) {
 
 			assert.Equal(t, tt.wantLogged, logged)
 			assert.Equal(t, tt.wantElapsed, elapsed)
+		})
+	}
+}
+
+func TestUnitCalendarEmptyDaysAhead(t *testing.T) {
+	t.Parallel()
+
+	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
+	days := []service.OutfitDay{
+		{Day: day(26), Status: service.OutfitDayWorn},
+		{Day: day(30), Status: service.OutfitDayPlanned},
+		{Day: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayPlanned},
+	}
+
+	tests := []struct {
+		name  string
+		today time.Time
+		want  []string
+	}{
+		{name: "skips planned days and stops at the month end", today: day(26), want: []string{"2026-12-27", "2026-12-28", "2026-12-29", "2026-12-31"}},
+		{name: "shows five at most", today: day(10), want: []string{"2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"}},
+		{name: "a future month starts on the first", today: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), want: []string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}},
+		{name: "the last day of the month has nothing ahead", today: day(31)},
+		{name: "a past month has nothing ahead", today: time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := CalendarView{Anchor: december, Today: tt.today, Grid: MonthGrid(december), Days: days}
+
+			var got []string
+			for _, d := range view.emptyDaysAhead() {
+				got = append(got, d.Format(time.DateOnly))
+			}
+
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

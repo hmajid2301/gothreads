@@ -31,12 +31,15 @@ func TestE2ECalendarForecast(t *testing.T) {
 	badge := page.Locator("#forecast-" + date)
 	openCalendarDay(t, page, day)
 	require.NoError(t, expect.Locator(badge).ToContainText("🌧️ 10°"))
-	pane := page.Locator("#day-editor")
+	pane := dayPanel(page)
 	require.NoError(t, expect.Locator(pane.Locator(`[aria-label="Forecast: Rain, 7–10°C, 45% chance of rain"]`)).ToBeVisible())
 	tickOutfit(t, pane, "Rainy Plan")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Rainy Plan"))
 	require.NoError(t, expect.Locator(badge).ToContainText("🌧️ 10°"))
+	ahead := page.Locator("#calendar-empty-days li")
+	require.NoError(t, expect.Locator(ahead.Filter(playwright.LocatorFilterOptions{HasText: day.Format("Mon 2")})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(ahead.First()).ToContainText("🌧️ 10°"))
 }
 
 func forecastMocks(today time.Time) string {

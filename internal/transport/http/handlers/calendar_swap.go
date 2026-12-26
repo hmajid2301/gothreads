@@ -34,6 +34,7 @@ type swapPickerRequest struct {
 type setEntryItemsRequest struct {
 	Date    string   `json:"date" validate:"required,datetime=2006-01-02"`
 	ItemIDs []string `json:"item_ids" validate:"required,min=1,max=50,dive,uuid"`
+	Panel   bool     `json:"panel"`
 }
 
 func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
@@ -138,10 +139,31 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 	if od.Swapped {
 		toast = "Swapped a piece for today"
 	}
+	undo := components.ToastAction{Label: "Undo", PutURL: pages.SwapItemsURL(entryID), Vals: pages.SwapVals(day, previous)}
+	if req.Panel {
+		undo.Vals["panel"] = true
+		h.renderPanelSwap(w, r, day, components.ToastWithAction(toast, components.ToastSuccess, undo))
+		return
+	}
 	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, dayEditorClose))
-	response.SuccessWithToastAction(w, r, toast, components.ToastAction{
-		Label: "Undo", PutURL: pages.SwapItemsURL(entryID), Vals: pages.SwapVals(day, previous),
-	})
+	response.SuccessWithToastAction(w, r, toast, undo)
+}
+
+func (h *CalendarHandler) renderPanelSwap(w http.ResponseWriter, r *http.Request, day time.Time, toast templ.Component) {
+	ctx := r.Context()
+	entries, err := h.calendar.GetEntries(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload calendar entries after swap", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
+		return
+	}
+	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: day, Cutoff: h.cutoff(ctx, ""), Panel: true, Entries: entries})
+	if !ok {
+		return
+	}
+	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Trip: pane.Trip, Entries: entries}
+	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, dayEditorClose))
+	templ.Handler(templ.Join(pages.DayPanelOOB(pane), pages.DayCell(cell), toast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) entryError(w http.ResponseWriter, r *http.Request, err error) {

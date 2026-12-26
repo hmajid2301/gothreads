@@ -543,6 +543,7 @@ func mainLogic() error {
 			Occasions: occasionService,
 			Items:     itemService,
 			LastWorn:  wearStore,
+			Repairs:   repairService,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
 		Sharing: handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),

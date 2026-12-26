@@ -59,7 +59,7 @@ func TestE2EItemHistoryDeleteWear(t *testing.T) {
 	seedOutfitWithItems(t, email, "Office Classic", "white-tee", "dark-jeans")
 	day := utcDay(-3)
 	openCalendarDay(t, page, day)
-	pane := page.Locator("#day-editor")
+	pane := dayPanel(page)
 	tickOutfit(t, pane, "Office Classic")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged Office Classic as worn"))

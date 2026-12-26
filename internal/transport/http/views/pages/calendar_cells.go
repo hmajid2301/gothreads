@@ -77,11 +77,19 @@ func anyWorn(entries []service.OutfitDay) bool {
 	return false
 }
 
-func dayAttention(entries []service.OutfitDay, day, today time.Time) string {
+type DayConflict struct {
+	Entry  service.OutfitDay
+	Item   service.Item
+	Shop   string
+	Swap   *service.Item
+	repair bool
+}
+
+func DayConflicts(entries []service.OutfitDay, day, today time.Time) []DayConflict {
 	if day.Before(today) {
-		return ""
+		return nil
 	}
-	var notes []string
+	var conflicts []DayConflict
 	seen := map[uuid.UUID]bool{}
 	for _, e := range entries {
 		if e.Status != service.OutfitDayPlanned {
@@ -92,11 +100,58 @@ func dayAttention(entries []service.OutfitDay, day, today time.Time) string {
 				continue
 			}
 			seen[item.ID] = true
-			if service.AwayForRepair(item, day, today) {
-				notes = append(notes, fmt.Sprintf("%s at repair", item.Name))
-			} else {
-				notes = append(notes, fmt.Sprintf("%s in the wash", item.Name))
-			}
+			conflicts = append(conflicts, DayConflict{Entry: e, Item: item, repair: service.AwayForRepair(item, day, today)})
+		}
+	}
+	return conflicts
+}
+
+func (c DayConflict) title() string {
+	verb := "is"
+	if strings.HasSuffix(c.Item.Name, "s") && !strings.HasSuffix(c.Item.Name, "ss") {
+		verb = "are"
+	}
+	if !c.repair {
+		return fmt.Sprintf("%s %s in the wash", c.Item.Name, verb)
+	}
+	shop := c.Shop
+	if shop == "" {
+		shop = "repair"
+	}
+	return fmt.Sprintf("%s %s at %s", c.Item.Name, verb, shop)
+}
+
+var smallCounts = []string{"", "the day", "two days", "three days", "four days", "five days", "six days", "seven days", "eight days", "nine days", "ten days"}
+
+func (c DayConflict) detail() string {
+	if !c.repair {
+		return ""
+	}
+	due := c.Item.RepairDueOn
+	if due == nil {
+		return "No due date yet."
+	}
+	back := due.Format("2 Jan")
+	switch days := int(due.Sub(c.Entry.Day) / (24 * time.Hour)); {
+	case days < 0:
+		return fmt.Sprintf("Was due back %s and isn't collected yet.", back)
+	case days == 0:
+		return fmt.Sprintf("Due back %s, the same day.", back)
+	case days < len(smallCounts):
+		return fmt.Sprintf("Due back %s, %s after this.", back, smallCounts[days])
+	default:
+		return fmt.Sprintf("Due back %s, %d days after this.", back, days)
+	}
+}
+
+func dayAttention(entries []service.OutfitDay, day, today time.Time) string {
+	conflicts := DayConflicts(entries, day, today)
+	notes := make([]string, len(conflicts))
+	for i, c := range conflicts {
+		if c.repair {
+			notes[i] = fmt.Sprintf("%s at repair", c.Item.Name)
+		} else {
+			notes[i] = fmt.Sprintf("%s in the wash", c.Item.Name)
 		}
 	}
 	return strings.Join(notes, " · ")
@@ -120,4 +175,35 @@ func (v CalendarView) loggedDays() (int, int) {
 		}
 	}
 	return logged, elapsed
+}
+
+const emptyDaysShown = 5
+
+func (v CalendarView) emptyDaysAhead() []time.Time {
+	taken := map[string]bool{}
+	for _, d := range v.Days {
+		taken[d.Day.Format(time.DateOnly)] = true
+	}
+	var empty []time.Time
+	for _, d := range v.Grid {
+		if len(empty) == emptyDaysShown {
+			break
+		}
+		if d.Month() == v.Anchor.Month() && d.After(v.Today) && !taken[d.Format(time.DateOnly)] {
+			empty = append(empty, d)
+		}
+	}
+	return empty
+}
+
+func aheadForecastURL(days []time.Time) string {
+	dates := make([]string, len(days))
+	for i, d := range days {
+		dates[i] = d.Format(time.DateOnly)
+	}
+	return fmt.Sprintf("/calendar/forecast?days=%s", strings.Join(dates, ","))
+}
+
+func aheadForecastID(day time.Time) string {
+	return fmt.Sprintf("forecast-ahead-%s", day.Format(time.DateOnly))
 }

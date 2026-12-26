@@ -81,7 +81,6 @@ func (v CalendarView) state() string {
 
 templ Calendar(view CalendarView) {
 	@layouts.Base("Calendar", "calendar") {
-		{{ byDay := outfitsByDay(view.Days) }}
 		<div
 			id="calendar-page"
 			hx-history="false"
@@ -96,34 +95,16 @@ templ Calendar(view CalendarView) {
 					@CalendarFill(view.FillDays, false)
 				}
 			</div>
-			<div class="rounded-card border-border bg-card shadow-card border-3 p-2 md:p-5">
-				if view.Week {
-					<nav class="mb-4 flex items-center justify-between" aria-label="Week">
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-foreground text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
-					</nav>
-				} else {
-					<nav class="mb-4 flex items-center justify-between" aria-label="Month">
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-foreground text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
-					</nav>
-				}
-				<div id="calendar-grid" class={ "grid gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1 lg:grid-cols-7", view.Week) }>
-					if !view.Week {
-						for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-							<div class="text-muted-foreground text-center text-sm font-semibold tracking-wider uppercase">{ wd }</div>
-						}
-					}
-					for _, d := range view.Grid {
-						@DayCell(DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week, Trip: view.tripOn(d), Entries: byDay[d.Format(time.DateOnly)]})
-					}
+			if view.Week {
+				@calendarCard(view)
+			} else {
+				<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+					<div class="min-w-0 flex-1">
+						@calendarCard(view)
+					</div>
+					@dayPanel(view)
 				</div>
-				if !view.Week {
-					@CalendarKey(view, false)
-				}
-			</div>
+			}
 			<div
 				hx-get={ view.forecastURL() }
 				hx-trigger="load, calendar-day-changed from:body"
@@ -134,9 +115,69 @@ templ Calendar(view CalendarView) {
 				hx-trigger="calendar-day-changed from:body"
 				hx-swap="none"
 			></div>
-			@dayEditorDrawer("calendar-view")
+			if view.Week {
+				@dayEditorDrawer("calendar-view")
+			}
 		</div>
 	}
+}
+
+templ calendarCard(view CalendarView) {
+	{{ byDay := outfitsByDay(view.Days) }}
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-2 md:p-5">
+		if view.Week {
+			<nav class="mb-4 flex items-center justify-between" aria-label="Week">
+				<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+				<h2 class="text-foreground text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
+				<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+			</nav>
+		} else {
+			<nav class="mb-4 flex items-center justify-between" aria-label="Month">
+				<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+				<h2 class="text-foreground text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
+				<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+			</nav>
+		}
+		<div id="calendar-grid" class={ "grid gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1 lg:grid-cols-7", view.Week) }>
+			if !view.Week {
+				for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+					<div class="text-muted-foreground text-center text-sm font-semibold tracking-wider uppercase">{ wd }</div>
+				}
+			}
+			for _, d := range view.Grid {
+				@DayCell(DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week, Trip: view.tripOn(d), Entries: byDay[d.Format(time.DateOnly)]})
+			}
+		</div>
+		if !view.Week {
+			@CalendarKey(view, false)
+		}
+	</div>
+}
+
+// Reveal the panel when a cell outside it filled it and its top is off-screen (on phones it sits under the grid).
+const dayPanelReveal = "$event.target === $el && !$el.contains($event.detail.requestConfig?.elt) && ($el.getBoundingClientRect().top < 0 || $el.getBoundingClientRect().top > innerHeight - 96) && $el.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+
+templ DayPanelOOB(in DayPaneInput) {
+	<div id="day-panel" hx-swap-oob="innerHTML">
+		@DayPane(in)
+	</div>
+}
+
+templ dayPanel(view CalendarView) {
+	<aside aria-label="Selected day" class="rounded-card border-border bg-card shadow-card flex flex-col gap-5 border-3 p-4 md:p-5 lg:w-96 lg:shrink-0">
+		<div
+			id="day-panel"
+			data-day-pane
+			hx-disinherit="*"
+			hx-get={ DayPanelURL(view.Selected) }
+			hx-trigger="load"
+			:hx-vals={ todayVals }
+			hx-swap="innerHTML"
+			@htmx:after-settle={ dayPanelReveal }
+			class="scroll-mt-24"
+		></div>
+		@CalendarEmptyDays(view, false)
+	</aside>
 }
 
 func fillLabel(days int) string {
@@ -170,7 +211,40 @@ templ CalendarSummary(view CalendarView) {
 	@CalendarFill(view.FillDays, true)
 	if !view.Week {
 		@CalendarKey(view, true)
+		@CalendarEmptyDays(view, true)
 	}
+}
+
+templ CalendarEmptyDays(view CalendarView, oob bool) {
+	<section
+		id="calendar-empty-days"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-labelledby="calendar-empty-days-title"
+		class="border-border-soft border-t-2 pt-4 empty:hidden"
+	>
+		if days := view.emptyDaysAhead(); len(days) > 0 {
+			<h3 id="calendar-empty-days-title" class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Empty days ahead</h3>
+			<ul hx-get={ aheadForecastURL(days) } hx-trigger="load" hx-swap="none" class="flex flex-col gap-2">
+				for _, d := range days {
+					<li class="flex items-center gap-3">
+						<span class="text-foreground flex-1 font-bold">{ d.Format("Mon 2") }</span>
+						<span id={ aheadForecastID(d) } class="text-muted-foreground text-xs"></span>
+						<button
+							type="button"
+							{ dayCellTarget(DayCellInput{Day: d})... }
+							:hx-vals={ todayVals }
+							hx-swap="innerHTML"
+							@click={ fmt.Sprintf("selected = %q", d.Format(time.DateOnly)) }
+							aria-label={ fmt.Sprintf("Plan %s", d.Format("Monday 2 January")) }
+							class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
+						>＋ Plan</button>
+					</li>
+				}
+			</ul>
+		}
+	</section>
 }
 
 templ CalendarKey(view CalendarView, oob bool) {
@@ -412,15 +486,20 @@ templ DayCell(in DayCellInput) {
 	</div>
 }
 
+func dayCellTarget(in DayCellInput) templ.Attributes {
+	if in.Week {
+		return templ.Attributes{"hx-get": calendarDayEditorURL(in.Day, true), "hx-target": "#day-editor", "hx-sync": "this:replace"}
+	}
+	return templ.Attributes{"hx-get": DayPanelURL(in.Day), "hx-target": "#day-panel", "hx-sync": "#day-panel:replace", "hx-push-url": dayPushURL(in.Day)}
+}
+
 templ dayCellButton(in DayCellInput, entries []service.OutfitDay, title string) {
 	{{ date := in.Day.Format(time.DateOnly) }}
 	<button
 		type="button"
 		id={ dayEditorButtonID(in.Day) }
-		hx-get={ calendarDayEditorURL(in.Day, in.Week) }
-		hx-target="#day-editor"
+		{ dayCellTarget(in)... }
 		:hx-vals={ todayVals }
-		hx-sync="this:replace"
 		hx-swap="innerHTML"
 		@click={ fmt.Sprintf("selected = %q", date) }
 		:aria-pressed={ fmt.Sprintf("(selected === %q).toString()", date) }
@@ -649,6 +728,14 @@ templ forecastSlot(id string, w *service.Weather, oob bool) {
 			</span>
 		}
 	</span>
+}
+
+templ AheadForecasts(days []time.Time, today time.Time, forecast map[string]service.Weather) {
+	for _, d := range days {
+		if w, ok := forecast[d.Format(time.DateOnly)]; ok && !d.Before(today) {
+			@forecastSlot(aheadForecastID(d), &w, true)
+		}
+	}
 }
 
 templ ForecastBadges(from, to, today time.Time, forecast map[string]service.Weather) {

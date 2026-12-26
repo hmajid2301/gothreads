@@ -49,7 +49,7 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	week := isWeekView(r)
-	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: change.day, Cutoff: change.cutoff, Week: week, Entries: entries})
+	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: change.day, Cutoff: change.cutoff, Week: week, Panel: isPanel(r), Entries: entries})
 	if !ok {
 		return
 	}

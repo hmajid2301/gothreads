@@ -29,7 +29,7 @@ func TestE2ECalendar_PastPlanIsNotConfirmedUntilMarkedWorn(t *testing.T) {
 
 	cell := openCalendarDay(t, page, day)
 	require.NoError(t, expect.Locator(cell.Locator("[data-not-confirmed]").GetByText("Not confirmed")).ToBeVisible())
-	entry := dayEntries(page.Locator("#day-editor")).Filter(playwright.LocatorFilterOptions{HasText: "Market Layers"})
+	entry := dayEntries(dayPanel(page)).Filter(playwright.LocatorFilterOptions{HasText: "Market Layers"})
 	require.NoError(t, expect.Locator(entry).ToContainText("Not confirmed"))
 	require.NoError(t, expect.Locator(entry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Didn't wear it"})).ToBeVisible())
 

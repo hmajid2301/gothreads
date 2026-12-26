@@ -48,7 +48,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantInBody: []string{
 				"November 2026", "Office Fit", "Spillover Fit", `id="day-2026-11-03"`, "/calendar?month=2026-10", "/calendar?month=2026-12",
 				`href="/calendar?view=week&amp;date=2026-11-01"`, `href="/calendar?month=2026-11" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-14 md:min-h-32", `hx-get="/calendar/days/2026-11-01/edit"`,
+				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-14 md:min-h-32", `hx-get="/calendar/days/2026-11-01/edit?panel=1"`,
 				`id="calendar-fill"`, `hx-post="/calendar/fill"`, "Fill 6 empty days",
 				`id="calendar-key"`, `hx-get="/calendar/summary?month=2026-11"`, `hx-trigger="calendar-day-changed from:body"`,
 			},
@@ -102,6 +102,26 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
+		{
+			name:  "a day picks its month and opens in the panel",
+			query: "?day=2026-11-20",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"November 2026", `selected: &#34;2026-11-20&#34;`, `id="day-panel"`, `hx-get="/calendar/days/2026-11-20/edit?panel=1" hx-trigger="load"`},
+		},
+		{
+			name:  "a day outside the requested month is ignored",
+			query: "?month=2020-02&day=2020-03-05",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"February 2020", `selected: &#34;2020-02-01&#34;`},
+		},
+		{name: "invalid day", query: "?day=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid week date", query: "?view=week&date=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
 		{
@@ -162,6 +182,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			wantInBody: []string{
 				`id="calendar-fill" hx-swap-oob="true"`, "Fill 5 empty days",
 				`id="calendar-key" hx-swap-oob="true"`, "1 of 30 days logged",
+				`id="calendar-empty-days" hx-swap-oob="true"`,
 			},
 			wantNotInBody: []string{`id="calendar-grid"`},
 		},
@@ -185,7 +206,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			},
 			wantStatus:    http.StatusOK,
 			wantInBody:    []string{`id="calendar-fill" hx-swap-oob="true"`, "No empty days to fill"},
-			wantNotInBody: []string{`id="calendar-key"`},
+			wantNotInBody: []string{`id="calendar-key"`, `id="calendar-empty-days"`},
 		},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
 		{
@@ -582,6 +603,18 @@ func TestUnitCalendarHandler_ShowForecast(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{fmt.Sprintf(`id="forecast-%s"`, key(today))},
 		},
+		{
+			name:  "listed days get their own slots",
+			query: fmt.Sprintf("?days=%s,%s", key(yesterday), key(tomorrow)),
+			setupMock: func(weather *mocks.MockCalendarForecaster) {
+				weather.EXPECT().Forecast(mock.Anything).Return(forecast, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{fmt.Sprintf(`id="forecast-ahead-%s" hx-swap-oob="true"`, key(tomorrow)), "🌧️ 10°"},
+			notInBody:  []string{fmt.Sprintf(`id="forecast-%s"`, key(tomorrow)), "forecast-ahead-" + key(yesterday)},
+		},
+		{name: "invalid listed day", query: "?days=2026-12-01,soon", wantStatus: http.StatusBadRequest},
+		{name: "too many listed days", query: "?days=" + strings.Repeat("2026-12-01,", 7) + "2026-12-01", wantStatus: http.StatusBadRequest},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid range", query: "?from=2026-12-01&to=nope", wantStatus: http.StatusBadRequest},
 		{name: "range too long", query: "?from=2026-01-01&to=2026-12-31", wantStatus: http.StatusBadRequest},
@@ -802,6 +835,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 	tests := []struct {
 		name       string
 		date       string
+		query      string
 		setupMock  func(*mocks.MockCalendarService, *mocks.MockOutfitService)
 		wantStatus int
 		wantInBody []string
@@ -870,6 +904,17 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			notInBody:  []string{`data-name="Work"`, "Save swaps", "Add a photo"},
 		},
 		{
+			name:  "panel writes stay in the panel",
+			date:  "2026-12-01",
+			query: "?panel=1",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{{ID: entryA, Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayWorn}}, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Sofa"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`hx-post="/calendar/entries?panel=1"`, fmt.Sprintf(`hx-delete="/calendar/days/2026-12-01/entries/%s?panel=1"`, entryA)},
+		},
+		{
 			name: "no outfits yet",
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
@@ -890,7 +935,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
-			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit", nil, uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("date", tt.date)
 			w := httptest.NewRecorder()
 

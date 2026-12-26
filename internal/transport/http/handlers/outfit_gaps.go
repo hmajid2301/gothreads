@@ -60,7 +60,12 @@ type gapWishlistRequest struct {
 }
 
 func (h *OutfitGapsHandler) Show(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "HX-Request")
 	req := gapScopeRequest{CollectionID: r.URL.Query().Get("collection_id")}
+	if r.Header.Get("HX-Request") != "true" {
+		http.Redirect(w, r, lookForURL(req.CollectionID), http.StatusFound)
+		return
+	}
 	if !h.valid(w, r, req, false) {
 		return
 	}
@@ -129,6 +134,7 @@ func (h *OutfitGapsHandler) AddToWishlist(w http.ResponseWriter, r *http.Request
 	parts := []templ.Component{components.Toast(message, components.ToastSuccess)}
 	if row, ok := gapRowFor(result.Gaps, req.Key); ok {
 		row.CollectionID = scope.CollectionID
+		row.Owned = result.Owned
 		parts = append([]templ.Component{pages.GapRow(row)}, parts...)
 	}
 	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
@@ -166,6 +172,13 @@ func (h *OutfitGapsHandler) render(w http.ResponseWriter, r *http.Request, scope
 	}
 	ai := !result.Ranking.Running && h.ai != nil && h.ai.IsAvailable(ctx)
 	templ.Handler(pages.GapsSection(pages.GapsSectionInput{Result: result, AI: ai, CollectionID: scope.CollectionID})).ServeHTTP(w, r)
+}
+
+func lookForURL(collectionID string) string {
+	if id, err := uuid.FromString(collectionID); err == nil {
+		return fmt.Sprintf("/wishlist?collection_id=%s#%s", id, pages.LookForID)
+	}
+	return fmt.Sprintf("/wishlist#%s", pages.LookForID)
 }
 
 func gapScope(r *http.Request, collectionID string) service.GapScope {

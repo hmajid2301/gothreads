@@ -183,6 +183,34 @@ func TestUnitOutfitGapsMarksWanted(t *testing.T) {
 	assert.True(t, got.Gaps[i].Wanted)
 }
 
+func TestUnitOutfitGapsPairsWith(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	userID := uuid.Must(uuid.NewV7())
+	tee := func(n, wears int) service.Item {
+		return service.Item{ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Tee %d", n), Category: "Tops", ColorSwatch: "White", Formality: "casual", WearCount: wears}
+	}
+	tees := []service.Item{tee(1, 1), tee(2, 2), tee(3, 3), tee(4, 4), tee(5, 5)}
+	trainers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Trainers", Category: "Shoes", ColorSwatch: "White", Formality: "casual", WearCount: 3}
+	deps := newGapDeps(t)
+	deps.items.EXPECT().ListItems(ctx).Return(append(slices.Clone(tees), trainers), nil).Once()
+	deps.wishlist.EXPECT().ListWants(ctx).Return(nil, nil).Once()
+	deps.jobs.EXPECT().ListRecentJobsByKind(ctx, userID, service.OutfitGapsRankJobKind, int32(20)).Return(nil, nil).Once()
+
+	got, err := deps.svc.Gaps(ctx, service.GapScope{UserID: userID})
+	require.NoError(t, err)
+
+	require.NotEmpty(t, got.Gaps)
+	want := []uuid.UUID{tees[4].ID, tees[3].ID, tees[2].ID, trainers.ID, tees[1].ID, tees[0].ID}
+	for _, gap := range got.Gaps {
+		assert.Equal(t, want, gap.PairsWith, "most worn first, ties by name: %s", gap.Key)
+	}
+	assert.Equal(t, map[uuid.UUID]service.Item{
+		tees[4].ID: tees[4], tees[3].ID: tees[3], tees[2].ID: tees[2], trainers.ID: trainers,
+	}, got.Owned, "only the shown thumbnails are kept")
+}
+
 func TestUnitOutfitGapsCollectionScope(t *testing.T) {
 	t.Parallel()
 

@@ -92,7 +92,11 @@ type wantLinkDraft struct {
 }
 
 func (h *WishlistHandler) Show(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, "")
+	view := pages.WishlistView{}
+	if id, err := uuid.FromString(r.URL.Query().Get("collection_id")); err == nil {
+		view.GapsCollectionID = &id
+	}
+	h.render(w, r, view)
 }
 
 func (h *WishlistHandler) New(w http.ResponseWriter, r *http.Request) {
@@ -598,13 +602,14 @@ func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {
 	wishlistRedirect(w, r, wishlistDetailPath(want.ID))
 }
 
-func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice string) {
+func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, view pages.WishlistView) {
 	wants, err := h.store.ListWants(r.Context())
 	if err != nil {
 		h.finish(w, r, err)
 		return
 	}
-	templ.Handler(pages.Wishlist(pages.WishlistView{Notice: notice, Wants: wants})).ServeHTTP(w, r)
+	view.Wants = wants
+	templ.Handler(pages.Wishlist(view)).ServeHTTP(w, r)
 }
 
 func wishlistDetailPath(id uuid.UUID) string {

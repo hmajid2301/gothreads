@@ -41,6 +41,9 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 	}
 	wanted := rows[0]
 	wanted.Wanted = true
+	loafers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown loafers", Category: "Shoes", ImageURL: "/images/loafers.png"}
+	wanted.PairsWith = []uuid.UUID{loafers.ID}
+	owned := map[uuid.UUID]service.Item{loafers.ID: loafers}
 	rankedAt := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 
 	tests := []struct {
@@ -119,10 +122,10 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 			setup: func(svc *mocks.MockOutfitGapsService, _ *mocks.MockAIAvailability) {
 				svc.EXPECT().AddGapToWishlist(mock.Anything, service.AddGapInput{UserID: userID, Key: "bottom:Navy:smart_casual"}).
 					Return(service.AddGapResult{NewOutfits: 14}, nil).Once()
-				svc.EXPECT().Gaps(mock.Anything, scope).Return(service.GapsResult{Gaps: []service.Gap{wanted}}, nil).Once()
+				svc.EXPECT().Gaps(mock.Anything, scope).Return(service.GapsResult{Gaps: []service.Gap{wanted}, Owned: owned}, nil).Once()
 			},
 			wantStatus:  http.StatusOK,
-			wantInBody:  []string{`data-gap-row="gap-bottoms-smart_casual"`, "On your wishlist ✓", "Added to your wishlist", `id="toast-container" hx-swap-oob="true"`},
+			wantInBody:  []string{`data-gap-row="gap-bottoms-smart_casual"`, "✓ On your wishlist", `alt="Brown loafers"`, "Added to your wishlist", `id="toast-container" hx-swap-oob="true"`},
 			wantNotBody: []string{"999", `<div id="gaps-section"`},
 		},
 		{
@@ -210,7 +213,7 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 				svc.EXPECT().Gaps(mock.Anything, collection).Return(service.GapsResult{Gaps: []service.Gap{wanted}}, nil).Once()
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Added to your wishlist: +23 outfits across your wardrobe", "On your wishlist ✓", fmt.Sprintf(`&#34;collection_id&#34;:&#34;%s&#34;`, collectionID)},
+			wantInBody: []string{"Added to your wishlist: +23 outfits across your wardrobe", "✓ On your wishlist", fmt.Sprintf(`&#34;collection_id&#34;:&#34;%s&#34;`, collectionID)},
 		},
 		{
 			name: "add with a malformed collection id", method: http.MethodPost, target: "/gaps/wishlist",
@@ -244,6 +247,7 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 				body = strings.NewReader(tt.body)
 			}
 			req := authedRequest(t, tt.method, tt.target, body, userID)
+			req.Header.Set("HX-Request", "true")
 			w := httptest.NewRecorder()
 
 			path, _, _ := strings.Cut(tt.target, "?")
@@ -264,6 +268,55 @@ func TestUnitOutfitGapsHandler(t *testing.T) {
 			for _, s := range tt.wantNotBody {
 				assert.NotContains(t, w.Body.String(), s)
 			}
+		})
+	}
+}
+
+func TestUnitOutfitGapsShowRedirect(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	collectionID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name         string
+		target       string
+		htmx         bool
+		wantStatus   int
+		wantLocation string
+	}{
+		{name: "opened directly goes to the wishlist", target: "/gaps", wantStatus: http.StatusFound, wantLocation: "/wishlist#look-for"},
+		{
+			name: "keeps the collection", target: fmt.Sprintf("/gaps?collection_id=%s", collectionID),
+			wantStatus: http.StatusFound, wantLocation: fmt.Sprintf("/wishlist?collection_id=%s#look-for", collectionID),
+		},
+		{name: "drops a malformed collection", target: "/gaps?collection_id=nope", wantStatus: http.StatusFound, wantLocation: "/wishlist#look-for"},
+		{name: "htmx gets the fragment", target: "/gaps", htmx: true, wantStatus: http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockOutfitGapsService(t)
+			ai := mocks.NewMockAIAvailability(t)
+			if tt.htmx {
+				svc.EXPECT().Gaps(mock.Anything, service.GapScope{UserID: userID}).Return(service.GapsResult{}, nil).Once()
+				ai.EXPECT().IsAvailable(mock.Anything).Return(false).Once()
+			}
+			handler := handlers.NewOutfitGapsHandler(handlers.NewOutfitGapsHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Gaps: svc, AI: ai, Validate: httptransport.NewRequestValidator(),
+			})
+			req := authedRequest(t, http.MethodGet, tt.target, nil, userID)
+			if tt.htmx {
+				req.Header.Set("HX-Request", "true")
+			}
+			w := httptest.NewRecorder()
+
+			handler.Show(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantLocation, w.Header().Get("Location"))
+			assert.Equal(t, "HX-Request", w.Header().Get("Vary"))
 		})
 	}
 }

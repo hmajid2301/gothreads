@@ -25,6 +25,7 @@ import (
 const (
 	OutfitGapsRankJobKind = "outfit_gaps.rank"
 	GapsShown             = 5
+	GapPairsShown         = 4
 	MaxGaps               = 20
 	gapsRanked            = 10
 	gapRankHistory        = 20
@@ -73,14 +74,20 @@ type Gap struct {
 	Reason     string
 	Wanted     bool
 	WantedIn   []string
+	PairsWith  []uuid.UUID
 }
 
 func (g Gap) SlotNoun() string {
 	return gapSlotNouns[g.Slot]
 }
 
+func (g Gap) Category() string {
+	return gapSlotCategories[g.Slot]
+}
+
 type GapsResult struct {
 	Gaps    []Gap
+	Owned   map[uuid.UUID]Item
 	Ranking GapRankingState
 }
 
@@ -191,7 +198,7 @@ type gapRankingResult struct {
 }
 
 func (s *OutfitGapsService) Gaps(ctx context.Context, scope GapScope) (GapsResult, error) {
-	rows, err := s.ruleGaps(ctx, scope)
+	rows, items, err := s.scoredGaps(ctx, scope)
 	if err != nil {
 		return GapsResult{}, err
 	}
@@ -209,25 +216,61 @@ func (s *OutfitGapsService) Gaps(ctx context.Context, scope GapScope) (GapsResul
 		rankedAt := completed.UpdatedAt
 		state.RankedAt = &rankedAt
 	}
-	return GapsResult{Gaps: rows, Ranking: state}, nil
+	return GapsResult{Gaps: rows, Owned: shownPairs(rows, items), Ranking: state}, nil
 }
 
 func (s *OutfitGapsService) ruleGaps(ctx context.Context, scope GapScope) ([]Gap, error) {
+	rows, _, err := s.scoredGaps(ctx, scope)
+	return rows, err
+}
+
+func (s *OutfitGapsService) scoredGaps(ctx context.Context, scope GapScope) ([]Gap, []Item, error) {
 	items, err := s.scopeItems(ctx, scope)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	in, err := s.formula.Prepare(ctx, items)
 	if err != nil {
-		return nil, fmt.Errorf("failed to prepare outfit formula: %w", err)
+		return nil, nil, fmt.Errorf("failed to prepare outfit formula: %w", err)
 	}
 	rows := groupGaps(scoreGaps(in))
 	wants, err := s.wishlist.ListWants(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list wants: %w", err)
+		return nil, nil, fmt.Errorf("failed to list wants: %w", err)
 	}
 	markWanted(rows, wants)
-	return rows, nil
+	addPairs(rows, in, items)
+	return rows, items, nil
+}
+
+func addPairs(rows []Gap, in outfitformula.Input, items []Item) {
+	byID := make(map[uuid.UUID]Item, len(items))
+	for _, item := range items {
+		byID[item.ID] = item
+	}
+	for i := range rows {
+		row := &rows[i]
+		row.PairsWith = outfitformula.Partners(in, outfitformula.Piece{Slot: row.Slot, Swatch: row.Swatch, Formality: row.Formality})
+		slices.SortStableFunc(row.PairsWith, func(a, b uuid.UUID) int {
+			return cmp.Or(cmp.Compare(byID[b].WearCount, byID[a].WearCount), cmp.Compare(byID[a].Name, byID[b].Name))
+		})
+	}
+}
+
+func shownPairs(rows []Gap, items []Item) map[uuid.UUID]Item {
+	shown := map[uuid.UUID]bool{}
+	for _, row := range rows {
+		for _, id := range row.PairsWith[:min(len(row.PairsWith), GapPairsShown)] {
+			shown[id] = true
+		}
+	}
+	out := make(map[uuid.UUID]Item, len(shown))
+	for _, item := range items {
+		if shown[item.ID] {
+			out[item.ID] = item
+		}
+	}
+	return out
 }
 
 func (s *OutfitGapsService) scopeItems(ctx context.Context, scope GapScope) ([]Item, error) {

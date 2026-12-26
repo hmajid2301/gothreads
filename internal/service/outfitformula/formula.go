@@ -301,13 +301,40 @@ func Count(in Input) Result {
 }
 
 func NewCores(in Input, candidate Piece) int {
-	if candidate.Slot == SlotLayer {
-		return 0
-	}
 	e := newEvaluator(in, candidate.ID)
-	c := prepare(candidate)
+	ps, shoes := e.candidateCores(prepare(candidate), candidate.Slot)
+	return e.countValid(ps, shoes)
+}
+
+func Partners(in Input, candidate Piece) []uuid.UUID {
+	e := newEvaluator(in, candidate.ID)
+	ps, shoes := e.candidateCores(prepare(candidate), candidate.Slot)
+	var out []uuid.UUID
+	add := func(p prepared) {
+		if p.id != uuid.Nil && p.id != candidate.ID && !slices.Contains(out, p.id) {
+			out = append(out, p.id)
+		}
+	}
+	n := 0
+	for _, p := range ps {
+		for _, s := range shoes {
+			if _, why := p.judge(s); why != passed {
+				continue
+			}
+			add(p.pieces[0])
+			add(p.pieces[1])
+			add(s)
+			if n++; n >= e.cap {
+				return out
+			}
+		}
+	}
+	return out
+}
+
+func (e *evaluator) candidateCores(c prepared, slot Slot) ([]pair, []prepared) {
 	var ps []pair
-	switch candidate.Slot {
+	switch slot {
 	case SlotTop:
 		for _, b := range e.bottoms {
 			ps = append(ps, e.pairOf(c, b))
@@ -319,34 +346,11 @@ func NewCores(in Input, candidate Piece) int {
 	case SlotDress:
 		ps = []pair{e.dressPair(c)}
 	case SlotShoes:
-		return e.countWithShoes(c)
+		return e.pairs(), []prepared{c}
 	default:
-		return 0
+		return nil, nil
 	}
-	return e.countValid(ps, e.shoes)
-}
-
-func (e *evaluator) countWithShoes(s prepared) int {
-	n := 0
-	for _, t := range e.tops {
-		for _, b := range e.bottoms {
-			if _, why := e.pairOf(t, b).judge(s); why == passed {
-				n++
-				if n >= e.cap {
-					return n
-				}
-			}
-		}
-	}
-	for _, d := range e.dresses {
-		if _, why := e.dressPair(d).judge(s); why == passed {
-			n++
-			if n >= e.cap {
-				return n
-			}
-		}
-	}
-	return n
+	return ps, e.shoes
 }
 
 func (e *evaluator) countValid(ps []pair, shoes []prepared) int {

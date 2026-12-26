@@ -13,6 +13,7 @@ import (
 const (
 	GapsSectionID = "gaps-section"
 	GapsErrorsID  = "gaps-errors"
+	LookForID     = "look-for"
 )
 
 type GapsSectionInput struct {
@@ -23,11 +24,10 @@ type GapsSectionInput struct {
 
 type GapRowInput struct {
 	Gap          service.Gap
+	Owned        map[uuid.UUID]service.Item
 	Index        int
 	CollectionID *uuid.UUID
 }
-
-const gapChipsShown = 4
 
 const gapAction = "border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap"
 
@@ -56,7 +56,7 @@ templ GapsSection(in GapsSectionInput) {
 		} else {
 			<ol aria-label="Gaps" class="grid gap-2">
 				for i, gap := range in.Result.Gaps {
-					@GapRow(GapRowInput{Gap: gap, Index: i, CollectionID: in.CollectionID})
+					@GapRow(GapRowInput{Gap: gap, Owned: in.Result.Owned, Index: i, CollectionID: in.CollectionID})
 				}
 			</ol>
 			if len(in.Result.Gaps) > service.GapsShown {
@@ -71,44 +71,45 @@ templ GapsSection(in GapsSectionInput) {
 templ gapsRanking(in GapsSectionInput) {
 	{{ ranking := in.Result.Ranking }}
 	if ranking.Running {
-		<p role="status" class="text-foreground flex items-center gap-2 text-sm font-semibold">
-			<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-			Ranking…
-		</p>
+		@gapsRankButton(in.CollectionID, components.AIButtonInput{Label: "Rank with AI", State: components.AIPending})
 	} else if in.AI {
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			if ranking.Failed != "" {
 				<p role="alert" class="text-error font-semibold">{ ranking.Failed }</p>
-			}
-			if ranking.Stale {
+				@gapsRankButton(in.CollectionID, components.AIButtonInput{Label: "Rank with AI", State: components.AIError})
+			} else if ranking.Stale {
 				<p class="text-muted-foreground">AI ranking is out of date</p>
-				@gapsRankButton("Re-rank", in.CollectionID)
-			} else if ranking.RankedAt != nil && ranking.Failed == "" {
+				@gapsRankButton(in.CollectionID, components.AIButtonInput{Label: "Re-rank"})
+			} else if ranking.RankedAt != nil {
 				@components.AIBadge()
 				<span class="text-muted-foreground text-xs">Ranked for style</span>
 			} else {
-				@gapsRankButton("Rank with AI", in.CollectionID)
+				@gapsRankButton(in.CollectionID, components.AIButtonInput{Label: "Rank with AI"})
 			}
 		</div>
 	}
 }
 
-templ gapsRankButton(label string, collectionID *uuid.UUID) {
-	<button
-		type="button"
-		hx-post="/gaps/rank"
-		hx-vals={ gapScopeVals(collectionID) }
-		hx-target={ fmt.Sprintf("#%s", GapsSectionID) }
-		hx-swap="outerHTML"
-		hx-disabled-elt="this"
-		class="border-border bg-primary text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-bold shadow-sm"
-	>✨ { label }</button>
+templ gapsRankButton(collectionID *uuid.UUID, button components.AIButtonInput) {
+	{{
+		button.PendingLabel = "Ranking…"
+		button.Action = service.AIOutfitGapsRank
+		button.Size = components.AIButtonSmall
+		button.Attrs = templ.Attributes{
+			"hx-post":         "/gaps/rank",
+			"hx-vals":         gapScopeVals(collectionID),
+			"hx-target":       fmt.Sprintf("#%s", GapsSectionID),
+			"hx-swap":         "outerHTML",
+			"hx-disabled-elt": "this",
+		}
+	}}
+	@components.AIButton(button)
 }
 
 templ gapChip(in GapRowInput, swatch string) {
 	{{ gap := in.Gap }}
 	if slices.Contains(gap.WantedIn, swatch) {
-		<span class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold">
+		<span class="border-border bg-secondary text-ink inline-flex shrink-0 items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold whitespace-nowrap">
 			@components.SwatchDot(swatch, "h-3 w-3")
 			{ swatch } ✓
 		</span>
@@ -121,7 +122,7 @@ templ gapChip(in GapRowInput, swatch string) {
 			hx-swap="outerHTML"
 			hx-disabled-elt="this"
 			aria-label={ fmt.Sprintf("Add %s to your wishlist", service.GapName(gap.Slot, swatch, gap.Formality)) }
-			class="border-border bg-card text-foreground hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold"
+			class="border-border bg-card text-foreground hover:bg-surface inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold whitespace-nowrap"
 		>
 			@components.SwatchDot(swatch, "h-3 w-3")
 			{ swatch } +
@@ -138,54 +139,87 @@ templ GapRow(in GapRowInput) {
 			x-show="more"
 			x-cloak
 		}
-		class="border-border bg-background flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3"
+		class="border-border bg-background flex flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl border-2 p-3 sm:flex-nowrap sm:items-center"
 	>
-		if gap.Swatch != "" {
-			@components.SwatchDot(gap.Swatch, "h-7 w-7")
-		}
-		<div class="min-w-0 flex-1 basis-56">
-			<p class="text-foreground font-semibold">{ gap.Name }</p>
-			if gap.Reason != "" {
-				<p class="text-muted-foreground text-xs">{ gap.Reason }</p>
-			}
+		<span class={ "border-border flex size-16 shrink-0 items-center justify-center rounded-xl border-2 text-3xl", gapTileClass(gap) } aria-hidden="true">
+			{ components.CategoryEmoji(gap.Category()) }
+		</span>
+		<div class="contents sm:block sm:min-w-0 sm:flex-1">
+			<div class="min-w-0 flex-1 basis-0">
+				<p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<span data-gap-name class="text-foreground font-semibold">{ gap.Name }</span>
+					<span data-gap-outfits class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold whitespace-nowrap">{ service.PlusOutfits(gap.NewOutfits) }</span>
+				</p>
+				if gap.Reason != "" {
+					<p class="text-muted-foreground hidden truncate text-xs sm:block">{ gap.Reason }</p>
+				}
+				@gapPairs(in)
+			</div>
 			if len(gap.AlsoIn) > 0 {
-				<div x-data="{ chips: false }" class="mt-1 flex flex-wrap items-center gap-1 text-xs">
-					<span class="text-muted-foreground">Also works in</span>
-					for i, swatch := range gap.AlsoIn {
-						<span
-							if i >= gapChipsShown {
-								x-show="chips"
-								x-cloak
-							}
-							class="contents"
-						>
-							@gapChip(in, swatch)
-						</span>
-					}
-					if len(gap.AlsoIn) > gapChipsShown {
-						<button type="button" x-show="!chips" x-cloak @click="chips = true" class="text-muted-foreground hover:text-foreground cursor-pointer px-1 font-semibold underline">
-							{ fmt.Sprintf("+%d more", len(gap.AlsoIn)-gapChipsShown) }
-						</button>
+				<div class="flex w-0 min-w-full flex-nowrap items-center gap-1 overflow-x-auto pb-1 text-xs sm:mt-1">
+					<span class="text-muted-foreground shrink-0 whitespace-nowrap">Also works in</span>
+					for _, swatch := range gap.AlsoIn {
+						@gapChip(in, swatch)
 					}
 				</div>
 			}
 		</div>
-		<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold whitespace-nowrap">{ service.PlusOutfits(gap.NewOutfits) }</span>
-		if gap.Wanted {
-			<span class="text-foreground text-xs font-semibold whitespace-nowrap">On your wishlist ✓</span>
-		} else {
-			<button
-				type="button"
-				hx-post="/gaps/wishlist"
-				hx-vals={ gapVals(gap.Key, "", in.CollectionID) }
-				hx-target="closest li"
-				hx-swap="outerHTML"
-				hx-disabled-elt="this"
-				aria-label={ fmt.Sprintf("Add %s to your wishlist", gap.Name) }
-				class={ gapAction }
-			>Add to wishlist</button>
-		}
+		<div class="w-full sm:w-auto sm:shrink-0">
+			if gap.Wanted {
+				<span class="text-muted-foreground block text-center text-xs font-semibold whitespace-nowrap sm:text-left">✓ On your wishlist</span>
+			} else {
+				<button
+					type="button"
+					hx-post="/gaps/wishlist"
+					hx-vals={ gapVals(gap.Key, "", in.CollectionID) }
+					hx-target="closest li"
+					hx-swap="outerHTML"
+					hx-disabled-elt="this"
+					aria-label={ fmt.Sprintf("Add %s to your wishlist", gap.Name) }
+					class={ gapAction, "w-full sm:w-auto" }
+				>Add to wishlist</button>
+			}
+		</div>
 	</li>
+}
+
+templ gapPairs(in GapRowInput) {
+	{{ pairs := in.Gap.PairsWith }}
+	if len(pairs) > 0 {
+		{{ label := fmt.Sprintf("Makes %d outfits with", in.Gap.NewOutfits) }}
+		<div class="mt-1 flex items-center gap-1.5">
+			<span class="text-muted-foreground hidden text-xs sm:inline">{ label }</span>
+			<ul aria-label={ label } class="flex items-center gap-1">
+				for _, id := range pairs[:min(len(pairs), service.GapPairsShown)] {
+					if item, ok := in.Owned[id]; ok {
+						<li>
+							@gapPairThumb(item)
+						</li>
+					}
+				}
+			</ul>
+			if len(pairs) > service.GapPairsShown {
+				<span class="text-muted-foreground text-xs font-semibold">{ fmt.Sprintf("+%d", len(pairs)-service.GapPairsShown) }</span>
+			}
+		</div>
+	}
+}
+
+templ gapPairThumb(item service.Item) {
+	<span class={ "border-border flex size-8 items-center justify-center overflow-hidden rounded-md border-2", components.ItemBackdrop(item) } title={ item.Name }>
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="h-full w-full object-contain p-0.5 dark:brightness-90"/>
+		} else {
+			<span class="text-sm" role="img" aria-label={ item.Name }>{ components.CategoryEmoji(item.Category) }</span>
+		}
+	</span>
+}
+
+func gapTileClass(gap service.Gap) string {
+	if class := components.SoftSwatchClass(gap.Swatch); class != "" {
+		return class
+	}
+	return "bg-photo"
 }
 
 func gapRowID(gap service.Gap) string {

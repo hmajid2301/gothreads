@@ -296,6 +296,65 @@ func TestUnitNewCoresEdges(t *testing.T) {
 	}
 }
 
+func TestUnitPartners(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		in        f.Input
+		candidate f.Piece
+		want      []uuid.UUID
+	}{
+		{
+			name:      "top pairs with the bottoms and shoes of its valid cores",
+			in:        f.Input{Pieces: []f.Piece{bottom(1, "Navy"), bottom(2, "Stripes"), shoes(3, ""), top(4, "White")}},
+			candidate: top(9, "Pattern"),
+			want:      []uuid.UUID{id(1), id(3)},
+		},
+		{
+			name:      "clashing colour is left out",
+			in:        f.Input{Pieces: []f.Piece{bottom(1, "Red"), bottom(2, "Grey"), shoes(3, "")}},
+			candidate: top(9, "Orange"),
+			want:      []uuid.UUID{id(2), id(3)},
+		},
+		{
+			name:      "shoes pair with tops, bottoms and dresses",
+			in:        f.Input{Pieces: []f.Piece{top(1, ""), bottom(2, ""), dress(3, "")}},
+			candidate: shoes(9, ""),
+			want:      []uuid.UUID{id(1), id(2), id(3)},
+		},
+		{
+			name:      "dress pairs with shoes",
+			in:        f.Input{Pieces: []f.Piece{shoes(1, ""), top(2, "")}},
+			candidate: dress(9, ""),
+			want:      []uuid.UUID{id(1)},
+		},
+		{
+			name:      "stops at the cap like NewCores",
+			in:        f.Input{Pieces: []f.Piece{bottom(1, ""), bottom(2, ""), bottom(3, ""), shoes(4, "")}, Cap: 2},
+			candidate: top(9, ""),
+			want:      []uuid.UUID{id(1), id(4), id(2)},
+		},
+		{
+			name:      "layer has no partners",
+			in:        f.Input{Pieces: []f.Piece{top(1, ""), bottom(2, ""), shoes(3, "")}},
+			candidate: layer(9, ""),
+		},
+		{
+			name:      "no shoes means no cores",
+			in:        f.Input{Pieces: []f.Piece{bottom(1, "")}},
+			candidate: top(9, ""),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, f.Partners(tt.in, tt.candidate))
+		})
+	}
+}
+
 func id(n int) uuid.UUID {
 	var u uuid.UUID
 	u[15] = byte(n)

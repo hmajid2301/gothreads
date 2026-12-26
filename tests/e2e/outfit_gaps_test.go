@@ -28,7 +28,7 @@ func TestE2EOutfitGapsLiveOnWishlistOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("li[data-gap]")).ToHaveCount(0))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
-	card := page.Locator("section#wishlist-gaps")
+	card := page.Locator("section#look-for")
 	rows := card.Locator("li[data-gap]")
 	require.NoError(t, expect.Locator(card.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "What to look for"})).ToBeVisible())
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
@@ -41,12 +41,12 @@ func TestE2EOutfitGapsLiveOnWishlistOnly(t *testing.T) {
 	row := card.Locator("li[data-gap]:has(button:text-is('Add to wishlist'))").First()
 	rowID, err := row.GetAttribute("data-gap-row")
 	require.NoError(t, err)
-	name, err := row.Locator("p").First().TextContent()
+	name, err := row.Locator("[data-gap-name]").TextContent()
 	require.NoError(t, err)
 	require.NoError(t, row.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Add %s to your wishlist", name)}).Click())
 
 	added := card.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))
-	require.NoError(t, expect.Locator(added).ToContainText("On your wishlist ✓"))
+	require.NoError(t, expect.Locator(added).ToContainText("✓ On your wishlist"))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Added to your wishlist"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
@@ -60,6 +60,41 @@ func TestE2EOutfitGapsLiveOnWishlistOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(summary).ToContainText(level))
 }
 
+func TestE2EOutfitGapsCardsOnPhone(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("gaps-phone@example.com")
+	page := setupTestWithLogin(t, email)
+	seedUser(t, email)
+	require.NoError(t, page.SetViewportSize(390, 844))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+	row := page.Locator("section#look-for li[data-gap]:has(button:text-is('Add to wishlist'))").First()
+	require.NoError(t, expect.Locator(row).ToBeVisible())
+
+	box, err := row.BoundingBox()
+	require.NoError(t, err)
+	require.Less(t, box.Height, 200.0, "a card stays compact at 390")
+	require.LessOrEqual(t, box.Width, 390.0)
+	name, err := row.Locator("[data-gap-name]").BoundingBox()
+	require.NoError(t, err)
+	require.Greater(t, name.Width, 120.0, "the title keeps room next to the tile")
+	require.NoError(t, expect.Locator(row.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^Makes \d+ outfits with$`)}).Locator("li").First()).ToBeVisible())
+	button, err := row.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^Add .* to your wishlist$`)}).Last().BoundingBox()
+	require.NoError(t, err)
+	require.Greater(t, button.Width, box.Width*0.8, "Add to wishlist spans the card")
+}
+
+func TestE2EOutfitGapsRedirect(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("gaps-redirect@example.com")
+	page := setupTestWithLogin(t, email)
+	seedUser(t, email)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/gaps", webappURL))
+	require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/wishlist#look-for", webappURL)))
+	require.NoError(t, expect.Locator(page.Locator("section#look-for li[data-gap]").First()).ToBeVisible())
+}
+
 func TestE2EOutfitGapsWishlist(t *testing.T) {
 	t.Parallel()
 	email := uniqueEmail("gaps-wishlist@example.com")
@@ -67,7 +102,7 @@ func TestE2EOutfitGapsWishlist(t *testing.T) {
 	seedUser(t, email)
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
-	section := page.Locator("section#wishlist-gaps")
+	section := page.Locator("section#look-for")
 	require.NoError(t, expect.Locator(section.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "What to look for"})).ToBeVisible())
 	rows := section.Locator("li[data-gap]")
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
@@ -75,12 +110,12 @@ func TestE2EOutfitGapsWishlist(t *testing.T) {
 	row := section.Locator("li[data-gap]:has(button:text-is('Add to wishlist'))").First()
 	rowID, err := row.GetAttribute("data-gap-row")
 	require.NoError(t, err)
-	name, err := row.Locator("p").First().TextContent()
+	name, err := row.Locator("[data-gap-name]").TextContent()
 	require.NoError(t, err)
-	plus, err := row.Locator("span.bg-secondary").Last().TextContent()
+	plus, err := row.Locator("[data-gap-outfits]").TextContent()
 	require.NoError(t, err)
 	require.NoError(t, row.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Add %s to your wishlist", name)}).Click())
-	require.NoError(t, expect.Locator(section.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))).ToContainText("On your wishlist ✓"))
+	require.NoError(t, expect.Locator(section.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))).ToContainText("✓ On your wishlist"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
 	require.NoError(t, page.Locator("#wishlist-styles").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: name}).Click())
@@ -115,7 +150,7 @@ func TestE2EOutfitGapsRankWithAI(t *testing.T) {
 	registerSmockerMocks(t, aiModelsMock)
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
-	card := page.Locator("section#wishlist-gaps")
+	card := page.Locator("section#look-for")
 	rows := card.Locator("li[data-gap]")
 	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
 	count, err := rows.Count()
@@ -179,7 +214,7 @@ func TestE2EOutfitGapsCollection(t *testing.T) {
 	for i := range n {
 		key, err := rows.Nth(i).GetAttribute("data-gap")
 		require.NoError(t, err)
-		plus, err := rows.Nth(i).Locator("> span.bg-secondary").TextContent()
+		plus, err := rows.Nth(i).Locator("[data-gap-outfits]").TextContent()
 		require.NoError(t, err)
 		piece := gapPiece(t, key)
 		require.Equal(t, service.PlusOutfits(outfitformula.NewCores(memberPieces, piece)), plus, key)
@@ -193,7 +228,7 @@ func TestE2EOutfitGapsCollection(t *testing.T) {
 	key, err := row.GetAttribute("data-gap")
 	require.NoError(t, err)
 	require.NoError(t, row.Locator("button:text-is('Add to wishlist')").Click())
-	require.NoError(t, expect.Locator(section.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))).ToContainText("On your wishlist ✓"))
+	require.NoError(t, expect.Locator(section.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))).ToContainText("✓ On your wishlist"))
 	whole := service.PlusOutfits(outfitformula.NewCores(wardrobePieces, gapPiece(t, key)))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Added to your wishlist: %s across your wardrobe", whole)))
 }

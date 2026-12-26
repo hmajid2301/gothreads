@@ -50,6 +50,19 @@ func TestUnitFlash(t *testing.T) {
 		}
 	})
 
+	t.Run("photos shared round trip", func(t *testing.T) {
+		t.Parallel()
+
+		want := flash.Message{Kind: flash.PhotosShared, N: 4}
+
+		value, err := flash.Encode(want)
+		require.NoError(t, err)
+		got, err := flash.Decode(value)
+		require.NoError(t, err)
+
+		assert.Equal(t, want, got)
+	})
+
 	t.Run("rejects", func(t *testing.T) {
 		t.Parallel()
 

@@ -170,6 +170,28 @@ func TestUnitToast(t *testing.T) {
 			},
 			want: []string{"Repair deleted"},
 		},
+		{
+			name: "flash photos shared",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.PhotosShared, N: 3})
+			},
+			want:    []string{"3 photos shared · analysing now", "ms: 5000"},
+			notWant: []string{"hx-post", "<a "},
+		},
+		{
+			name: "flash one photo shared",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.PhotosShared, N: 1})
+			},
+			want: []string{"1 photo shared · analysing now"},
+		},
+		{
+			name: "flash photos shared with a skipped link",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.PhotosSharedNoLink, N: 2})
+			},
+			want: []string{"2 photos shared · analysing now. The shared link was skipped; import it separately."},
+		},
 	}
 
 	for _, tt := range tests {

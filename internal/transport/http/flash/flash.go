@@ -29,6 +29,8 @@ const (
 	CollectionDeleted  Kind = "collection_deleted"
 	ImportDone         Kind = "import_done"
 	StylistChatDeleted Kind = "stylist_chat_deleted"
+	PhotosShared       Kind = "photos_shared"
+	PhotosSharedNoLink Kind = "photos_shared_no_link"
 )
 
 const maxN = 400
@@ -55,6 +57,8 @@ var idCounts = map[Kind]int{
 	CollectionDeleted:  0,
 	ImportDone:         1,
 	StylistChatDeleted: 0,
+	PhotosShared:       0,
+	PhotosSharedNoLink: 0,
 }
 
 type Message struct {

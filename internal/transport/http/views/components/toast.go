@@ -40,6 +40,12 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	if m.Kind == flash.RepairUpdated {
 		return flashToast{message: "Repair updated", kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.PhotosShared {
+		return flashToast{message: photosSharedMessage(m.N), kind: ToastSuccess}, true
+	}
+	if m.Kind == flash.PhotosSharedNoLink {
+		return flashToast{message: fmt.Sprintf("%s. The shared link was skipped; import it separately.", photosSharedMessage(m.N)), kind: ToastSuccess}, true
+	}
 	if m.Kind == flash.RepairDeleted {
 		return flashToast{message: "Repair deleted", kind: ToastSuccess}, true
 	}
@@ -81,4 +87,12 @@ func toastData(hasAction bool) string {
 		`start() { clearTimeout(this.timer); this.timer = setTimeout(() => this.dismiss(), this.ms) }, `+
 		`stop() { clearTimeout(this.timer) }, `+
 		`dismiss() { this.stop(); this.show = false; setTimeout(() => this.$el.remove(), 300) } }`, ms)
+}
+
+func photosSharedMessage(n int) string {
+	noun := "photos"
+	if n == 1 {
+		noun = "photo"
+	}
+	return fmt.Sprintf("%d %s shared · analysing now", n, noun)
 }

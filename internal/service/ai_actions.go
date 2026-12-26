@@ -30,6 +30,7 @@ type AIDisclosure struct {
 	Sends     []string
 	NotSent   []string
 	MaxPhotos int
+	Local     bool
 }
 
 var AIActions = map[AIAction]AIDisclosure{

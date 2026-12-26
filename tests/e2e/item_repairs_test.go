@@ -67,7 +67,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, today.Format("2006-01")))
 	_, err = page.ExpectResponse("**/calendar/fill", func() error {
-		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "✨ Fill empty days"}).Click()
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: regexp.MustCompile(`^Fill \d+ empty days?$`)}).Click()
 	})
 	require.NoError(t, err)
 	for i := 2; i <= 5; i++ {

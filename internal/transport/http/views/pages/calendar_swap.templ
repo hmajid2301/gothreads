@@ -50,12 +50,19 @@ func swapLastWorn(c service.SwapCandidate, today time.Time) string {
 	}
 }
 
+func swapScope(day, today time.Time) string {
+	if day.Equal(today) {
+		return "Only today changes."
+	}
+	return fmt.Sprintf("Only %s changes.", day.Format("Mon 2 Jan"))
+}
+
 templ SwapPicker(in SwapPickerInput) {
 	<div class="flex flex-col gap-5">
 		<header class="pr-10">
 			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName }</p>
 			<h3 id="day-editor-title" class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Swap your %s", in.Piece.Name) }</h3>
-			<p class="text-muted-foreground mt-1 text-sm">Only today changes. The saved outfit stays as it is.</p>
+			<p class="text-muted-foreground mt-1 text-sm">{ swapScope(in.Entry.Day, in.Today) } The saved outfit stays as it is.</p>
 		</header>
 		<div id="swap-errors" class="empty:hidden"></div>
 		if len(in.Candidates) == 0 {

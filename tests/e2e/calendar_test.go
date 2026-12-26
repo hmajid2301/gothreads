@@ -107,6 +107,30 @@ func TestE2ECalendar_TomorrowIsPlanned(t *testing.T) {
 	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
+func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("calendar-fill-count@example.com"))
+	itemName := "Fill Count Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, "Fill Count Fit", itemName)
+	fill := page.Locator(`#calendar-fill button[hx-post="/calendar/fill"]`)
+
+	cell := openCalendarDay(t, page, time.Now().UTC().AddDate(0, 0, 1))
+	pane := page.Locator("#day-editor")
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
+
+	tickOutfit(t, pane, "Fill Count Fit")
+	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(cell).ToContainText("Fill Count Fit"))
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 5 empty days"))
+
+	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Fill Count Fit from this day"}).Click())
+	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
+	require.NoError(t, expect.Locator(fill).ToBeEnabled())
+}
+
 func TestE2ECalendar_DrawerOnSmallScreens(t *testing.T) {
 	t.Parallel()
 
@@ -234,6 +258,27 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	require.True(t, ok, "unexpected layout result: %v", result)
 	assert.Equal(t, true, layout["fitsViewport"], "page widths: %v", layout)
 	assert.Equal(t, true, layout["chipsInside"], "outfit chips extend past the day: %v", layout)
+}
+
+func TestE2ECalendar_QuietMonthOnMobile(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("calendar-quiet-mobile@example.com"))
+	require.NoError(t, page.SetViewportSize(390, 844))
+	now := time.Now().UTC()
+	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, nextMonth.Format("2006-01")))
+
+	cell := page.Locator(fmt.Sprintf("#day-%s", nextMonth.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(cell.GetByText("＋", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeHidden())
+	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fill 6 empty days"})).ToBeEnabled())
+	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
+
+	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
+	require.NoError(t, err)
+	assert.Equal(t, true, fits, "month grid should fit a phone")
 }
 
 func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
@@ -383,8 +428,17 @@ func openCalendarDay(t *testing.T, page playwright.Page, day time.Time) playwrig
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
-	_, err := page.ExpectResponse(fmt.Sprintf("**/calendar/days/%s/edit**", day.Format(time.DateOnly)), func() error {
-		return page.Locator("#" + dayButtonID(day)).Click(playwright.LocatorClickOptions{
+	id := dayButtonID(day)
+	// htmx binds the button after load and the forecast request re-swaps the grid; a click before both settle is dropped.
+	_, err := page.WaitForFunction(`(id) => {
+		const btn = document.getElementById(id);
+		return !!window.htmx && !!btn && !!btn["htmx-internal-data"] &&
+			!document.querySelector(".htmx-request, .htmx-settling, .htmx-swapping");
+	}`, id)
+	require.NoError(t, err)
+
+	_, err = page.ExpectResponse(fmt.Sprintf("**/calendar/days/%s/edit**", day.Format(time.DateOnly)), func() error {
+		return page.Locator("#" + id).Click(playwright.LocatorClickOptions{
 			Position: &playwright.Position{X: 8, Y: 8},
 		})
 	})

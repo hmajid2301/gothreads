@@ -117,6 +117,23 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 }
 
 func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
+	view, ok := h.calendarView(w, r)
+	if !ok {
+		return
+	}
+	view.Trips = h.tripSpans(r.Context(), view.Grid[0], view.Grid[len(view.Grid)-1])
+	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
+	view, ok := h.calendarView(w, r)
+	if !ok {
+		return
+	}
+	templ.Handler(pages.CalendarSummary(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (pages.CalendarView, bool) {
 	ctx := r.Context()
 	today := clock.Today(ctx)
 
@@ -125,14 +142,14 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
 		if err != nil {
 			http.Error(w, "Invalid date", http.StatusBadRequest)
-			return
+			return view, false
 		}
 		view.Anchor = day
 		view.Grid = pages.WeekGrid(day)
 	} else {
 		month, ok := h.parseMonth(w, r, today)
 		if !ok {
-			return
+			return view, false
 		}
 		view.Anchor = month
 		view.Grid = pages.MonthGrid(month)
@@ -143,12 +160,18 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list calendar days", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
+		return view, false
 	}
 	view.Days = days
-	view.Trips = h.tripSpans(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 
-	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
+	ahead, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, 1), today.AddDate(0, 0, fillDaysAhead))
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days to fill", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return view, false
+	}
+	view.FillDays = h.emptyDaysAhead(today, ahead)
+	return view, true
 }
 
 func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {

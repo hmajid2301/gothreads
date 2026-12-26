@@ -676,6 +676,7 @@ type NextSavedForDayInput struct {
 var localOutfitDisclosure = AIDisclosure{
 	Sends:   []string{"Nothing. Threads picks from your saved outfits without an AI provider."},
 	NotSent: []string{"Your wardrobe, calendar and photos."},
+	Local:   true,
 }
 
 func (s *OutfitService) NextSavedForDay(ctx context.Context, in NextSavedForDayInput) (Outfit, error) {

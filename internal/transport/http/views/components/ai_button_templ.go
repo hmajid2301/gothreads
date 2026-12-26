@@ -94,7 +94,7 @@ func AIButton(in AIButtonInput) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		if config.AIOff(ctx) {
+		if config.AIOff(ctx) && !service.AIActions[in.Action].Local {
 			in.State = AIOff
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex min-w-0 flex-wrap items-center gap-2\">")

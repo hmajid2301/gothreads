@@ -30,11 +30,13 @@ func TestUnitCalendarPage(t *testing.T) {
 	}{
 		{
 			name: "month view has the grid and the day drawer, with no docked pane",
-			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month)},
+			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
+				{Day: today.AddDate(0, 0, -2), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 2), Status: service.OutfitDayPlanned},
+			}},
 			want: []string{
 				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit"`, `hx-target="#day-editor"`,
 				`id="day-editor" data-day-pane`, `<dialog `, `hx-post="/calendar/fill"`,
-				`selected: &#34;2026-12-10&#34;`,
+				`selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "1 of 10 days logged",
 			},
 			missing: []string{"calendar-panel", "Coming up", "day-pane-content", "w-day-pane", "wide:", "hx-trigger=\"load["},
 		},
@@ -42,7 +44,7 @@ func TestUnitCalendarPage(t *testing.T) {
 			name:    "week view stacks days on phones and lays them out in columns on desktop",
 			view:    pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
 			want:    []string{"grid-cols-1 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`},
-			missing: []string{" grid-cols-7"},
+			missing: []string{" grid-cols-7", "Calendar key", "days logged"},
 		},
 	}
 
@@ -137,7 +139,6 @@ func TestUnitWeekTitle(t *testing.T) {
 	}
 }
 
-
 func TestUnitDayCell(t *testing.T) {
 	t.Parallel()
 
@@ -159,6 +160,10 @@ func TestUnitDayCell(t *testing.T) {
 	swapped.Swapped = true
 	occasions := entry("Night", service.OutfitDayWorn)
 	occasions.Occasions = []service.Occasion{{ID: uuid.Must(uuid.NewV7()), Name: "Date"}, {ID: uuid.Must(uuid.NewV7()), Name: "Prayer"}}
+	due := today.AddDate(0, 0, 5)
+	atRepair := entry("Desk day", service.OutfitDayPlanned)
+	atRepair.Day = today.AddDate(0, 0, 2)
+	atRepair.Items = []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Desert Boots", Category: "Shoes", AtRepair: true, RepairDueOn: &due}}
 	full := entry("Full fit", service.OutfitDayWorn)
 	full.Items = []service.Item{
 		{Name: "Watch", Category: "Accessories", ImageURL: "/images/watch.png"},
@@ -176,10 +181,36 @@ func TestUnitDayCell(t *testing.T) {
 		missing []string
 	}{
 		{
-			name:    "empty day selects itself with no chips",
-			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true},
-			want:    []string{`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit"`, `@click="selected = &#34;2026-12-01&#34;"`},
-			missing: []string{"/outfits/", "+ Plan"},
+			name: "empty past day selects itself with no chips or prompt",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true},
+			want: []string{
+				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit"`, `@click="selected = &#34;2026-12-01&#34;"`,
+				"border-border-soft border-2", "has-aria-pressed:outline-3",
+			},
+			missing: []string{"/outfits/", "＋", ":class=", "data-worn-mark"},
+		},
+		{
+			name:    "empty future day offers to plan",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today, InMonth: true},
+			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit"`},
+			missing: []string{"data-worn-mark", "data-attention"},
+		},
+		{
+			name:    "empty future days outside the month have no prompt",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 30), Today: today},
+			missing: []string{"＋"},
+		},
+		{
+			name:    "today gets the orange date disc and a hard shadow",
+			in:      pages.DayCellInput{Day: today, Today: today, InMonth: true, Entries: []service.OutfitDay{entry("Today fit", service.OutfitDayWorn)}},
+			want:    []string{"bg-primary text-ink border-border flex size-6", "shadow-card border-3", "data-worn-mark"},
+			missing: []string{"ring-primary ring-2"},
+		},
+		{
+			name:    "planned day with a piece at repair needs attention",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: []service.OutfitDay{atRepair}},
+			want:    []string{"data-attention", `title="Desert Boots at repair"`, "⚠ Desert Boots at repair", "bg-highlight border-border", "hidden md:flex"},
+			missing: []string{"data-repair-warning", "data-worn-mark"},
 		},
 		{
 			name: "every outfit is a chip linking to its page",
@@ -196,16 +227,16 @@ func TestUnitDayCell(t *testing.T) {
 			want: []string{`role="tooltip"`, `x-show="peek"`, "3 pieces", ">Oat Knit</p>", ">Dark Jeans</p>", ">Desert Boots</p>"},
 		},
 		{
-			name:    "planned day is dashed and shows the forecast slot",
+			name:    "planned day is dashed with a faded bar and the forecast slot",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: planned},
-			want:    []string{"border-dashed", `id="forecast-2026-12-12"`},
-			missing: []string{"bg-secondary"},
+			want:    []string{"border-border border-2 border-dashed", `<span class="block opacity-50">`, `id="forecast-2026-12-12"`},
+			missing: []string{"data-worn-mark", "data-attention", "＋"},
 		},
 		{
-			name:    "past days have no forecast slot",
+			name:    "worn day is a plain card with a mint tick, a full bar and no forecast slot",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: three},
-			want:    []string{"bg-secondary text-ink"},
-			missing: []string{`id="forecast-2026-12-01"`},
+			want:    []string{"border-border-soft bg-card border-2", "data-worn-mark", `<span class="block">`},
+			missing: []string{`id="forecast-2026-12-01"`, "bg-secondary text-ink shadow-sm", "md:border-2", "opacity-50"},
 		},
 		{
 			name: "day photo leads the desktop preview",
@@ -215,7 +246,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "every core item gets a card and a bar segment",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{full}},
-			want:    []string{`alt="Rain Mac"`, `alt="Oat Knit"`, `alt="Dark Jeans"`, `alt="Runners"`, "bg-swatch-soft-navy", "bg-swatch-navy", "w-18/25"},
+			want:    []string{`alt="Rain Mac"`, `alt="Oat Knit"`, `alt="Dark Jeans"`, `alt="Runners"`, "bg-swatch-soft-navy", "bg-swatch-navy"},
 			missing: []string{`alt="Watch"`, `alt="Belt"`, ">+"},
 		},
 		{
@@ -295,6 +326,7 @@ func TestUnitDayCellPreviews(t *testing.T) {
 		}
 	}
 	office, gig := entry("Office", "Office"), entry("Gig", "Gig")
+	const colourBar = "h-1.5 w-full overflow-hidden rounded-full"
 
 	tests := []struct {
 		name      string
@@ -304,14 +336,14 @@ func TestUnitDayCellPreviews(t *testing.T) {
 		{
 			name:      "one entry uses the grid",
 			entries:   []service.OutfitDay{office},
-			wantCount: map[string]int{"w-52/100": 4, "w-28/100": 0, `alt="Office Mac"`: 2, `font-semibold">Office<`: 1},
+			wantCount: map[string]int{"w-52/100": 4, "w-28/100": 0, "w-18/25": 0, `alt="Office Mac"`: 1, `font-semibold">Office<`: 1, colourBar: 1},
 		},
 		{
-			name:    "two entries use a strip each on desktop and the first zig-zag on phones",
+			name:    "two entries use a strip each on desktop and stack their bars",
 			entries: []service.OutfitDay{office, gig},
 			wantCount: map[string]int{
-				"w-52/100": 0, "w-28/100": 8, `alt="Office Mac"`: 2, `alt="Gig Mac"`: 1,
-				`font-semibold">Office<`: 1, `font-semibold">Gig<`: 1, "hidden md:flex md:flex-col": 1, "rounded-full border": 4,
+				"w-52/100": 0, "w-28/100": 8, "w-18/25": 0, `alt="Office Mac"`: 1, `alt="Gig Mac"`: 1,
+				`font-semibold">Office<`: 1, `font-semibold">Gig<`: 1, colourBar: 2,
 			},
 		},
 	}

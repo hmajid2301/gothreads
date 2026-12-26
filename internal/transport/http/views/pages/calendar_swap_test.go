@@ -32,6 +32,7 @@ func TestUnitSwapPicker(t *testing.T) {
 
 	tests := []struct {
 		name       string
+		day        time.Time
 		candidates []service.SwapCandidate
 		want       []string
 		missing    []string
@@ -59,13 +60,24 @@ func TestUnitSwapPicker(t *testing.T) {
 			want:    []string{"Swap your White tee", "Nothing else in Tops is free to wear"},
 			missing: []string{"hx-put=", "See all"},
 		},
+		{
+			name:    "a planned day names the day that changes",
+			day:     time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
+			want:    []string{"Only Thu 31 Dec changes."},
+			missing: []string{"Only today changes"},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.SwapPicker(pages.SwapPickerInput{Entry: entry, Piece: tee, Candidates: tt.candidates, Today: today}))
+			in := pages.SwapPickerInput{Entry: entry, Piece: tee, Candidates: tt.candidates, Today: today}
+			if !tt.day.IsZero() {
+				in.Entry.Day = tt.day
+			}
+
+			html := render(t, pages.SwapPicker(in))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

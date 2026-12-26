@@ -53,6 +53,39 @@ func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfit
 	return result.RowsAffected(), nil
 }
 
+const countOutfitWornDaysByMonth = `-- name: CountOutfitWornDaysByMonth :many
+SELECT outfit_id, date_trunc('month', worn_on)::date AS month, COUNT(*)::int AS worn_days
+FROM outfit_days
+WHERE status = 'worn'
+GROUP BY outfit_id, month
+`
+
+type CountOutfitWornDaysByMonthRow struct {
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	Month    pgtype.Date `json:"month"`
+	WornDays int32       `json:"worn_days"`
+}
+
+func (q *Queries) CountOutfitWornDaysByMonth(ctx context.Context) ([]CountOutfitWornDaysByMonthRow, error) {
+	rows, err := q.db.Query(ctx, countOutfitWornDaysByMonth)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOutfitWornDaysByMonthRow
+	for rows.Next() {
+		var i CountOutfitWornDaysByMonthRow
+		if err := rows.Scan(&i.OutfitID, &i.Month, &i.WornDays); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createOutfit = `-- name: CreateOutfit :one
 WITH created AS (
     INSERT INTO outfits (user_id, name, description, seasons, is_draft)

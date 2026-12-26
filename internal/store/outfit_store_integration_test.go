@@ -202,6 +202,35 @@ func TestIntegrationOutfitService_ListOutfitWearStats(t *testing.T) {
 	assert.NotContains(t, stats, never.ID, "never-worn outfits have no row")
 }
 
+func TestIntegrationOutfitService_CountOutfitWornDaysByMonth(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	shirt := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, queries, userID, "Work", shirt.ID)
+
+	march := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	for _, day := range []time.Time{march, march.AddDate(0, 0, 1), march.AddDate(0, 1, 0)} {
+		_, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+		require.NoError(t, err)
+	}
+	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: march.AddDate(0, 0, 2), OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+
+	rows, err := queries.CountOutfitWornDaysByMonth(ctx)
+	require.NoError(t, err)
+
+	got := map[string]int32{}
+	for _, row := range rows {
+		assert.Equal(t, work.ID, row.OutfitID)
+		got[row.Month.Time.Format(time.DateOnly)] = row.WornDays
+	}
+	assert.Equal(t, map[string]int32{"2026-03-01": 2, "2026-04-01": 1}, got)
+}
+
 func TestIntegrationOutfitService_Tags(t *testing.T) {
 	t.Parallel()
 

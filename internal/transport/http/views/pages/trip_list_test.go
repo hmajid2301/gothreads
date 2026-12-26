@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -40,14 +41,46 @@ func TestUnitTripListNextAndPast(t *testing.T) {
 	assert.Contains(t, html, `action="/trips/`+next.ID.String()+`/fill"`)
 }
 
-func TestUnitTripListEmpty(t *testing.T) {
+func TestUnitTripListWithoutNextTrip(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.TripList(pages.TripListView{Today: time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)}))
+	today := time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	past := service.Trip{
+		ID:       uuid.Must(uuid.NewV7()),
+		Settings: service.TripSettings{Destination: "Berlin", Depart: today.AddDate(0, 0, -20), Return: today.AddDate(0, 0, -18), Bag: service.TripBagChecked},
+	}
+	tests := []struct {
+		name    string
+		past    []service.Trip
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "no trips at all",
+			want:    []string{"No trips yet", "Plan your first trip", "New trip"},
+			notWant: []string{"Past trips", "No upcoming trip"},
+		},
+		{
+			name:    "only past trips",
+			past:    []service.Trip{past},
+			want:    []string{"No upcoming trip", "Plan one", "Past trips", "Berlin"},
+			notWant: []string{"No trips yet", "Plan your first trip"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Contains(t, html, "No trips yet")
-	assert.Contains(t, html, "New trip")
-	assert.NotContains(t, html, "Past trips")
+			html := render(t, pages.TripList(pages.TripListView{Past: tt.past, Today: today}))
+
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+			for _, notWant := range tt.notWant {
+				assert.NotContains(t, html, notWant)
+			}
+		})
+	}
 }
 
 func TestUnitTripNewPage(t *testing.T) {
@@ -98,4 +131,29 @@ func TestUnitTripDetailAgendaAndPacking(t *testing.T) {
 	assert.NotContains(t, html, "Fill from calendar")
 	assert.NotContains(t, html, "+ Add extra")
 	assert.NotContains(t, html, `id="trip-draft"`)
+}
+
+func TestUnitTripDetailPackingStatsOverShoeLimit(t *testing.T) {
+	t.Parallel()
+
+	depart := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	shoeCap := 1
+	var pieces []service.TripPiece
+	for _, name := range []string{"Loafers", "Trainers"} {
+		pieces = append(pieces, service.TripPiece{Item: service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: "Shoes"}, Extra: true})
+	}
+	trip := service.Trip{
+		ID:       uuid.Must(uuid.NewV7()),
+		Settings: service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 2), Bag: service.TripBagCarryOn, ShoeCap: &shoeCap},
+		Pieces:   pieces,
+	}
+	packing := service.BuildPacking(trip)
+
+	html := render(t, pages.TripPage(pages.TripView{Trip: trip, Today: depart, Packing: packing, Bag: pages.TripBag(packing)}))
+
+	assert.Equal(t, 1, strings.Count(html, `aria-label="Shoes"`))
+	assert.Contains(t, html, `shoes · <span class="whitespace-nowrap">limit 1</span>`)
+	assert.Contains(t, html, `class="border-warning text-warning bg-card`)
+	assert.Contains(t, html, "Over shoe limit")
+	assert.Equal(t, 2, strings.Count(html, `aria-label="Wear on departure"`))
 }

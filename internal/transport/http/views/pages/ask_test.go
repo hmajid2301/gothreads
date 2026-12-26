@@ -53,7 +53,7 @@ func TestUnitAskCardRenders(t *testing.T) {
 
 			for _, s := range append([]string{
 				`hx-post="/ask"`, `name="message"`, `id="ask-answer"`, `href="/ask"`, `x-model="message"`,
-				`placeholder="What should I wear to…"`,
+				`placeholder="What should I wear to…"`, `hx-disinherit="hx-target hx-swap"`,
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}

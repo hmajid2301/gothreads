@@ -34,7 +34,7 @@ templ AskCard(today time.Time, next *service.UpcomingOccasion) {
 				@askChip(askSuggestions[0])
 			}
 		</div>
-		<form x-ref="composer" hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
+		<form x-ref="composer" hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend" hx-disinherit="hx-target hx-swap">
 			<textarea
 				name="message"
 				x-model="message"

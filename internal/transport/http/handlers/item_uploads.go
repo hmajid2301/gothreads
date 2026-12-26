@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 
 	"github.com/a-h/templ"
@@ -203,38 +204,63 @@ func readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFil
 		return nil, fmt.Errorf("failed to read upload files: no image provided")
 	}
 
+	files, err := decodeImageFiles(fileHeaders)
+	if err != nil {
+		var fileErr *imageFileError
+		if errors.As(err, &fileErr) {
+			response.ErrorWithToast(w, r, fileErr.status, fileErr.message)
+		}
+		return nil, err
+	}
+	return files, nil
+}
+
+type imageFileError struct {
+	status  int
+	message string
+	err     error
+}
+
+func (e *imageFileError) Error() string { return e.err.Error() }
+
+func (e *imageFileError) Unwrap() error { return e.err }
+
+func decodeImageFiles(fileHeaders []*multipart.FileHeader) ([]service.UploadFileInput, error) {
 	files := make([]service.UploadFileInput, 0, len(fileHeaders))
 	for _, fileHeader := range fileHeaders {
 		file, err := fileHeader.Open()
 		if err != nil {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, "Failed to open file")
-			return nil, fmt.Errorf("failed to open upload file %q: %w", fileHeader.Filename, err)
+			return nil, &imageFileError{status: http.StatusBadRequest, message: "Failed to open file", err: fmt.Errorf("failed to open upload file %q: %w", fileHeader.Filename, err)}
 		}
 
 		imageBytes, readErr := io.ReadAll(io.LimitReader(file, maxImageSize+1))
 		_ = file.Close()
 		if readErr != nil {
-			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to read file")
-			return nil, fmt.Errorf("failed to read upload file %q: %w", fileHeader.Filename, readErr)
-		}
-		if len(imageBytes) > maxImageSize {
-			response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
-			return nil, fmt.Errorf("failed to validate upload file %q: file is too large", fileHeader.Filename)
-		}
-		imageBytes, err = normalizeImage(imageBytes)
-		if err != nil {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, unsupportedImageMessage)
-			return nil, fmt.Errorf("failed to validate upload file %q type: %w", fileHeader.Filename, err)
-		}
-		if err := validateImageDimensions(imageBytes); err != nil {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, err.Error())
-			return nil, fmt.Errorf("failed to validate upload file %q dimensions: %w", fileHeader.Filename, err)
+			return nil, &imageFileError{status: http.StatusInternalServerError, message: "Failed to read file", err: fmt.Errorf("failed to read upload file %q: %w", fileHeader.Filename, readErr)}
 		}
 
-		files = append(files, service.UploadFileInput{Filename: fileHeader.Filename, ImageData: imageBytes})
+		decoded, err := decodeImageBytes(fileHeader.Filename, imageBytes)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, decoded)
 	}
 
 	return files, nil
+}
+
+func decodeImageBytes(filename string, imageBytes []byte) (service.UploadFileInput, error) {
+	if len(imageBytes) > maxImageSize {
+		return service.UploadFileInput{}, &imageFileError{status: http.StatusRequestEntityTooLarge, message: "File larger than 15MB", err: fmt.Errorf("failed to validate upload file %q: file is too large", filename)}
+	}
+	imageBytes, err := normalizeImage(imageBytes)
+	if err != nil {
+		return service.UploadFileInput{}, &imageFileError{status: http.StatusBadRequest, message: unsupportedImageMessage, err: fmt.Errorf("failed to validate upload file %q type: %w", filename, err)}
+	}
+	if err := validateImageDimensions(imageBytes); err != nil {
+		return service.UploadFileInput{}, &imageFileError{status: http.StatusBadRequest, message: err.Error(), err: fmt.Errorf("failed to validate upload file %q dimensions: %w", filename, err)}
+	}
+	return service.UploadFileInput{Filename: filename, ImageData: imageBytes}, nil
 }
 
 func keepBackground(r *http.Request) bool {

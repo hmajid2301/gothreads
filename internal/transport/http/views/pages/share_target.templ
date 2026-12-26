@@ -1,0 +1,31 @@
+package pages
+
+import (
+	"github.com/go-playground/validator/v10"
+
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type ShareTargetErrorInput struct {
+	Message string
+	Errs    validator.ValidationErrors
+}
+
+templ ShareTargetError(in ShareTargetErrorInput) {
+	@layouts.Base("Couldn't add that", "add") {
+		<section class="border-border bg-card shadow-card rounded-card mx-auto flex max-w-md flex-col items-center gap-4 border-3 px-6 py-8 text-center">
+			@components.Gopher(components.GopherNotFound, "h-32 w-auto")
+			<h1 class="text-foreground text-2xl font-bold">Couldn't add that</h1>
+			if len(in.Errs) > 0 {
+				<div class="text-left">
+					@components.FormErrors(in.Errs)
+				</div>
+			} else {
+				<p role="alert" class="text-error text-sm font-semibold">{ in.Message }</p>
+			}
+			<p class="text-muted-foreground text-sm">Share photos or a link from another app, or add them here instead.</p>
+			@components.ButtonLink("Add items", "/items/new")
+		</section>
+	}
+}

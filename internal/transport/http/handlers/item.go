@@ -149,6 +149,8 @@ type ItemHandler struct {
 	repairs  ItemRepairLister
 	ratings  RatingActivityReader
 	validate *validator.Validate
+
+	shareBodyBytes int64
 }
 
 type ItemWearLister interface {

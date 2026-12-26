@@ -208,6 +208,60 @@ func TestUnitRepairForm(t *testing.T) {
 	}
 }
 
+func TestUnitRepairPhotoTiles(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots"}
+	repair := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Kind: "care", Description: "Polish", DoneOn: &today}
+	photos := func(n int) []service.RepairPhoto {
+		out := make([]service.RepairPhoto, n)
+		for i := range out {
+			out[i] = service.RepairPhoto{ID: uuid.Must(uuid.NewV7()), Stage: service.RepairPhotoAfter, ImageURL: "/images/after.png"}
+		}
+		return out
+	}
+
+	tests := []struct {
+		name    string
+		photos  int
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "before and after tiles upload on pick",
+			want: []string{
+				`data-repair-photo-upload="before"`, `data-repair-photo-upload="after"`, "＋ Before", "＋ After",
+				`name="stage" value="before"`, `name="stage" value="after"`, `hx-trigger="change"`,
+				fmt.Sprintf(`hx-post="/repairs/%s/photos"`, repair.ID),
+			},
+			notWant: []string{`type="radio" name="stage"`, `aria-label="Repair photos"`},
+		},
+		{
+			name:    "tiles go once the photo limit is reached",
+			photos:  service.MaxRepairPhotos,
+			want:    []string{`aria-label="Repair photos"`, "After photo"},
+			notWant: []string{"data-repair-photo-upload"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := repair
+			r.Photos = photos(tt.photos)
+
+			html := render(t, pages.RepairsPanel(pages.RepairsPanelInput{Item: item, Repairs: []service.Repair{r}, Today: today}))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitWardrobeRepairBadges(t *testing.T) {
 	t.Parallel()
 

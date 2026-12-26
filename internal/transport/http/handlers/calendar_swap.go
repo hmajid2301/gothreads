@@ -34,7 +34,6 @@ type swapPickerRequest struct {
 type setEntryItemsRequest struct {
 	Date    string   `json:"date" validate:"required,datetime=2006-01-02"`
 	ItemIDs []string `json:"item_ids" validate:"required,min=1,max=50,dive,uuid"`
-	Panel   bool     `json:"panel"`
 }
 
 func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
@@ -140,8 +139,8 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 		toast = "Swapped a piece for today"
 	}
 	undo := components.ToastAction{Label: "Undo", PutURL: pages.SwapItemsURL(entryID), Vals: pages.SwapVals(day, previous)}
-	if req.Panel {
-		undo.Vals["panel"] = true
+	if isPanel(r) {
+		undo.PutURL = pages.PanelSwapItemsURL(entryID)
 		h.renderPanelSwap(w, r, day, components.ToastWithAction(toast, components.ToastSuccess, undo))
 		return
 	}
@@ -162,7 +161,7 @@ func (h *CalendarHandler) renderPanelSwap(w http.ResponseWriter, r *http.Request
 		return
 	}
 	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Trip: pane.Trip, Entries: entries}
-	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, dayEditorClose))
+	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(pages.DayPanelOOB(pane), pages.DayCell(cell), toast)).ServeHTTP(w, r)
 }
 

@@ -24,10 +24,8 @@ import (
 func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 	t.Parallel()
 
-	y, m, d := time.Now().UTC().Date()
-	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	day := today.AddDate(0, 0, 2)
-	due := today.AddDate(0, 0, 4)
+	day := time.Date(2099, 1, 3, 0, 0, 0, 0, time.UTC)
+	due := time.Date(2099, 1, 5, 0, 0, 0, 0, time.UTC)
 	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Work Boots", Category: "Shoes", AtRepair: true, RepairDueOn: &due}
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans", Category: "Bottoms"}
 	chelsea := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes"}
@@ -44,17 +42,20 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 		notInBody  []string
 	}{
 		{
-			name:    "names the shop and offers the freshest free piece",
+			name:    "names the newest shop and offers the freshest free piece",
 			entries: []service.OutfitDay{entry},
 			setupMock: func(deps conflictDeps) {
 				deps.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{boots, jeans, chelsea}, nil)
 				deps.worn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{}, nil)
 				deps.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{Open: &open}).Return([]service.Repair{
 					{ItemID: jeans.ID, DoneBy: "Tailor Joe"},
+					{ItemID: boots.ID},
 					{ItemID: boots.ID, DoneBy: "the cobbler"},
+					{ItemID: boots.ID, DoneBy: "Old Cobbler"},
 				}, nil)
 			},
-			wantInBody: []string{"Brown Work Boots are at the cobbler", "two days after this.", "Swap for Chelsea Boots", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entry.ID)},
+			wantInBody: []string{"Brown Work Boots · at the cobbler", "two days after this.", "Swap for Chelsea Boots", fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1"`, entry.ID)},
+			notInBody:  []string{"Old Cobbler"},
 		},
 		{
 			name:    "lookups failing still spell out the conflict",
@@ -64,7 +65,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 				deps.worn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
 				deps.repairs.EXPECT().ListRepairs(mock.Anything, mock.Anything).Return(nil, assert.AnError)
 			},
-			wantInBody: []string{"Brown Work Boots are at repair", "Change outfit"},
+			wantInBody: []string{"Brown Work Boots · at repair", "Change outfit"},
 			notInBody:  []string{"Swap for"},
 		},
 		{
@@ -83,7 +84,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 			deps.cal.EXPECT().GetEntries(mock.Anything, day).Return(tt.entries, nil)
 			deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 			deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
-			deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
+			deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			tt.setupMock(deps)
 
 			date := day.Format(time.DateOnly)
@@ -104,7 +105,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 	}
 }
 
-func TestUnitCalendarHandler_SetEntryItemsFromPanel(t *testing.T) {
+func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 	t.Parallel()
 
 	day := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
@@ -113,31 +114,66 @@ func TestUnitCalendarHandler_SetEntryItemsFromPanel(t *testing.T) {
 	boots, jeans, chelsea := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	before := service.OutfitDay{ID: entryID, Day: day, OutfitName: "Rainy Commute", Items: []service.Item{{ID: boots}, {ID: jeans}}}
 	after := service.OutfitDay{ID: entryID, Day: day, OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Swapped: true, Items: []service.Item{{ID: chelsea, Name: "Chelsea Boots"}, {ID: jeans}}}
+	undoVals := fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]`, boots, jeans)
 
-	handler, deps := setupCalendarConflictTest(t)
-	deps.cal.EXPECT().GetEntry(mock.Anything, ref).Return(&before, nil)
-	deps.cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{chelsea, jeans}}).Return(after, nil)
-	deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
-	deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-	deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
-	deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
+	tests := []struct {
+		name        string
+		query       string
+		setupMock   func(deps conflictDeps)
+		wantTrigger string
+		wantInBody  []string
+		notInBody   []string
+	}{
+		{
+			name:  "panel swap redraws the panel and the cell",
+			query: "?panel=1",
+			setupMock: func(deps conflictDeps) {
+				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
+				deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
+				deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
+			},
+			wantTrigger: "calendar-day-changed",
+			wantInBody: []string{
+				`id="day-panel" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
+				`id="day-2026-12-25" hx-swap-oob="true"`, "Swapped a piece for today", ">Undo</button>",
+				fmt.Sprintf(`/calendar/entries/%s/items?panel=1`, entryID), undoVals,
+			},
+		},
+		{
+			name:        "drawer swap closes the drawer and leaves the panel out",
+			setupMock:   func(conflictDeps) {},
+			wantTrigger: "calendar-day-changed, day-editor-close",
+			wantInBody:  []string{"Swapped a piece for today", ">Undo</button>", undoVals},
+			notInBody:   []string{"day-panel", "hx-swap-oob=\"true\" id=\"day-", "panel=1"},
+		},
+	}
 
-	body := fmt.Sprintf(`{"date":"2026-12-25","item_ids":[%q,%q],"panel":true}`, chelsea, jeans)
-	req := authedRequest(t, http.MethodPut, fmt.Sprintf("/calendar/entries/%s/items", entryID), strings.NewReader(body), uuid.Must(uuid.NewV7()))
-	req.SetPathValue("entry", entryID.String())
-	w := httptest.NewRecorder()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	handler.SetEntryItems(w, req)
+			handler, deps := setupCalendarConflictTest(t)
+			deps.cal.EXPECT().GetEntry(mock.Anything, ref).Return(&before, nil)
+			deps.cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{chelsea, jeans}}).Return(after, nil)
+			tt.setupMock(deps)
 
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, "calendar-day-changed, day-editor-close", w.Header().Get("HX-Trigger"))
-	html := w.Body.String()
-	for _, s := range []string{
-		`id="day-panel" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
-		`id="day-2026-12-25" hx-swap-oob="true"`, "Swapped a piece for today", ">Undo</button>",
-		fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;],&#34;panel&#34;:true`, boots, jeans),
-	} {
-		assert.Contains(t, html, s)
+			body := fmt.Sprintf(`{"date":"2026-12-25","item_ids":[%q,%q]}`, chelsea, jeans)
+			req := authedRequest(t, http.MethodPut, fmt.Sprintf("/calendar/entries/%s/items%s", entryID, tt.query), strings.NewReader(body), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("entry", entryID.String())
+			w := httptest.NewRecorder()
+
+			handler.SetEntryItems(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
 	}
 }
 

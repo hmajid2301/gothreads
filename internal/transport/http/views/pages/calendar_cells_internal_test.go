@@ -90,6 +90,7 @@ func TestUnitDayConflicts(t *testing.T) {
 		return &d
 	}
 	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Work Boots", AtRepair: true, RepairDueOn: at(6)}
+	dueAfternoon := at(6).Add(15 * time.Hour)
 	suit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Check Suit", AtRepair: true}
 	overdue := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Waxed Jacket", AtRepair: true, RepairDueOn: at(-2)}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", InWash: true}
@@ -106,14 +107,17 @@ func TestUnitDayConflicts(t *testing.T) {
 		wantTitles []string
 		wantDetail string
 	}{
-		{name: "boots at the cobbler two days past the day", days: 4, entries: []service.OutfitDay{plan(4, boots, jeans)}, shop: "the cobbler", wantTitles: []string{"Brown Work Boots are at the cobbler"}, wantDetail: "Due back 1 Jan, two days after this."},
-		{name: "due back the day after", days: 5, entries: []service.OutfitDay{plan(5, boots)}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 1 Jan, the day after this."},
-		{name: "due back that day", days: 6, entries: []service.OutfitDay{plan(6, boots)}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 1 Jan, the same day."},
-		{name: "a long wait uses digits", days: 1, entries: []service.OutfitDay{plan(1, service.Item{ID: boots.ID, Name: boots.Name, AtRepair: true, RepairDueOn: at(20)})}, wantTitles: []string{"Brown Work Boots are at repair"}, wantDetail: "Due back 15 Jan, 19 days after this."},
-		{name: "no due date", days: 2, entries: []service.OutfitDay{plan(2, suit)}, wantTitles: []string{"Navy Check Suit is at repair"}, wantDetail: "No due date yet."},
-		{name: "overdue and not collected", days: 1, entries: []service.OutfitDay{plan(1, overdue)}, wantTitles: []string{"Waxed Jacket is at repair"}, wantDetail: "Was due back 24 Dec and isn't collected yet."},
-		{name: "in the wash tomorrow", days: 1, entries: []service.OutfitDay{plan(1, tee, jeans)}, wantTitles: []string{"White Crew Tee is in the wash"}},
-		{name: "each piece once across outfits", days: 1, entries: []service.OutfitDay{plan(1, boots, tee), plan(1, boots)}, wantTitles: []string{"Brown Work Boots are at repair", "White Crew Tee is in the wash"}, wantDetail: "Due back 1 Jan, five days after this."},
+		{name: "boots at the cobbler two days past the day", days: 4, entries: []service.OutfitDay{plan(4, boots, jeans)}, shop: "the cobbler", wantTitles: []string{"Brown Work Boots · at the cobbler"}, wantDetail: "Due back 1 Jan, two days after this."},
+		{name: "due back the day after", days: 5, entries: []service.OutfitDay{plan(5, boots)}, wantTitles: []string{"Brown Work Boots · at repair"}, wantDetail: "Due back 1 Jan, the day after this."},
+		{name: "due back that day", days: 6, entries: []service.OutfitDay{plan(6, boots)}, wantTitles: []string{"Brown Work Boots · at repair"}, wantDetail: "Due back 1 Jan, the same day."},
+		{name: "a long wait uses digits", days: 1, entries: []service.OutfitDay{plan(1, service.Item{ID: boots.ID, Name: boots.Name, AtRepair: true, RepairDueOn: at(20)})}, wantTitles: []string{"Brown Work Boots · at repair"}, wantDetail: "Due back 15 Jan, 19 days after this."},
+		{name: "no due date", days: 2, entries: []service.OutfitDay{plan(2, suit)}, wantTitles: []string{"Navy Check Suit · at repair"}, wantDetail: "No due date yet."},
+		{name: "overdue and not collected", days: 1, entries: []service.OutfitDay{plan(1, overdue)}, wantTitles: []string{"Waxed Jacket · at repair"}, wantDetail: "Was due back 24 Dec, not collected yet."},
+		{name: "due back today but planned tomorrow is not overdue", days: 1, entries: []service.OutfitDay{plan(1, service.Item{ID: boots.ID, Name: boots.Name, AtRepair: true, RepairDueOn: at(0)})}, wantTitles: []string{"Brown Work Boots · at repair"}, wantDetail: "Due back today (26 Dec), not collected yet."},
+		{name: "a due time past midnight still counts whole days", days: 4, entries: []service.OutfitDay{plan(4, service.Item{ID: boots.ID, Name: boots.Name, AtRepair: true, RepairDueOn: &dueAfternoon})}, wantTitles: []string{"Brown Work Boots · at repair"}, wantDetail: "Due back 1 Jan, two days after this."},
+		{name: "names are never conjugated", days: 1, entries: []service.OutfitDay{plan(1, service.Item{ID: uuid.Must(uuid.NewV7()), Name: "LEVI'S 501s", InWash: true})}, wantTitles: []string{"LEVI'S 501s · in the wash"}},
+		{name: "in the wash tomorrow", days: 1, entries: []service.OutfitDay{plan(1, tee, jeans)}, wantTitles: []string{"White Crew Tee · in the wash"}},
+		{name: "each piece once across outfits", days: 1, entries: []service.OutfitDay{plan(1, boots, tee), plan(1, boots)}, wantTitles: []string{"Brown Work Boots · at repair", "White Crew Tee · in the wash"}, wantDetail: "Due back 1 Jan, five days after this."},
 		{name: "back by the day", days: 7, entries: []service.OutfitDay{plan(7, boots)}},
 		{name: "worn entries need nothing", entries: []service.OutfitDay{{Day: today, Status: service.OutfitDayWorn, Items: []service.Item{boots}}}},
 		{name: "past days need nothing", days: -1, entries: []service.OutfitDay{plan(-1, boots, tee)}},

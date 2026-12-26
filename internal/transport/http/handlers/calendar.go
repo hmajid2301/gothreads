@@ -56,7 +56,10 @@ type CalendarOccasions interface {
 	Ensure(ctx context.Context, name string) (service.Occasion, error)
 }
 
-const calendarDayChanged = "calendar-day-changed"
+const (
+	calendarDayChanged = "calendar-day-changed"
+	calendarDaysFilled = "calendar-days-filled"
+)
 
 const forecastWindowDays = 7
 
@@ -164,7 +167,7 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 		if !picked.IsZero() {
 			fallback = picked
 		}
-		month, ok := h.parseMonth(w, r, fallback)
+		month, ok := h.parseMonth(w, r, firstOfMonth(fallback))
 		if !ok {
 			return view, false
 		}
@@ -280,9 +283,15 @@ func (h *CalendarHandler) repairShops(ctx context.Context) map[uuid.UUID]string 
 	}
 	shops := make(map[uuid.UUID]string, len(repairs))
 	for _, r := range repairs {
-		shops[r.ItemID] = r.DoneBy
+		if shops[r.ItemID] == "" {
+			shops[r.ItemID] = r.DoneBy
+		}
 	}
 	return shops
+}
+
+func firstOfMonth(day time.Time) time.Time {
+	return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
 func selectedDay(view pages.CalendarView, today time.Time) time.Time {
@@ -389,7 +398,7 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	w.Header().Set("HX-Trigger", calendarDayChanged)
+	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, calendarDaysFilled))
 	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", filled), components.ToastSuccess)).ServeHTTP(w, r)
 }
 

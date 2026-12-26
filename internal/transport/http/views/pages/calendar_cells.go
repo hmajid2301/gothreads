@@ -83,6 +83,7 @@ type DayConflict struct {
 	Shop   string
 	Swap   *service.Item
 	repair bool
+	today  time.Time
 }
 
 func DayConflicts(entries []service.OutfitDay, day, today time.Time) []DayConflict {
@@ -100,25 +101,21 @@ func DayConflicts(entries []service.OutfitDay, day, today time.Time) []DayConfli
 				continue
 			}
 			seen[item.ID] = true
-			conflicts = append(conflicts, DayConflict{Entry: e, Item: item, repair: service.AwayForRepair(item, day, today)})
+			conflicts = append(conflicts, DayConflict{Entry: e, Item: item, repair: service.AwayForRepair(item, day, today), today: today})
 		}
 	}
 	return conflicts
 }
 
 func (c DayConflict) title() string {
-	verb := "is"
-	if strings.HasSuffix(c.Item.Name, "s") && !strings.HasSuffix(c.Item.Name, "ss") {
-		verb = "are"
-	}
 	if !c.repair {
-		return fmt.Sprintf("%s %s in the wash", c.Item.Name, verb)
+		return fmt.Sprintf("%s · in the wash", c.Item.Name)
 	}
 	shop := c.Shop
 	if shop == "" {
 		shop = "repair"
 	}
-	return fmt.Sprintf("%s %s at %s", c.Item.Name, verb, shop)
+	return fmt.Sprintf("%s · at %s", c.Item.Name, shop)
 }
 
 var smallCounts = []string{"", "the day", "two days", "three days", "four days", "five days", "six days", "seven days", "eight days", "nine days", "ten days"}
@@ -132,9 +129,11 @@ func (c DayConflict) detail() string {
 		return "No due date yet."
 	}
 	back := due.Format("2 Jan")
-	switch days := int(due.Sub(c.Entry.Day) / (24 * time.Hour)); {
+	switch days := daysBetween(c.Entry.Day, *due); {
+	case daysBetween(c.today, *due) < 0:
+		return fmt.Sprintf("Was due back %s, not collected yet.", back)
 	case days < 0:
-		return fmt.Sprintf("Was due back %s and isn't collected yet.", back)
+		return fmt.Sprintf("Due back today (%s), not collected yet.", back)
 	case days == 0:
 		return fmt.Sprintf("Due back %s, the same day.", back)
 	case days < len(smallCounts):
@@ -142,6 +141,14 @@ func (c DayConflict) detail() string {
 	default:
 		return fmt.Sprintf("Due back %s, %d days after this.", back, days)
 	}
+}
+
+func daysBetween(from, to time.Time) int {
+	day := func(t time.Time) time.Time {
+		y, m, d := t.Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	return int(day(to).Sub(day(from)) / (24 * time.Hour))
 }
 
 func dayAttention(entries []service.OutfitDay, day, today time.Time) string {

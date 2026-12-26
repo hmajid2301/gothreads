@@ -17,6 +17,10 @@ func DayPanelURL(day time.Time) string {
 	return fmt.Sprintf("/calendar/days/%s/edit?panel=1", day.Format(time.DateOnly))
 }
 
+func PanelSwapItemsURL(entryID uuid.UUID) string {
+	return fmt.Sprintf("%s?panel=1", SwapItemsURL(entryID))
+}
+
 func dayPushURL(day time.Time) string {
 	return fmt.Sprintf("/calendar?day=%s", day.Format(time.DateOnly))
 }

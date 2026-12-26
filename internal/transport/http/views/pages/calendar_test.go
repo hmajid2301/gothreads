@@ -81,7 +81,7 @@ func TestUnitCalendarEmptyDaysList(t *testing.T) {
 			name: "month panel lists the empty days ahead with a plan button and a forecast slot",
 			page: pages.Calendar(pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: planned}),
 			want: []string{
-				`id="calendar-empty-days"`, "Empty days ahead", ">Sun 27<", ">Thu 31<", `id="forecast-ahead-2026-12-27"`,
+				`id="calendar-empty-days"`, `aria-labelledby="calendar-empty-days-title"`, "Empty days ahead", ">Sun 27<", ">Thu 31<", `id="forecast-ahead-2026-12-27"`,
 				`hx-get="/calendar/forecast?days=2026-12-27,2026-12-28,2026-12-29,2026-12-31"`,
 				`aria-label="Plan Sunday 27 December"`, `hx-get="/calendar/days/2026-12-27/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-27"`,
 				`@click="selected = &#34;2026-12-27&#34;"`, "＋ Plan",
@@ -92,7 +92,7 @@ func TestUnitCalendarEmptyDaysList(t *testing.T) {
 			name:    "a past month keeps an empty slot for the summary to fill",
 			page:    pages.Calendar(pages.CalendarView{Anchor: month, Today: time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC), Selected: month, Grid: pages.MonthGrid(month)}),
 			want:    []string{`id="calendar-empty-days"`},
-			missing: []string{"Empty days ahead"},
+			missing: []string{"Empty days ahead", "calendar-empty-days-title"},
 		},
 		{
 			name:    "week view has no list",
@@ -287,14 +287,14 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "planned day is dashed with a faded bar and the forecast slot",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: planned},
-			want:    []string{"border-border border-2 border-dashed", `<span class="block opacity-50">`, `id="forecast-2026-12-12"`},
+			want:    []string{"border-border border-2 border-dashed", `<span class="block opacity-50" data-planned-bar>`, `id="forecast-2026-12-12"`},
 			missing: []string{"data-worn-mark", "data-attention", "＋"},
 		},
 		{
 			name:    "worn day is a plain card with a mint tick, a full bar and no forecast slot",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: three},
 			want:    []string{"border-border-soft bg-card border-2", "data-worn-mark", `<span class="block">`},
-			missing: []string{`id="forecast-2026-12-01"`, "bg-secondary text-ink shadow-sm", "md:border-2", "opacity-50"},
+			missing: []string{`id="forecast-2026-12-01"`, "bg-secondary text-ink shadow-sm", "md:border-2", "opacity-50", "data-planned-bar"},
 		},
 		{
 			name: "day photo leads the desktop preview",
@@ -471,13 +471,14 @@ func TestUnitDayPane(t *testing.T) {
 				fmt.Sprintf(`hx-post="/calendar/days/2026-12-10/entries/%s/worn?panel=1"`, plannedToday.ID),
 				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-10/entries/%s?panel=1"`, plannedToday.ID),
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/occasions?panel=1"`, plannedToday.ID),
+				`hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-trigger="calendar-days-filled from:body"`, `hx-target="#day-panel"`,
 			},
 		},
 		{
 			name:    "week pane posts new entries back to the week",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Week: true, Outfits: []service.Outfit{work}},
 			want:    []string{`hx-post="/calendar/entries?view=week"`},
-			missing: []string{"panel=1"},
+			missing: []string{"panel=1", "calendar-days-filled"},
 		},
 		{
 			name:    "outfits already on the day are not offered again",
@@ -533,9 +534,7 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 	conflict.Shop, conflict.Swap = "the cobbler", &chelsea
 	noSwap := conflict
 	noSwap.Swap = nil
-	swapVals := func(panel bool) string {
-		return fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-30&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;],&#34;panel&#34;:%t}"`, chelsea.ID, jeans.ID, panel)
-	}
+	swapVals := fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-30&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]}"`, chelsea.ID, jeans.ID)
 
 	tests := []struct {
 		name    string
@@ -547,22 +546,22 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 			name: "spells out the conflict with a swap and a change",
 			in:   pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
 			want: []string{
-				`aria-label="Needs attention"`, "data-conflict", "Brown Work Boots are at the cobbler", "Due back 1 Jan, two days after this.",
-				fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entry.ID), swapVals(true), "Swap for Chelsea Boots",
-				`href="#day-add-title"`, "Change outfit", "bg-highlight text-ink",
+				`aria-label="Needs attention"`, "data-conflict", "Brown Work Boots · at the cobbler", "Due back 1 Jan, two days after this.",
+				fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1"`, entry.ID), swapVals, "Swap for Chelsea Boots",
+				`@click="$dispatch(&#39;day-change-outfit&#39;)"`, "Change outfit", "bg-highlight text-ink",
 			},
-			missing: []string{"data-repair-warning", "truncate"},
+			missing: []string{"data-repair-warning", "truncate", "panel&#34;"},
 		},
 		{
-			name:    "drawer swaps leave the panel out",
-			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
-			want:    []string{swapVals(false)},
-			missing: []string{"data-repair-warning"},
+			name:    "the week drawer spells out the conflict but offers no swap",
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Week: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
+			want:    []string{"Brown Work Boots · at the cobbler", "Change outfit"},
+			missing: []string{"Swap for", "hx-put", "data-repair-warning"},
 		},
 		{
 			name:    "no free piece means no swap",
-			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{noSwap}},
-			want:    []string{"Brown Work Boots are at the cobbler", "Change outfit"},
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{noSwap}},
+			want:    []string{"Brown Work Boots · at the cobbler", "Change outfit"},
 			missing: []string{"Swap for", "hx-put"},
 		},
 		{

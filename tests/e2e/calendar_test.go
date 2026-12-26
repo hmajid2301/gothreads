@@ -129,6 +129,11 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
 	require.NoError(t, expect.Locator(fill).ToBeEnabled())
+	require.NoError(t, expect.Locator(pane).ToContainText("Nothing on this day yet"))
+
+	require.NoError(t, fill.Click())
+	require.NoError(t, expect.Locator(dayEntries(pane)).ToContainText("Fill Count Fit"))
+	require.NoError(t, expect.Locator(pane).Not().ToContainText("Nothing on this day yet"))
 }
 
 func TestE2ECalendar_PanelUnderGridOnPhones(t *testing.T) {
@@ -158,7 +163,7 @@ func TestE2ECalendar_PanelUnderGridOnPhones(t *testing.T) {
 	tickOutfit(t, panel, "Phone Panel Fit")
 	require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Phone Panel Fit"))
-	require.NoError(t, expect.Locator(cell.Locator("span.opacity-50")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", day.Format(time.DateOnly))))
 }
 
@@ -380,7 +385,7 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 	require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 
 	conflict := panel.Locator("[data-conflict]")
-	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots are at The Camden Cobbler"))
+	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots · at The Camden Cobbler"))
 	require.NoError(t, expect.Locator(conflict).ToContainText(fmt.Sprintf("Due back %s, two days after this.", due.Format("2 Jan"))))
 	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(1))
 	clipped, err := conflict.Evaluate(`el => el.matches('.truncate') || !!el.querySelector('.truncate') || [...el.querySelectorAll('p')].some(p => p.scrollWidth > p.clientWidth)`, nil)
@@ -395,9 +400,12 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(0))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots are at The Camden Cobbler"))
+	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots · at The Camden Cobbler"))
 	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(1))
-	require.NoError(t, expect.Locator(conflict.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Change outfit"})).ToHaveAttribute("href", "#day-add-title"))
+
+	require.NoError(t, conflict.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change outfit"}).Click())
+	require.NoError(t, expect.Locator(panel.GetByRole("searchbox", playwright.LocatorGetByRoleOptions{Name: "Search outfits"})).ToBeFocused())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", day.Format(time.DateOnly))))
 }
 
 func TestE2ECalendar_PlanFromEmptyDaysAhead(t *testing.T) {

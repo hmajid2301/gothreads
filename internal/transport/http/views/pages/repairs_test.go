@@ -346,7 +346,7 @@ func TestUnitCalendarRepairWarnings(t *testing.T) {
 			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entries, Conflicts: pages.DayConflicts(entries, tt.day, today)}))
 
 			assert.Equal(t, tt.want, strings.Contains(cell, "⚠ Blazer at repair"))
-			assert.Equal(t, tt.want, strings.Contains(pane, "Blazer is at repair"))
+			assert.Equal(t, tt.want, strings.Contains(pane, "Blazer · at repair"))
 		})
 	}
 }

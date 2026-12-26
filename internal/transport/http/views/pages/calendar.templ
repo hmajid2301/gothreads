@@ -50,6 +50,9 @@ func (v CalendarView) weekToggleLink() string {
 	if v.Week {
 		return v.weekLink(v.Anchor)
 	}
+	if !v.Selected.IsZero() && v.inRange(v.Selected) {
+		return v.weekLink(v.Selected)
+	}
 	if v.Today.Year() == v.Anchor.Year() && v.Today.Month() == v.Anchor.Month() {
 		return v.weekLink(v.Today)
 	}
@@ -154,9 +157,6 @@ templ calendarCard(view CalendarView) {
 	</div>
 }
 
-// Reveal the panel when a cell outside it filled it and its top is off-screen (on phones it sits under the grid).
-const dayPanelReveal = "$event.target === $el && !$el.contains($event.detail.requestConfig?.elt) && ($el.getBoundingClientRect().top < 0 || $el.getBoundingClientRect().top > innerHeight - 96) && $el.scrollIntoView({ behavior: 'smooth', block: 'start' })"
-
 templ DayPanelOOB(in DayPaneInput) {
 	<div id="day-panel" hx-swap-oob="innerHTML">
 		@DayPane(in)
@@ -173,7 +173,15 @@ templ dayPanel(view CalendarView) {
 			hx-trigger="load"
 			:hx-vals={ todayVals }
 			hx-swap="innerHTML"
-			@htmx:after-settle={ dayPanelReveal }
+			x-data="{
+				reveal(event, panel) {
+					if (event.target !== panel || panel.contains(event.detail.requestConfig?.elt)) return;
+					if (matchMedia('(min-width: 1024px)').matches) return;
+					const top = panel.getBoundingClientRect().top;
+					if (top < 0 || top > innerHeight - 96) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				},
+			}"
+			@htmx:after-settle="reveal($event, $el)"
 			class="scroll-mt-24"
 		></div>
 		@CalendarEmptyDays(view, false)
@@ -216,15 +224,18 @@ templ CalendarSummary(view CalendarView) {
 }
 
 templ CalendarEmptyDays(view CalendarView, oob bool) {
+	{{ days := view.emptyDaysAhead() }}
 	<section
 		id="calendar-empty-days"
 		if oob {
 			hx-swap-oob="true"
 		}
-		aria-labelledby="calendar-empty-days-title"
+		if len(days) > 0 {
+			aria-labelledby="calendar-empty-days-title"
+		}
 		class="border-border-soft border-t-2 pt-4 empty:hidden"
 	>
-		if days := view.emptyDaysAhead(); len(days) > 0 {
+		if len(days) > 0 {
 			<h3 id="calendar-empty-days-title" class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Empty days ahead</h3>
 			<ul hx-get={ aheadForecastURL(days) } hx-trigger="load" hx-swap="none" class="flex flex-col gap-2">
 				for _, d := range days {
@@ -552,7 +563,12 @@ templ monthCellBody(in DayCellInput) {
 			</ul>
 			<div class={ "pointer-events-none relative mt-auto w-full flex-col gap-1", monthBarsClass(attention) }>
 				for _, entry := range entries {
-					<span class={ entryBarClass(entry) }>
+					<span
+						class={ entryBarClass(entry) }
+						if entry.Status == service.OutfitDayPlanned {
+							data-planned-bar
+						}
+					>
 						@components.OutfitColourBar(entry.Items)
 					</span>
 				}

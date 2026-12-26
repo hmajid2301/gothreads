@@ -57,6 +57,18 @@ const (
 
 var ErrTurnNotFound = errors.New("turn not found")
 
+var stylistChatDisclosure = AIDisclosure{
+	Summary: "threads sees your wardrobe, calendar, wishlist and this week's weather",
+	Sends: []string{
+		"Item names, categories, colours, formality, seasons, wear counts and whether each piece is in the wash or at repair.",
+		"Your calendar for the next 7 days.",
+		"The weather forecast for your saved location.",
+		"Your wishlist and wardrobe gaps.",
+		fmt.Sprintf("Your last %d messages in this chat.", stylistHistoryLimit),
+	},
+	NotSent: []string{"Photos of any kind.", "Your other chats."},
+}
+
 type BeginTurnInput struct {
 	UserID         uuid.UUID
 	ConversationID uuid.UUID

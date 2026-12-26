@@ -34,6 +34,7 @@ type StylistService interface {
 }
 
 type StylistItems interface {
+	ListItems(ctx context.Context) ([]service.Item, error)
 	ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)
 }
 
@@ -42,6 +43,7 @@ type StylistOutfits interface {
 }
 
 type StylistCalendar interface {
+	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 }
 
@@ -51,6 +53,8 @@ type StylistHandler struct {
 	items    StylistItems
 	outfits  StylistOutfits
 	calendar StylistCalendar
+	weather  WeatherReporter
+	lastWorn LastWornLister
 	validate *validator.Validate
 	now      func() time.Time
 }
@@ -61,6 +65,8 @@ type NewStylistHandlerInput struct {
 	Items    StylistItems
 	Outfits  StylistOutfits
 	Calendar StylistCalendar
+	Weather  WeatherReporter
+	LastWorn LastWornLister
 	Validate *validator.Validate
 }
 
@@ -71,6 +77,8 @@ func NewStylistHandler(input NewStylistHandlerInput) *StylistHandler {
 		items:    input.Items,
 		outfits:  input.Outfits,
 		calendar: input.Calendar,
+		weather:  input.Weather,
+		lastWorn: input.LastWorn,
 		validate: input.Validate,
 		now:      time.Now,
 	}
@@ -124,6 +132,8 @@ func (h *StylistHandler) renderPage(w http.ResponseWriter, r *http.Request, id u
 		}
 		in.Active = conversation
 		in.Messages = h.threadMessages(ctx, messages)
+	} else {
+		in.Prompts = h.startPrompts(ctx)
 	}
 
 	conversations, err := h.service.ListConversations(ctx, user.UserID, "")
@@ -304,7 +314,7 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 
 	form := struct {
 		Message        string `json:"message" validate:"required,max=2000"`
-		View           string `json:"view" validate:"omitempty,oneof=chat"`
+		View           string `json:"view" validate:"omitempty,oneof=chat start"`
 		ConversationID string `json:"conversation_id" validate:"omitempty,uuid"`
 	}{
 		Message:        strings.TrimSpace(r.PostFormValue("message")),
@@ -324,7 +334,7 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	chat := form.View == "chat"
+	chat := form.View == "chat" || form.View == "start"
 	turn, err := h.service.BeginTurn(ctx, service.BeginTurnInput{
 		UserID:         user.UserID,
 		ConversationID: uuid.FromStringOrNil(form.ConversationID),
@@ -341,11 +351,38 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if form.View == "start" {
+		h.startTurn(w, r, form.Message, turn)
+		return
+	}
 	if chat {
 		h.chatTurn(w, r, form.Message, turn)
 		return
 	}
 	templ.Handler(pages.AskConnect(turn.ID)).ServeHTTP(w, r)
+}
+
+func (h *StylistHandler) startTurn(w http.ResponseWriter, r *http.Request, message string, turn service.StylistTurn) {
+	ctx := r.Context()
+
+	in := pages.AskPageInput{
+		Now:     h.now().In(clock.Location(ctx)),
+		Pending: &pages.AskPendingTurn{Message: message, TurnID: turn.ID},
+		Active:  service.StylistConversation{ID: turn.ConversationID, Title: message},
+	}
+	conversations, err := h.service.ListConversations(ctx, turn.UserID, "")
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to refresh stylist conversations", slog.Any("error", err))
+	}
+	in.Conversations = conversations
+	if i := slices.IndexFunc(conversations, func(c service.StylistConversation) bool { return c.ID == turn.ConversationID }); i >= 0 {
+		in.Active = conversations[i]
+	}
+
+	if turn.NewConversation {
+		w.Header().Set("HX-Push-Url", fmt.Sprintf("/ask/%s", turn.ConversationID))
+	}
+	templ.Handler(pages.AskRoot(in)).ServeHTTP(w, r)
 }
 
 func (h *StylistHandler) chatTurn(w http.ResponseWriter, r *http.Request, message string, turn service.StylistTurn) {

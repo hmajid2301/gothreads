@@ -7,18 +7,17 @@ import (
 	"gothreads/internal/service"
 )
 
-templ askSidebar(in AskPageInput) {
-	<div x-show="drawer" x-cloak x-transition.opacity @click="drawer = false" class="bg-ink/50 fixed inset-0 z-50 lg:hidden"></div>
+templ askSidebar(in AskPageInput, drawerOnly bool) {
+	<div x-show="drawer" x-cloak x-transition.opacity @click="drawer = false" class={ askScrimClass(drawerOnly) }></div>
 	<aside
 		id="ask-sidebar"
 		aria-label="Chats"
-		x-cloak
-		:class="{ '-translate-x-full': !drawer }"
-		class="border-border bg-card lg:rounded-card lg:shadow-card fixed inset-y-0 left-0 z-50 flex w-80 max-w-4/5 flex-col gap-3 overflow-y-auto border-r-3 p-4 transition-transform duration-200 lg:sticky lg:top-24 lg:bottom-auto lg:z-auto lg:w-72 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:border-3"
+		:data-open="drawer"
+		class={ askSidebarClass(drawerOnly) }
 	>
 		<div class="flex items-center justify-between gap-2">
 			<h2 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Chats</h2>
-			<button type="button" @click="drawer = false" aria-label="Close chats" class="text-muted-foreground hover:text-foreground cursor-pointer px-1 text-lg lg:hidden">✕</button>
+			<button type="button" @click="drawer = false" aria-label="Close chats" class={ askCloseClass(drawerOnly) }>✕</button>
 		</div>
 		<a
 			href="/ask/new"

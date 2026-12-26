@@ -33,6 +33,7 @@ func TestUnitAskPageRenders(t *testing.T) {
 	active := service.StylistConversation{ID: uuid.Must(uuid.NewV7()), Title: "Interview outfit", UpdatedAt: now}
 	other := service.StylistConversation{ID: uuid.Must(uuid.NewV7()), Title: "Weekend brunch", UpdatedAt: now.AddDate(0, 0, -1)}
 	shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue shirt", Category: "Tops"}
+	turnID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name       string
@@ -41,26 +42,66 @@ func TestUnitAskPageRenders(t *testing.T) {
 		notContain []string
 	}{
 		{
-			name: "new chat shows the greeting and an empty conversation field",
-			in:   pages.AskPageInput{Now: now},
+			name: "empty chat without history shows the start screen in one column",
+			in: pages.AskPageInput{Now: now, Prompts: []pages.AskPrompt{
+				{Icon: "📅", Title: "Thursday: Interview", Detail: "From your calendar", Message: "What should I wear to Interview on Thursday?", Tone: pages.AskToneInfo},
+				{Icon: "🫧", Title: "Dress me around the laundry", Detail: "3 pieces need a wash", Message: "Dress me around the laundry.", Tone: pages.AskTonePink},
+			}},
 			want: []string{
-				"Thursday 24 December",
-				"Ask me what to wear and I",
-				`id="ask-thread"`,
-				`hx-post="/ask"`,
-				`hx-target="#ask-thread"`,
-				`name="view" value="chat"`,
-				`name="message"`,
+				">Afternoon! What are we dressing for?</h1>",
+				"threads · your stylist",
+				`src="/static/img/gopher/happy.svg"`,
+				`id="ask-root"`,
+				`hx-target="#ask-root" hx-swap="outerHTML"`,
+				`name="view" value="start"`,
+				`aria-label="Message threads"`,
 				`id="ask-errors"`,
-				`data-prompt="Plan an outfit for tomorrow"`,
-				`id="ask-conversation-id" name="conversation_id" value=""`,
-				`id="ask-heading" class="text-foreground min-w-0 flex-1 truncate text-lg font-bold">New chat</h2>`,
+				`data-prompt="What should I wear to Interview on Thursday?"`,
+				"Thursday: Interview",
+				"3 pieces need a wash",
+				`class="border-border bg-info text-ink flex size-9`,
+				`class="border-border bg-accent text-ink flex size-9`,
+				"threads sees your wardrobe, calendar, wishlist and this week&#39;s weather. Photos aren&#39;t sent.",
 				`x-data="{ message: &#34;&#34;, drawer: false }"`,
-				"No chats yet",
-				`href="/ask/new"`,
-				`hx-get="/ask/conversations"`,
 			},
-			notContain: []string{"$refs.end.scrollIntoView({ block: 'end' })"},
+			notContain: []string{`id="ask-sidebar"`, "Recent chats", "☰ Chats", `id="ask-thread"`, "🧵", `name="conversation_id"`},
+		},
+		{
+			name: "empty chat with history keeps the drawer and lists three recent chats",
+			in: pages.AskPageInput{Now: now, Conversations: []service.StylistConversation{
+				active, other,
+				{ID: uuid.Must(uuid.NewV7()), Title: "Gig night", UpdatedAt: now.AddDate(0, 0, -2)},
+				{ID: uuid.Must(uuid.NewV7()), Title: "Lisbon packing", UpdatedAt: now.AddDate(0, 0, -3)},
+			}},
+			want: []string{
+				"Recent chats",
+				"All chats →",
+				"☰ Chats",
+				`id="ask-sidebar"`,
+				`:data-open="drawer"`,
+				"-translate-x-full flex-col gap-3 overflow-y-auto border-r-3 p-4 transition-transform duration-200 data-open:translate-x-0\"",
+				`class="bg-ink/50 fixed inset-0 z-50"`,
+			},
+			notContain: []string{"lg:sticky", ":class="},
+		},
+		{
+			name: "a pending first turn renders the chat with the user's message streaming",
+			in: pages.AskPageInput{
+				Now:           now,
+				Active:        active,
+				Pending:       &pages.AskPendingTurn{Message: "What for Thursday?", TurnID: turnID},
+				Conversations: []service.StylistConversation{active},
+			},
+			want: []string{
+				`id="ask-root"`,
+				"What for Thursday?",
+				`sse-connect="/ask/stream?turn=` + turnID.String() + `"`,
+				">Interview outfit</h2>",
+				`value="` + active.ID.String() + `"`,
+				"$refs.end.scrollIntoView({ block: 'end' })",
+				"lg:sticky",
+			},
+			notContain: []string{"What are we dressing for?", `hx-swap-oob="innerHTML"`},
 		},
 		{
 			name: "saved conversation renders its messages and highlights the sidebar row",
@@ -86,8 +127,10 @@ func TestUnitAskPageRenders(t *testing.T) {
 				`hx-include="#ask-conversation-id"`,
 				"Weekend brunch",
 				"$refs.end.scrollIntoView({ block: 'end' })",
+				`src="/static/img/gopher/happy.svg" alt="" class="size-8 sm:size-10"`,
+				`:data-open="drawer"`,
 			},
-			notContain: []string{"Ask me what to wear and I", "No chats yet"},
+			notContain: []string{"What are we dressing for?", "No chats yet", "🧵", ":class="},
 		},
 		{
 			name: "saved replies render markdown while user messages stay literal",

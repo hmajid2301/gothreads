@@ -502,7 +502,21 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.OutfitDetail(outfit, clock.Today(ctx), shareRows)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitDetail(pages.OutfitDetailInput{
+		Outfit: outfit, Today: clock.Today(ctx), ShareRows: shareRows, Weather: h.outfitWeather(ctx, outfit.Items),
+	})).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) outfitWeather(ctx context.Context, items []service.Item) *service.Weather {
+	if h.weather == nil || !pages.OutfitNeedsWeather(items) {
+		return nil
+	}
+	report, err := h.weather.Today(ctx)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to get weather for outfit nudge", slog.Any("error", err))
+		return nil
+	}
+	return report.Weather
 }
 
 func (h *OutfitHandler) attachAIRating(ctx context.Context, outfit *service.Outfit) {
@@ -536,7 +550,7 @@ func (h *OutfitHandler) SetFavourite(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update outfit")
 		return
 	}
-	templ.Handler(components.FavouriteButton("outfit-favourite", "/outfits/"+outfit.ID.String()+"/favourite", outfit.Favourite)).ServeHTTP(w, r)
+	templ.Handler(components.FavouriteAction("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) DeleteOutfit(w http.ResponseWriter, r *http.Request) {

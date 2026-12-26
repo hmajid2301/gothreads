@@ -53,7 +53,7 @@ func TestUnitOutfitDetailHeadToToe(t *testing.T) {
 			want: []string{
 				`src="/images/cover.jpg?w=480"`,
 				`href="/items/` + items[0].ID.String() + `"`,
-				">Plan a day</button>",
+				`<span class="max-md:sr-only">Plan a day</span>`,
 				`type="date"`,
 				`x-model="planDate"`,
 				`hx-post="/calendar/entries"`,
@@ -65,7 +65,7 @@ func TestUnitOutfitDetailHeadToToe(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: today}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
@@ -77,10 +77,85 @@ func TestUnitOutfitDetailHeadToToe(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitDetailActions(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	id := uuid.Must(uuid.NewV7())
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops", Laundry: service.Laundry{Threshold: 1, WearsSinceWash: 1}}
+	poncho := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cream Knit Poncho", Category: "Outerwear", OuterwearType: "Poncho"}
+
+	tests := []struct {
+		name    string
+		in      pages.OutfitDetailInput
+		want    []string
+		missing []string
+	}{
+		{
+			name: "toolbar holds edit, favourite, share and more in order",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport"}, Today: today},
+			want: []string{
+				`role="group" aria-label="Outfit actions"`,
+				`href="/outfits/` + id.String() + `/edit" aria-label="Edit outfit"`,
+				`id="outfit-favourite"`,
+				`aria-label="Share"`,
+				`aria-label="More actions"`,
+				`role="menu" aria-label="More actions"`,
+			},
+		},
+		{
+			name:    "draft toolbar has no share",
+			in:      pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, IsDraft: true}, Today: today},
+			want:    []string{`aria-label="Edit outfit"`, `id="outfit-favourite"`, `aria-label="More actions"`},
+			missing: []string{`aria-label="Share"`},
+		},
+		{
+			name: "status line under the title, then wear today as the primary and plan beside it",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee, poncho}}, Today: today},
+			want: []string{
+				">Airport</h1>",
+				`<p class="font-semibold">Never worn · 2 pieces · all clean except 1</p>`,
+				`id="outfit-wear-actions" role="group" aria-label="Wear this outfit"`,
+				"dock-above-tabs fixed inset-x-0",
+				"md:static",
+				`hx-put="/calendar/days/2026-12-26"`,
+				"bg-primary text-ink",
+				"Wear today",
+				`<span class="max-md:sr-only">Plan a day</span>`,
+			},
+			missing: []string{"Edit outfit</a>", "bg-secondary text-ink rounded-2xl", `id="outfit-nudge"`},
+		},
+		{
+			name: "rain nudge sits under the actions",
+			in:   pages.OutfitDetailInput{Outfit: service.Outfit{ID: id, Name: "Airport", Items: []service.Item{tee, poncho}}, Today: today, Weather: &service.Weather{Code: 63, TempMax: 8}},
+			want: []string{`id="outfit-wear-actions"`, `<p id="outfit-nudge" class="text-muted-foreground text-sm">🌧️ 8° today: the Cream Knit Poncho will get wet</p>`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(tt.in))
+
+			at := 0
+			for _, s := range tt.want {
+				i := strings.Index(html[at:], s)
+				require.GreaterOrEqual(t, i, 0, "missing or out of order: %s", s)
+				at += i + len(s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, 1, strings.Count(html, "Wear today"), "one Wear today on the page")
+		})
+	}
+}
+
 func TestUnitOutfitDetailOptsOutOfHtmxHistory(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend"}, time.Now().UTC(), nil))
+	html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend"}, Today: time.Now().UTC()}))
 
 	assert.Contains(t, html, `<div hx-history="false" x-data=`)
 }
@@ -108,7 +183,7 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 			t.Parallel()
 
 			outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", IsDraft: tt.draft}
-			html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), tt.rows))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: outfit, Today: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), ShareRows: tt.rows}))
 
 			assert.Equal(t, tt.wantSection, strings.Contains(html, `<h2 id="outfit-share-links-heading"`))
 			assert.Equal(t, tt.wantRows, strings.Count(html, "https://threads.example/s/tok123"))
@@ -153,7 +228,7 @@ func TestUnitOutfitDetailReceiptCodes(t *testing.T) {
 			t.Parallel()
 
 			outfit := service.Outfit{ID: uuid.Must(uuid.FromString("0198a3bf-7f3a-7c21-9d4e-1a2b7f3a9c21")), Name: "Weekend"}
-			html := render(t, pages.OutfitDetail(outfit, today, tt.rows))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: outfit, Today: today, ShareRows: tt.rows}))
 
 			receipt := html[strings.Index(html, `id="outfit-receipt"`):]
 			assert.Contains(t, receipt, `<svg id="receipt-barcode" role="img" aria-label="Barcode OUT-7F3A9C21"`)
@@ -181,7 +256,7 @@ func TestUnitOutfitDetailPhotoLightbox(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(tt.outfit, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}))
 
 			assert.Equal(t, tt.buttons, strings.Count(html, `aria-label="View full size photo"`))
 			assert.Equal(t, tt.buttons, strings.Count(html, `data-full="/images/outfit-photos/me.png"`))
@@ -240,7 +315,7 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: today}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
@@ -269,7 +344,7 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 		{name: "head to toe", key: "stack", want: []string{`id="outfit-stack"`, ">top</span>"}},
 	}
 
-	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", WornCount: 1, Items: []service.Item{tee}}, today, nil))
+	html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", WornCount: 1, Items: []service.Item{tee}}, Today: today}))
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -298,7 +373,7 @@ func TestUnitOutfitDetailViewTabs(t *testing.T) {
 		{key: "stack", next: "lay", prev: "receipt"},
 	}
 
-	page := html.UnescapeString(render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics"}, time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), nil)))
+	page := html.UnescapeString(render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics"}, Today: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)})))
 
 	assert.Contains(t, page, `<div id="outfit" role="tablist" aria-label="Outfit views"`)
 	for _, tt := range tests {
@@ -358,7 +433,7 @@ func TestUnitOutfitDetailFlatLay(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Workwear", Items: tt.items}, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Workwear", Items: tt.items}, Today: today}))
 
 			at := 0
 			for _, s := range tt.want {
@@ -418,7 +493,7 @@ func TestUnitOutfitDetailStack(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Layers", Items: tt.items}, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Layers", Items: tt.items}, Today: today}))
 
 			stack := html[strings.Index(html, `id="outfit-stack"`):]
 			at := 0
@@ -476,7 +551,7 @@ func TestUnitOutfitDetailReceipt(t *testing.T) {
 			t.Parallel()
 
 			tt.outfit.ID = uuid.Must(uuid.NewV7())
-			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: today}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

@@ -9,150 +9,159 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkView) {
-	@layouts.Base(draftOutfitName(outfit), "outfits") {
-		<div hx-history="false" x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(shareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
+templ OutfitDetail(in OutfitDetailInput) {
+	@layouts.Base(draftOutfitName(in.Outfit), "outfits") {
+		<div hx-history="false" x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(in.ShareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})" class="pb-24 md:pb-0">
 			<div class="mb-4 flex items-center gap-3">
-				<a href="/outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
+				<a href="/outfits" aria-label="Back to outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 shadow-sm">
 					←
 				</a>
-				if outfit.IsDraft {
+				if in.Outfit.IsDraft {
 					@components.DraftBadge()
 				}
-				<span class="ml-auto flex gap-2">
-					@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
-					if !outfit.IsDraft {
-						<button
-							type="button"
-							@click="shareOpen = true"
-							aria-haspopup="dialog"
-							class="border-border rounded-btn bg-card text-foreground hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Share
-						</button>
-					}
-					@outfitMoreMenu(outfit)
-				</span>
+				@outfitToolbar(in.Outfit)
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div x-data="{ view: 'lay' }" class="flex flex-col gap-3">
 					@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Outfit views", ID: "outfit", Model: "view", Tabs: outfitViews})
 					<div id="outfit-panel-lay" role="tabpanel" aria-labelledby="outfit-tab-lay" x-show="view === 'lay'" x-cloak>
-						@outfitFlatLay(outfit)
+						@outfitFlatLay(in.Outfit)
 					</div>
 					<div id="outfit-panel-card" role="tabpanel" aria-labelledby="outfit-tab-card" x-show="view === 'card'" x-cloak>
-						@components.OutfitCard(components.OutfitCardInput{Outfit: outfit})
+						@components.OutfitCard(components.OutfitCardInput{Outfit: in.Outfit})
 					</div>
 					<div id="outfit-panel-receipt" role="tabpanel" aria-labelledby="outfit-tab-receipt" x-show="view === 'receipt'" x-cloak>
-						@outfitReceipt(outfit, receiptShareURL(shareRows, time.Now()))
+						@outfitReceipt(in.Outfit, receiptShareURL(in.ShareRows, time.Now()))
 					</div>
 					<div id="outfit-panel-stack" role="tabpanel" aria-labelledby="outfit-tab-stack" x-show="view === 'stack'" x-cloak>
-						@outfitStack(outfit)
+						@outfitStack(in.Outfit)
 					</div>
 				</div>
 				<div class="space-y-5">
-					<div>
-						<h1 class="text-foreground text-2xl font-bold break-words md:text-3xl">{ draftOutfitName(outfit) }</h1>
-						if outfit.Description != "" {
-							<p class="text-foreground mt-1 text-sm">{ outfit.Description }</p>
-						}
-						<div class="mt-2 flex flex-wrap gap-1.5">
-							for _, tag := range outfit.Tags {
-								@components.ChipTag(tag)
-							}
-							for _, season := range outfit.Seasons {
-								<span class="border-border bg-surface text-foreground rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
-							}
-						</div>
-						if fit := service.OutfitFit(outfit.Items); fit != service.FitNone {
-							<p class="text-muted-foreground mt-2 flex items-center gap-2 text-xs font-semibold">
-								Fit on you
-								@components.FitBadge(fit)
-							</p>
-						}
-					</div>
-					<div x-data={ planDayState() } class="border-border bg-secondary text-ink rounded-2xl border-2 p-3">
-						<div class="flex items-center gap-3">
-							<div
-								id="outfit-worn"
-								hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
-								hx-select="#outfit-worn"
-								hx-swap="outerHTML"
-								hx-trigger="calendar-day-changed from:body"
-								hx-disinherit="*"
-								class="flex-1 text-sm"
-							>
-								<b>{ outfitWearHeadline(outfit, today) }</b>
-								if outfit.WornCount > 0 {
-									{ fmt.Sprintf(" · %d×", outfit.WornCount) }
-								}
-								@components.OccasionTally(outfit.Occasions)
-							</div>
-							<button
-								type="button"
-								hx-put={ dayURL(today, "", false) }
-								hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
-								hx-swap="none"
-								class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
-							>
-								Wear today
-							</button>
-							<button
-								type="button"
-								@click="planOpen = !planOpen"
-								:aria-expanded="planOpen.toString()"
-								class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
-							>
-								Plan a day
-							</button>
-						</div>
-						<div x-show="planOpen" x-cloak class="mt-3 flex items-center gap-2 border-t-2 border-dashed pt-3">
-							<input
-								type="date"
-								x-model="planDate"
-								aria-label="Plan for date"
-								class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							/>
-							<button
-								type="button"
-								hx-post="/calendar/entries"
-								:hx-vals={ fmt.Sprintf("JSON.stringify({ date: planDate, outfit_ids: [%q], today })", outfit.ID.String()) }
-								hx-swap="none"
-								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
-							>
-								Plan
-							</button>
-						</div>
-					</div>
-					<div class="flex gap-2">
-						<a
-							href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) }
-							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-						>
-							Edit outfit
-						</a>
-					</div>
-					@outfitRatings(outfit)
-					@outfitDetailItems(outfit)
-					@outfitWearHistory(outfit, today)
+					@outfitTitle(in.Outfit, in.Today)
+					@outfitWearActions(in)
+					@outfitRatings(in.Outfit)
+					@outfitDetailItems(in.Outfit)
+					@outfitWearHistory(in.Outfit, in.Today)
 					<section>
 						<h2 class="text-foreground mb-2 font-bold">You in this</h2>
-						@OutfitPhotos(outfit)
+						@OutfitPhotos(in.Outfit)
 					</section>
-					if !outfit.IsDraft {
-						@outfitShareLinks(shareRows)
+					if !in.Outfit.IsDraft {
+						@outfitShareLinks(in.ShareRows)
 					}
 				</div>
 			</div>
-			if !outfit.IsDraft {
-				@outfitShareModal(outfit)
+			if !in.Outfit.IsDraft {
+				@outfitShareModal(in.Outfit)
 			}
 			@components.PhotoLightbox()
-			if !outfit.IsDraft {
+			if !in.Outfit.IsDraft {
 				@CollectionCreateModal()
 			}
 		</div>
 	}
+}
+
+templ outfitToolbar(outfit service.Outfit) {
+	<div class="relative ml-auto" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+		@components.ActionGroup("Outfit actions") {
+			@components.ActionCell(components.Action{Label: "Edit", AriaLabel: "Edit outfit", Icon: "edit", Href: fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())})
+			@components.FavouriteAction("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
+			if !outfit.IsDraft {
+				@components.ActionCell(components.Action{Label: "Share", Icon: "share", Attrs: templ.Attributes{"@click": "shareOpen = true", "aria-haspopup": "dialog"}})
+			}
+			@components.ActionCell(components.Action{Label: "More", AriaLabel: "More actions", Icon: "more", Attrs: templ.Attributes{"@click": "open = !open", "aria-haspopup": "menu", ":aria-expanded": "open.toString()"}})
+		}
+		@outfitMoreMenu(outfit)
+	</div>
+}
+
+templ outfitTitle(outfit service.Outfit, today time.Time) {
+	<div>
+		<h1 class="text-foreground text-2xl font-bold break-words md:text-3xl">{ draftOutfitName(outfit) }</h1>
+		if outfit.Description != "" {
+			<p class="text-foreground mt-1 text-sm">{ outfit.Description }</p>
+		}
+		if len(outfit.Tags) > 0 || len(outfit.Seasons) > 0 {
+			<div class="mt-2 flex flex-wrap gap-1.5">
+				for _, tag := range outfit.Tags {
+					@components.ChipTag(tag)
+				}
+				for _, season := range outfit.Seasons {
+					<span class="border-border bg-surface text-foreground rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
+				}
+			</div>
+		}
+		<div
+			id="outfit-worn"
+			hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
+			hx-select="#outfit-worn"
+			hx-swap="outerHTML"
+			hx-trigger="calendar-day-changed from:body"
+			hx-disinherit="*"
+			class="text-muted-foreground mt-2 text-sm"
+		>
+			<p class="font-semibold">{ outfitStatusLine(outfit, today) }</p>
+			@components.OccasionTally(outfit.Occasions)
+		</div>
+		if fit := service.OutfitFit(outfit.Items); fit != service.FitNone {
+			<p class="text-muted-foreground mt-2 flex items-center gap-2 text-xs font-semibold">
+				Fit on you
+				@components.FitBadge(fit)
+			</p>
+		}
+	</div>
+}
+
+templ outfitWearActions(in OutfitDetailInput) {
+	<div x-data={ planDayState() } class="flex flex-col gap-2">
+		<div
+			id="outfit-wear-actions"
+			role="group"
+			aria-label="Wear this outfit"
+			class="border-border bg-card dock-above-tabs fixed inset-x-0 z-30 flex flex-wrap items-center gap-2 border-t-3 px-4 pt-3 pb-5 md:static md:z-auto md:border-t-0 md:bg-transparent md:p-0"
+		>
+			<button
+				type="button"
+				hx-put={ dayURL(in.Today, "", false) }
+				hx-vals={ templ.JSONString(map[string]string{"outfit_id": in.Outfit.ID.String()}) }
+				hx-swap="none"
+				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-8 py-3 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 max-md:order-last md:flex-none"
+			>
+				Wear today
+			</button>
+			<button
+				type="button"
+				@click="planOpen = !planOpen"
+				:aria-expanded="planOpen.toString()"
+				class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-3 text-sm font-semibold transition-all duration-150 ease-out"
+			>
+				@components.Icon("calendar", "h-5 w-5 shrink-0")
+				<span class="max-md:sr-only">Plan a day</span>
+			</button>
+			<div x-show="planOpen" x-cloak class="flex w-full items-center gap-2 max-md:order-first md:mt-1">
+				<input
+					type="date"
+					x-model="planDate"
+					aria-label="Plan for date"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				/>
+				<button
+					type="button"
+					hx-post="/calendar/entries"
+					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: planDate, outfit_ids: [%q], today })", in.Outfit.ID.String()) }
+					hx-swap="none"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+				>
+					Plan
+				</button>
+			</div>
+		</div>
+		if nudge := outfitNudge(in.Outfit.Items, in.Weather); nudge != "" {
+			<p id="outfit-nudge" class="text-muted-foreground text-sm">{ nudge }</p>
+		}
+	</div>
 }
 
 templ outfitWearHistory(outfit service.Outfit, today time.Time) {
@@ -271,39 +280,29 @@ templ outfitDetailItem(item service.Item) {
 }
 
 templ outfitMoreMenu(outfit service.Outfit) {
-	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
-		<button
-			type="button"
-			@click="open = !open"
-			aria-label="More actions"
-			aria-haspopup="menu"
-			:aria-expanded="open.toString()"
-			class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 cursor-pointer place-items-center rounded-full border-2 shadow-sm"
-		>⋯</button>
-		<div
-			x-show="open"
-			x-cloak
-			x-transition.opacity
-			role="menu"
-			aria-label="More actions"
-			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
-		>
-			if !outfit.IsDraft {
-				<button
-					type="button"
-					role="menuitem"
-					@click={ fmt.Sprintf("open = false; %s", collectionCreateDetail(outfit.Name, []string{}, "from_outfit_id", outfit.ID.String())) }
-					class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
-				>Make a collection</button>
-			}
+	<div
+		x-show="open"
+		x-cloak
+		x-transition.opacity
+		role="menu"
+		aria-label="More actions"
+		class="border-border bg-card shadow-card absolute top-full right-0 z-30 mt-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1"
+	>
+		if !outfit.IsDraft {
 			<button
 				type="button"
 				role="menuitem"
-				hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
-				hx-confirm="Delete this outfit?"
-				@click="open = false"
-				class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
-			>Delete</button>
-		</div>
+				@click={ fmt.Sprintf("open = false; %s", collectionCreateDetail(outfit.Name, []string{}, "from_outfit_id", outfit.ID.String())) }
+				class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+			>Make a collection</button>
+		}
+		<button
+			type="button"
+			role="menuitem"
+			hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+			hx-confirm="Delete this outfit?"
+			@click="open = false"
+			class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+		>Delete</button>
 	</div>
 }

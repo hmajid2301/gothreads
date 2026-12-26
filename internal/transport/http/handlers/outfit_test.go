@@ -804,6 +804,76 @@ func TestUnitGetOutfitShareLinks(t *testing.T) {
 	}
 }
 
+func TestUnitGetOutfitNudge(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
+	poncho := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cream Knit Poncho", Category: "Outerwear", OuterwearType: "Poncho"}
+	raincoat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Raincoat", Category: "Outerwear", OuterwearType: "Raincoat"}
+	washing := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", InWash: true}
+
+	tests := []struct {
+		name          string
+		items         []service.Item
+		setupWeather  func(*mocks.MockBuilderWeather)
+		wantInBody    string
+		wantNotInBody string
+	}{
+		{
+			name:  "rain today warns about a piece that will get wet",
+			items: []service.Item{tee, poncho},
+			setupWeather: func(w *mocks.MockBuilderWeather) {
+				w.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Weather: &service.Weather{Code: 63, TempMax: 8}}, nil).Once()
+			},
+			wantInBody: "8° today: the Cream Knit Poncho will get wet",
+		},
+		{
+			name:  "weather failure renders without a nudge",
+			items: []service.Item{tee, poncho},
+			setupWeather: func(w *mocks.MockBuilderWeather) {
+				w.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, assert.AnError).Once()
+			},
+			wantNotInBody: `id="outfit-nudge"`,
+		},
+		{
+			name:          "an outdoor layer skips the weather lookup",
+			items:         []service.Item{tee, raincoat},
+			setupWeather:  func(*mocks.MockBuilderWeather) {},
+			wantNotInBody: `id="outfit-nudge"`,
+		},
+		{
+			name:         "a piece in the wash skips the weather lookup",
+			items:        []service.Item{tee, washing},
+			setupWeather: func(*mocks.MockBuilderWeather) {},
+			wantInBody:   "Oxford Shirt is in the wash",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc, weather := setupOutfitMockTest(t)
+			svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Airport", Items: tt.items}, nil)
+			svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{}, nil)
+			tt.setupWeather(weather)
+
+			req := authedRequest(t, http.MethodGet, "/outfits/"+outfitID.String(), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
+			w := httptest.NewRecorder()
+			handler.GetOutfit(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			if tt.wantInBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			}
+			if tt.wantNotInBody != "" {
+				assert.NotContains(t, w.Body.String(), tt.wantNotInBody)
+			}
+		})
+	}
+}
+
 func TestDeleteOutfit(t *testing.T) {
 	t.Parallel()
 

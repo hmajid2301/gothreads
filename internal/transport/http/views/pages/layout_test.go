@@ -66,12 +66,12 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 
 	day := time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Everyday Tee", Category: "Tops"}
-	poncho := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cream Knit Poncho", Category: "Outerwear"}
+	cardigan := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Shawl-Collar Cardigan", Category: "Outerwear"}
 	trip := service.Trip{
 		ID:       uuid.Must(uuid.NewV7()),
 		Settings: service.TripSettings{Destination: "Lisbon", Depart: day, Return: day.AddDate(0, 0, 1)},
 		Days:     []service.TripDay{{Date: day, OutfitID: uuid.Must(uuid.NewV7()), ItemIDs: []uuid.UUID{tee.ID}}},
-		Pieces:   []service.TripPiece{{Item: tee}, {Item: poncho, Extra: true}},
+		Pieces:   []service.TripPiece{{Item: tee}, {Item: cardigan, Extra: true}},
 	}
 	workspace := pages.TripWorkspace(pages.TripView{Trip: trip, Today: day, Packing: service.BuildPacking(trip)})
 	builder := pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{tee}, Trip: &pages.BuilderTrip{

@@ -35,11 +35,11 @@ type InboxStateSeed struct {
 
 var InboxItems = []InboxItemSeed{
 	{
-		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Navy"},
+		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Formality: "casual", Swatch: "Navy"},
 		AcquiredDaysAgo: 75,
 	},
 	{
-		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Brown"},
+		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Formality: "casual", Swatch: "Brown"},
 		AcquiredDaysAgo: 41,
 	},
 }
@@ -63,7 +63,7 @@ var InboxStates = []InboxStateSeed{
 	{Rule: service.RuleStuckWash, State: service.InsightCleared, Action: "marked_washed"},
 	{Rule: service.RuleNeverWorn, ItemName: "Black Leather Jacket", State: service.InsightCleared, Action: "styled"},
 	{Rule: service.RuleNeverWorn, ItemName: "Rust Bomber Jacket", State: service.InsightCleared, Action: "styled"},
-	{Rule: service.RuleHighCPW, ItemName: "Red Top-Handle Bag", State: service.InsightDismissed},
+	{Rule: service.RuleHighCPW, ItemName: "Navy Leather Briefcase", State: service.InsightDismissed},
 	{Rule: service.RuleHighCPW, ItemName: "Graphic Cat Tee", State: service.InsightDismissed},
 }
 

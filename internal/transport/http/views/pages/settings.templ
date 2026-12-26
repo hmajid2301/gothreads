@@ -407,12 +407,12 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 					<h3 class="text-foreground text-lg font-semibold">Per category</h3>
 					<button type="button" @click="drawer = false" class="text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full" aria-label="Close per category">✕</button>
 				</div>
-				<p class="text-muted-foreground mb-3 text-xs">Blank means it inherits the default.</p>
+				<p class="text-muted-foreground mb-3 text-xs">Blank means it inherits the default. Shoes, accessories and leather or suede pieces default to never washed.</p>
 				<div class="grid grid-cols-2 gap-3">
 					for _, category := range service.ItemCategories {
 						<label>
 							<span class="text-muted-foreground mb-1 block text-xs font-medium">{ category }</span>
-							@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold)
+							@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), categoryThresholdPlaceholder(t, category), service.NeverWashThreshold)
 						</label>
 					}
 				</div>
@@ -441,6 +441,13 @@ templ thresholdInput(name, value, placeholder string, minimum int) {
 
 func categoryThresholdName(category string) string {
 	return fmt.Sprintf("laundry_threshold_%s", strings.ToLower(category))
+}
+
+func categoryThresholdPlaceholder(t service.LaundryThresholds, category string) string {
+	if service.DefaultsToNeverWash(category, nil) {
+		return "Default (never)"
+	}
+	return fmt.Sprintf("Default (%d)", t.Default)
 }
 
 func categoryThresholdValue(t service.LaundryThresholds, category string) string {

@@ -10,10 +10,11 @@ WITH inserted AS (
     SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
     FROM users u
     WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
+    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited, i.category, i.materials, i.price_minor, i.currency
 )
 SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at,
-    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
+    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.laundry_inherited, bumped.category, bumped.materials, bumped.price_minor, bumped.currency
 FROM inserted, bumped;
 
 -- name: ListLastWornDates :many
@@ -65,9 +66,10 @@ WITH deleted AS (
         wears_since_wash = CASE WHEN washed_since.yes THEN i.wears_since_wash ELSE GREATEST(i.wears_since_wash - 1, 0) END
     FROM users u, washed_since
     WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
+    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited, i.category, i.materials, i.price_minor, i.currency
 )
-SELECT dropped.wear_count, dropped.wears_since_wash, dropped.laundry_threshold, dropped.price_minor, dropped.currency, deleted.calendar_entry_id
+SELECT dropped.wear_count, dropped.wears_since_wash, dropped.laundry_threshold, dropped.laundry_inherited, dropped.category, dropped.materials, dropped.price_minor, dropped.currency, deleted.calendar_entry_id
 FROM dropped, deleted;
 
 -- name: MarkItemWashed :one
@@ -83,9 +85,10 @@ WITH prior AS (
     SET wears_since_wash = 0, in_wash = false, in_wash_since = NULL, updated_at = NOW()
     FROM prior, users u
     WHERE i.id = prior.id AND u.id = i.user_id
-    RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+    RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited, i.category, i.materials
 )
-SELECT wears_since_wash, laundry_threshold FROM washed;
+SELECT wears_since_wash, laundry_threshold, laundry_inherited, category, materials FROM washed;
 
 
 -- name: ListOutfitDays :many

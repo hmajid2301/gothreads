@@ -2,6 +2,7 @@ package seed
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"strconv"
@@ -385,7 +386,16 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 		}
 		currency := "GBP"
 		imageURL := fmt.Sprintf("/images/%s", key)
-		threshold := int32(seedItem.Threshold)
+		var threshold *int32
+		if seedItem.Threshold > 0 {
+			threshold = new(int32(seedItem.Threshold))
+		}
+		materials := []byte("[]")
+		if len(seedItem.Materials) > 0 {
+			if materials, err = json.Marshal(seedItem.Materials); err != nil {
+				return nil, fmt.Errorf("failed to encode materials for item %q: %w", seedItem.Key, err)
+			}
+		}
 		seasons := seedItem.Seasons
 		if seasons == nil {
 			seasons = []string{}
@@ -399,9 +409,9 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			ImageUrl:         &imageURL,
 			PriceMinor:       &priceMinor,
 			Currency:         &currency,
-			Materials:        []byte("[]"),
+			Materials:        materials,
 			SizeExtra:        []byte("[]"),
-			LaundryThreshold: &threshold,
+			LaundryThreshold: threshold,
 			Seasons:          seasons,
 			AccessoryType:    stringPtr(seedItem.Accessory),
 			OuterwearType:    stringPtr(seedItem.Outerwear),

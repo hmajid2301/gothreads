@@ -1355,7 +1355,7 @@ func LaundryThresholdForm(t service.LaundryThresholds) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "</div><div x-show=\"drawer\" x-cloak class=\"fixed inset-0 z-50\" @keydown.escape.window=\"drawer = false\"><div class=\"absolute inset-0 bg-black/50\" @click=\"drawer = false\"></div><div class=\"border-border bg-card shadow-raised absolute inset-y-0 right-0 w-full max-w-sm overflow-y-auto border-l-3 p-5\"><div class=\"mb-4 flex items-center justify-between gap-3\"><h3 class=\"text-foreground text-lg font-semibold\">Per category</h3><button type=\"button\" @click=\"drawer = false\" class=\"text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full\" aria-label=\"Close per category\">✕</button></div><p class=\"text-muted-foreground mb-3 text-xs\">Blank means it inherits the default.</p><div class=\"grid grid-cols-2 gap-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "</div><div x-show=\"drawer\" x-cloak class=\"fixed inset-0 z-50\" @keydown.escape.window=\"drawer = false\"><div class=\"absolute inset-0 bg-black/50\" @click=\"drawer = false\"></div><div class=\"border-border bg-card shadow-raised absolute inset-y-0 right-0 w-full max-w-sm overflow-y-auto border-l-3 p-5\"><div class=\"mb-4 flex items-center justify-between gap-3\"><h3 class=\"text-foreground text-lg font-semibold\">Per category</h3><button type=\"button\" @click=\"drawer = false\" class=\"text-muted-foreground hover:text-foreground hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full\" aria-label=\"Close per category\">✕</button></div><p class=\"text-muted-foreground mb-3 text-xs\">Blank means it inherits the default. Shoes, accessories and leather or suede pieces default to never washed.</p><div class=\"grid grid-cols-2 gap-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1377,7 +1377,7 @@ func LaundryThresholdForm(t service.LaundryThresholds) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), categoryThresholdPlaceholder(t, category), service.NeverWashThreshold).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1542,6 +1542,13 @@ func categoryThresholdName(category string) string {
 	return fmt.Sprintf("laundry_threshold_%s", strings.ToLower(category))
 }
 
+func categoryThresholdPlaceholder(t service.LaundryThresholds, category string) string {
+	if service.DefaultsToNeverWash(category, nil) {
+		return "Default (never)"
+	}
+	return fmt.Sprintf("Default (%d)", t.Default)
+}
+
 func categoryThresholdValue(t service.LaundryThresholds, category string) string {
 	if n, ok := t.ByCategory[category]; ok {
 		return strconv.Itoa(n)
@@ -1578,7 +1585,7 @@ func WeatherLocation(loc *service.Location) templ.Component {
 			var templ_7745c5c3_Var65 string
 			templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.JoinStringErrs(loc.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 458, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 465, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var65))
 			if templ_7745c5c3_Err != nil {
@@ -1626,7 +1633,7 @@ func themeOption(value, label string) templ.Component {
 		var templ_7745c5c3_Var67 string
 		templ_7745c5c3_Var67, templ_7745c5c3_Err = templruntime.NewAttributeExpression(value).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 477, Col: 48}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 484, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var67)
 		if templ_7745c5c3_Err != nil {
@@ -1639,7 +1646,7 @@ func themeOption(value, label string) templ.Component {
 		var templ_7745c5c3_Var68 string
 		templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 478, Col: 305}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 485, Col: 305}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var68))
 		if templ_7745c5c3_Err != nil {

@@ -682,7 +682,7 @@ func loadTripPlans(ctx context.Context, q *db.Queries, owner uuid.UUID, trips []
 	for _, row := range pieces {
 		trip := &trips[positions[row.TripItem.TripID]]
 		item := service.ItemFromRow(row.Item)
-		item.Laundry.Threshold = int(row.LaundryThreshold)
+		item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 		trip.Pieces = append(trip.Pieces, service.TripPiece{
 			Item:  item,
 			Extra: row.TripItem.Extra, Worn: row.TripItem.Worn, Packed: row.TripItem.Packed, LaundryIgnored: row.TripItem.LaundryIgnored,
@@ -720,7 +720,7 @@ func projectMissingTripPieces(ctx context.Context, q *db.Queries, trips []servic
 	}
 	for _, row := range items {
 		item := service.ItemFromRow(row.Item)
-		item.Laundry.Threshold = int(row.LaundryThreshold)
+		item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 		for _, i := range missing[item.ID] {
 			trips[i].Pieces = append(trips[i].Pieces, service.TripPiece{Item: item})
 		}

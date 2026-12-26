@@ -62,8 +62,8 @@ func TestIntegrationAppendItemAfterPublish(t *testing.T) {
 			items, err := queries.GetOutfitItems(ctx, draft.ID)
 			require.NoError(t, err)
 			require.Len(t, items, 2)
-			require.Equal(t, selected.ID, items[0].ID)
-			require.Equal(t, imported.ID, items[1].ID)
+			require.Equal(t, selected.ID, items[0].Item.ID)
+			require.Equal(t, imported.ID, items[1].Item.ID)
 		})
 	}
 }
@@ -97,7 +97,7 @@ func TestIntegrationAddItemToSavedOutfit(t *testing.T) {
 			items, err := queries.GetOutfitItems(ctx, saved.ID)
 			require.NoError(t, err)
 			require.Len(t, items, 2)
-			require.Equal(t, imported.ID, items[1].ID)
+			require.Equal(t, imported.ID, items[1].Item.ID)
 
 			itemIDs := []uuid.UUID{original.ID}
 			if tt.keepAdded {
@@ -108,7 +108,7 @@ func TestIntegrationAddItemToSavedOutfit(t *testing.T) {
 			items, err = queries.GetOutfitItems(ctx, saved.ID)
 			require.NoError(t, err)
 			require.Len(t, items, tt.wantItems)
-			require.Equal(t, original.ID, items[0].ID)
+			require.Equal(t, original.ID, items[0].Item.ID)
 		})
 	}
 }

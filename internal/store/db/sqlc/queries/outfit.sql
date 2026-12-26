@@ -101,10 +101,20 @@ SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1);
 SELECT id FROM outfits WHERE id = $1 AND is_draft FOR NO KEY UPDATE;
 
 -- name: GetOutfitItems :many
-SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC;
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+FROM items i
+JOIN outfit_items oi ON i.id = oi.item_id
+JOIN users u ON u.id = i.user_id
+WHERE oi.outfit_id = $1
+ORDER BY oi.position ASC, i.id ASC;
 
 -- name: ListOutfitItemsByOutfit :many
-SELECT oi.outfit_id, sqlc.embed(i) FROM items i JOIN outfit_items oi ON i.id = oi.item_id
+SELECT oi.outfit_id, sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+FROM items i
+JOIN outfit_items oi ON i.id = oi.item_id
+JOIN users u ON u.id = i.user_id
 WHERE oi.outfit_id = ANY(@outfit_ids::uuid[])
 ORDER BY oi.outfit_id, oi.position ASC, i.id ASC;
 

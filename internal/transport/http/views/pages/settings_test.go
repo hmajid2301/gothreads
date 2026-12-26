@@ -127,9 +127,23 @@ func TestUnitLaundryThresholdForm(t *testing.T) {
 				`name="laundry_threshold" x-model.number="wears"`,
 				`&#34;wears&#34;:5`,
 				`name="laundry_threshold_tops" value="3"`,
-				`name="laundry_threshold_shoes" value="" placeholder="Default (5)"`,
+				`name="laundry_threshold_bottoms" value="" placeholder="Default (5)"`,
 				"Blank means it inherits the default.",
 			},
+		},
+		{
+			name: "shoes and accessories default to never wash",
+			in:   service.LaundryThresholds{Default: 5},
+			want: []string{
+				`name="laundry_threshold_shoes" value="" placeholder="Default (never)"`,
+				`name="laundry_threshold_accessories" value="" placeholder="Default (never)"`,
+				"Shoes, accessories and leather or suede pieces default to never washed.",
+			},
+		},
+		{
+			name: "an explicit shoes threshold is kept",
+			in:   service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Shoes": 10}},
+			want: []string{`name="laundry_threshold_shoes" value="10"`},
 		},
 		{
 			name: "placeholder follows a changed default",

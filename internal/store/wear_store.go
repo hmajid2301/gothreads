@@ -44,11 +44,8 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 		Notes:     ptrToString(row.Notes),
 		CreatedAt: timeFromTimestamptz(row.CreatedAt),
 		WearCount: int(row.WearCount),
-		Laundry: service.Laundry{
-			WearsSinceWash: int(row.WearsSinceWash),
-			Threshold:      int(row.LaundryThreshold),
-		},
-		Price: toMoney(row.PriceMinor, row.Currency),
+		Laundry:   wearLaundry{wearsSinceWash: row.WearsSinceWash, threshold: row.LaundryThreshold, inherited: row.LaundryInherited, category: row.Category, materials: row.Materials}.laundry(),
+		Price:     toMoney(row.PriceMinor, row.Currency),
 	}, nil
 }
 
@@ -125,11 +122,8 @@ func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWea
 
 	return service.WearTotals{
 		WearCount: int(row.WearCount),
-		Laundry: service.Laundry{
-			WearsSinceWash: int(row.WearsSinceWash),
-			Threshold:      int(row.LaundryThreshold),
-		},
-		Price: toMoney(row.PriceMinor, row.Currency),
+		Laundry:   wearLaundry{wearsSinceWash: row.WearsSinceWash, threshold: row.LaundryThreshold, inherited: row.LaundryInherited, category: row.Category, materials: row.Materials}.laundry(),
+		Price:     toMoney(row.PriceMinor, row.Currency),
 	}, nil
 }
 
@@ -139,10 +133,24 @@ func (s *WearStore) MarkItemWashed(ctx context.Context, input service.MarkWashed
 		return service.Laundry{}, fmt.Errorf("failed to mark item washed: %w", mapNotFound(err))
 	}
 
+	return wearLaundry{wearsSinceWash: row.WearsSinceWash, threshold: row.LaundryThreshold, inherited: row.LaundryInherited, category: row.Category, materials: row.Materials}.laundry(), nil
+}
+
+type wearLaundry struct {
+	wearsSinceWash int32
+	threshold      int32
+	inherited      bool
+	category       string
+	materials      []byte
+}
+
+func (w wearLaundry) laundry() service.Laundry {
 	return service.Laundry{
-		WearsSinceWash: int(row.WearsSinceWash),
-		Threshold:      int(row.LaundryThreshold),
-	}, nil
+		WearsSinceWash: int(w.wearsSinceWash),
+		Threshold: service.EffectiveLaundryThreshold(service.LaundryThresholdInput{
+			Resolved: int(w.threshold), Inherited: w.inherited, Category: w.category, Materials: service.DecodeMaterials(w.materials),
+		}),
+	}
 }
 
 func (s *WearStore) ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error) {

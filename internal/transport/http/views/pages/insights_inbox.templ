@@ -169,18 +169,30 @@ templ insightRow(c service.Insight) {
 					<span class="text-foreground block leading-snug font-semibold">{ c.Headline }</span>
 					<span class="text-muted-foreground block text-sm">{ c.Evidence }</span>
 				</span>
-				<span class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180 sm:order-last" aria-hidden="true">
-					@chevron()
-				</span>
-				<span class="order-last w-full pl-13 sm:order-none sm:w-auto sm:pl-0">
-					@insightAction(c)
-				</span>
+				if insightHasAction(c) {
+					<span class="flex w-full items-center justify-between gap-3 pl-13 sm:w-auto sm:pl-0">
+						@insightAction(c)
+						@insightChevron()
+					</span>
+				} else {
+					@insightChevron()
+				}
 			</summary>
 			<div data-insight-body class="border-border-soft border-t-2 p-4">
 				<p class="text-muted-foreground text-sm">Loading…</p>
 			</div>
 		</details>
 	</li>
+}
+
+templ insightChevron() {
+	<span class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">
+		@chevron()
+	</span>
+}
+
+func insightHasAction(c service.Insight) bool {
+	return c.Action.Post != "" || c.Action.ClearsOnSuccess || c.Action.Href != ""
 }
 
 templ insightAction(c service.Insight) {

@@ -39,7 +39,7 @@ func (s *ItemService) listItems(ctx context.Context, archived bool) ([]Item, err
 	items := make([]Item, len(rows))
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
-		items[i].Laundry.Threshold = int(row.LaundryThreshold)
+		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	}
 	return items, nil
 }
@@ -252,10 +252,7 @@ func ItemFromRow(row db.Item) Item {
 		threshold := int(*row.LaundryThreshold)
 		item.LaundryThreshold = &threshold
 	}
-	var materials []Material
-	if json.Unmarshal(row.Materials, &materials) == nil && len(materials) != 0 {
-		item.Materials = materials
-	}
+	item.Materials = DecodeMaterials(row.Materials)
 	if row.FitLevel != nil {
 		item.Fit = ItemFit{Level: FitLevel(*row.FitLevel), SetAt: rowTimestamp(row.FitSetAt), SetBy: FitSetBy(rowString(row.FitSetBy))}
 		if row.FitCheckID.Valid {
@@ -283,6 +280,14 @@ func encodeCare(in []carelabel.Instruction) ([]byte, error) {
 		return nil, fmt.Errorf("failed to encode care instructions: %w", err)
 	}
 	return raw, nil
+}
+
+func DecodeMaterials(raw []byte) []Material {
+	var materials []Material
+	if json.Unmarshal(raw, &materials) != nil || len(materials) == 0 {
+		return nil
+	}
+	return materials
 }
 
 func encodeItemMaterials(materials []Material) ([]byte, error) {

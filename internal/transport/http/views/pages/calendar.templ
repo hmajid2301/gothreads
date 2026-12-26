@@ -81,10 +81,10 @@ templ Calendar(view CalendarView) {
 		>
 			<div class="mx-auto max-w-280">
 				@components.PageHeader(components.PageHeaderInput{Title: "Calendar", Subtitle: "Log what you wore and plan what's next"}) {
-					<nav id="calendar-view" tabindex="-1" aria-label="Calendar view" class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
-						@viewToggle("Month", view.monthToggleLink(), !view.Week)
-						@viewToggle("Week", view.weekToggleLink(), view.Week)
-					</nav>
+					@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Calendar view", ID: "calendar-view", Variant: components.TabsPill, Attrs: templ.Attributes{"tabindex": "-1"}, Tabs: []components.Tab{
+						{Label: "Month", Href: view.monthToggleLink(), Active: !view.Week},
+						{Label: "Week", Href: view.weekToggleLink(), Active: view.Week},
+					}})
 					<button
 						type="button"
 						hx-post="/calendar/fill"
@@ -197,20 +197,6 @@ templ dayEditorDrawer(fallbackID string) {
 			</div>
 		</dialog>
 	</div>
-}
-
-templ viewToggle(label, href string, active bool) {
-	<a
-		href={ templ.SafeURL(href) }
-		if active {
-			aria-current="page"
-		}
-		class={
-			"rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-150 md:py-1.5",
-			templ.KV("bg-foreground text-background shadow-sm", active),
-			templ.KV("text-foreground hover:bg-surface", !active),
-		}
-	>{ label }</a>
 }
 
 type DayCellInput struct {

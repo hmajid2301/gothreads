@@ -30,17 +30,6 @@ func (q *Queries) FillLocationTimezone(ctx context.Context, arg FillLocationTime
 	return err
 }
 
-const getHomeSentenceOpen = `-- name: GetHomeSentenceOpen :one
-SELECT home_sentence_open FROM user_settings
-`
-
-func (q *Queries) GetHomeSentenceOpen(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, getHomeSentenceOpen)
-	var home_sentence_open bool
-	err := row.Scan(&home_sentence_open)
-	return home_sentence_open, err
-}
-
 const getLocationTimezone = `-- name: GetLocationTimezone :one
 SELECT location_timezone FROM user_settings
 `
@@ -53,7 +42,7 @@ func (q *Queries) GetLocationTimezone(ctx context.Context) (*string, error) {
 }
 
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, home_sentence_open, location_timezone FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, location_timezone FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -68,7 +57,6 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.BuilderHideAccessories,
 		&i.Units,
 		&i.MinFit,
-		&i.HomeSentenceOpen,
 		&i.LocationTimezone,
 	)
 	return i, err
@@ -149,24 +137,6 @@ type UpsertBuilderHideAccessoriesParams struct {
 
 func (q *Queries) UpsertBuilderHideAccessories(ctx context.Context, arg UpsertBuilderHideAccessoriesParams) error {
 	_, err := q.db.Exec(ctx, upsertBuilderHideAccessories, arg.UserID, arg.BuilderHideAccessories)
-	return err
-}
-
-const upsertHomeSentenceOpen = `-- name: UpsertHomeSentenceOpen :exec
-INSERT INTO user_settings (user_id, home_sentence_open)
-VALUES ($1, $2)
-ON CONFLICT (user_id) DO UPDATE
-SET home_sentence_open = EXCLUDED.home_sentence_open,
-    updated_at = now()
-`
-
-type UpsertHomeSentenceOpenParams struct {
-	UserID           uuid.UUID `json:"user_id"`
-	HomeSentenceOpen bool      `json:"home_sentence_open"`
-}
-
-func (q *Queries) UpsertHomeSentenceOpen(ctx context.Context, arg UpsertHomeSentenceOpenParams) error {
-	_, err := q.db.Exec(ctx, upsertHomeSentenceOpen, arg.UserID, arg.HomeSentenceOpen)
 	return err
 }
 

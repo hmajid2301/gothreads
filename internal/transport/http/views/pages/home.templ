@@ -25,7 +25,6 @@ type HomeView struct {
 	PastPlans     []service.OutfitDay
 	Summary       service.HomeSummary
 	Sentence      service.HomeSentence
-	SentenceOpen  bool
 }
 
 func (v HomeView) shortLocation() string {
@@ -80,7 +79,7 @@ templ Home(view HomeView) {
 			if len(view.Week) > 0 {
 				@HomeWeek(view)
 			}
-			@HomeSentence(view.Sentence, view.SentenceOpen)
+			@HomeSentence(view.Sentence)
 			@dayEditorDrawer("today-card")
 		</div>
 	}

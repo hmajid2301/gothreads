@@ -57,7 +57,7 @@ func TestUnitBackSnapshotPagesHaveNoClassBindings(t *testing.T) {
 		},
 		{
 			name: "home swap mode",
-			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, OutfitItemIDs: []uuid.UUID{tee.ID}, HasOutfits: true, Sentence: sentence, SentenceOpen: true}),
+			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, OutfitItemIDs: []uuid.UUID{tee.ID}, HasOutfits: true, Sentence: sentence}),
 			want: []string{`:data-swapping="swapping"`, "data-swapping:ring-primary", "aria-pressed:ring-primary", `id="sentence-swap-chip-`},
 		},
 		{

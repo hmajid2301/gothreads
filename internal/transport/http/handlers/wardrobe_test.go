@@ -347,36 +347,21 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 	day := service.OutfitDay{Day: today, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "City Commute", Status: service.OutfitDayWorn, Items: []service.Item{tee}}
 
 	tests := []struct {
-		name     string
-		open     bool
-		prefsErr error
-		lastErr  error
-		want     []string
-		missing  []string
+		name    string
+		lastErr error
+		want    []string
+		missing []string
 	}{
 		{
-			name: "open sentence leaves the chores to Needs you",
-			open: true,
+			name: "the sentence leaves the chores to Needs you",
 			want: []string{
-				`id="home-sentence"`, `<details class="group" open>`, `value="false"`,
-				"Today you&#39;re", "grey tee</span></button>",
+				`id="home-sentence"`, "Today you&#39;re", "grey tee</span></button>",
 				`id="needs-you"`, "1 thing</b> needs a wash: your Grey Tee", "1 thing</b> hasn&#39;t left the wardrobe in a month", "Wool Coat",
 			},
-			missing: []string{"wool coat</span></a>", "1 thing</a>"},
-		},
-		{
-			name:    "closed renders closed",
-			want:    []string{`<details class="group">`, `value="true"`},
-			missing: []string{`<details class="group" open>`},
-		},
-		{
-			name:     "a settings error falls back to open",
-			prefsErr: assert.AnError,
-			want:     []string{`<details class="group" open>`},
+			missing: []string{"wool coat</span></a>", "1 thing</a>", "<details", "/settings/home-sentence"},
 		},
 		{
 			name:    "a last worn error drops the idle row",
-			open:    true,
 			lastErr: assert.AnError,
 			want:    []string{"needs a wash: your Grey Tee"},
 			missing: []string{"hasn&#39;t left the wardrobe"},
@@ -387,18 +372,7 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			m := wardrobeMocks{
-				items:    mocks.NewMockItemService(t),
-				outfits:  mocks.NewMockOutfitService(t),
-				calendar: mocks.NewMockCalendarService(t),
-				lastWorn: mocks.NewMockLastWornLister(t),
-				weather:  servicemocks.NewMockTodayWeather(t),
-			}
-			prefs := mocks.NewMockHomeSentencePrefs(t)
-			handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: m.items, Outfits: m.outfits,
-				Calendar: m.calendar, LastWorn: m.lastWorn, Weather: m.weather, HomePrefs: prefs,
-			})
+			handler, m := newWardrobeHandler(t)
 			m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee, coat}, nil)
 			m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
 			m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
@@ -407,7 +381,6 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 			m.calendar.EXPECT().PastPlans(mock.Anything, today).Return(nil, nil)
 			m.outfits.EXPECT().GetOutfit(mock.Anything, day.OutfitID).Return(service.Outfit{}, nil)
 			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, tt.lastErr)
-			prefs.EXPECT().HomeSentenceOpen(mock.Anything).Return(tt.open, tt.prefsErr)
 
 			w := httptest.NewRecorder()
 			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))

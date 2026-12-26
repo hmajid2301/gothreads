@@ -2,17 +2,12 @@ package pages
 
 import (
 	"fmt"
-	"strconv"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
 
-templ HomeSentenceToggleValue(next bool) {
-	<input type="hidden" id="home-sentence-open" name="open" value={ strconv.FormatBool(next) }/>
-}
-
-templ HomeSentence(s service.HomeSentence, open bool) {
+templ HomeSentence(s service.HomeSentence) {
 	<section
 		id="home-sentence"
 		aria-label="Your day in a sentence"
@@ -25,24 +20,10 @@ templ HomeSentence(s service.HomeSentence, open bool) {
 		x-data="{ swapping: false }"
 		class="rounded-card border-border bg-card shadow-card border-3"
 	>
-		@HomeSentenceToggleValue(!open)
-		<details class="group" open?={ open }>
-			<summary
-				hx-post="/settings/home-sentence"
-				hx-include="#home-sentence-open"
-				hx-target="#home-sentence-open"
-				hx-swap="outerHTML"
-				hx-sync="this:queue all"
-				class="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-8 sm:py-5"
-			>
-				<span class="bg-accent text-ink border-border -rotate-2 rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm">✨ In a sentence</span>
-				<span class="text-muted-foreground order-last w-full min-w-0 text-sm font-semibold tracking-wider uppercase sm:order-none sm:w-auto sm:flex-1">{ sentenceDateLine(s) }</span>
-				<span class="text-muted-foreground ml-auto flex items-center gap-1 text-sm font-semibold" aria-hidden="true">
-					<span class="group-open:hidden">Show</span>
-					<span class="hidden group-open:inline">Hide</span>
-					@chevron()
-				</span>
-			</summary>
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-8 sm:py-5">
+			<span class="bg-accent text-ink border-border -rotate-2 rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm">✨ In a sentence</span>
+			<span class="text-muted-foreground min-w-0 text-sm font-semibold tracking-wider uppercase">{ sentenceDateLine(s) }</span>
+		</div>
 			<div class="px-5 pb-6 sm:px-10 sm:pb-10">
 				<p class="text-foreground text-2xl leading-normal font-semibold sm:text-4xl sm:leading-relaxed lg:text-5xl lg:leading-relaxed">
 					@homeParts(leadParts(s))
@@ -53,7 +34,6 @@ templ HomeSentence(s service.HomeSentence, open bool) {
 					</span>
 				</p>
 			</div>
-		</details>
 	</section>
 }
 

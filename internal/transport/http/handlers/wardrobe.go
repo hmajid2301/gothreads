@@ -50,10 +50,6 @@ type LastWornLister interface {
 	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
 }
 
-type HomeSentencePrefs interface {
-	HomeSentenceOpen(ctx context.Context) (bool, error)
-}
-
 type WardrobeHandler struct {
 	logger       *slog.Logger
 	service      WardrobeService
@@ -65,7 +61,6 @@ type WardrobeHandler struct {
 	formality    FormalityCounter
 	repairs      HomeRepairLister
 	collections  CollectionLister
-	homePrefs    HomeSentencePrefs
 }
 
 type NewWardrobeHandlerInput struct {
@@ -79,7 +74,6 @@ type NewWardrobeHandlerInput struct {
 	Formality   FormalityCounter
 	Repairs     HomeRepairLister
 	Collections CollectionLister
-	HomePrefs   HomeSentencePrefs
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -94,7 +88,6 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		formality:    input.Formality,
 		repairs:      input.Repairs,
 		collections:  input.Collections,
-		homePrefs:    input.HomePrefs,
 	}
 }
 
@@ -393,34 +386,21 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	})
 
 	view := pages.HomeView{
-		Sentence:     sentence,
-		SentenceOpen: h.homeSentenceOpen(ctx),
-		TripWash:     tripWash,
-		PastPlans:    pastPlans,
-		Summary:      summary,
-		Today:        today,
-		Day:          day,
-		Week:         week,
-		WornCount:    wornCount,
+		Sentence:      sentence,
+		TripWash:      tripWash,
+		PastPlans:     pastPlans,
+		Summary:       summary,
+		Today:         today,
+		Day:           day,
+		Week:          week,
+		WornCount:     wornCount,
 		OutfitItemIDs: outfitItemIDs,
-		Weather:      report,
-		Alternatives: alternatives,
-		HasOutfits:   hasOutfits,
+		Weather:       report,
+		Alternatives:  alternatives,
+		HasOutfits:    hasOutfits,
 	}
 
 	templ.Handler(pages.Home(view)).ServeHTTP(w, r)
-}
-
-func (h *WardrobeHandler) homeSentenceOpen(ctx context.Context) bool {
-	if h.homePrefs == nil {
-		return true
-	}
-	open, err := h.homePrefs.HomeSentenceOpen(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to get home sentence state", slog.Any("error", err))
-		return true
-	}
-	return open
 }
 
 func (h *WardrobeHandler) openRepairs(ctx context.Context) []service.Repair {

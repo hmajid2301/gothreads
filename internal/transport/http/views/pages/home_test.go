@@ -449,7 +449,7 @@ func TestUnitHomeSaysItOnce(t *testing.T) {
 	}
 	sentence := service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}}
 
-	html := render(t, pages.Home(pages.HomeView{Today: today, Summary: summary, Sentence: sentence, SentenceOpen: true}))
+	html := render(t, pages.Home(pages.HomeView{Today: today, Summary: summary, Sentence: sentence}))
 	_, html, found := strings.Cut(html, `id="main"`)
 	assert.True(t, found)
 

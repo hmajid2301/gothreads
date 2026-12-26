@@ -28,13 +28,11 @@ func TestUnitHomeSentence(t *testing.T) {
 	tests := []struct {
 		name     string
 		sentence service.HomeSentence
-		open     bool
 		want     []string
 		missing  []string
 	}{
 		{
 			name: "worn today reads as one sentence",
-			open: true,
 			sentence: service.HomeSentence{
 				Today: today, Location: "London", Weather: weather,
 				Outfit: service.SentenceOutfit{State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
@@ -56,7 +54,6 @@ func TestUnitHomeSentence(t *testing.T) {
 		},
 		{
 			name: "planned today says planned",
-			open: true,
 			sentence: service.HomeSentence{
 				Today:  today,
 				Outfit: service.SentenceOutfit{State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces[:1], More: 3},
@@ -66,7 +63,6 @@ func TestUnitHomeSentence(t *testing.T) {
 		},
 		{
 			name: "an entry without pieces names the outfit",
-			open: true,
 			sentence: service.HomeSentence{
 				Today:  today,
 				Outfit: service.SentenceOutfit{State: service.SentencePlanned, OutfitID: outfitID, Name: "Gig Night"},
@@ -76,14 +72,12 @@ func TestUnitHomeSentence(t *testing.T) {
 		},
 		{
 			name:     "nothing planned invites a pick",
-			open:     true,
 			sentence: service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}},
 			want:     []string{"Nothing&#39;s planned for today yet.", "Pick an outfit", "✨ Surprise me"},
 			missing:  []string{"↻ Swap a piece", "Change outfit", "needs a wash", "haven&#39;t left"},
 		},
 		{
 			name:     "no outfits points to the builder",
-			open:     true,
 			sentence: service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNoOutfits}},
 			want:     []string{`href="/outfits/new"`, "Build your first one"},
 			missing:  []string{"✨ Surprise me", "Pick an outfit"},
@@ -94,45 +88,18 @@ func TestUnitHomeSentence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.HomeSentence(tt.sentence, tt.open))
+			html := render(t, pages.HomeSentence(tt.sentence))
 
 			for _, s := range append([]string{
 				`id="home-sentence"`, `hx-get="/"`, `hx-select="#home-sentence"`, `hx-swap="outerHTML"`,
 				`hx-trigger="calendar-day-changed from:body"`, `hx-disinherit="*"`,
-				`hx-post="/settings/home-sentence"`, `hx-include="#home-sentence-open"`, `hx-target="#home-sentence-open"`,
-				`id="home-sentence-open"`,
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}
-			for _, s := range append([]string{`id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`, "wash", "left the wardrobe", "/wardrobe?"}, tt.missing...) {
+			for _, s := range append([]string{"/settings/home-sentence", "<details", `id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`, "wash", "left the wardrobe", "/wardrobe?"}, tt.missing...) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, 1, strings.Count(html, "<p "), "the Sentence is one paragraph")
-		})
-	}
-}
-
-func TestUnitHomeSentenceOpenState(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		open      bool
-		wantOpen  bool
-		wantValue string
-	}{
-		{name: "open posts close next", open: true, wantOpen: true, wantValue: `value="false"`},
-		{name: "closed posts open next", open: false, wantValue: `value="true"`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.HomeSentence(service.HomeSentence{}, tt.open))
-
-			assert.Equal(t, tt.wantOpen, strings.Contains(html, `<details class="group" open>`))
-			assert.Contains(t, html, tt.wantValue)
 		})
 	}
 }
@@ -145,7 +112,6 @@ func TestUnitHomeShowsSentenceBelowWeek(t *testing.T) {
 		Today:        today,
 		Week:         service.WeekOf(today, nil),
 		Sentence:     service.HomeSentence{Today: today},
-		SentenceOpen: true,
 	}))
 
 	week := strings.Index(html, `id="home-week"`)

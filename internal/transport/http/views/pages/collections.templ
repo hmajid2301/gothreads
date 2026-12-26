@@ -12,24 +12,10 @@ import (
 )
 
 templ WardrobeTabs(active string) {
-	<nav aria-label="Wardrobe views" class="flex gap-2">
-		@wardrobeTab("/wardrobe", "Items", active == "items")
-		@wardrobeTab("/collections", "Collections", active == "collections")
-	</nav>
-}
-
-templ wardrobeTab(href, label string, active bool) {
-	<a
-		href={ templ.SafeURL(href) }
-		if active {
-			aria-current="page"
-		}
-		class={
-			"rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
-			templ.KV("border-border bg-secondary text-ink", active),
-			templ.KV("text-muted-foreground hover:text-foreground hover:bg-surface border-transparent", !active),
-		}
-	>{ label }</a>
+	@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Wardrobe views", Tabs: []components.Tab{
+		{Label: "Items", Href: "/wardrobe", Active: active == "items"},
+		{Label: "Collections", Href: "/collections", Active: active == "collections"},
+	}})
 }
 
 templ Collections(v CollectionsView) {

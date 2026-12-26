@@ -572,6 +572,17 @@ type StylistMessage struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type TasteSignal struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Kind      string             `json:"kind"`
+	ItemID    uuid.NullUUID      `json:"item_id"`
+	OutfitID  uuid.NullUUID      `json:"outfit_id"`
+	Weight    int16              `json:"weight"`
+	Context   []byte             `json:"context"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Trip struct {
 	ID                  uuid.UUID   `json:"id"`
 	UserID              uuid.UUID   `json:"user_id"`

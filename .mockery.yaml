@@ -6,6 +6,7 @@ packages:
   gothreads/internal/service:
     interfaces:
       UserStore:
+      TasteStore:
       ItemQueries:
       ItemTransactions:
       ItemUploadStore:
@@ -117,6 +118,7 @@ packages:
       UserJobEnqueuer:
       OutfitSuggestService:
       TripSuggestService:
+      TastePruneService:
   gothreads/internal/service/visual:
     interfaces:
       Store:

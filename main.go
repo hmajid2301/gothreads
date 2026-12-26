@@ -401,6 +401,8 @@ func mainLogic() error {
 	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
 	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
+	tasteService := service.NewTasteService(store.NewTasteStore(pool), logger)
+
 	workerConfig := jobs.WorkerConfig{
 		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
 		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
@@ -409,6 +411,11 @@ func mainLogic() error {
 				Name:      jobprocessors.TasteProfileRefreshKind,
 				Schedule:  jobs.Daily(3, 30),
 				Processor: &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger},
+			},
+			{
+				Name:      jobprocessors.TasteSignalPruneKind,
+				Schedule:  jobs.Daily(3, 15),
+				Processor: &jobprocessors.TasteSignalPrune{Svc: tasteService, Logger: logger},
 			},
 		},
 	}

@@ -44,7 +44,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 						@components.OutfitCard(components.OutfitCardInput{Outfit: outfit})
 					</div>
 					<div id="outfit-view-receipt" role="tabpanel" aria-labelledby="outfit-tab-receipt" x-show="view === 'receipt'" x-cloak>
-						@outfitReceipt(outfit)
+						@outfitReceipt(outfit, receiptShareURL(shareRows, time.Now()))
 					</div>
 					<div id="outfit-view-stack" role="tabpanel" aria-labelledby="outfit-tab-stack" x-show="view === 'stack'" x-cloak>
 						@outfitStack(outfit)

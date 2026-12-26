@@ -120,3 +120,27 @@ func TestE2EOutfitWearStates(t *testing.T) {
 		require.NoError(t, expect.Locator(wear.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wear today instead"})).ToHaveCount(0))
 	})
 }
+
+func TestE2EOutfitUndoKeepsTodaysPlan(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("outfit-undo-plan@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Planned Commute", "chambray", "dark-jeans", "boots")
+	planPastDay(t, email, "Planned Commute", utcDay(0))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	gotoAndWait(t, page, webappURL+"/outfits")
+	href, err := page.Locator("a[href^='/outfits/']:has-text('Planned Commute')").First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, webappURL+href)
+	wear := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wear this outfit"})
+	wearToday := wear.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wear today", Exact: playwright.Bool(true)})
+
+	require.NoError(t, wearToday.Click())
+	require.NoError(t, expect.Locator(wear.GetByText("✓ Worn today")).ToBeVisible())
+
+	require.NoError(t, wear.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Back to planned"))
+	require.NoError(t, expect.Locator(wearToday).ToBeVisible())
+	require.NoError(t, expect.Locator(wear.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "· Move"})).ToBeVisible())
+}

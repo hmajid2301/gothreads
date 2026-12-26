@@ -176,7 +176,7 @@ templ outfitWornReceipt(entry service.OutfitDay) {
 		<span>✓ Worn today</span>
 		<button
 			type="button"
-			hx-delete={ dayURL(entry.Day, fmt.Sprintf("/entries/%s", entry.ID), false) }
+			hx-delete={ dayURL(entry.Day, fmt.Sprintf("/entries/%s/worn", entry.ID), false) }
 			hx-swap="none"
 			class="text-ink cursor-pointer underline decoration-2 underline-offset-2"
 		>Undo</button>

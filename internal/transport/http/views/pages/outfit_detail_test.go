@@ -142,7 +142,7 @@ func TestUnitOutfitDetailActions(t *testing.T) {
 				`hx-select="#outfit-wear" hx-swap="outerHTML" hx-trigger="calendar-day-changed from:body"`,
 				`class="bg-secondary text-ink`,
 				"<span>✓ Worn today</span>",
-				`hx-delete="/calendar/days/2026-12-26/entries/` + worn.ID.String() + `"`,
+				`hx-delete="/calendar/days/2026-12-26/entries/` + worn.ID.String() + `/worn"`,
 				">Undo</button>",
 				`hx-post="/outfits/` + id.String() + `/photos"`,
 				`hx-target="#outfit-photos"`,

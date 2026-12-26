@@ -16,6 +16,7 @@ func registerWishlistRoutes(authed *routegroup.Bundle, h *handlers.WishlistHandl
 	wishlist.HandleFunc("POST /check-link", h.CheckLink)
 	wishlist.HandleFunc("POST /{id}/buy-check", h.BuyCheck)
 	wishlist.HandleFunc("GET /{id}/buy-check", h.BuyCheckStatus)
+	wishlist.HandleFunc("GET /{id}/edit", h.EditForm)
 	wishlist.HandleFunc("POST /{id}/edit", h.Edit)
 	wishlist.HandleFunc("POST /{id}/remove", h.Remove)
 	wishlist.HandleFunc("POST /{id}/links", h.AddLink)

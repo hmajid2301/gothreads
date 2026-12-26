@@ -1,0 +1,410 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/clock"
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+const wantPhotoAccept = "image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg"
+const wantPrimary = "border-border bg-primary text-ink shadow-btn hover:bg-primary-hover rounded-btn inline-flex cursor-pointer items-center gap-2 border-3 px-5 py-2.5 font-bold"
+const wantSecondary = "border-border bg-card text-foreground shadow-sm hover:bg-surface rounded-btn inline-flex cursor-pointer items-center gap-2 border-2 px-4 py-2.5 font-semibold"
+const wantIconButton = "border-border bg-card text-foreground hover:bg-surface grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-2 font-bold"
+const wantTextButton = "text-muted-foreground hover:text-foreground cursor-pointer text-sm font-semibold underline"
+const wantPill = "inline-flex items-center gap-2 rounded-full border-2 px-3 py-1 text-sm font-semibold"
+
+// Pasting an image anywhere on the page feeds it to the reference-photo FileDrop.
+const wantPastePhoto = "if (!$event.target.closest?.('input, textarea, select, [contenteditable]') && $event.clipboardData?.files.length === 1 && $event.clipboardData.files[0].type.startsWith('image/')) { $event.preventDefault(); $refs.input.files = $event.clipboardData.files; $refs.input.dispatchEvent(new Event('change', { bubbles: true })) }"
+
+type WishlistCardInput struct {
+	Want    service.Want
+	Notice  string
+	Mine    []service.MySize
+	Check   service.BuyCheckState
+	Items   map[uuid.UUID]service.Item
+	Outfits *service.WantOutfits
+}
+
+templ WishlistDetail(in WishlistCardInput) {
+	@layouts.Base(in.Want.Name, "wishlist") {
+		<div hx-history="false" x-data class="mx-auto max-w-5xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
+			<a href="/wishlist" class="text-muted-foreground hover:text-foreground mb-4 inline-block text-sm font-semibold">← Back to Wishlist</a>
+			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
+			@WishlistCard(in)
+		</div>
+	}
+}
+
+templ BuyCheckDone(in WishlistCardInput) {
+	@BuyCheckPanel(BuyCheckPanelInput{Want: in.Want, State: in.Check, Items: in.Items})
+	@wishlistSummary(in, true)
+}
+
+templ WishlistCard(in WishlistCardInput) {
+	{{ want := in.Want }}
+	<article hx-target="closest article" hx-swap="outerHTML" hx-sync="closest article:drop" class="min-w-0">
+		<fieldset aria-label={ want.Name } hx-disabled-elt="closest fieldset" class="grid min-w-0 gap-6 lg:grid-cols-5 lg:items-start lg:gap-8">
+			<div class="min-w-0 lg:col-span-2">
+				@wantGallery(want)
+			</div>
+			<div class="grid min-w-0 gap-6 lg:col-span-3">
+				@wishlistSummary(in, false)
+				@wantWhereToBuy(in)
+				@wantActions(want)
+				<div id={ wantEditID(want) } class="empty:hidden"></div>
+			</div>
+		</fieldset>
+	</article>
+}
+
+templ wishlistSummary(in WishlistCardInput, oob bool) {
+	{{ want := in.Want }}
+	<div
+		id={ fmt.Sprintf("want-summary-%s", want.ID) }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="min-w-0"
+	>
+		@components.Eyebrow(wantEyebrow(want), "")
+		<h1 class="text-foreground mt-1 text-3xl leading-tight font-bold wrap-anywhere lg:text-4xl">{ want.Name }</h1>
+		if want.Brand != "" {
+			<p class="text-muted-foreground mt-1 text-sm font-semibold">{ want.Brand }</p>
+		}
+		if in.Notice != "" {
+			<p role="status" class="text-ink bg-highlight mt-2 rounded-xl px-3 py-1 text-sm">{ in.Notice }</p>
+		}
+		if want.Notes != "" {
+			<p class="text-muted-foreground mt-2 wrap-anywhere whitespace-pre-wrap">{ want.Notes }</p>
+		}
+		@wantFacts(in)
+	</div>
+}
+
+templ wantFacts(in WishlistCardInput) {
+	{{ want := in.Want }}
+	{{ usual := service.UsualSizesText(in.Mine, service.UsualSizeQuery{Category: want.Category, Brand: want.Brand}) }}
+	{{ outfits := in.Outfits != nil && (in.Outfits.NewOutfits > 0 || in.Outfits.UpperBound) }}
+	if outfits || usual != "" || want.Size != nil || want.Swatch != "" || want.Formality != "" {
+		<ul aria-label="Facts" class="mt-4 flex flex-wrap gap-2">
+			if outfits {
+				<li data-want-outfits class={ wantPill, "border-border bg-secondary text-ink" }>{ WantOutfitsText(*in.Outfits) }</li>
+			}
+			if usual != "" {
+				<li class={ wantPill, "border-border bg-highlight text-ink" }>{ usual }</li>
+			}
+			if want.Size != nil {
+				<li class={ wantPill, "border-border text-foreground" }>{ fmt.Sprintf("Planned: %s", want.Size.String()) }</li>
+			}
+			if want.Swatch != "" || want.Formality != "" {
+				<li class={ wantPill, "border-border text-foreground" }>
+					if want.Swatch != "" {
+						@components.SwatchDot(want.Swatch, "h-4 w-4")
+						<span>{ want.Swatch }</span>
+					}
+					if want.Formality != "" {
+						<span class="text-muted-foreground">{ service.FormalityLabel(want.Formality) }</span>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ wantGallery(want service.Want) {
+	<section aria-label="Reference photos" class="grid gap-3">
+		if len(want.PhotoIDs) > 0 {
+			@wantPhoto(want, 0)
+			if len(want.PhotoIDs) > 1 {
+				<ul class="grid grid-cols-4 gap-2">
+					for i := range want.PhotoIDs[1:] {
+						<li>
+							@wantPhoto(want, i+1)
+						</li>
+					}
+				</ul>
+			}
+		} else if cover := wishlistCover(want); cover != "" {
+			<img src={ cover } alt="Shop photo" class={ wantPhotoClass(0) }/>
+		}
+		@components.FileDrop(components.FileDropInput{
+			Name: "image", Accept: wantPhotoAccept, AutoSubmit: true,
+			Label: "＋ Photo or paste", Hint: wantPhotoHint(want),
+			Attrs: templ.Attributes{"method": "post", "action": wantURL(want, "photos"), "enctype": "multipart/form-data", "hx-post": wantURL(want, "photos"), "@paste.window": wantPastePhoto},
+		}) {
+			@components.UploadingIndicator("", "Uploading photo…")
+		}
+		@wantPlainUpload(wantURL(want, "photos"), "Reference image file")
+	</section>
+}
+
+templ wantPlainUpload(action, label string) {
+	<form method="post" action={ action } enctype="multipart/form-data" class="hidden flex-wrap items-end gap-2 noscript:flex">
+		<label class="min-w-0 flex-1 basis-40 text-xs font-semibold">
+			{ label }
+			<input type="file" name="image" required accept={ wantPhotoAccept } class={ wishlistField }/>
+		</label>
+		<button type="submit" class={ wishlistAction }>Upload photo</button>
+	</form>
+}
+
+templ wantPhoto(want service.Want, index int) {
+	{{ photo := wishlistPhotoURL(wantURL(want, "photos"), want.PhotoIDs[index]) }}
+	<div class="relative">
+		<a href={ photo } target="_blank" rel="noopener noreferrer" hx-boost="false" class="block">
+			<img src={ photo } alt={ fmt.Sprintf("reference photo %d", index+1) } loading="lazy" class={ wantPhotoClass(index) }/>
+		</a>
+		@wantPhotoRemove(photo, fmt.Sprintf("reference photo %d", index+1))
+	</div>
+}
+
+templ wantPhotoRemove(photo, label string) {
+	<form method="post" action={ fmt.Sprintf("%s/remove", photo) } hx-post={ fmt.Sprintf("%s/remove", photo) } hx-confirm="Remove this photo?" class="absolute top-1 right-1">
+		<button type="submit" aria-label={ fmt.Sprintf("Remove %s", label) } class="border-border bg-card text-foreground hover:bg-surface grid size-8 cursor-pointer place-items-center rounded-full border-2 shadow-sm">
+			@components.Icon("close", "")
+		</button>
+	</form>
+}
+
+templ wantWhereToBuy(in WishlistCardInput) {
+	{{ want := in.Want }}
+	<section aria-label="Where to buy" class="min-w-0">
+		<h2 class="text-muted-foreground mb-2 text-sm font-bold tracking-wider uppercase">Where to buy</h2>
+		<ul class="grid gap-2">
+			for _, link := range want.Links {
+				@wantShopRow(want, link)
+			}
+			if want.Kind == service.WantStyle {
+				<li>
+					@wantAddLink(want)
+				</li>
+			}
+		</ul>
+		if want.Kind == service.WantProduct && len(want.Links) > 0 {
+			@BuyCheckPanel(BuyCheckPanelInput{Want: want, State: in.Check, Items: in.Items})
+		}
+	</section>
+}
+
+templ wantShopRow(want service.Want, link service.WantLink) {
+	{{ title := wantShopTitle(link) }}
+	<li x-data="{ more: false }" class="border-border bg-card min-w-0 rounded-2xl border-2 p-3 shadow-sm">
+		<div class="flex min-w-0 items-center gap-3">
+			if thumb := wantLinkThumb(want, link); thumb != "" {
+				<img src={ thumb } alt="" loading="lazy" class="border-border-soft bg-surface size-14 shrink-0 rounded-xl border-2 object-cover"/>
+			} else {
+				<span aria-hidden="true" class="border-border-soft bg-surface grid size-14 shrink-0 place-items-center rounded-xl border-2 text-2xl">🔗</span>
+			}
+			<div class="min-w-0 flex-1">
+				<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" aria-label={ fmt.Sprintf("Open %s (%s) in a new tab", title, retailerLabel(link.URL)) } class="text-foreground line-clamp-2 text-sm font-bold wrap-anywhere hover:underline">{ title } <span aria-hidden="true">↗</span></a>
+				<p class="text-muted-foreground text-xs wrap-anywhere">{ wantShopMeta(link, clock.Today(ctx), clock.Location(ctx)) }</p>
+			</div>
+			if link.Price != nil {
+				<p class="text-foreground shrink-0 text-lg font-bold">{ components.MoneyTotal(*link.Price) }</p>
+			}
+			<button type="button" @click="more = !more" :aria-expanded="more.toString()" aria-expanded="false" aria-label={ fmt.Sprintf("Options for %s", title) } class={ wantIconButton, "noscript:hidden" }>⋯</button>
+		</div>
+		<div x-show="more" x-cloak class="border-border-soft mt-3 grid gap-3 border-t-2 pt-3 noscript:grid!">
+			@wantShopRowMore(want, link)
+		</div>
+	</li>
+}
+
+templ wantShopRowMore(want service.Want, link service.WantLink) {
+	<div class="flex flex-wrap gap-x-4 gap-y-1">
+		if want.Kind == service.WantProduct {
+			<form method="post" action={ wantLinkURL(want, link, "check-price") } hx-post={ wantLinkURL(want, link, "check-price") }>
+				<button type="submit" class={ wantTextButton }>Check price</button>
+			</form>
+		} else {
+			<form method="post" action={ wantLinkURL(want, link, "refresh") } hx-post={ wantLinkURL(want, link, "refresh") }>
+				<button type="submit" class={ wantTextButton }>Refresh preview</button>
+			</form>
+			<form method="post" action={ wantLinkURL(want, link, "remove") } hx-post={ wantLinkURL(want, link, "remove") }>
+				<button type="submit" class={ wantTextButton }>Remove link</button>
+			</form>
+		}
+	</div>
+	<form method="post" action={ wantLinkURL(want, link, "brand") } hx-post={ wantLinkURL(want, link, "brand") } class="flex flex-wrap items-end gap-2">
+		<label class="min-w-0 flex-1 basis-40 text-xs font-semibold">
+			Listing brand
+			<input name="brand" value={ link.Brand } maxlength="100" class={ wishlistField }/>
+		</label>
+		<button type="submit" class={ wishlistAction }>Save brand</button>
+	</form>
+	@wantListingPhotos(want, link)
+}
+
+templ wantListingPhotos(want service.Want, link service.WantLink) {
+	{{ base := wantLinkURL(want, link, "photos") }}
+	<div class="grid gap-2">
+		<p class="text-foreground text-xs font-semibold">Listing photos</p>
+		if len(link.PhotoIDs) > 0 {
+			<ul class="flex flex-wrap gap-2">
+				for i, id := range link.PhotoIDs {
+					{{ photo := wishlistPhotoURL(base, id) }}
+					<li class="relative">
+						<a href={ photo } target="_blank" rel="noopener noreferrer" hx-boost="false" class="block">
+							<img src={ photo } alt={ fmt.Sprintf("listing photo %d", i+1) } loading="lazy" class="border-border-soft bg-surface size-24 rounded-xl border-2 object-cover"/>
+						</a>
+						@wantPhotoRemove(photo, fmt.Sprintf("listing photo %d", i+1))
+					</li>
+				}
+			</ul>
+		}
+		@components.FileDrop(components.FileDropInput{
+			Name: "image", Accept: wantPhotoAccept, AutoSubmit: true, Label: "＋ Listing photo",
+			Attrs: templ.Attributes{"method": "post", "action": base, "enctype": "multipart/form-data", "hx-post": base},
+		}) {
+			@components.UploadingIndicator("", "Uploading photo…")
+		}
+		@wantPlainUpload(base, "Listing image file")
+	</div>
+}
+
+templ wantAddLink(want service.Want) {
+	<form method="post" action={ wantURL(want, "links") } hx-post={ wantURL(want, "links") } class="border-border-soft flex flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed p-3">
+		<span aria-hidden="true" class="border-border text-foreground grid size-14 shrink-0 place-items-center rounded-xl border-2 text-2xl font-bold">＋</span>
+		<label class="min-w-0 flex-1 basis-56">
+			<span class="text-foreground block text-sm font-bold">Add a shop link</span>
+			<span class="text-muted-foreground block text-xs">Paste a URL; we’ll fetch the price and photo.</span>
+			<input type="url" name="url" required maxlength="2048" placeholder="https://…" class={ wishlistField, "mt-2" }/>
+		</label>
+		<button type="submit" class={ wishlistAction }>Add link</button>
+	</form>
+}
+
+templ wantActions(want service.Want) {
+	<div class="flex flex-wrap items-center gap-2">
+		<a href={ boughtItURL(want) } hx-boost="false" class={ wantPrimary }>Bought it →</a>
+		<a href={ wantURL(want, "edit") } hx-get={ wantURL(want, "edit") } hx-target={ fmt.Sprintf("#%s", wantEditID(want)) } hx-swap="innerHTML" class={ wantSecondary }><span aria-hidden="true">✎</span> Edit</a>
+		<div x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false" class="relative noscript:hidden">
+			<button type="button" aria-label="More actions" @click="open = !open" :aria-expanded="open.toString()" aria-expanded="false" class="border-border bg-card text-foreground hover:bg-surface grid size-11 cursor-pointer place-items-center rounded-full border-2 font-bold">⋯</button>
+			<div x-show="open" x-cloak class="border-border bg-card shadow-card absolute top-full left-0 z-20 mt-2 min-w-40 rounded-xl border-2 p-1">
+				<form method="post" action={ wantURL(want, "remove") } hx-post={ wantURL(want, "remove") } hx-confirm="Remove this Wishlist entry and its links?">
+					<button type="submit" class="text-foreground hover:bg-surface w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm font-semibold">Remove</button>
+				</form>
+			</div>
+		</div>
+		<form method="post" action={ wantURL(want, "remove") } class="hidden noscript:block">
+			<button type="submit" class={ wantSecondary }>Remove want</button>
+		</form>
+	</div>
+}
+
+templ WishlistEditForm(want service.Want) {
+	@wishlistEditForm(want, true)
+}
+
+templ WishlistEditPage(want service.Want) {
+	@layouts.Base(fmt.Sprintf("Edit %s", want.Name), "wishlist") {
+		<div hx-history="false" x-data class="mx-auto max-w-xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
+			<a href={ wantDetailURL(want) } class="text-muted-foreground hover:text-foreground mb-4 inline-block text-sm font-semibold">← Back to { want.Name }</a>
+			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
+			@wishlistEditForm(want, false)
+		</div>
+	}
+}
+
+templ wishlistEditForm(want service.Want, inline bool) {
+	<form
+		x-data
+		method="post"
+		action={ wantURL(want, "edit") }
+		if inline {
+			hx-post={ wantURL(want, "edit") }
+		} else {
+			hx-boost="false"
+		}
+		class="border-border bg-card shadow-card rounded-card grid gap-3 border-3 p-4"
+	>
+		<h2 class="text-foreground text-lg font-bold">Edit want</h2>
+		@wantFields(want, fmt.Sprintf("want-%s-", want.ID))
+		<div class="flex flex-wrap items-center gap-2">
+			<button type="submit" class={ wishlistPrimary }>Save changes</button>
+			if inline {
+				<a href={ wantDetailURL(want) } @click.prevent="$root.remove()" class={ wishlistAction }>Cancel</a>
+			} else {
+				<a href={ wantDetailURL(want) } class={ wishlistAction }>Cancel</a>
+			}
+		</div>
+	</form>
+}
+
+func wantEditID(want service.Want) string {
+	return fmt.Sprintf("want-edit-%s", want.ID)
+}
+
+func wantEyebrow(want service.Want) string {
+	kind := "want"
+	if want.Kind == service.WantProduct {
+		kind = "saved product"
+	}
+	if want.Category == "" {
+		return kind
+	}
+	return fmt.Sprintf("%s · %s", want.Category, kind)
+}
+
+func wantPhotoHint(want service.Want) string {
+	if len(want.PhotoIDs) == 0 {
+		return "Add a reference photo: drop, choose or paste one"
+	}
+	return "Drop or choose an image, or paste one"
+}
+
+func wantPhotoClass(index int) string {
+	if index == 0 {
+		return "border-border bg-surface rounded-card shadow-card aspect-square w-full border-3 object-cover lg:aspect-4/5"
+	}
+	return "border-border bg-surface aspect-square w-full rounded-xl border-2 object-cover"
+}
+
+func wantShopTitle(link service.WantLink) string {
+	title := wishlistCandidateTitle(link)
+	if link.Brand == "" {
+		return title
+	}
+	return fmt.Sprintf("%s · %s", link.Brand, title)
+}
+
+func wantLinkThumb(want service.Want, link service.WantLink) string {
+	if len(link.PhotoIDs) > 0 {
+		return wishlistPhotoURL(wantLinkURL(want, link, "photos"), link.PhotoIDs[0])
+	}
+	if link.HasPreviewImage {
+		return wantLinkURL(want, link, "image")
+	}
+	return ""
+}
+
+func wantShopMeta(link service.WantLink, today time.Time, loc *time.Location) string {
+	parts := []string{retailerLabel(link.URL)}
+	if link.CheckedAt != nil {
+		parts = append(parts, checkedAgo(*link.CheckedAt, today, loc))
+	}
+	if link.Title == "" && !link.HasPreviewImage && link.Price == nil {
+		parts = append(parts, "preview unavailable")
+	}
+	return strings.Join(parts, " · ")
+}
+
+func checkedAgo(checked, today time.Time, loc *time.Location) string {
+	day := clock.TodayAt(checked, loc)
+	switch days := int(today.Sub(day).Hours() / 24); {
+	case days <= 0:
+		return "checked today"
+	case days == 1:
+		return "checked yesterday"
+	case days < 7:
+		return fmt.Sprintf("checked %d days ago", days)
+	}
+	return fmt.Sprintf("checked %s", shortDate(day, today))
+}

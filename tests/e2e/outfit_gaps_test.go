@@ -204,7 +204,8 @@ func editWant(t *testing.T, page playwright.Page, level, swatch string) {
 	card := page.Locator("article").First()
 	form := card.Locator(`form[action$="/edit"]`)
 	if visible, _ := form.IsVisible(); !visible {
-		require.NoError(t, card.Locator("summary", playwright.LocatorLocatorOptions{HasText: "Edit"}).Click())
+		require.NoError(t, card.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
+		require.NoError(t, expect.Locator(form).ToBeVisible())
 	}
 	formality := form.Locator("fieldset", playwright.LocatorLocatorOptions{HasText: "Formality (optional)"})
 	require.NoError(t, formality.Locator("label", playwright.LocatorLocatorOptions{HasText: level}).First().Click())

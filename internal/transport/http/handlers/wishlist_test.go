@@ -250,8 +250,8 @@ func TestUnitWishlistHandlerDetailShowsNewOutfits(t *testing.T) {
 
 			require.Equal(t, http.StatusOK, w.Code)
 			body := w.Body.String()
-			require.Contains(t, body, `name="swatch" value="Navy" checked`)
-			require.Contains(t, body, `name="formality" value="smart_casual" checked`)
+			require.Contains(t, body, "Navy")
+			require.Contains(t, body, "Smart casual")
 			if tt.hidden {
 				require.NotContains(t, body, "data-want-outfits")
 				return
@@ -259,6 +259,53 @@ func TestUnitWishlistHandlerDetailShowsNewOutfits(t *testing.T) {
 			require.Contains(t, body, tt.wantBody)
 		})
 	}
+}
+
+func TestUnitWishlistHandlerEditForm(t *testing.T) {
+	want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Chinos", Category: "Bottoms", Swatch: "Navy", Formality: "smart_casual"}
+
+	for _, tt := range []struct {
+		name string
+		htmx bool
+		page bool
+	}{
+		{name: "inline fragment", htmx: true},
+		{name: "page without JavaScript", page: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			store.EXPECT().GetWant(t.Context(), want.ID).Return(want, nil).Once()
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("/wishlist/%s/edit", want.ID), nil)
+			if tt.htmx {
+				r.Header.Set("HX-Request", "true")
+			}
+			r.SetPathValue("id", want.ID.String())
+			w := httptest.NewRecorder()
+
+			h.EditForm(w, r)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			require.Contains(t, body, `name="swatch" value="Navy" checked`)
+			require.Contains(t, body, `name="formality" value="smart_casual" checked`)
+			require.Contains(t, body, fmt.Sprintf(`action="/wishlist/%s/edit"`, want.ID))
+			require.Equal(t, tt.page, strings.Contains(body, "<html"))
+		})
+	}
+
+	t.Run("missing want", func(t *testing.T) {
+		store := mocks.NewMockWishlistStore(t)
+		store.EXPECT().GetWant(t.Context(), want.ID).Return(service.Want{}, service.ErrNotFound).Once()
+		h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("/wishlist/%s/edit", want.ID), nil)
+		r.SetPathValue("id", want.ID.String())
+		w := httptest.NewRecorder()
+
+		h.EditForm(w, r)
+
+		require.Equal(t, http.StatusNotFound, w.Code)
+	})
 }
 
 func TestUnitWishlistHandlerCreateSurvivesMySizesFailure(t *testing.T) {
@@ -363,8 +410,8 @@ func TestUnitWishlistHandler(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code)
 		body := w.Body.String()
 		require.Contains(t, body, "Couldn’t read a price")
-		require.Contains(t, body, "75.00 GBP")
-		require.Contains(t, body, "12 Dec 2026")
+		require.Contains(t, body, "£75")
+		require.Contains(t, body, "checked 12 Dec")
 		require.NotContains(t, body, ">Olive chore jacket</h2>")
 
 		w = httptest.NewRecorder()

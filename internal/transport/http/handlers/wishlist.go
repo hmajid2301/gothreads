@@ -164,6 +164,24 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 	wishlistRedirect(w, r, wishlistDetailPath(want.ID))
 }
 
+func (h *WishlistHandler) EditForm(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.finish(w, r, service.ErrNotFound)
+		return
+	}
+	want, err := h.store.GetWant(r.Context(), id)
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
+	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Boosted") != "true" {
+		templ.Handler(pages.WishlistEditForm(want)).ServeHTTP(w, r)
+		return
+	}
+	templ.Handler(pages.WishlistEditPage(want)).ServeHTTP(w, r)
+}
+
 func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.FromString(r.PathValue("id"))
 	if err != nil {

@@ -34,17 +34,36 @@ func FilterChipFill(kind FilterKind) string {
 	return "bg-primary-light text-ink"
 }
 
+type ChipMode int
+
+const (
+	ChipRemove ChipMode = iota
+	ChipToggle
+)
+
 type FilterChipInput struct {
+	Mode      ChipMode
 	Kind      FilterKind
 	Prefix    string
 	Label     string
 	Swatch    string
 	AriaLabel string
 	RemoveURL string
+	Active    bool
+	Count     string
+	Href      string
 	Attrs     templ.Attributes
 }
 
 templ FilterChip(in FilterChipInput) {
+	if in.Mode == ChipToggle {
+		@filterChipToggle(in)
+	} else {
+		@filterChipRemove(in)
+	}
+}
+
+templ filterChipRemove(in FilterChipInput) {
 	<a
 		href={ templ.SafeURL(in.RemoveURL) }
 		{ in.Attrs... }
@@ -56,4 +75,64 @@ templ FilterChip(in FilterChipInput) {
 		<span>{ in.Label }</span>
 		<span aria-hidden="true">✕</span>
 	</a>
+}
+
+templ filterChipToggle(in FilterChipInput) {
+	if in.Href != "" {
+		<a
+			href={ templ.SafeURL(in.Href) }
+			if in.Active {
+				aria-current="true"
+			}
+			{ in.Attrs... }
+			class={ filterChipToggleBase, filterChipLinkClass(in.Kind, in.Active) }
+		>
+			@filterChipToggleLabel(in)
+		</a>
+	} else {
+		<button
+			type="button"
+			aria-pressed={ fmt.Sprint(in.Active) }
+			{ in.Attrs... }
+			class={ filterChipToggleBase, "not-aria-pressed:hover:bg-surface", filterChipPressedClass(in.Kind) }
+		>
+			@filterChipToggleLabel(in)
+		</button>
+	}
+}
+
+templ filterChipToggleLabel(in FilterChipInput) {
+	if in.Count != "" {
+		{ in.Label } <span class="tabular-nums opacity-70">{ in.Count }</span>
+	} else {
+		{ in.Label }
+	}
+}
+
+const filterChipToggleBase = "border-border focus-visible:ring-primary inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-3"
+
+func filterChipLinkClass(kind FilterKind, active bool) string {
+	if !active {
+		return "bg-card text-foreground hover:bg-surface"
+	}
+	return fmt.Sprintf("%s shadow-sm", FilterChipFill(kind))
+}
+
+// Alpine flips aria-pressed; htmx history snapshots would keep any classes it wrote.
+func filterChipPressedClass(kind FilterKind) string {
+	switch kind {
+	case FilterKindIs:
+		return "bg-card text-foreground aria-pressed:bg-info aria-pressed:text-ink aria-pressed:shadow-sm"
+	case FilterKindColour:
+		return "bg-card text-foreground aria-pressed:bg-highlight aria-pressed:text-ink aria-pressed:shadow-sm"
+	case FilterKindCategory:
+		return "bg-card text-foreground aria-pressed:bg-secondary aria-pressed:text-ink aria-pressed:shadow-sm"
+	case FilterKindBrand, FilterKindTag:
+		return "bg-card text-foreground aria-pressed:bg-accent aria-pressed:text-ink aria-pressed:shadow-sm"
+	case FilterKindCollection:
+		return "bg-card text-foreground aria-pressed:bg-accent-light aria-pressed:text-ink aria-pressed:shadow-sm"
+	case FilterKindSearch:
+		return "bg-card text-foreground aria-pressed:shadow-sm"
+	}
+	return "bg-card text-foreground aria-pressed:bg-primary-light aria-pressed:text-ink aria-pressed:shadow-sm"
 }

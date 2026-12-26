@@ -1,0 +1,56 @@
+package components
+
+type FileDropInput struct {
+	Name, Accept, Label, Hint string
+	AutoSubmit                bool
+	Attrs                     templ.Attributes
+}
+
+templ FileDrop(in FileDropInput) {
+	<form
+		x-data="{ file: null }"
+		hx-encoding="multipart/form-data"
+		hx-ext="ignore:json-enc"
+		if in.AutoSubmit {
+			hx-trigger="change"
+		}
+		{ in.Attrs... }
+	>
+		<label
+			x-show="!file"
+			x-cloak
+			@dragover.prevent
+			@drop.prevent="if ($event.dataTransfer.files.length === 1) { $refs.input.files = $event.dataTransfer.files; $refs.input.dispatchEvent(new Event('change', { bubbles: true })) }"
+			class="border-border bg-surface hover:bg-card focus-within:outline-border rounded-card text-foreground flex cursor-pointer flex-col items-center gap-1 border-2 border-dashed px-4 py-6 text-center focus-within:outline-2 focus-within:outline-offset-2"
+		>
+			<input
+				x-ref="input"
+				type="file"
+				name={ in.Name }
+				accept={ in.Accept }
+				required
+				@change="file = $event.target.files[0] ?? null"
+				class="sr-only"
+			/>
+			<span class="text-sm font-semibold">{ in.Label }</span>
+			if in.Hint != "" {
+				<span class="text-muted-foreground text-sm">{ in.Hint }</span>
+			}
+		</label>
+		<div x-show="file" x-cloak class="flex flex-wrap items-center gap-3">
+			<div class="border-border bg-surface rounded-btn text-foreground inline-flex max-w-full min-w-0 items-center gap-2 border-2 py-1 pr-1 pl-3 text-sm">
+				<span class="truncate font-semibold" x-text="file?.name" :title="file?.name"></span>
+				<span class="text-muted-foreground shrink-0" x-text="file ? `${file.size} bytes` : ''"></span>
+				<button
+					type="button"
+					aria-label="Remove file"
+					@click="$refs.input.value = ''; file = null; $dispatch('file-drop-cleared'); $nextTick(() => $refs.input.focus())"
+					class="hover:bg-card rounded-btn grid size-8 shrink-0 cursor-pointer place-items-center"
+				>
+					@Icon("close", "")
+				</button>
+			</div>
+			{ children... }
+		</div>
+	</form>
+}

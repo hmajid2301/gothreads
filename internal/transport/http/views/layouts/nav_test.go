@@ -74,6 +74,7 @@ func TestUnitBaseDesktopNav(t *testing.T) {
 		{page: "laundry", wantCurrent: "/wardrobe?due=1", wantMoreOn: true},
 		{page: "trips", wantCurrent: "/trips", wantMoreOn: true},
 		{page: "cleanout", wantCurrent: "/wardrobe/clean-out", wantMoreOn: true},
+		{page: "taste", wantCurrent: "/taste", wantMoreOn: true},
 		{page: "settings"},
 	}
 
@@ -87,7 +88,7 @@ func TestUnitBaseDesktopNav(t *testing.T) {
 
 			assert.Equal(t, []string{
 				"/", "/wardrobe", "/outfits", "/calendar", "/ask",
-				"/wardrobe?due=1", "/repairs", "/wardrobe/clean-out", "/trips", "/wishlist", "/insights", "/sizes", "/sharing",
+				"/wardrobe?due=1", "/repairs", "/wardrobe/clean-out", "/trips", "/wishlist", "/insights", "/sizes", "/taste", "/sharing",
 			}, hrefs(nav))
 			assert.Equal(t, currentHrefs(tt.wantCurrent), currentLinks(nav))
 			assert.Equal(t, tt.wantMoreOn, strings.Contains(more, `class="border-border bg-secondary text-ink`))
@@ -149,7 +150,7 @@ func TestUnitBaseMoreSheet(t *testing.T) {
 			assert.Contains(t, sheet, `@htmx:before-history-save.window="$refs.more.close()"`)
 			assert.Regexp(t, `<button type="button" autofocus @click="\$refs.more.close\(\)" aria-label="Close"`, sheet)
 			assert.Contains(t, sheet, `aria-label="Toggle theme"`)
-			assert.Equal(t, []string{"/settings", "/wardrobe?due=1", "/repairs", "/wardrobe/clean-out", "/trips", "/wishlist", "/insights", "/sizes", "/sharing", "/logout"}, hrefs(sheet))
+			assert.Equal(t, []string{"/settings", "/wardrobe?due=1", "/repairs", "/wardrobe/clean-out", "/trips", "/wishlist", "/insights", "/sizes", "/taste", "/sharing", "/logout"}, hrefs(sheet))
 			assert.Equal(t, []string{"/sizes"}, currentLinks(sheet))
 			for _, s := range tt.want {
 				assert.Contains(t, sheet, s)

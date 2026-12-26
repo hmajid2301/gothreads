@@ -23,6 +23,7 @@ var JumpPages = []Jump{
 	{Href: "/wishlist", Icon: "wishlist", Label: "Wishlist", Blurb: "Things you want to buy", Aliases: []string{"wants"}},
 	{Href: "/insights", Icon: "insights", Label: "Insights", Blurb: "How you wear your wardrobe", Aliases: []string{"stats"}},
 	{Href: "/sizes", Icon: "sizes", Label: "Sizes", Blurb: "Measurements and usual sizes", Aliases: []string{"measurements"}},
+	{Href: "/taste", Icon: "taste", Label: "Your taste", Blurb: "What threads has learned you like", Aliases: []string{"preferences", "likes"}},
 	{Href: "/sharing", Icon: "sharing", Label: "Sharing", Blurb: "Outfit and collection links"},
 	{Href: "/settings", Icon: "settings", Label: "Settings", Blurb: "Account, import and export"},
 	{Href: "/calendar", Icon: "calendar", Label: "Calendar", Blurb: "What you wore and what's planned"},

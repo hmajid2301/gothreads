@@ -56,6 +56,7 @@ var moreGroups = []moreGroup{
 	{title: "You", destinations: []moreDestination{
 		{href: "/insights", page: "insights", icon: "insights", label: "Insights", blurb: "How you wear your wardrobe"},
 		{href: "/sizes", page: "sizes", icon: "sizes", label: "Sizes", blurb: "Measurements and usual sizes"},
+		{href: "/taste", page: "taste", icon: "taste", label: "Your taste", blurb: "What threads has learned you like"},
 		{href: "/sharing", page: "sharing", icon: "sharing", label: "Sharing", blurb: "Outfit and collection links"},
 	}},
 }

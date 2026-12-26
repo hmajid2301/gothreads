@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 	insightsMax       = 7
 	minorPerMajor     = 100
 	wholeMoneyFrom    = 10 * minorPerMajor
+	daysPerMonth      = 30.44
+	daysPerYear       = 365.25
 
 	dayLabel = "Mon 2 Jan"
 	isoDay   = "2006-01-02"
@@ -186,7 +189,7 @@ func neverWorn(in RuleInput) []Insight {
 		if g.item.AcquiredOn != nil {
 			verb = "bought"
 		}
-		facts := []InsightFact{{Label: "Owned for", Value: plural(g.days, "day")}, {Label: "Wears", Value: "0"}}
+		facts := []InsightFact{{Label: "Owned for", Value: humanAge(g.days)}, {Label: "Wears", Value: "0"}}
 		if g.item.Price != nil {
 			facts = append(facts, InsightFact{Label: "Price", Value: insightMoney(*g.item.Price)})
 		}
@@ -194,7 +197,7 @@ func neverWorn(in RuleInput) []Insight {
 			Key:      fmt.Sprintf("%s:%s", RuleNeverWorn, g.item.ID),
 			Rule:     RuleNeverWorn,
 			Headline: fmt.Sprintf("%s hasn't been worn yet", g.item.Name),
-			Evidence: fmt.Sprintf("%s %d days ago", verb, g.days),
+			Evidence: fmt.Sprintf("%s %s ago", verb, humanAge(g.days)),
 			Badge:    "0×",
 			Why:      fmt.Sprintf("Pieces you've owned for %d days or more and never worn.", neverWornDays),
 			Items:    []ItemRef{itemRef(g.item, "")},
@@ -340,6 +343,16 @@ func plural(n int, noun string) string {
 		return fmt.Sprintf("1 %s", noun)
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func humanAge(days int) string {
+	if float64(days) < daysPerMonth {
+		return plural(days, "day")
+	}
+	if months := int(math.Round(float64(days) / daysPerMonth)); months < monthsPerYear {
+		return plural(months, "month")
+	}
+	return plural(max(1, int(math.Round(float64(days)/daysPerYear))), "year")
 }
 
 func insightMoney(m Money) string {

@@ -90,7 +90,7 @@ func TestUnitInboxNeverWorn(t *testing.T) {
 		{
 			name: "falls back to when it was added",
 			item: with(knit, func(i *service.Item) { i.AcquiredOn, i.CreatedAt = nil, inboxToday.AddDate(0, 0, -75).Add(10*time.Hour) }),
-			wantHeadline: "Burgundy Cable Knit hasn't been worn yet", wantEvidence: "added 75 days ago",
+			wantHeadline: "Burgundy Cable Knit hasn't been worn yet", wantEvidence: "added 2 months ago",
 		},
 		{name: "acquired date wins over an older created date", item: with(knit, func(i *service.Item) {
 			i.AcquiredOn, i.CreatedAt = ptr(inboxToday.AddDate(0, 0, -10)), inboxToday.AddDate(0, 0, -60)

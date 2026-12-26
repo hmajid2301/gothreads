@@ -7,6 +7,32 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestUnitHumanAge(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		days int
+		want string
+	}{
+		{days: 1, want: "1 day"},
+		{days: 12, want: "12 days"},
+		{days: 30, want: "30 days"},
+		{days: 31, want: "1 month"},
+		{days: 75, want: "2 months"},
+		{days: 152, want: "5 months"},
+		{days: 340, want: "11 months"},
+		{days: 360, want: "1 year"},
+		{days: 1081, want: "3 years"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, humanAge(tt.days))
+		})
+	}
+}
+
 func TestUnitCapInsights(t *testing.T) {
 	t.Parallel()
 

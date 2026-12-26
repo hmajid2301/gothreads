@@ -1,0 +1,171 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type needsTopic int
+
+const (
+	needsRepair needsTopic = iota
+	needsLaundry
+	needsIdle
+	needsDrafts
+)
+
+templ NeedsYou(s service.HomeSummary, today time.Time) {
+	if !s.Empty() {
+		<section id="needs-you" aria-labelledby="needs-you-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+			<h2 id="needs-you-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Needs you</h2>
+			<ul class="mt-2 flex flex-col">
+				if r := s.Repairs; r != nil {
+					{{ first := r.Open[0] }}
+					@needsRow(needsRepair, needsCollect(first)) {
+						<p class="text-foreground font-semibold break-words">{ needsRepairLine(first) }</p>
+						<p class="text-muted-foreground text-sm">
+							{ needsRepairWhen(first, today) }
+							if more := len(r.Open) - 1; more > 0 {
+								· <a href="/repairs" class="hover:text-foreground underline underline-offset-4">{ fmt.Sprintf("%d more at repair", more) }</a>
+							}
+						</p>
+					}
+				}
+				if l := s.Laundry; l != nil {
+					@needsRow(needsLaundry, needsLink("/wardrobe?due=1", "Review")) {
+						<p class="text-foreground break-words"><b class="font-semibold">{ plural(l.Count, "thing") }</b>{ needsLaundryRest(l) }</p>
+						if l.OldestInWash != nil {
+							<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Oldest in the wash since %s", l.OldestInWash.Format("Mon 2 Jan")) }</p>
+						}
+					}
+				}
+				if idle := s.Idle; idle != nil {
+					@needsRow(needsIdle, needsLink(fmt.Sprintf("/outfits/new?items=%s", idle.Examples[0].ID), "Style one")) {
+						<p class="text-foreground break-words"><b class="font-semibold">{ plural(idle.Count, "thing") }</b>{ needsIdleRest(idle.Count) }</p>
+						<p class="text-muted-foreground text-sm break-words">
+							{ needsIdleNames(idle) }
+							if more := idle.Count - len(idle.Examples); more > 0 {
+								<a href="/wardrobe?notworn=1" class="hover:text-foreground underline underline-offset-4">{ fmt.Sprintf("%d more", more) }</a>
+							}
+						</p>
+					}
+				}
+				if s.Drafts > 0 {
+					@needsRow(needsDrafts, needsLink("/wardrobe?filter=drafts", "Finish")) {
+						<p class="text-foreground break-words"><b class="font-semibold">{ plural(s.Drafts, "draft") }</b> to finish</p>
+					}
+				}
+			</ul>
+		</section>
+		if s.Repairs != nil {
+			@components.RepairModal()
+		}
+	}
+}
+
+templ needsRow(topic needsTopic, action templ.Component) {
+	<li class="border-border-soft flex items-start gap-3 border-t-2 py-3 first:border-t-0 last:pb-0">
+		<span aria-hidden="true" class={ needsIconClass(topic) }>{ needsIcon(topic) }</span>
+		<div class="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+			<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+				{ children... }
+			</div>
+			@action
+		</div>
+	</li>
+}
+
+templ needsCollect(r service.Repair) {
+	<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", r.ID, components.RepairFromHome))... } class={ needsActionClass(true) }>Collected</button>
+}
+
+templ needsLink(href, label string) {
+	<a href={ templ.SafeURL(href) } class={ needsActionClass(false) }>{ label }</a>
+}
+
+func needsRepairLine(r service.Repair) string {
+	if r.DoneBy == "" {
+		return fmt.Sprintf("Collect the %s", r.ItemName)
+	}
+	return fmt.Sprintf("Collect the %s from %s", r.ItemName, r.DoneBy)
+}
+
+func needsRepairWhen(r service.Repair, today time.Time) string {
+	switch {
+	case r.DueOn == nil:
+		return "At the shop"
+	case r.Overdue(today):
+		return fmt.Sprintf("%s late", plural(int(today.Sub(*r.DueOn).Hours()/24), "day"))
+	default:
+		return fmt.Sprintf("Due back %s", r.DueOn.Format("Mon 2 Jan"))
+	}
+}
+
+func needsLaundryRest(l *service.SummaryLaundry) string {
+	if l.Count == 1 {
+		return fmt.Sprintf(" needs a wash: your %s", l.Example.Name)
+	}
+	return fmt.Sprintf(" need a wash, including your %s", l.Example.Name)
+}
+
+func needsIdleRest(count int) string {
+	if count == 1 {
+		return " hasn't left the wardrobe in a month"
+	}
+	return " haven't left the wardrobe in a month"
+}
+
+func needsIdleNames(idle *service.SummaryIdle) string {
+	names := make([]string, len(idle.Examples))
+	for i, item := range idle.Examples {
+		names[i] = item.Name
+	}
+	if idle.Count > len(names) {
+		return fmt.Sprintf("%s and", strings.Join(names, ", "))
+	}
+	var out strings.Builder
+	for i, name := range names {
+		out.WriteString(name)
+		out.WriteString(service.ListSep(i, len(names)))
+	}
+	return out.String()
+}
+
+func needsIcon(topic needsTopic) string {
+	switch topic {
+	case needsRepair:
+		return "🧵"
+	case needsLaundry:
+		return "🫧"
+	case needsIdle:
+		return "👕"
+	default:
+		return "🧺"
+	}
+}
+
+func needsIconClass(topic needsTopic) string {
+	base := "border-border flex size-10 shrink-0 items-center justify-center rounded-full border-2 text-lg"
+	switch topic {
+	case needsRepair:
+		return fmt.Sprintf("bg-accent text-ink %s", base)
+	case needsLaundry:
+		return fmt.Sprintf("bg-secondary text-ink %s", base)
+	case needsIdle:
+		return fmt.Sprintf("bg-highlight text-ink %s", base)
+	default:
+		return fmt.Sprintf("bg-info text-ink %s", base)
+	}
+}
+
+func needsActionClass(primary bool) string {
+	base := "border-border rounded-btn inline-flex shrink-0 cursor-pointer items-center border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+	if primary {
+		return fmt.Sprintf("bg-primary text-ink hover:bg-primary-hover %s", base)
+	}
+	return fmt.Sprintf("bg-card text-foreground hover:bg-surface %s", base)
+}

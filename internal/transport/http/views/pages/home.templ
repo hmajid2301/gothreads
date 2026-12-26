@@ -12,11 +12,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-type HomeChip struct {
-	Label string
-	Href  string
-}
-
 type HomeView struct {
 	Today         time.Time
 	Day           *service.OutfitDay
@@ -25,11 +20,10 @@ type HomeView struct {
 	OutfitItemIDs []uuid.UUID
 	Weather       service.WeatherReport
 	Alternatives  []service.HomeAlternative
-	Chips         []HomeChip
 	HasOutfits    bool
 	TripWash      *service.TripWashPrompt
 	PastPlans     []service.OutfitDay
-	Repairs       *HomeRepairs
+	Summary       service.HomeSummary
 	Sentence      service.HomeSentence
 	SentenceOpen  bool
 }
@@ -47,20 +41,6 @@ func (v HomeView) weatherLine() string {
 		return ""
 	}
 	return fmt.Sprintf("%s.", v.Weather.Weather.Summary())
-}
-
-func homeTileClass(i int) string {
-	base := "text-ink border-border rounded-card shadow-sm hover:shadow-card flex min-h-24 flex-col justify-between gap-2 border-3 p-4 transition-all duration-150 ease-out"
-	switch i % 4 {
-	case 0:
-		return fmt.Sprintf("bg-secondary %s", base)
-	case 1:
-		return fmt.Sprintf("bg-highlight %s", base)
-	case 2:
-		return fmt.Sprintf("bg-accent %s", base)
-	default:
-		return fmt.Sprintf("bg-info %s", base)
-	}
 }
 
 templ Home(view HomeView) {
@@ -86,7 +66,6 @@ templ Home(view HomeView) {
 				if view.TripWash != nil {
 					@TripWashPromptCard(view.TripWash)
 				}
-				@HomeRepairCard(view.Repairs)
 				@PastPlansCard(view.PastPlans)
 			</div>
 			<div class="grid gap-8 lg:grid-cols-5 lg:items-start">
@@ -94,16 +73,7 @@ templ Home(view HomeView) {
 					@TodayCard(view)
 				</div>
 				<aside aria-label="At a glance" class="flex min-w-0 flex-col gap-6 lg:col-span-2">
-					if len(view.Chips) > 0 {
-						<nav aria-label="Wardrobe shortcuts" class="card-tilt grid grid-cols-2 gap-4">
-							for i, chip := range view.Chips {
-								<a href={ templ.SafeURL(chip.Href) } class={ homeTileClass(i) }>
-									<span class="text-lg leading-tight font-semibold">{ chip.Label }</span>
-									<span aria-hidden="true" class="self-end text-sm font-semibold">→</span>
-								</a>
-							}
-						</nav>
-					}
+					@NeedsYou(view.Summary, view.Today)
 					@AskCard()
 				</aside>
 			</div>

@@ -87,9 +87,10 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#item-status")).ToContainText("Overdue"))
 
 	gotoAndWait(t, page, webappURL+"/")
-	banner := page.Locator("#home-repairs")
-	require.NoError(t, expect.Locator(banner).ToContainText(fmt.Sprintf("Collect your %s from Tailor Joe", suit)))
-	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Collect"}).Click())
+	needs := page.Locator("#needs-you")
+	require.NoError(t, expect.Locator(needs).ToContainText(fmt.Sprintf("Collect the %s from Tailor Joe", suit)))
+	require.NoError(t, expect.Locator(needs).ToContainText("1 day late"))
+	require.NoError(t, needs.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Collected"}).Click())
 	collect := page.Locator("form[data-repair-collect]")
 	require.NoError(t, expect.Locator(collect).ToBeVisible())
 	require.NoError(t, collect.Locator(`input[name="cost"]`).Fill("25"))
@@ -97,7 +98,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Collected"))
 
 	gotoAndWait(t, page, webappURL+"/")
-	require.NoError(t, expect.Locator(page.Locator("#home-repairs")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.GetByText(fmt.Sprintf("Collect the %s", suit))).ToHaveCount(0))
 	gotoAndWait(t, page, webappURL+suitHref)
 	require.NoError(t, expect.Locator(page.Locator("#item-status")).Not().ToContainText("At repair"))
 	gotoAndWait(t, page, webappURL+"/repairs?status=done")

@@ -67,7 +67,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 		missing    []string
 	}{
 		{
-			name: "chips show only non-zero counts and link to filters",
+			name: "needs you rows show only non-zero counts and link to filters",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, draft, unworn}, nil)
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
@@ -81,9 +81,9 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"🫧 1 to wash", `href="/wardrobe?due=1"`,
-				"🧺 1 draft", `href="/wardrobe?filter=drafts"`,
-				"👕 1 not worn lately", `href="/wardrobe?notworn=1"`,
+				`id="needs-you"`, "1 thing</b> needs a wash: your Oxford Shirt", `href="/wardrobe?due=1"`,
+				"1 draft</b> to finish", `href="/wardrobe?filter=drafts"`,
+				"1 thing</b> hasn&#39;t left the wardrobe in a month", fmt.Sprintf(`href="/outfits/new?items=%s"`, unworn.ID),
 			},
 			missing: []string{"Recent Items", "Quick Actions", "Due for a wash", "Not worn in 30+ days"},
 		},
@@ -292,7 +292,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			want:       []string{"Or change to", "Boots", "Has boots, for rain"},
 		},
 		{
-			name: "draft chip counts all drafts and pluralises",
+			name: "drafts row counts all drafts and pluralises",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(drafts9, nil)
 				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
@@ -302,8 +302,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"🧺 9 drafts", `href="/wardrobe?filter=drafts"`},
-			missing:    []string{"🧺 1 draft", "🧺 8 draft", "not worn lately"},
+			want:       []string{"9 drafts</b> to finish", `href="/wardrobe?filter=drafts"`},
+			missing:    []string{"1 draft</b>", "8 drafts</b>", "need a wash"},
 		},
 		{
 			name: "item list error is a 500",
@@ -355,13 +355,14 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 		missing  []string
 	}{
 		{
-			name: "open with every clause",
+			name: "open sentence leaves the chores to Needs you",
 			open: true,
 			want: []string{
 				`id="home-sentence"`, `<details class="group" open>`, `value="false"`,
-				"Today you&#39;re", "grey tee</span></a>", "needs a wash",
-				`href="/wardrobe?notworn=1"`, "1 thing</a> hasn&#39;t left the wardrobe", "wool coat</span></a>",
+				"Today you&#39;re", "grey tee</span></button>",
+				`id="needs-you"`, "1 thing</b> needs a wash: your Grey Tee", "1 thing</b> hasn&#39;t left the wardrobe in a month", "Wool Coat",
 			},
+			missing: []string{"wool coat</span></a>", "1 thing</a>"},
 		},
 		{
 			name:    "closed renders closed",
@@ -374,10 +375,10 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 			want:     []string{`<details class="group" open>`},
 		},
 		{
-			name:    "a last worn error drops the not worn nudge",
+			name:    "a last worn error drops the idle row",
 			open:    true,
 			lastErr: assert.AnError,
-			want:    []string{"needs a wash"},
+			want:    []string{"needs a wash: your Grey Tee"},
 			missing: []string{"hasn&#39;t left the wardrobe"},
 		},
 	}

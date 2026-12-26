@@ -163,54 +163,6 @@ func TestUnitWardrobeRepairBadges(t *testing.T) {
 	}
 }
 
-func TestUnitHomeRepairs(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
-	due := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	overdue := func(name string) service.Repair {
-		return service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: name, DoneBy: "Tailor Joe", DueOn: &due}
-	}
-
-	tests := []struct {
-		name    string
-		view    pages.HomeView
-		want    []string
-		notWant []string
-	}{
-		{
-			name: "overdue banner with a collect button",
-			view: pages.HomeView{Today: today, Repairs: &pages.HomeRepairs{Overdue: []service.Repair{overdue("Blazer")}}},
-			want: []string{`id="home-repairs"`, "Collect your Blazer from Tailor Joe, due 10 Dec", "/collect?from=home", `href="/repairs"`},
-		},
-		{
-			name:    "caps the banner at three lines",
-			view:    pages.HomeView{Today: today, Repairs: &pages.HomeRepairs{Overdue: []service.Repair{overdue("A"), overdue("B"), overdue("C"), overdue("D")}}},
-			want:    []string{"+1 more"},
-			notWant: []string{"Collect your D"},
-		},
-		{
-			name:    "nothing open shows nothing",
-			view:    pages.HomeView{Today: today},
-			notWant: []string{`id="home-repairs"`},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.Home(tt.view))
-
-			for _, s := range tt.want {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.notWant {
-				assert.NotContains(t, html, s)
-			}
-		})
-	}
-}
-
 func TestUnitCalendarRepairWarnings(t *testing.T) {
 	t.Parallel()
 

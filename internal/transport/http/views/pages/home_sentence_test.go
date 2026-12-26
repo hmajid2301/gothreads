@@ -24,8 +24,6 @@ func TestUnitHomeSentence(t *testing.T) {
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans"}
 	pieces := []service.SentencePiece{{Item: bomber, Label: "rust bomber jacket"}, {Item: tee, Label: "white crew tee"}, {Item: jeans, Label: "dark jeans"}}
 	weather := &service.SentenceWeather{Chip: "☁️ 12–14°C", Phrase: "grey out"}
-	wash := &service.SentenceWash{Piece: service.SentencePiece{Item: tee, Label: "white crew tee"}}
-	notWorn := &service.SentenceNotWorn{Count: 32, Examples: []service.SentencePiece{{Item: bomber, Label: "rust bomber jacket"}, {Item: jeans, Label: "dark jeans"}}}
 
 	tests := []struct {
 		name     string
@@ -39,9 +37,7 @@ func TestUnitHomeSentence(t *testing.T) {
 			open: true,
 			sentence: service.HomeSentence{
 				Today: today, Location: "London", Weather: weather,
-				Outfit:  service.SentenceOutfit{State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
-				Wash:    wash,
-				NotWorn: notWorn,
+				Outfit: service.SentenceOutfit{State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute", Pieces: pieces},
 			},
 			want: []string{
 				"Friday 25 December · London", "It&#39;s", "☁️ 12–14°C", "and grey out.",
@@ -50,11 +46,10 @@ func TestUnitHomeSentence(t *testing.T) {
 				fmt.Sprintf(`id="sentence-swap-chip-%s"`, bomber.ID), `data-day-editor-fallback="home-sentence"`,
 				`aria-label="Swap Rust Bomber Jacket"`, `title="Rust Bomber Jacket"`, "rust bomber jacket</span></button>, ",
 				"white crew tee</span></button> and ", "dark jeans</span></button>.",
-				fmt.Sprintf(`href="/items/%s"`, jeans.ID), `@click="swapping = !swapping"`, "Tap a piece to swap it for today.",
+				`@click="swapping = !swapping"`, "Tap a piece to swap it for today.",
 				`src="/images/bomber.png?w=480"`, "bg-secondary text-ink", "bg-cat-tops text-ink", "bg-swatch-orange",
 				"↻ Swap a piece", "Change outfit", "✨ Surprise me", `hx-post="/calendar/days/2026-12-25/surprise"`,
 				`hx-get="/calendar/days/2026-12-25/edit"`, `hx-target="#day-editor"`,
-				"needs a wash", `href="/wardrobe?notworn=1"`, "32 things</a> haven&#39;t left the wardrobe in a month, like your",
 				"Hey threads,", `href="/ask"`, `aria-label="Ask threads"`,
 			},
 			missing: []string{"you&#39;ve planned", "Nothing&#39;s planned", "bg-swatch-soft-"},
@@ -93,17 +88,6 @@ func TestUnitHomeSentence(t *testing.T) {
 			want:     []string{`href="/outfits/new"`, "Build your first one"},
 			missing:  []string{"✨ Surprise me", "Pick an outfit"},
 		},
-		{
-			name: "wash with others and a single not worn item",
-			open: true,
-			sentence: service.HomeSentence{
-				Today:   today,
-				Outfit:  service.SentenceOutfit{State: service.SentenceNothingPlanned},
-				Wash:    &service.SentenceWash{Piece: wash.Piece, Others: 2},
-				NotWorn: &service.SentenceNotWorn{Count: 1, Examples: notWorn.Examples[:1]},
-			},
-			want: []string{"and 2 others", "need a wash", "1 thing</a> hasn&#39;t left the wardrobe in a month: your"},
-		},
 	}
 
 	for _, tt := range tests {
@@ -120,7 +104,7 @@ func TestUnitHomeSentence(t *testing.T) {
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}
-			for _, s := range append([]string{`id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`}, tt.missing...) {
+			for _, s := range append([]string{`id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`, "wash", "left the wardrobe", "/wardrobe?"}, tt.missing...) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, 1, strings.Count(html, "<p "), "the Sentence is one paragraph")

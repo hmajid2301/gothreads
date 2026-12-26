@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -363,24 +364,96 @@ func TestUnitHomeHourHints(t *testing.T) {
 	}
 }
 
-func TestUnitHomeChips(t *testing.T) {
+func TestUnitHomeNeedsYou(t *testing.T) {
 	t.Parallel()
 
-	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
-	chips := []pages.HomeChip{
-		{Label: "🫧 5 to wash", Href: "/wardrobe?due=1"},
-		{Label: "🧺 1 draft", Href: "/wardrobe?filter=drafts"},
-		{Label: "👕 2 not worn lately", Href: "/wardrobe?notworn=1"},
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	due := func(days int) *time.Time {
+		d := today.AddDate(0, 0, days)
+		return &d
+	}
+	since := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	suit := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: "Navy Check Suit", DoneBy: "Tailor Joe", DueOn: due(-2)}
+	boots := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: "Brown Work Boots", DoneBy: "The Cobbler", DueOn: due(6)}
+	runners := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Runners"}
+	knit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Cream Knit"}
+	full := service.HomeSummary{
+		Repairs: &service.SummaryRepairs{Open: []service.Repair{suit, boots}, Overdue: 1},
+		Laundry: &service.SummaryLaundry{Count: 13, Example: service.Item{Name: "Brown Work Boots"}, OldestInWash: &since},
+		Idle:    &service.SummaryIdle{Count: 5, Examples: []service.Item{runners, knit}},
+		Drafts:  2,
 	}
 
-	html := render(t, pages.Home(pages.HomeView{Today: today, Chips: chips}))
-	for _, c := range chips {
-		assert.Contains(t, html, fmt.Sprintf(`href="%s"`, c.Href))
-		assert.Contains(t, html, c.Label)
+	tests := []struct {
+		name    string
+		summary service.HomeSummary
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "one row per topic",
+			summary: full,
+			want: []string{
+				`id="needs-you"`, "Needs you",
+				"Collect the Navy Check Suit from Tailor Joe", "2 days late", `href="/repairs"`, "1 more at repair",
+				fmt.Sprintf(`hx-get="/repairs/%s/collect?from=home"`, suit.ID), ">Collected</button>", `id="repair-modal"`,
+				"13 things</b> need a wash, including your Brown Work Boots", "Oldest in the wash since Fri 18 Dec", `href="/wardrobe?due=1"`, ">Review</a>",
+				"5 things</b> haven&#39;t left the wardrobe in a month", "Grey Runners, Cream Knit and <a href=\"/wardrobe?notworn=1\"", ">3 more</a>",
+				fmt.Sprintf(`href="/outfits/new?items=%s"`, runners.ID), ">Style one</a>",
+				"2 drafts</b> to finish", `href="/wardrobe?filter=drafts"`, ">Finish</a>",
+			},
+		},
+		{
+			name: "singular rows",
+			summary: service.HomeSummary{
+				Repairs: &service.SummaryRepairs{Open: []service.Repair{{ID: uuid.Must(uuid.NewV7()), ItemName: "Oxford Shirt", DueOn: due(3)}}},
+				Laundry: &service.SummaryLaundry{Count: 1, Example: service.Item{Name: "White Crew Tee"}},
+				Idle:    &service.SummaryIdle{Count: 1, Examples: []service.Item{knit}},
+				Drafts:  1,
+			},
+			want: []string{
+				"Collect the Oxford Shirt", "Due back Tue 29 Dec",
+				"1 thing</b> needs a wash: your White Crew Tee",
+				"1 thing</b> hasn&#39;t left the wardrobe in a month", "Cream Knit",
+				"1 draft</b> to finish",
+			},
+			missing: []string{"more at repair", "Oldest in the wash", "days late", "more</a>"},
+		},
+		{name: "nothing needs you", missing: []string{`id="needs-you"`, `id="repair-modal"`}},
 	}
 
-	empty := render(t, pages.Home(pages.HomeView{Today: today}))
-	for _, chip := range chips {
-		assert.NotContains(t, empty, chip.Label)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Home(pages.HomeView{Today: today, Summary: tt.summary}))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range append([]string{`id="home-repairs"`, "Wardrobe shortcuts", "to wash", "not worn lately"}, tt.missing...) {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitHomeSaysItOnce(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	summary := service.HomeSummary{
+		Repairs: &service.SummaryRepairs{Open: []service.Repair{{ID: uuid.Must(uuid.NewV7()), ItemName: "Navy Check Suit", DoneBy: "Tailor Joe"}}},
+		Laundry: &service.SummaryLaundry{Count: 13, Example: service.Item{Name: "Brown Work Boots"}},
+		Idle:    &service.SummaryIdle{Count: 5, Examples: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Grey Runners"}}},
+	}
+	sentence := service.HomeSentence{Today: today, Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}}
+
+	html := render(t, pages.Home(pages.HomeView{Today: today, Summary: summary, Sentence: sentence, SentenceOpen: true}))
+	_, html, found := strings.Cut(html, `id="main"`)
+	assert.True(t, found)
+
+	for _, s := range []string{"13 things", "wash", "Navy Check Suit", "left the wardrobe", `href="/wardrobe?due=1"`, `href="/wardrobe?notworn=1"`} {
+		assert.Equal(t, 1, strings.Count(html, s), s)
 	}
 }

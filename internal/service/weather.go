@@ -88,6 +88,14 @@ func (w Weather) Phrase() string {
 	return fmt.Sprintf("%s, with rain likely", phrase)
 }
 
+func (w Weather) Wet() bool {
+	switch c := w.Code; {
+	case c >= 51 && c <= 67, c >= 71 && c <= 77, c >= 80 && c <= 86, c >= 95 && c <= 99:
+		return true
+	}
+	return w.PrecipChance >= rainPrecipThreshold
+}
+
 func (w Weather) Summary() string {
 	_, label := w.Condition()
 	return fmt.Sprintf("%s, %s, %d%% chance of rain", label, w.Range(), w.PrecipChance)

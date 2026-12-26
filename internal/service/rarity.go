@@ -46,7 +46,7 @@ func OutfitRarity(in RarityInput) (Rarity, bool) {
 	switch {
 	case in.WornDays < 1:
 		return 0, false
-	case in.BestSeasonWornDays >= raritySecretDays:
+	case in.WornDays >= rarityUltraDays && in.Favourite && in.BestSeasonWornDays >= raritySecretDays:
 		return RaritySecret, true
 	case in.WornDays >= rarityUltraDays && in.Favourite:
 		return RarityUltra, true

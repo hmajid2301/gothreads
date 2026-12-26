@@ -21,6 +21,7 @@ func TestUnitItemHistoryTab(t *testing.T) {
 	sneakers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Court Sneakers", Category: "Shoes"}
 	ref := func(item service.Item) service.ItemRef { return service.ItemRef{ID: item.ID, Name: item.Name} }
 	purchase := service.Purchase{On: time.Date(2025, 3, 14, 0, 0, 0, 0, time.UTC), Bought: true, Retailer: "Selfridges"}
+	wearID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name    string
@@ -32,7 +33,7 @@ func TestUnitItemHistoryTab(t *testing.T) {
 			name: "wears, washes and repairs with chips, rows and often worn with",
 			history: service.ItemHistory{
 				Wears: []service.WearEvent{{
-					WornOn: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), OutfitName: "Saturday Market Run", Notes: "Cold morning",
+					ID: wearID, WornOn: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), OutfitName: "Saturday Market Run", Notes: "Cold morning",
 					WornWith: []service.ItemRef{ref(jeans), ref(sneakers)},
 				}},
 				Washes:        []service.WashEvent{{WashedOn: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), WearsBefore: 5}},
@@ -52,13 +53,15 @@ func TestUnitItemHistoryTab(t *testing.T) {
 				fmt.Sprintf(`href="/items/%s"`, jeans.ID), fmt.Sprintf(`href="/items/%s"`, sneakers.ID),
 				"Often worn with", "6 days together", "1 day together", "lg:grid-cols-5",
 				"Worn once",
+				fmt.Sprintf(`hx-delete="/items/%s/wears/%s"`, itemID, wearID),
+				`hx-confirm="Remove this wear on 21 Dec?"`, `aria-label="Remove wear on 21 Dec"`, `hx-swap="none"`,
 			},
 		},
 		{
 			name:     "never worn keeps the empty state and still shows washes and the purchase",
 			history:  service.ItemHistory{Washes: []service.WashEvent{{WashedOn: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)}}, Purchase: purchase},
 			want:     []string{"Not worn yet", ">Washes 1</button>", `data-kind="wash"`, "Bought at Selfridges"},
-			missing:  []string{">Wears", ">Repairs", "Often worn with", "lg:grid-cols-5", `data-kind="wear"`},
+			missing:  []string{">Wears", ">Repairs", "Often worn with", "lg:grid-cols-5", `data-kind="wear"`, "hx-delete"},
 		},
 	}
 

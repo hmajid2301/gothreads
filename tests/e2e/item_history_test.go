@@ -49,3 +49,34 @@ func TestE2EItemHistoryFilterChips(t *testing.T) {
 	require.NoError(t, chip("Everything").Click())
 	require.NoError(t, expect.Locator(timeline.Locator("li[data-kind='wear']")).ToBeVisible())
 }
+
+func TestE2EItemHistoryDeleteWear(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("item-wear-delete@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 1000))
+	seedOutfitWithItems(t, email, "Office Classic", "white-tee", "dark-jeans")
+	day := utcDay(-3)
+	openCalendarDay(t, page, day)
+	pane := page.Locator("#day-editor")
+	tickOutfit(t, pane, "Office Classic")
+	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (1)", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged Office Classic as worn"))
+	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "Worn once"))
+
+	page.OnDialog(func(dialog playwright.Dialog) { _ = dialog.Accept() })
+	require.NoError(t, itemTabLink(page, "History").Click())
+	timeline := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Timeline"})
+	remove := timeline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Remove wear on %d %s", day.Day(), day.Format("Jan"))})
+	require.NoError(t, remove.Click())
+
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wear removed"))
+	require.NoError(t, expect.Locator(page.Locator("#item-sentence-wears")).ToHaveText("Not worn yet."))
+	require.NoError(t, expect.Locator(timeline.Locator("li[data-kind='wear']")).ToHaveCount(0))
+
+	cell := openCalendarDay(t, page, day)
+	require.NoError(t, expect.Locator(cell.Locator(`img[alt="Dark Straight Jeans"]:visible`)).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator(`img[alt="White Crew Tee"]`)).ToHaveCount(0))
+	require.NoError(t, expectWearCount(t, page, "Dark Straight Jeans", "Worn once"))
+}

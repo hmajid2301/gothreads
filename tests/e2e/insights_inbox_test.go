@@ -56,6 +56,27 @@ func TestE2EInsightsInboxRowMenu(t *testing.T) {
 	require.NoError(t, expect.Locator(trainers).ToHaveCount(0))
 }
 
+func TestE2EInsightsInboxLogRepair(t *testing.T) {
+	t.Parallel()
+
+	page := setupInboxTest(t, "inbox-repair@example.com")
+	boots := insightRow(page, "repair_due")
+	require.NoError(t, expect.Locator(boots).ToContainText("Resole time for the Dark Brown Chelsea Boots"))
+	require.NoError(t, expect.Locator(boots).ToContainText("112 wears since the last resole"))
+	require.NoError(t, expect.Locator(insightRow(page, "spend_spike")).ToContainText("£120 on 2 pieces"))
+
+	require.NoError(t, boots.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Log a repair"}).Click())
+	form := page.Locator("#repair-modal form")
+	require.NoError(t, expect.Locator(form).ToBeVisible())
+	require.NoError(t, form.GetByText("Shoe repair").Click())
+	require.NoError(t, form.Locator(`input[name="description"]`).Fill("Resole with leather soles"))
+	require.NoError(t, form.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save"}).Click())
+
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Repair logged"))
+	require.NoError(t, expect.Locator(insightRow(page, "repair_due")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("#insights-cleared")).ToContainText("Logged a repair on the Dark Brown Chelsea Boots"))
+}
+
 func TestE2EInsightsInboxChipsAndAsk(t *testing.T) {
 	t.Parallel()
 

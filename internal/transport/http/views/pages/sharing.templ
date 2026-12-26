@@ -19,8 +19,7 @@ type ShareLinkView struct {
 templ Sharing(rows []ShareLinkView) {
 	@layouts.Base("Sharing", "sharing") {
 		<div>
-			@components.PageHeader(components.PageHeaderInput{Title: "Sharing", Subtitle: "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything."}) {
-			}
+			@components.PageHeader(components.PageHeaderInput{Title: "Sharing", Subtitle: "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything."})
 			<p class="text-muted-foreground mb-6 text-sm">Share an outfit or a collection from its page.</p>
 			<ul id="share-links" class="flex flex-col gap-3">
 				for _, row := range rows {

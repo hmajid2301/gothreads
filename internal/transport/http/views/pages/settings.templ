@@ -37,11 +37,10 @@ var laundryPresets = []int{1, 3, 5, 7}
 
 templ Settings(view SettingsView) {
 	@layouts.Base("Settings", "settings") {
+		@components.PageHeader(components.PageHeaderInput{Title: "Settings", Subtitle: "Preferences for your wardrobe."})
 		<div class="lg:flex lg:items-start lg:gap-8">
 			@settingsNav(view.VisualSearch != nil)
 			<div class="flex flex-col gap-3 lg:min-w-0 lg:flex-1">
-				@components.PageHeader(components.PageHeaderInput{Title: "Settings", Subtitle: "Preferences for your wardrobe."}) {
-				}
 				@weatherRow(view.Settings.Location)
 				@laundryRow(view.Settings.Laundry)
 				@occasionsRow(view.OccasionCount)

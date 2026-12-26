@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -290,7 +291,207 @@ func TestUnitFindInsight(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestUnitInboxRepairDue(t *testing.T) {
+	t.Parallel()
+
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Work Boots", Category: "Shoes", CreatedAt: inboxToday.AddDate(-2, 0, 0), WearCount: 300}
+	resoledOn := inboxToday.AddDate(0, 0, -200)
+	resole := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "shoe_repair", DoneBy: "The Camden Cobbler", DoneOn: ptr(resoledOn)}
+	older := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "shoe_repair", DoneOn: ptr(resoledOn.AddDate(-1, 0, 0))}
+	open := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "shoe_repair", DroppedOn: ptr(inboxToday)}
+	clean := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "cleaning", DoneOn: ptr(inboxToday.AddDate(0, 0, -10))}
+	wears := func(n int, from time.Time) []service.ItemWear {
+		out := make([]service.ItemWear, n)
+		for i := range out {
+			out[i] = service.ItemWear{ItemID: boots.ID, WornOn: from.AddDate(0, 0, i%150)}
+		}
+		return out
+	}
+	after := resoledOn.AddDate(0, 0, 1)
+
+	tests := []struct {
+		name         string
+		item         service.Item
+		repairs      []service.Repair
+		wears        []service.ItemWear
+		wantKey      string
+		wantEvidence string
+	}{
+		{name: "99 wears since the resole", item: boots, repairs: []service.Repair{resole}, wears: wears(99, after)},
+		{
+			name: "100 wears since the resole", item: boots, repairs: []service.Repair{resole}, wears: wears(100, after),
+			wantKey: fmt.Sprintf("repair_due:%s:%s", boots.ID, resole.ID), wantEvidence: "100 wears since the last resole",
+		},
+		{name: "wears on the resole day don't count", item: boots, repairs: []service.Repair{resole}, wears: append(wears(99, after), service.ItemWear{ItemID: boots.ID, WornOn: resoledOn})},
+		{
+			name: "counts from the latest resole", item: boots, repairs: []service.Repair{older, resole, clean}, wears: append(wears(120, after), wears(50, older.DoneOn.AddDate(0, 0, 1))...),
+			wantKey: fmt.Sprintf("repair_due:%s:%s", boots.ID, resole.ID), wantEvidence: "120 wears since the last resole",
+		},
+		{name: "never resoled", item: boots, repairs: []service.Repair{clean}, wears: wears(140, after)},
+		{name: "at repair now", item: with(boots, func(i *service.Item) { i.AtRepair = true }), repairs: []service.Repair{resole, open}, wears: wears(140, after)},
+		{name: "draft", item: with(boots, func(i *service.Item) { i.IsDraft = true }), repairs: []service.Repair{resole}, wears: wears(140, after)},
+		{name: "not shoes", item: with(boots, func(i *service.Item) { i.Category = "Outerwear" }), repairs: []service.Repair{resole}, wears: wears(140, after)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: []service.Item{tt.item}, ItemWears: tt.wears, Repairs: tt.repairs})
+
+			cards := cardsFor(view.Cards, "repair_due")
+			if tt.wantKey == "" {
+				assert.Empty(t, cards)
+				return
+			}
+			require.Len(t, cards, 1)
+			card := cards[0]
+			assert.Equal(t, tt.wantKey, card.Key)
+			assert.Equal(t, "Resole time for the Brown Work Boots", card.Headline)
+			assert.Equal(t, tt.wantEvidence, card.Evidence)
+			assert.Equal(t, service.InsightAction{
+				Label: "Log a repair", Modal: fmt.Sprintf("/items/%s/repairs/new?mode=away", boots.ID), Href: fmt.Sprintf("/items/%s", boots.ID),
+				Record: "logged_repair", ClearsOnSuccess: true,
+			}, card.Action)
+			assert.Contains(t, card.Facts, service.InsightFact{Label: "Last resole", Value: "Mon 8 Jun"})
+		})
+	}
+}
+
+func TestUnitInboxSpendSpike(t *testing.T) {
+	t.Parallel()
+
+	var history []service.Item
+	for m := 1; m <= 12; m++ {
+		history = append(history, bought(fmt.Sprintf("Tee %d", m), 10000, inboxToday.AddDate(0, -m, 0)))
+	}
+	jumper := bought("Lambswool Jumper", 12000, inboxToday.AddDate(0, 0, -3))
+	gloves := bought("Leather Gloves", 8000, inboxToday.AddDate(0, 0, -20))
+
+	tests := []struct {
+		name         string
+		items        []service.Item
+		archived     []service.Item
+		wantHeadline string
+		wantEvidence string
+	}{
+		{name: "1.99× the average", items: append(slices.Clone(history), jumper, with(gloves, func(i *service.Item) { i.Price.Minor = 7900 }))},
+		{
+			name: "2× the average", items: append(slices.Clone(history), jumper, gloves),
+			wantHeadline: "December spend is 2× your average", wantEvidence: "£200 on 2 pieces",
+		},
+		{
+			name: "archived pieces count", items: append(slices.Clone(history), jumper), archived: []service.Item{with(gloves, func(i *service.Item) { i.Archived, i.Price.Minor = true, 9999 })},
+			wantHeadline: "December spend is 2.1× your average", wantEvidence: "£220 on 2 pieces",
+		},
+		{name: "drafts don't count", items: append(slices.Clone(history), jumper, with(gloves, func(i *service.Item) { i.IsDraft = true }))},
+		{name: "pieces without a bought date don't count", items: append(slices.Clone(history), jumper, with(gloves, func(i *service.Item) { i.AcquiredOn = nil }))},
+		{name: "other currencies don't count", items: append(slices.Clone(history), jumper, with(gloves, func(i *service.Item) { i.Price.Currency = "EUR" }))},
+		{name: "no spend in the last 12 months", items: []service.Item{jumper, gloves, bought("Old Coat", 50000, inboxToday.AddDate(0, -13, 0))}},
+		{name: "under £50", items: []service.Item{bought("Socks", 100, inboxToday.AddDate(0, -2, 0)), bought("Belt", 4999, inboxToday)}},
+		{
+			name: "£50", items: []service.Item{bought("Socks", 100, inboxToday.AddDate(0, -2, 0)), bought("Belt", 5000, inboxToday)},
+			wantHeadline: "December spend is 600× your average", wantEvidence: "£50 on 1 piece",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: tt.items, Archived: tt.archived})
+
+			cards := cardsFor(view.Cards, "spend_spike")
+			if tt.wantHeadline == "" {
+				assert.Empty(t, cards)
+				return
+			}
+			require.Len(t, cards, 1)
+			assert.Equal(t, "spend_spike:2026-12", cards[0].Key)
+			assert.Equal(t, tt.wantHeadline, cards[0].Headline)
+			assert.Equal(t, tt.wantEvidence, cards[0].Evidence)
+			assert.Equal(t, service.InsightAction{Label: "See them", Href: "/wardrobe?sort=newest", Record: "seen", ClearsOnSuccess: true}, cards[0].Action)
+		})
+	}
+}
+
+func TestUnitInboxColdSnap(t *testing.T) {
+	t.Parallel()
+
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Peacoat", Category: "Outerwear", OuterwearType: "Coat", WearCount: 5}
+	mac := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Mac", Category: "Outerwear", OuterwearType: "Raincoat", WearCount: 40}
+	leather := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Black Leather Jacket", Category: "Outerwear", WearCount: 30}
+	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", Category: "Outerwear", WearCount: 10}
+	blazer := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Blazer", Category: "Outerwear", OuterwearType: "Blazer", WearCount: 90}
+	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Scarf", Category: "Accessories", AccessoryType: "Scarf", WearCount: 90}
+	lows := func(byOffset map[int]float64) map[string]service.Weather {
+		out := map[string]service.Weather{}
+		for offset, low := range byOffset {
+			out[inboxToday.AddDate(0, 0, offset).Format(time.DateOnly)] = service.Weather{TempMin: low, TempMax: low + 5}
+		}
+		return out
+	}
+
+	tests := []struct {
+		name         string
+		forecast     map[string]service.Weather
+		items        []service.Item
+		wantKey      string
+		wantHeadline string
+		wantEvidence string
+		wantBadge    string
+	}{
+		{name: "no location, no forecast"},
+		{name: "1° is not freezing", forecast: lows(map[int]float64{0: 4, 2: 1})},
+		{
+			name: "0° is freezing", forecast: lows(map[int]float64{0: 4, 3: 0}),
+			wantKey: "cold_snap:2026-12-28", wantHeadline: "Freezing on Monday, down to 0°", wantEvidence: "1 day at or below freezing", wantBadge: "0°",
+		},
+		{name: "a week out is too far", forecast: lows(map[int]float64{-1: -4, 7: -3})},
+		{
+			name: "names the first and coldest days", forecast: lows(map[int]float64{4: -1, 5: 2, 6: -2.4}), items: []service.Item{with(coat, func(i *service.Item) { i.AtRepair = true }), mac},
+			wantKey: "cold_snap:2026-12-29", wantHeadline: "Freezing from Tuesday, −2° by Thursday", wantEvidence: "Your warmest coat, the Navy Peacoat, is at repair", wantBadge: "−2°",
+		},
+		{
+			name: "coldest first", forecast: lows(map[int]float64{0: -3, 1: -1}), items: []service.Item{coat, with(mac, func(i *service.Item) { i.InWash = true })},
+			wantKey: "cold_snap:2026-12-25", wantHeadline: "Freezing from today, down to −3°", wantEvidence: "Your warmest coat, the Navy Peacoat, is ready", wantBadge: "−3°",
+		},
+		{
+			name: "untyped jackets count, most worn first", forecast: lows(map[int]float64{1: -1}), items: []service.Item{bomber, with(leather, func(i *service.Item) { i.InWash = true }), blazer, scarf},
+			wantKey: "cold_snap:2026-12-26", wantHeadline: "Freezing tomorrow, down to −1°", wantEvidence: "Your warmest jacket, the Black Leather Jacket, is in the wash", wantBadge: "−1°",
+		},
+		{
+			name: "shows the user's units", forecast: map[string]service.Weather{"2026-12-27": {TempMin: -2, Units: service.UnitsImperial}},
+			wantKey: "cold_snap:2026-12-27", wantHeadline: "Freezing on Sunday, down to 28°", wantEvidence: "1 day at or below freezing", wantBadge: "28°",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: tt.items, Forecast: tt.forecast})
+
+			cards := cardsFor(view.Cards, "cold_snap")
+			if tt.wantKey == "" {
+				assert.Empty(t, cards)
+				return
+			}
+			require.Len(t, cards, 1)
+			assert.Equal(t, tt.wantKey, cards[0].Key)
+			assert.Equal(t, tt.wantHeadline, cards[0].Headline)
+			assert.Equal(t, tt.wantEvidence, cards[0].Evidence)
+			assert.Equal(t, tt.wantBadge, cards[0].Badge)
+			assert.Equal(t, service.InsightAction{Label: "Plan the week", Href: "/calendar", Record: "planned", ClearsOnSuccess: true}, cards[0].Action)
+		})
+	}
+}
+
 var inboxToday = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+
+func bought(name string, minor int64, on time.Time) service.Item {
+	return service.Item{
+		ID: uuid.Must(uuid.NewV7()), Name: name, WearCount: 1, CreatedAt: on, AcquiredOn: ptr(on),
+		Price: &service.Money{Minor: minor, Currency: "GBP"},
+	}
+}
 
 func washing(name string, daysAgo int) service.Item {
 	return service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, InWash: true, InWashSince: ptr(inboxToday.AddDate(0, 0, -daysAgo).Add(9 * time.Hour)), CreatedAt: inboxToday, WearCount: 3}

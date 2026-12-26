@@ -22,6 +22,7 @@ const (
 	ItemArchiveSaved   Kind = "item_archive_saved"
 	FormalitySaved     Kind = "formality_saved"
 	RepairCollected    Kind = "repair_collected"
+	RepairLogged       Kind = "repair_logged"
 	CollectionCreated  Kind = "collection_created"
 	CollectionDeleted  Kind = "collection_deleted"
 	ImportDone         Kind = "import_done"
@@ -45,6 +46,7 @@ var idCounts = map[Kind]int{
 	ItemArchiveSaved:   1,
 	FormalitySaved:     0,
 	RepairCollected:    1,
+	RepairLogged:       0,
 	CollectionCreated:  1,
 	CollectionDeleted:  0,
 	ImportDone:         1,

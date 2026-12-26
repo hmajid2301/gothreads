@@ -45,6 +45,7 @@ type RepairHandler struct {
 	logger   *slog.Logger
 	repairs  RepairService
 	items    RepairItems
+	insights InsightStateSetter
 	validate *validator.Validate
 }
 
@@ -52,11 +53,12 @@ type NewRepairHandlerInput struct {
 	Logger   *slog.Logger
 	Repairs  RepairService
 	Items    RepairItems
+	Insights InsightStateSetter
 	Validate *validator.Validate
 }
 
 func NewRepairHandler(in NewRepairHandlerInput) *RepairHandler {
-	return &RepairHandler{logger: in.Logger, repairs: in.Repairs, items: in.Items, validate: in.Validate}
+	return &RepairHandler{logger: in.Logger, repairs: in.Repairs, items: in.Items, insights: in.Insights, validate: in.Validate}
 }
 
 type repairRequest struct {
@@ -69,6 +71,7 @@ type repairRequest struct {
 	DroppedOn   string `json:"dropped_on" validate:"omitempty,datetime=2006-01-02"`
 	DueOn       string `json:"due_on" validate:"omitempty,datetime=2006-01-02"`
 	DoneOn      string `json:"done_on" validate:"omitempty,datetime=2006-01-02"`
+	Insight     string `json:"insight" validate:"omitempty,max=200"`
 }
 
 type updateRepairRequest struct {
@@ -111,11 +114,15 @@ func (h *RepairHandler) NewForm(w http.ResponseWriter, r *http.Request) {
 	if mode != service.RepairModeDone {
 		mode = service.RepairModeAway
 	}
+	insight := r.URL.Query().Get("insight")
+	if !h.validInsight(w, r, insight) {
+		return
+	}
 	item, ok := h.item(w, r, itemID)
 	if !ok {
 		return
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Mode: mode, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
+	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Mode: mode, Today: h.repairs.Today(r.Context()), Insight: insight})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Conflicts(w http.ResponseWriter, r *http.Request) {
@@ -150,6 +157,9 @@ func (h *RepairHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &req) {
 		return
 	}
+	if !h.validInsight(w, r, req.Insight) {
+		return
+	}
 	cost, dates, ok := h.parseFields(w, r, req.Cost, req.Currency, req.DroppedOn, req.DueOn, req.DoneOn)
 	if !ok {
 		return
@@ -161,7 +171,34 @@ func (h *RepairHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !h.serviceError(w, r, err, "failed to log repair") {
 		return
 	}
+	if req.Insight != "" {
+		h.clearInsight(w, r, req.Insight)
+		return
+	}
 	h.renderPanel(w, r, itemID, "Repair logged")
+}
+
+func (h *RepairHandler) validInsight(w http.ResponseWriter, r *http.Request, key string) bool {
+	if key == "" {
+		return true
+	}
+	if _, err := service.InsightRule(key); err != nil || h.insights == nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown insight")
+		return false
+	}
+	return true
+}
+
+// The inbox has no repairs panel to swap, so it reloads with a flash toast.
+func (h *RepairHandler) clearInsight(w http.ResponseWriter, r *http.Request, key string) {
+	ctx := r.Context()
+	if _, err := h.insights.Set(ctx, service.SetInsightStateInput{Key: key, State: service.InsightCleared, Action: "logged_repair"}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to clear insight after logging a repair", slog.Any("error", err), slog.String("insight", key))
+	}
+	if err := flash.Set(w, r, flash.Message{Kind: flash.RepairLogged}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set flash", slog.Any("error", err))
+	}
+	w.Header().Set("HX-Refresh", "true")
 }
 
 func (h *RepairHandler) EditForm(w http.ResponseWriter, r *http.Request) {

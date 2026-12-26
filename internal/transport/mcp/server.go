@@ -71,6 +71,10 @@ type GapsService interface {
 	WantNewOutfits(ctx context.Context, want service.Want) (service.WantOutfits, bool, error)
 }
 
+type InsightsService interface {
+	Inbox(ctx context.Context) (service.InboxView, error)
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -90,6 +94,7 @@ type NewServerInput struct {
 	Colours        ColourOverrideService
 	Collections    CollectionService
 	Gaps           GapsService
+	Insights       InsightsService
 	// Visual is nil when no embedding server is configured.
 	Visual  VisualSearch
 	Imports   ImportLock
@@ -119,6 +124,7 @@ type tools struct {
 	colours     ColourOverrideService
 	collections CollectionService
 	gaps        GapsService
+	insights    InsightsService
 	visual      VisualSearch
 	imports     ImportLock
 	timezones   TimezoneReader
@@ -142,7 +148,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -283,6 +289,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
 	t.registerGaps(srv, readOnly)
+	t.registerInsights(srv, readOnly)
 	t.registerVisual(srv, readOnly)
 }
 

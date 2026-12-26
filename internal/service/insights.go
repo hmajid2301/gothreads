@@ -695,6 +695,10 @@ type InsightsCalendar interface {
 	ListOutfitDays(ctx context.Context, from, to time.Time) ([]OutfitDay, error)
 }
 
+type InsightsWeather interface {
+	Forecast(ctx context.Context) (map[string]Weather, error)
+}
+
 type InsightsStates interface {
 	Suppressed(ctx context.Context, today time.Time) (map[string]bool, error)
 	ClearedSince(ctx context.Context, from time.Time) ([]InsightState, error)
@@ -710,6 +714,7 @@ type NewInsightsServiceInput struct {
 	Trips    InsightsTrips
 	Calendar InsightsCalendar
 	States   InsightsStates
+	Weather  InsightsWeather
 	Now      func() time.Time
 }
 
@@ -723,6 +728,7 @@ type InsightsService struct {
 	trips    InsightsTrips
 	calendar InsightsCalendar
 	states   InsightsStates
+	weather  InsightsWeather
 	now      func() time.Time
 }
 
@@ -733,7 +739,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	}
 	return &InsightsService{
 		store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs,
-		trips: in.Trips, calendar: in.Calendar, states: in.States, now: now,
+		trips: in.Trips, calendar: in.Calendar, states: in.States, weather: in.Weather, now: now,
 	}
 }
 

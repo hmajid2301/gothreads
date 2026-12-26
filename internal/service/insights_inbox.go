@@ -20,6 +20,9 @@ type BuildInboxInput struct {
 	ItemWears       []ItemWear
 	OutfitWears     []OutfitWear
 	Planned         []OutfitDay
+	Archived        []Item
+	Repairs         []Repair
+	Forecast        map[string]Weather
 	Suppressed      map[string]bool
 	Cleared         []InsightState
 	ClearedLastWeek int
@@ -75,7 +78,10 @@ func FindInsight(in BuildInboxInput, key string) (Insight, bool) {
 }
 
 func (in BuildInboxInput) ruleInput(items []Item) RuleInput {
-	return RuleInput{Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned}
+	return RuleInput{
+		Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned,
+		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast,
+	}
 }
 
 func inboxStrip(in BuildInboxInput, items []Item) InboxStrip {
@@ -197,6 +203,8 @@ func clearedLabel(st InsightState, subject clearedSubject) string {
 		return fmt.Sprintf("Styled the %s", name)
 	case st.Action == "planned" && name != "":
 		return fmt.Sprintf("Planned the %s", name)
+	case st.Action == "logged_repair" && name != "":
+		return fmt.Sprintf("Logged a repair on the %s", name)
 	case headline != "":
 		return headline
 	case name != "":
@@ -269,6 +277,26 @@ func (s *InsightsService) inboxInput(ctx context.Context) (BuildInboxInput, erro
 	}
 	if in.Planned, err = s.calendar.ListOutfitDays(ctx, in.Today, in.Today.AddDate(0, 0, planAheadDays-1)); err != nil {
 		return in, fmt.Errorf("failed to list planned days: %w", err)
+	}
+	return s.loadRuleExtras(ctx, in)
+}
+
+func (s *InsightsService) loadRuleExtras(ctx context.Context, in BuildInboxInput) (BuildInboxInput, error) {
+	var err error
+	if s.archived != nil {
+		if in.Archived, err = s.archived.ListArchivedItems(ctx); err != nil {
+			return in, fmt.Errorf("failed to list archived items: %w", err)
+		}
+	}
+	if s.repairs != nil {
+		if in.Repairs, err = s.repairs.ListRepairs(ctx, RepairFilter{}); err != nil {
+			return in, fmt.Errorf("failed to list repairs: %w", err)
+		}
+	}
+	if s.weather != nil {
+		if in.Forecast, err = s.weather.Forecast(ctx); err != nil {
+			return in, fmt.Errorf("failed to load the forecast: %w", err)
+		}
 	}
 	return in, nil
 }

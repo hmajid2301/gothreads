@@ -78,6 +78,8 @@ func TestUnitInboxCleared(t *testing.T) {
 		{Key: fmt.Sprintf("never_worn:%s", knit.ID), Rule: "never_worn", State: "cleared"},
 		{Key: fmt.Sprintf("high_cpw:%s:2026-11", suit.ID), Rule: "high_cpw", State: "cleared"},
 		{Key: fmt.Sprintf("never_worn:%s", unknown), Rule: "never_worn", State: "cleared"},
+		{Key: fmt.Sprintf("repair_due:%s:%s", suit.ID, unknown), Rule: "repair_due", State: "cleared", Action: "logged_repair"},
+		{Key: "spend_spike:2026-11", Rule: "spend_spike", State: "cleared", Action: "seen"},
 	}
 
 	view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: []service.Item{knit, suit}, Cleared: states, ClearedLastWeek: 4})
@@ -93,6 +95,8 @@ func TestUnitInboxCleared(t *testing.T) {
 		"Cable Knit hasn't been worn yet",
 		"Cost per wear: Navy Suit",
 		"Never worn",
+		"Logged a repair on the Navy Suit",
+		"Spending",
 	}, labels)
 	assert.Equal(t, 4, view.ClearedLastWeek)
 	assert.Equal(t, inboxToday, view.Today)
@@ -115,10 +119,11 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
-		setup   func(m inboxMocks)
-		wantErr string
-		check   func(t *testing.T, got service.InboxView)
+		name     string
+		setup    func(m inboxMocks)
+		withRest bool
+		wantErr  string
+		check    func(t *testing.T, got service.InboxView)
 	}{
 		{
 			name: "builds the inbox",
@@ -137,6 +142,47 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 				assert.True(t, got.HasWears)
 				assert.Equal(t, 1, got.Strip.Washing)
 			},
+		},
+		{
+			name: "loads archived pieces, repairs and the forecast for the rules",
+			setup: func(m inboxMocks) {
+				boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes", WearCount: 120}
+				resole := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "shoe_repair", DoneOn: ptr(inboxToday.AddDate(-1, 0, 0))}
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{boots}, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{boots}).Return([]service.Item{boots}, nil)
+				wears := make([]service.ItemWear, 100)
+				for i := range wears {
+					wears[i] = service.ItemWear{ItemID: boots.ID, WornOn: inboxToday.AddDate(0, 0, -i)}
+				}
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
+				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{{Name: "Old Coat", Archived: true}}, nil)
+				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{}).Return([]service.Repair{resole}, nil)
+				m.weather.EXPECT().Forecast(mock.Anything).Return(map[string]service.Weather{"2026-12-27": {TempMin: -1}}, nil)
+				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(map[string]bool{}, nil)
+				m.states.EXPECT().ClearedSince(mock.Anything, mock.Anything).Return(nil, nil).Times(2)
+			},
+			withRest: true,
+			check: func(t *testing.T, got service.InboxView) {
+				t.Helper()
+				var rules []string
+				for _, c := range got.Cards {
+					rules = append(rules, c.Rule)
+				}
+				assert.Equal(t, []string{"cold_snap", "repair_due"}, rules)
+			},
+		},
+		{
+			name: "forecast error is wrapped",
+			setup: func(m inboxMocks) {
+				loads(m)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{}).Return(nil, nil)
+				m.weather.EXPECT().Forecast(mock.Anything).Return(nil, dbErr)
+			},
+			withRest: true,
+			wantErr:  "failed to load the forecast",
 		},
 		{
 			name: "suppressed cards are dropped",
@@ -177,7 +223,11 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 			m := newInboxMocks(t)
 			tt.setup(m)
 
-			got, err := m.service(now).Inbox(t.Context())
+			svc := m.service(now)
+			if tt.withRest {
+				svc = m.serviceWithRest(now)
+			}
+			got, err := svc.Inbox(t.Context())
 
 			if tt.wantErr != "" {
 				require.ErrorIs(t, err, dbErr)
@@ -238,17 +288,28 @@ type inboxMocks struct {
 	costs    *mocks.MockRepairCostAttacher
 	calendar *mocks.MockInsightsCalendar
 	states   *mocks.MockInsightsStates
+	archived *mocks.MockInsightsArchived
+	repairs  *mocks.MockInsightsRepairs
+	weather  *mocks.MockInsightsWeather
 }
 
 func newInboxMocks(t *testing.T) inboxMocks {
 	return inboxMocks{
 		store: mocks.NewMockInsightsStore(t), items: mocks.NewMockItemLister(t), costs: mocks.NewMockRepairCostAttacher(t),
 		calendar: mocks.NewMockInsightsCalendar(t), states: mocks.NewMockInsightsStates(t),
+		archived: mocks.NewMockInsightsArchived(t), repairs: mocks.NewMockInsightsRepairs(t), weather: mocks.NewMockInsightsWeather(t),
 	}
 }
 
 func (m inboxMocks) service(now func() time.Time) *service.InsightsService {
 	return service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: m.store, Items: m.items, Costs: m.costs, Calendar: m.calendar, States: m.states, Now: now,
+	})
+}
+
+func (m inboxMocks) serviceWithRest(now func() time.Time) *service.InsightsService {
+	return service.NewInsightsService(service.NewInsightsServiceInput{
+		Store: m.store, Items: m.items, Costs: m.costs, Calendar: m.calendar, States: m.states, Now: now,
+		Archived: m.archived, Repairs: m.repairs, Weather: m.weather,
 	})
 }

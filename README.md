@@ -193,6 +193,8 @@ With visual search on, `find_similar_items` returns items that look like a given
 
 `get_outfit_gaps` lists the single pieces you don't own that would unlock the most new outfits (`limit` 1–20, default 5). Pass `collection_id` to count only that collection's active members as owned. Each row has a `key`, `name`, `slot`, `swatch`, `formality`, `new_outfits`, `also_works_in` (other swatches with the same count), `wanted` and the AI `reason`, plus `ranking: {stale, ranked_at}` when a saved AI ranking exists. It never starts an AI ranking. `add_to_wishlist` takes an optional `swatch` and `formality`, and `list_wishlist` returns them with `new_outfits` (and `new_outfits_upper_bound` when the want has no formality) for tops, bottoms, shoes and dresses.
 
+`list_insights` returns the Insights inbox cards, most urgent first (`cold_snap`, `stuck_wash`, `repair_due`, `high_cpw`, `never_worn`, `spend_spike`; at most 2 per rule and 7 in total), each with a `key`, `rule`, `headline`, `evidence`, `action_label` and, for link actions, `action_href`. Cards marked done, snoozed or dismissed in the app are left out. It's read-only.
+
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |

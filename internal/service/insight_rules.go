@@ -18,6 +18,9 @@ const (
 	RuleStuckWash = "stuck_wash"
 	RuleNeverWorn = "never_worn"
 	RuleHighCPW   = "high_cpw"
+	RuleRepairDue  = "repair_due"
+	RuleSpendSpike = "spend_spike"
+	RuleColdSnap   = "cold_snap"
 
 	stuckWashDays     = 5
 	neverWornDays     = 30
@@ -55,6 +58,7 @@ type InsightAction struct {
 	Label           string
 	Href            string
 	Post            string
+	Modal           string
 	Record          string
 	ClearsOnSuccess bool
 }
@@ -77,12 +81,18 @@ type RuleInput struct {
 	Items     []Item
 	ItemWears []ItemWear
 	Planned   []OutfitDay
+	Archived  []Item
+	Repairs   []Repair
+	Forecast  map[string]Weather
 }
 
 var insightRuleFuncs = map[string]func(RuleInput) []Insight{
-	RuleStuckWash: stuckWash,
-	RuleHighCPW:   highCPW,
-	RuleNeverWorn: neverWorn,
+	RuleStuckWash:  stuckWash,
+	RuleHighCPW:    highCPW,
+	RuleNeverWorn:  neverWorn,
+	RuleRepairDue:  repairDue,
+	RuleSpendSpike: spendSpike,
+	RuleColdSnap:   coldSnap,
 }
 
 func InsightRuleLabel(rule string) string {
@@ -93,6 +103,12 @@ func InsightRuleLabel(rule string) string {
 		return "Never worn"
 	case RuleHighCPW:
 		return "Cost per wear"
+	case RuleRepairDue:
+		return "Repairs"
+	case RuleSpendSpike:
+		return "Spending"
+	case RuleColdSnap:
+		return "Cold snap"
 	default:
 		return "Insight"
 	}

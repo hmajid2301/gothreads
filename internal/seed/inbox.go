@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"gothreads/internal/identity"
@@ -42,6 +43,36 @@ var InboxItems = []InboxItemSeed{
 		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Formality: "casual", Swatch: "Brown"},
 		AcquiredDaysAgo: 41,
 	},
+	{
+		Item:            ItemSeed{Key: "oxford", Name: "Blue Oxford Shirt", Category: "Tops", Brand: "Drake's", Price: "£85", Image: "images/chambray.jpg", Formality: "smart_casual", Swatch: "Light blue"},
+		AcquiredDaysAgo: 0,
+	},
+	{
+		Item:            ItemSeed{Key: "pocket-tee", Name: "Off-White Pocket Tee", Category: "Tops", Brand: "Sunspel", Price: "£35", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
+		AcquiredDaysAgo: 0,
+	},
+	{
+		Item:            InboxResole.Item,
+		AcquiredDaysAgo: InboxResole.OwnedDays,
+	},
+}
+
+type ResoleSeed struct {
+	Item           ItemSeed
+	OwnedDays      int
+	ResoledDaysAgo int
+	WearsBefore    int
+	WearsSince     int
+	DoneBy         string
+	Cost           string
+}
+
+var InboxResole = ResoleSeed{
+	Item: ItemSeed{
+		Key: "chelsea", Name: "Dark Brown Chelsea Boots", Category: "Shoes", Brand: "R.M. Williams", Price: "£395", Image: "images/boots.jpg",
+		Formality: "smart_casual", Swatch: "Brown",
+	},
+	OwnedDays: 700, ResoledDaysAgo: 240, WearsBefore: 90, WearsSince: 112, DoneBy: "The Camden Cobbler", Cost: "£95",
 }
 
 var InboxInWash = []InWashSeed{
@@ -85,6 +116,9 @@ func LoadInbox(ctx context.Context, in LoadInboxInput) error {
 	if err := insertInboxItems(ctx, in); err != nil {
 		return err
 	}
+	if err := insertResole(ctx, in); err != nil {
+		return err
+	}
 	for _, w := range InboxInWash {
 		tag, err := pool.Exec(ctx, `UPDATE items SET in_wash = true, in_wash_since = now() - make_interval(days => $3) WHERE user_id = $1 AND name = $2`, userID, w.ItemName, w.DaysAgo)
 		if err != nil {
@@ -121,6 +155,39 @@ func insertInboxItems(ctx context.Context, in LoadInboxInput) error {
 		if _, err := in.Pool.Exec(ctx, `UPDATE items SET acquired_on = current_date - $2::int WHERE id = $1`, ids[s.Item.Key], s.AcquiredDaysAgo); err != nil {
 			return fmt.Errorf("failed to date %q: %w", s.Item.Key, err)
 		}
+	}
+	return nil
+}
+
+func insertResole(ctx context.Context, in LoadInboxInput) error {
+	r := InboxResole
+	var itemID uuid.UUID
+	if err := in.Pool.QueryRow(ctx, `SELECT id FROM items WHERE user_id = $1 AND name = $2`, in.UserID, r.Item.Name).Scan(&itemID); err != nil {
+		return fmt.Errorf("failed to find %q: %w", r.Item.Name, err)
+	}
+	minor, currency, err := parseSeedMoney(r.Cost)
+	if err != nil {
+		return fmt.Errorf("failed to parse the resole cost: %w", err)
+	}
+	doneOn := dateOnly(time.Now()).AddDate(0, 0, -r.ResoledDaysAgo)
+	if _, err := db.New(in.Pool).CreateRepair(ctx, db.CreateRepairParams{
+		ItemID: itemID, Kind: "shoe_repair", Description: "Full resole and new heels", DoneBy: stringPtr(r.DoneBy),
+		DroppedOn: pgtype.Date{Time: doneOn.AddDate(0, 0, -7), Valid: true}, DoneOn: pgtype.Date{Time: doneOn, Valid: true},
+		CostMinor: &minor, Currency: &currency,
+	}); err != nil {
+		return fmt.Errorf("failed to log the resole on %q: %w", r.Item.Name, err)
+	}
+	// Every other day since the resole, every third day before it.
+	if _, err := in.Pool.Exec(ctx, `
+		INSERT INTO wear_history (user_id, item_id, worn_on, source)
+		SELECT $1::uuid, $2::uuid, current_date - g * 2, 'manual' FROM generate_series(1, $3::int) g
+		UNION ALL
+		SELECT $1::uuid, $2::uuid, current_date - $5::int - g * 3, 'manual' FROM generate_series(1, $4::int) g`,
+		in.UserID, itemID, r.WearsSince, r.WearsBefore, r.ResoledDaysAgo); err != nil {
+		return fmt.Errorf("failed to log wears of %q: %w", r.Item.Name, err)
+	}
+	if _, err := in.Pool.Exec(ctx, `UPDATE items SET wear_count = $2 WHERE id = $1`, itemID, r.WearsSince+r.WearsBefore); err != nil {
+		return fmt.Errorf("failed to count wears of %q: %w", r.Item.Name, err)
 	}
 	return nil
 }

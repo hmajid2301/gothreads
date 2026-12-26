@@ -45,7 +45,7 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 						@components.Eyebrow(group.Label, "")
 						<ol class="flex flex-col gap-4">
 							for _, row := range group.Rows {
-								@historyRowItem(row, in.Today)
+								@historyRowItem(row, historyRowCtx{ItemID: in.ItemID, Today: in.Today})
 							}
 						</ol>
 					</div>
@@ -55,13 +55,18 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 	</div>
 }
 
-templ historyRowItem(row historyRow, today time.Time) {
+type historyRowCtx struct {
+	ItemID uuid.UUID
+	Today  time.Time
+}
+
+templ historyRowItem(row historyRow, rc historyRowCtx) {
 	<li data-kind={ string(row.Kind) } x-show={ fmt.Sprintf("kind === 'all' || kind === '%s'", row.Kind) } x-cloak class="flex items-start gap-3">
 		<span class="shrink-0">
 			@components.IconTile(row.tile())
 		</span>
-		<div class="min-w-0">
-			<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ historyDay(row.On, today) }</p>
+		<div class="min-w-0 flex-1">
+			<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ historyDay(row.On, rc.Today) }</p>
 			<p class="text-foreground text-sm break-words">
 				<span class="font-semibold">{ row.Title }</span>
 				if row.Detail != "" {
@@ -81,6 +86,18 @@ templ historyRowItem(row historyRow, today time.Time) {
 				<p class="text-muted-foreground text-sm break-words">{ row.Note }</p>
 			}
 		</div>
+		if row.Kind == historyWear && row.WearID != uuid.Nil {
+			{{ day := shortDay(row.On, rc.Today) }}
+			<button
+				type="button"
+				hx-delete={ fmt.Sprintf("/items/%s/wears/%s", rc.ItemID, row.WearID) }
+				hx-confirm={ fmt.Sprintf("Remove this wear on %s?", day) }
+				hx-swap="none"
+				aria-label={ fmt.Sprintf("Remove wear on %s", day) }
+				title="Remove wear"
+				class="border-border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-primary flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 text-xs focus-visible:ring-3"
+			>✕</button>
+		}
 	</li>
 }
 
@@ -144,6 +161,7 @@ func historyChips(h service.ItemHistory) []historyChip {
 
 type historyRow struct {
 	Kind     historyKind
+	WearID   uuid.UUID
 	On       time.Time
 	Title    string
 	Detail   string
@@ -191,7 +209,7 @@ const (
 func historyTimeline(h service.ItemHistory, today time.Time) []monthGroup {
 	rows := make([]historyRow, 0, len(h.Wears)+len(h.Washes)+2*len(h.Repairs)+1)
 	for _, w := range h.Wears {
-		rows = append(rows, historyRow{Kind: historyWear, On: w.WornOn, Title: "Worn", Detail: w.OutfitName, Note: w.Notes, WornWith: w.WornWith, rank: rankWear})
+		rows = append(rows, historyRow{Kind: historyWear, WearID: w.ID, On: w.WornOn, Title: "Worn", Detail: w.OutfitName, Note: w.Notes, WornWith: w.WornWith, rank: rankWear})
 	}
 	for _, w := range h.Washes {
 		rows = append(rows, historyRow{Kind: historyWash, On: w.WashedOn, Title: "Washed", Detail: washDetail(w.WearsBefore), rank: rankWash})
@@ -288,6 +306,13 @@ func historyDay(on, today time.Time) string {
 		return on.Format("Mon 2 Jan 2006")
 	}
 	return on.Format("Mon 2 Jan")
+}
+
+func shortDay(on, today time.Time) string {
+	if on.Year() != today.Year() {
+		return on.Format("2 Jan 2006")
+	}
+	return on.Format("2 Jan")
 }
 
 func listJoiner(i, n int) string {

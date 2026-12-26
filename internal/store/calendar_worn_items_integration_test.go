@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -107,6 +108,63 @@ func TestIntegrationWearStore_WornSnapshotFollowsDayEdits(t *testing.T) {
 	var left int
 	require.NoError(t, env.owner.QueryRow(t.Context(), "SELECT count(*) FROM outfit_day_worn_items WHERE user_id = $1", userID).Scan(&left))
 	assert.Zero(t, left, "clearing the day drops its snapshot")
+}
+
+func TestIntegrationWearStore_DeleteWearLeavesCalendarDay(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		dropSnapshot bool
+		manual       bool
+		want         []string
+		wantShirt    int
+	}{
+		{name: "calendar wear drops the item from the day", want: []string{"jeans"}, wantShirt: 0},
+		{name: "day without a snapshot drops the item too", dropSnapshot: true, want: []string{"jeans"}, wantShirt: 0},
+		{name: "manual wear on the same day leaves the day alone", manual: true, want: []string{"shirt", "jeans"}, wantShirt: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupWearStore(t)
+			userID := createUser(t, env.pool)
+			ctx := authContext(t.Context(), userID)
+			items := map[string]service.Item{"shirt": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID)}
+			work := createOutfitWith(t, ctx, db.New(env.pool), userID, "Work", items["shirt"].ID, items["jeans"].ID)
+			day := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+			_, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+			require.NoError(t, err)
+			if tt.dropSnapshot {
+				_, err = env.owner.Exec(t.Context(), "DELETE FROM outfit_day_worn_items WHERE user_id = $1", userID)
+				require.NoError(t, err)
+			}
+			if tt.manual {
+				_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: items["shirt"].ID, WornOn: day, Source: service.WearSourceManual})
+				require.NoError(t, err)
+			}
+			source := service.WearSourceCalendar
+			if tt.manual {
+				source = service.WearSourceManual
+			}
+			events, err := env.wear.ListItemWearEvents(ctx, items["shirt"].ID)
+			require.NoError(t, err)
+			idx := slices.IndexFunc(events, func(e service.WearEvent) bool { return e.Source == source })
+			require.GreaterOrEqual(t, idx, 0)
+
+			_, err = env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: items["shirt"].ID, WearID: events[idx].ID})
+			require.NoError(t, err)
+
+			want := make([]uuid.UUID, len(tt.want))
+			for i, name := range tt.want {
+				want[i] = items[name].ID
+			}
+			assert.Equal(t, want, dayItemIDs(t, env, ctx, day))
+			assertNamedWears(t, env, ctx, items, map[string]int{"shirt": tt.wantShirt, "jeans": 1})
+		})
+	}
 }
 
 func replaceOutfitItems(t *testing.T, env wearStoreEnv, outfitID uuid.UUID, itemIDs ...uuid.UUID) {

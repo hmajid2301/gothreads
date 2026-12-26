@@ -185,16 +185,22 @@ const deleteWearEvent = `-- name: DeleteWearEvent :one
 WITH deleted AS (
     DELETE FROM wear_history
     WHERE id = $1::uuid AND item_id = $2::uuid
-    RETURNING item_id
+    RETURNING item_id, worn_on, created_at, calendar_entry_id
+), washed_since AS (
+    SELECT EXISTS (
+        SELECT 1 FROM wash_events w, deleted d
+        WHERE w.item_id = d.item_id AND (w.washed_on, w.created_at) > (d.worn_on, d.created_at)
+    ) AS yes
 ), dropped AS (
     UPDATE items i
-    SET wear_count = GREATEST(i.wear_count - 1, 0), wears_since_wash = GREATEST(i.wears_since_wash - 1, 0)
-    FROM users u
+    SET wear_count = GREATEST(i.wear_count - 1, 0),
+        wears_since_wash = CASE WHEN washed_since.yes THEN i.wears_since_wash ELSE GREATEST(i.wears_since_wash - 1, 0) END
+    FROM users u, washed_since
     WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
     RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
 )
-SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
-FROM dropped
+SELECT dropped.wear_count, dropped.wears_since_wash, dropped.laundry_threshold, dropped.price_minor, dropped.currency, deleted.calendar_entry_id
+FROM dropped, deleted
 `
 
 type DeleteWearEventParams struct {
@@ -203,11 +209,12 @@ type DeleteWearEventParams struct {
 }
 
 type DeleteWearEventRow struct {
-	WearCount        int32   `json:"wear_count"`
-	WearsSinceWash   int32   `json:"wears_since_wash"`
-	LaundryThreshold int32   `json:"laundry_threshold"`
-	PriceMinor       *int64  `json:"price_minor"`
-	Currency         *string `json:"currency"`
+	WearCount        int32         `json:"wear_count"`
+	WearsSinceWash   int32         `json:"wears_since_wash"`
+	LaundryThreshold int32         `json:"laundry_threshold"`
+	PriceMinor       *int64        `json:"price_minor"`
+	Currency         *string       `json:"currency"`
+	CalendarEntryID  uuid.NullUUID `json:"calendar_entry_id"`
 }
 
 func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams) (DeleteWearEventRow, error) {
@@ -219,8 +226,26 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 		&i.LaundryThreshold,
 		&i.PriceMinor,
 		&i.Currency,
+		&i.CalendarEntryID,
 	)
 	return i, err
+}
+
+const getWearEventDay = `-- name: GetWearEventDay :one
+SELECT worn_on FROM wear_history
+WHERE id = $1::uuid AND item_id = $2::uuid
+`
+
+type GetWearEventDayParams struct {
+	WearID uuid.UUID `json:"wear_id"`
+	ItemID uuid.UUID `json:"item_id"`
+}
+
+func (q *Queries) GetWearEventDay(ctx context.Context, arg GetWearEventDayParams) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, getWearEventDay, arg.WearID, arg.ItemID)
+	var worn_on pgtype.Date
+	err := row.Scan(&worn_on)
+	return worn_on, err
 }
 
 const listItemCoWears = `-- name: ListItemCoWears :many

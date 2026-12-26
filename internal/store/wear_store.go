@@ -104,7 +104,21 @@ func (s *WearStore) ListItemWashEvents(ctx context.Context, itemID uuid.UUID) ([
 }
 
 func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error) {
-	row, err := s.queries.DeleteWearEvent(ctx, db.DeleteWearEventParams{WearID: input.WearID, ItemID: input.ItemID})
+	wornOn, err := s.queries.GetWearEventDay(ctx, db.GetWearEventDayParams{WearID: input.WearID, ItemID: input.ItemID})
+	if err != nil {
+		return service.WearTotals{}, fmt.Errorf("failed to find wear event: %w", mapNotFound(err))
+	}
+	var row db.DeleteWearEventRow
+	err = s.writeCalendarDay(ctx, calendarDayWrite{date: wornOn, apply: func(q *db.Queries) error {
+		var err error
+		if row, err = q.DeleteWearEvent(ctx, db.DeleteWearEventParams{WearID: input.WearID, ItemID: input.ItemID}); err != nil {
+			return err
+		}
+		if !row.CalendarEntryID.Valid {
+			return nil
+		}
+		return snapshotWornItems(ctx, q, row.CalendarEntryID.UUID)
+	}})
 	if err != nil {
 		return service.WearTotals{}, fmt.Errorf("failed to delete wear event: %w", mapNotFound(err))
 	}

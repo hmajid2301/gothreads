@@ -56,10 +56,10 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 			href={ templ.SafeURL(row.href) }
 			id={ fmt.Sprintf("search-result-%d", offset+i) }
 			role="option"
+			aria-selected={ fmt.Sprint(offset+i == 0) }
 			:aria-selected={ fmt.Sprintf("(active === %d).toString()", offset+i) }
-			:class={ fmt.Sprintf("active === %d && 'bg-surface border-border'", offset+i) }
 			@mouseenter={ fmt.Sprintf("active = %d", offset+i) }
-			class="text-foreground hover:bg-surface flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2"
+			class="text-foreground hover:bg-surface aria-selected:bg-surface aria-selected:border-border flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2"
 		>
 			<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
 				if row.image != "" {

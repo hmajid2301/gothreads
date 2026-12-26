@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -184,6 +185,39 @@ func TestE2EItemGalleryThumbSurvivesBack(t *testing.T) {
 	assertToggleSurvivesBack(t, page, activeGroup{Group: thumbs, Items: "button[aria-pressed]", State: "aria-pressed", Probe: "border-2 border-primary"})
 }
 
+func TestE2EHomeSwapModeEndsOnBack(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("home-swap-back@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Boxing Day", "white-tee", "dark-jeans")
+	require.NoError(t, page.SetViewportSize(1440, 900))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
+	outfitHref, err := page.Locator("a[href^='/outfits/']:has-text('Boxing Day')").First().GetAttribute("href")
+	require.NoError(t, err)
+	resp, err := page.Request().Put(fmt.Sprintf("%s/calendar/days/%s", webappURL, time.Now().UTC().Format(time.DateOnly)), playwright.APIRequestContextPutOptions{
+		Data: map[string]string{"outfit_id": strings.TrimPrefix(outfitHref, "/outfits/")},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status())
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
+	card := page.Locator("#today-card")
+	swapping := activeGroup{Group: card, Items: "button", State: "aria-pressed", Probe: "ring-3 ring-primary"}
+	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "↻ Swap a piece"}).Click())
+	require.NoError(t, expect.Locator(card.GetByText("Tap a piece to swap it for today.")).ToBeVisible())
+
+	require.NoError(t, page.Locator("header nav").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Wardrobe", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe", webappURL)))
+	_, err = page.GoBack()
+	require.NoError(t, err)
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/", webappURL)))
+	waitForAlpine(t, page)
+
+	require.NoError(t, expect.Locator(card.GetByText("Tap a piece to swap it for today.")).ToBeHidden())
+	assertOnlyActive(t, page, swapping, "")
+}
+
 func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {
 	t.Helper()
 	require.NoError(t, expect.Locator(page.Locator("#main")).ToHaveCSS("opacity", "1"), "page content is dimmed")
@@ -231,7 +265,7 @@ type activeGroup struct {
 }
 
 // An item looks active when it, or a descendant, has the probe classes' fill (background,
-// ring or border colour). A class list left behind by a restored htmx snapshot shows up as
+// ring layer or border colour). A class list left behind by a restored htmx snapshot shows up as
 // a second filled item; the wanted item must also match every other probe property.
 func assertOnlyActive(t *testing.T, page playwright.Page, g activeGroup, want string) {
 	t.Helper()
@@ -246,10 +280,11 @@ func assertOnlyActive(t *testing.T, page playwright.Page, g activeGroup, want st
 			const base = getComputedStyle(plain);
 			const wanted = getComputedStyle(el);
 			const props = ['backgroundColor', 'boxShadow', 'borderTopColor', 'color'].filter((p) => wanted[p] !== base[p] && (p !== 'borderTopColor' || wanted.borderTopWidth !== '0px'));
-			const expected = Object.fromEntries(props.map((p) => [p, wanted[p]]));
+			const layers = (value) => value.split(/,(?![^(]*\))/).map((layer) => layer.trim());
+			const expected = Object.fromEntries(props.map((p) => [p, layers(wanted[p]).filter((layer) => !layers(base[p]).includes(layer))]));
 			plain.remove();
 			el.remove();
-			const has = (node, p) => getComputedStyle(node)[p].includes(expected[p]);
+			const has = (node, p) => expected[p].every((layer) => layers(getComputedStyle(node)[p]).includes(layer));
 			return [...group.querySelectorAll(items)].map((item) => {
 				const nodes = [item, ...item.querySelectorAll('*')];
 				return {
@@ -276,8 +311,12 @@ func assertOnlyActive(t *testing.T, page playwright.Page, g activeGroup, want st
 				marked = append(marked, label)
 			}
 		}
-		assert.Equal(c, []string{want}, filled, "items with the active fill")
-		assert.Equal(c, []string{want}, complete, "items with the full active style")
-		assert.Equal(c, []string{want}, marked, "items with %s", g.State)
+		var expected []string
+		if want != "" {
+			expected = []string{want}
+		}
+		assert.Equal(c, expected, filled, "items with the active fill")
+		assert.Equal(c, expected, complete, "items with the full active style")
+		assert.Equal(c, expected, marked, "items with %s", g.State)
 	}, 5*time.Second, 200*time.Millisecond)
 }

@@ -238,8 +238,7 @@ templ todayPieces(view HomeView) {
 					aria-pressed="false"
 					:aria-pressed="swapping.toString()"
 					@click="swapping = !swapping"
-					:class="swapping && 'ring-primary ring-3'"
-					class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+					class="border-border bg-card text-foreground hover:bg-surface aria-pressed:ring-primary rounded-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out aria-pressed:ring-3"
 				>↻ Swap a piece</button>
 			</div>
 		</div>
@@ -257,8 +256,8 @@ templ todayPieces(view HomeView) {
 						hx-sync="#day-editor:replace"
 						title={ item.Name }
 						aria-label={ fmt.Sprintf("Swap %s", item.Name) }
-						:class="swapping && 'ring-primary ring-3 -translate-y-0.5'"
-						class="border-border bg-surface text-foreground hover:bg-card flex max-w-full cursor-pointer items-center rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+						:data-swapping="swapping"
+						class="border-border bg-surface text-foreground hover:bg-card data-swapping:ring-primary flex max-w-full cursor-pointer items-center rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm transition-all duration-150 ease-out data-swapping:-translate-y-0.5 data-swapping:ring-3"
 					><span class="max-w-56 truncate">{ item.Name }</span></button>
 				</li>
 			}

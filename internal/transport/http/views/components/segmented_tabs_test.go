@@ -71,10 +71,9 @@ func TestUnitSegmentedTabs(t *testing.T) {
 				`@keydown.left.prevent="view = &#39;receipt&#39;; $refs.tab_receipt.focus()"`,
 				`@keydown.home.prevent="view = &#39;lay&#39;; $refs.tab_lay.focus()"`,
 				`@keydown.end.prevent="view = &#39;receipt&#39;; $refs.tab_receipt.focus()"`,
-				`class="shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors">Card</button>`,
-				`:class="view === &#39;card&#39; ? &#39;border-primary text-foreground&#39; : &#39;text-muted-foreground hover:text-foreground border-transparent&#39;"`,
+				`class="text-muted-foreground not-aria-selected:hover:text-foreground aria-selected:border-primary aria-selected:text-foreground shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors">Card</button>`,
 			},
-			notWant: []string{"<nav", "<a ", "aria-current", `class="border-primary`},
+			notWant: []string{"<nav", "<a ", "aria-current", `class="border-primary`, ":class"},
 		},
 		{
 			name:    "escapes labels",

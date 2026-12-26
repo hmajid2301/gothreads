@@ -118,6 +118,9 @@ func (s *RepairStore) ListRepairs(ctx context.Context, filter service.RepairFilt
 		repair.ItemName, repair.ItemImageURL, repair.ItemArchived = row.ItemName, ptrToString(row.ItemImageUrl), row.ItemArchived
 		repairs = append(repairs, repair)
 	}
+	if filter.WithoutPhotos {
+		return repairs, nil
+	}
 	if err := s.attachPhotos(ctx, repairs); err != nil {
 		return nil, err
 	}

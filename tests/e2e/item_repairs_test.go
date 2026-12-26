@@ -101,7 +101,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByText(fmt.Sprintf("Collect the %s", suit))).ToHaveCount(0))
 	gotoAndWait(t, page, webappURL+suitHref)
 	require.NoError(t, expect.Locator(page.Locator("#item-status")).Not().ToContainText("At repair"))
-	gotoAndWait(t, page, webappURL+"/repairs?status=done")
+	gotoAndWait(t, page, webappURL+"/repairs?show=done")
 	require.NoError(t, expect.Locator(page.Locator("[data-repair-row]")).ToContainText(suit))
 
 	gotoAndWait(t, page, webappURL+"/insights/stats?range=30d")

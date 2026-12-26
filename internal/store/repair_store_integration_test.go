@@ -159,6 +159,15 @@ func TestIntegrationItemRepairsRLS(t *testing.T) {
 	assert.Equal(t, "Hem", got.Description)
 	assert.Len(t, got.Photos, 1)
 	env.assertItem(t, repairState{atRepair: true})
+
+	listed, err := env.repairs.ListRepairs(env.ctx, service.RepairFilter{})
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Len(t, listed[0].Photos, 1)
+	listed, err = env.repairs.ListRepairs(env.ctx, service.RepairFilter{WithoutPhotos: true})
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Empty(t, listed[0].Photos)
 }
 
 func TestIntegrationRepairStore(t *testing.T) {

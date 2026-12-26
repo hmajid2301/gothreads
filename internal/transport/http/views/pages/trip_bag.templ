@@ -33,7 +33,6 @@ templ tripBagStrip(v TripView) {
 				<a class={ tripLink } href={ templ.SafeURL(fmt.Sprintf("%s?mode=packing", TripURL(v.Trip.ID))) }>Packing checklist →</a>
 			</span>
 		</div>
-		@tripPackingStats(v.Packing)
 		if len(v.Bag) == 0 {
 			<p class="text-muted-foreground">Plan an outfit or add an extra to start packing.</p>
 		}

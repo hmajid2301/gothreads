@@ -20,6 +20,7 @@ const tripPanel = "min-w-0 rounded-2xl border-2 border-border bg-card p-4 shadow
 const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-background p-2 text-sm text-foreground"
 const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-surface sm:py-1.5 disabled:opacity-50"
 const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-2.5 text-sm font-bold text-ink hover:brightness-95 sm:py-1.5 disabled:opacity-50"
+const tripIconButton = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-border bg-card text-foreground hover:bg-surface sm:size-8 disabled:opacity-50"
 const tripLink = "py-2.5 font-semibold underline underline-offset-4 sm:py-0"
 
 type TripListView struct {
@@ -577,8 +578,8 @@ templ tripPackingStats(p service.Packing) {
 			<p class="text-muted-foreground text-sm">items</p>
 		</div>
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Shoes">
-			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Shoes, p.ShoeCap) }</p>
-			<p class="text-muted-foreground text-sm">shoes</p>
+			<p class="text-lg font-extrabold">{ strconv.Itoa(p.Shoes) }</p>
+			<p class="text-muted-foreground text-sm">shoes · <span class="whitespace-nowrap">{ fmt.Sprintf("limit %d", p.ShoeCap) }</span></p>
 		</div>
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Packed">
 			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Packed, p.Packed+p.ToPack) }</p>
@@ -586,7 +587,7 @@ templ tripPackingStats(p service.Packing) {
 		</div>
 	</div>
 	if p.OverShoeCap {
-		<p class="bg-secondary text-ink w-fit rounded-md px-2 py-1 text-sm font-bold">Over shoe limit</p>
+		<p class="border-warning text-warning bg-card w-fit rounded-md border-2 px-2 py-1 text-sm font-bold">⚠ Over shoe limit</p>
 	}
 }
 
@@ -733,7 +734,7 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 			if row.Piece.Worn {
 				<button class={ tripButton } type="submit" name="action" value="pack">Put in bag</button>
 			} else {
-				<button class={ tripButton } type="submit" name="action" value="wear">Wear on departure</button>
+				<button class={ tripIconButton } type="submit" name="action" value="wear" aria-label="Wear on departure" title="Wear on departure"><span aria-hidden="true">✈</span></button>
 			}
 		</form>
 		if row.Piece.Extra {

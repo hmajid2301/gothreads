@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +131,29 @@ func TestUnitTripDetailAgendaAndPacking(t *testing.T) {
 	assert.NotContains(t, html, "Fill from calendar")
 	assert.NotContains(t, html, "+ Add extra")
 	assert.NotContains(t, html, `id="trip-draft"`)
+}
+
+func TestUnitTripDetailPackingStatsOverShoeLimit(t *testing.T) {
+	t.Parallel()
+
+	depart := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	shoeCap := 1
+	var pieces []service.TripPiece
+	for _, name := range []string{"Loafers", "Trainers"} {
+		pieces = append(pieces, service.TripPiece{Item: service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: "Shoes"}, Extra: true})
+	}
+	trip := service.Trip{
+		ID:       uuid.Must(uuid.NewV7()),
+		Settings: service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 2), Bag: service.TripBagCarryOn, ShoeCap: &shoeCap},
+		Pieces:   pieces,
+	}
+	packing := service.BuildPacking(trip)
+
+	html := render(t, pages.TripPage(pages.TripView{Trip: trip, Today: depart, Packing: packing, Bag: pages.TripBag(packing)}))
+
+	assert.Equal(t, 1, strings.Count(html, `aria-label="Shoes"`))
+	assert.Contains(t, html, `shoes · <span class="whitespace-nowrap">limit 1</span>`)
+	assert.Contains(t, html, `class="border-warning text-warning bg-card`)
+	assert.Contains(t, html, "Over shoe limit")
+	assert.Equal(t, 2, strings.Count(html, `aria-label="Wear on departure"`))
 }

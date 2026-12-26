@@ -33,7 +33,7 @@ var phrases = map[string]string{
 	"white t-shirt":    "white-tee.jpg",
 	"brown boots":      "boots.jpg",
 	"denim shirt":      "chambray.jpg",
-	"cosy autumn knit": "poncho.jpg",
+	"cosy autumn knit": "cardigan.jpg",
 }
 
 type embedInput struct {

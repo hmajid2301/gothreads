@@ -63,7 +63,7 @@ var InboxStates = []InboxStateSeed{
 	{Rule: service.RuleStuckWash, State: service.InsightCleared, Action: "marked_washed"},
 	{Rule: service.RuleNeverWorn, ItemName: "Black Leather Jacket", State: service.InsightCleared, Action: "styled"},
 	{Rule: service.RuleNeverWorn, ItemName: "Rust Bomber Jacket", State: service.InsightCleared, Action: "styled"},
-	{Rule: service.RuleHighCPW, ItemName: "Red Top-Handle Bag", State: service.InsightDismissed},
+	{Rule: service.RuleHighCPW, ItemName: "Navy Leather Briefcase", State: service.InsightDismissed},
 	{Rule: service.RuleHighCPW, ItemName: "Graphic Cat Tee", State: service.InsightDismissed},
 }
 

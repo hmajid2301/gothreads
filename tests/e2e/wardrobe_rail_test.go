@@ -38,7 +38,7 @@ func TestE2EWardrobeRail_Filters(t *testing.T) {
 
 	require.NoError(t, rail.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="swatch"][value="Navy"]`)}).Click())
 	require.NoError(t, page.WaitForURL("**/wardrobe?swatch=Navy"))
-	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
+	require.NoError(t, expect.Locator(cards).ToHaveCount(3))
 	chip := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Remove filter: Colour: Navy"})
 	require.NoError(t, expect.Locator(chip).ToBeVisible())
 

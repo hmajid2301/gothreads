@@ -17,11 +17,13 @@ type JobProcessor interface {
 
 type JobHandler struct {
 	processors map[string]JobProcessor
+	system     map[string]bool
 }
 
 func NewJobHandler() *JobHandler {
 	return &JobHandler{
 		processors: make(map[string]JobProcessor),
+		system:     make(map[string]bool),
 	}
 }
 
@@ -32,15 +34,24 @@ func (h *JobHandler) Register(kind string, processor JobProcessor) {
 	h.processors[kind] = processor
 }
 
+func (h *JobHandler) RegisterSystem(kind string, processor JobProcessor) {
+	h.Register(kind, processor)
+	h.system[kind] = true
+}
+
 func (h *JobHandler) Work(ctx context.Context, args storequeue.JobArgs) error {
 	processor, ok := h.processors[args.JobKind]
 	if !ok {
 		return fmt.Errorf("failed to find processor for job kind %q", args.JobKind)
 	}
 
-	jobCtx, err := contextWithJobUser(ctx, args.UserID)
-	if err != nil {
-		return fmt.Errorf("failed to set job auth context: %w", err)
+	jobCtx := ctx
+	if !h.system[args.JobKind] {
+		var err error
+		jobCtx, err = contextWithJobUser(ctx, args.UserID)
+		if err != nil {
+			return fmt.Errorf("failed to set job auth context: %w", err)
+		}
 	}
 
 	if err := processor.Process(jobCtx, args.Payload); err != nil {

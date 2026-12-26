@@ -18,6 +18,7 @@ import (
 type WorkerConfig struct {
 	// ExtraQueues adds feature-gated queues, e.g. the single-worker embed queue.
 	ExtraQueues map[string]int
+	Periodic    []Periodic
 	Plugins     []rivertype.Plugin
 	Timeouts    map[string]time.Duration
 }
@@ -38,6 +39,16 @@ func (w *appWorker) Timeout(job *river.Job[storequeue.JobArgs]) time.Duration {
 }
 
 func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, cfg WorkerConfig) (*river.Client[pgx.Tx], error) {
+	specs, err := periodicJobs(cfg.Periodic)
+	if err != nil {
+		return nil, err
+	}
+	periodic := make([]*river.PeriodicJob, 0, len(specs))
+	for i, spec := range specs {
+		handler.RegisterSystem(spec.ID, cfg.Periodic[i].Processor)
+		periodic = append(periodic, spec.riverJob())
+	}
+
 	workers := river.NewWorkers()
 	river.AddWorker[storequeue.JobArgs](workers, &appWorker{handler: handler, timeouts: cfg.Timeouts})
 
@@ -52,7 +63,8 @@ func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, cfg WorkerConfig) 
 		Schema:  "public",
 		Queues:  queues,
 		Workers: workers,
-		Plugins: cfg.Plugins,
+		Plugins:      cfg.Plugins,
+		PeriodicJobs: periodic,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create river worker client: %w", err)

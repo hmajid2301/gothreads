@@ -403,7 +403,21 @@ func mainLogic() error {
 	workerConfig := jobs.WorkerConfig{
 		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
 		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
+		Periodic: []jobs.Periodic{
+			{
+				Name:      jobprocessors.AchievementsSweepAllKind,
+				Schedule:  jobs.Daily(3, 0),
+				Processor: &jobprocessors.UserFanOut{Kind: jobprocessors.AchievementsSweepKind, Users: userStore, Queue: queueStore, Logger: logger},
+			},
+			{
+				Name:      jobprocessors.TasteProfileRefreshKind,
+				Schedule:  jobs.Daily(3, 30),
+				Processor: &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger},
+			},
+		},
 	}
+	// Placeholder until feat/achievements registers the real sweep processor.
+	handler.Register(jobprocessors.AchievementsSweepKind, &jobprocessors.Noop{Kind: jobprocessors.AchievementsSweepKind, Logger: logger})
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
 	if conf.Embed.Enabled() {

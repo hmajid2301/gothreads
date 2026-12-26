@@ -40,6 +40,20 @@ func TestJobHandler_Work(t *testing.T) {
 		assert.Equal(t, userID, identity.MustGetFromContext(processor.calls[0].ctx).UserID)
 	})
 
+	t.Run("runs system processor without user", func(t *testing.T) {
+		t.Parallel()
+
+		processor := &fakeProcessor{}
+		h := NewJobHandler()
+		h.RegisterSystem("nightly", processor)
+
+		err := h.Work(t.Context(), storequeue.JobArgs{JobKind: "nightly"})
+
+		require.NoError(t, err)
+		require.Len(t, processor.calls, 1)
+		assert.False(t, identity.GetFromContext(processor.calls[0].ctx).IsAuthenticated)
+	})
+
 	t.Run("returns error for unregistered kind", func(t *testing.T) {
 		t.Parallel()
 

@@ -97,7 +97,7 @@ func TestUnitWardrobeEmptyState(t *testing.T) {
 		{
 			name: "no matches",
 			view: pages.WardrobeView{Filter: service.ItemFilter{Query: "sandals"}},
-			copy: "No matches",
+			copy: "No pieces match",
 			cta:  "Clear filters",
 		},
 	}
@@ -111,6 +111,66 @@ func TestUnitWardrobeEmptyState(t *testing.T) {
 			require.True(t, found)
 			assert.Contains(t, beforeGrid, tt.copy)
 			assert.Contains(t, beforeGrid, tt.cta)
+		})
+	}
+}
+
+func TestUnitWardrobeNoMatches(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		view     pages.WardrobeView
+		chips    []string
+		clearURL string
+		missing  []string
+	}{
+		{
+			name:     "filtered wardrobe lists the removable chips",
+			view:     pages.WardrobeView{Filter: service.ItemFilter{Category: "Shoes", Swatch: "Navy", NotWorn: true}},
+			chips:    []string{"Remove filter: Category: Shoes", "Remove filter: Colour: Navy", "Remove filter: Not worn lately"},
+			clearURL: `href="/wardrobe"`,
+		},
+		{
+			name:     "archived search keeps the archive",
+			view:     pages.WardrobeView{ShowArchived: true, Filter: service.ItemFilter{Archived: true, Query: "coat"}},
+			chips:    []string{"Remove filter: Search: coat"},
+			clearURL: `href="/wardrobe?archived=1"`,
+			missing:  []string{"Nothing archived"},
+		},
+		{
+			name:     "laundry with another filter",
+			view:     pages.WardrobeView{Filter: service.ItemFilter{Due: true, Brand: "Uniqlo"}},
+			chips:    []string{"Remove filter: Due for a wash", "Remove filter: Brand: Uniqlo"},
+			clearURL: `href="/wardrobe"`,
+			missing:  []string{"All caught up"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(tt.view))
+			_, empty, found := strings.Cut(html, `id="wardrobe-empty-state"`)
+			require.True(t, found)
+			empty, _, _ = strings.Cut(empty, `id="wardrobe-results"`)
+
+			assert.Contains(t, empty, "No pieces match")
+			assert.Contains(t, empty, "rounded-card")
+			assert.Contains(t, empty, "shadow-card")
+			for _, chip := range tt.chips {
+				assert.Contains(t, empty, fmt.Sprintf(`aria-label="%s"`, chip))
+				assert.Equal(t, 1, strings.Count(html, fmt.Sprintf(`aria-label="%s"`, chip)))
+			}
+			assert.Contains(t, empty, tt.clearURL)
+			assert.Contains(t, empty, "shadow-btn")
+			assert.Contains(t, empty, "Clear filters")
+			assert.NotContains(t, empty, "gopher")
+			assert.NotContains(t, empty, "border-dashed")
+			assert.Contains(t, html, `<div id="active-filters" class="`)
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
 		})
 	}
 }

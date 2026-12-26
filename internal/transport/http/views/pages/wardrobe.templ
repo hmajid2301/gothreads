@@ -233,6 +233,14 @@ func destinationLabel(value string) string {
 	}
 	return service.ArchiveDestinationLabel(value)
 }
+func (v WardrobeView) laundryCaughtUp() bool {
+	return len(v.Items) == 0 && v.Filter.Due && len(v.activeFilters()) == 1
+}
+
+func (v WardrobeView) noMatches() bool {
+	return len(v.Items) == 0 && v.Filter.Active() && !v.laundryCaughtUp()
+}
+
 func (v WardrobeView) clearFiltersURL() string {
 	if v.ShowArchived {
 		return "/wardrobe?archived=1"
@@ -416,21 +424,27 @@ templ wardrobeSearch(view WardrobeView) {
 
 templ activeFilterChips(view WardrobeView) {
 	<div id="active-filters" class="mb-4 flex flex-nowrap items-center gap-2 overflow-x-auto pr-1 pb-1 empty:hidden lg:flex-wrap">
-		@filterChipList(view)
+		if !view.noMatches() {
+			@filterChipList(view)
+		}
 	</div>
+}
+
+templ activeFilterChip(view WardrobeView, f activeFilter) {
+	@components.FilterChip(components.FilterChipInput{
+		Kind:      f.Kind,
+		Prefix:    f.Prefix,
+		Label:     f.display(),
+		Swatch:    f.Swatch,
+		AriaLabel: f.Label(),
+		RemoveURL: f.RemoveURL,
+		Attrs:     wardrobeFilterLink(view.Filter.Due && f.Key == "due"),
+	})
 }
 
 templ filterChipList(view WardrobeView) {
 	for _, f := range view.activeFilters() {
-		@components.FilterChip(components.FilterChipInput{
-			Kind:      f.Kind,
-			Prefix:    f.Prefix,
-			Label:     f.display(),
-			Swatch:    f.Swatch,
-			AriaLabel: f.Label(),
-			RemoveURL: f.RemoveURL,
-			Attrs:     wardrobeFilterLink(view.Filter.Due && f.Key == "due"),
-		})
+		@activeFilterChip(view, f)
 	}
 	if view.Filter.Active() {
 		<a
@@ -443,20 +457,22 @@ templ filterChipList(view WardrobeView) {
 
 templ wardrobeEmptyState(view WardrobeView) {
 	<div id="wardrobe-empty-state" class="mb-6 empty:hidden">
-		if len(view.Items) == 0 && view.Filter.Due && view.Filter.Query == "" && view.Filter.Category == "" && len(view.activeFilters()) == 1 {
+		if view.laundryCaughtUp() {
 			@components.EmptyState(components.GopherEmptyWardrobe, "All caught up", "No clothes are due for a wash.") {
 				<a href="/wardrobe" hx-boost="false" class="text-foreground font-semibold underline">Back to wardrobe</a>
 			}
-		} else if len(view.Items) == 0 && view.Filter.Active() {
-			@components.EmptyState(
-				components.GopherEmptyWardrobe,
-				"No matches",
-				"Nothing in your wardrobe matches these filters.",
-			) {
+		} else if view.noMatches() {
+			<div class="rounded-card border-border bg-card shadow-card flex flex-col items-center gap-4 border-3 px-6 py-10 text-center">
+				<h2 class="text-foreground text-xl font-semibold">No pieces match</h2>
+				<div class="flex flex-wrap justify-center gap-2">
+					for _, f := range view.activeFilters() {
+						@activeFilterChip(view, f)
+					}
+				</div>
 				<a href={ templ.SafeURL(view.clearFiltersURL()) } { wardrobeFilterLink(view.Filter.Due)... } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 					Clear filters
 				</a>
-			}
+			</div>
 		} else if len(view.Items) == 0 && view.ShowArchived {
 			@components.EmptyState(
 				components.GopherEmptyWardrobe,

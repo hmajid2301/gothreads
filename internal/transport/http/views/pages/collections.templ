@@ -12,7 +12,7 @@ import (
 )
 
 templ WardrobeTabs(active string) {
-	<nav aria-label="Wardrobe views" class="mb-3 flex gap-2">
+	<nav aria-label="Wardrobe views" class="flex gap-2">
 		@wardrobeTab("/wardrobe", "Items", active == "items")
 		@wardrobeTab("/collections", "Collections", active == "collections")
 	</nav>
@@ -35,8 +35,7 @@ templ wardrobeTab(href, label string, active bool) {
 templ Collections(v CollectionsView) {
 	@layouts.Base("Collections", "wardrobe") {
 		<div>
-			@WardrobeTabs("collections")
-			@components.PageHeader(components.PageHeaderInput{Title: "Collections", Subtitle: "Capsules and sets you pick yourself. See how many outfits they make."}) {
+			@components.PageHeader(components.PageHeaderInput{Title: "Collections", Subtitle: "Capsules and sets you pick yourself. See how many outfits they make.", Tabs: WardrobeTabs("collections")}) {
 				@newCollectionButton()
 			}
 			<nav aria-label="Filter by season" class="mb-6 flex flex-wrap gap-2">

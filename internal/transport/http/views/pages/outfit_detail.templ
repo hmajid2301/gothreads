@@ -56,6 +56,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 				@outfitShareModal(in.Outfit)
 			}
 			@components.PhotoLightbox()
+			@dayEditorDrawer("outfit-wear-actions")
 			if !in.Outfit.IsDraft {
 				@CollectionCreateModal()
 			}
@@ -115,53 +116,182 @@ templ outfitTitle(outfit service.Outfit, today time.Time) {
 }
 
 templ outfitWearActions(in OutfitDetailInput) {
-	<div x-data={ planDayState() } class="flex flex-col gap-2">
+	{{ primary := outfitPrimaryState(in) }}
+	<div
+		id="outfit-wear"
+		x-data={ planDayState() }
+		hx-get={ fmt.Sprintf("/outfits/%s", in.Outfit.ID) }
+		hx-select="#outfit-wear"
+		hx-swap="outerHTML"
+		hx-trigger="calendar-day-changed from:body"
+		hx-disinherit="*"
+		class="flex flex-col gap-2"
+	>
 		<div
 			id="outfit-wear-actions"
 			role="group"
 			aria-label="Wear this outfit"
 			class="border-border bg-card dock-above-tabs fixed inset-x-0 z-30 flex flex-wrap items-center gap-2 border-t-3 px-4 pt-3 pb-5 md:static md:z-auto md:border-t-0 md:bg-transparent md:p-0"
 		>
-			<button
-				type="button"
-				hx-put={ dayURL(in.Today, "", false) }
-				hx-vals={ templ.JSONString(map[string]string{"outfit_id": in.Outfit.ID.String()}) }
-				hx-swap="none"
-				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-8 py-3 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 max-md:order-last md:flex-none"
-			>
-				Wear today
-			</button>
-			<button
-				type="button"
-				@click="planOpen = !planOpen"
-				:aria-expanded="planOpen.toString()"
-				class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-3 text-sm font-semibold transition-all duration-150 ease-out"
-			>
-				@components.Icon("calendar", "h-5 w-5 shrink-0")
-				<span class="max-md:sr-only">Plan a day</span>
-			</button>
-			<div x-show="planOpen" x-cloak class="flex w-full items-center gap-2 max-md:order-first md:mt-1">
-				<input
-					type="date"
-					x-model="planDate"
-					aria-label="Plan for date"
-					class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-				/>
-				<button
-					type="button"
-					hx-post="/calendar/entries"
-					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: planDate, outfit_ids: [%q], today })", in.Outfit.ID.String()) }
-					hx-swap="none"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
-				>
-					Plan
-				</button>
-			</div>
+			switch primary.State {
+				case wearStateWorn:
+					@outfitWornReceipt(primary.Entry)
+					@outfitPhotoPrimary(in.Outfit)
+				case wearStatePlanned:
+					@outfitPlannedToggle(primary.Entry, in.Today)
+					@outfitPlannedPrimary(in, primary.Entry)
+				default:
+					<button
+						type="button"
+						hx-put={ dayURL(in.Today, "", false) }
+						hx-vals={ templ.JSONString(map[string]string{"outfit_id": in.Outfit.ID.String()}) }
+						hx-swap="none"
+						class={ wearPrimaryClass() }
+					>
+						Wear today
+					</button>
+					<button
+						type="button"
+						@click="planOpen = !planOpen"
+						:aria-expanded="planOpen.toString()"
+						class={ wearSecondaryClass() }
+					>
+						@components.Icon("calendar", "h-5 w-5 shrink-0")
+						<span class="max-md:sr-only">Plan a day</span>
+					</button>
+			}
+			if primary.State != wearStateWorn {
+				@outfitPlanRow(in.Outfit, primary)
+			}
 		</div>
-		if nudge := outfitNudge(in.Outfit.Items, in.Weather); nudge != "" {
-			<p id="outfit-nudge" class="text-muted-foreground text-sm">{ nudge }</p>
+		<div id="outfit-plan-errors" class="empty:hidden"></div>
+		if primary.State != wearStateWorn {
+			@outfitNudgeLine(in, primary)
 		}
 	</div>
+}
+
+templ outfitWornReceipt(entry service.OutfitDay) {
+	<p class="bg-secondary text-ink border-border rounded-btn inline-flex items-center gap-3 border-3 px-4 py-3 text-sm font-bold">
+		<span>✓ Worn today</span>
+		<button
+			type="button"
+			hx-delete={ dayURL(entry.Day, fmt.Sprintf("/entries/%s", entry.ID), false) }
+			hx-swap="none"
+			class="text-ink cursor-pointer underline decoration-2 underline-offset-2"
+		>Undo</button>
+	</p>
+}
+
+templ outfitPhotoPrimary(outfit service.Outfit) {
+	<form
+		hx-post={ fmt.Sprintf("/outfits/%s/photos", outfit.ID) }
+		hx-encoding="multipart/form-data"
+		hx-ext="ignore:json-enc"
+		hx-trigger="change"
+		hx-target="#outfit-photos"
+		hx-swap="outerHTML"
+		hx-disabled-elt="find input"
+		class="flex flex-1 max-md:order-last md:flex-none"
+	>
+		<label class={ wearPrimaryClass() }>
+			📷 Add a photo
+			<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
+		</label>
+	</form>
+}
+
+templ outfitPlannedToggle(entry service.OutfitDay, today time.Time) {
+	<button
+		type="button"
+		@click="planOpen = !planOpen"
+		:aria-expanded="planOpen.toString()"
+		class={ wearSecondaryClass() }
+	>
+		{ fmt.Sprintf("📅 %s · Move", plannedDayLabel(entry.Day, today)) }
+	</button>
+}
+
+templ outfitPlannedPrimary(in OutfitDetailInput, entry service.OutfitDay) {
+	if entry.Day.Equal(in.Today) {
+		<button
+			type="button"
+			hx-post={ dayURL(entry.Day, fmt.Sprintf("/entries/%s/worn", entry.ID), false) }
+			hx-swap="none"
+			class={ wearPrimaryClass() }
+		>
+			Wear today
+		</button>
+	} else {
+		<button
+			type="button"
+			hx-post={ movePlanURL(in.Outfit) }
+			hx-vals={ templ.JSONString(movePlanVals(entry, in.Today.Format(time.DateOnly))) }
+			hx-swap="none"
+			class={ wearPrimaryClass() }
+		>
+			Wear today instead
+		</button>
+	}
+}
+
+templ outfitPlanRow(outfit service.Outfit, primary outfitPrimary) {
+	<div x-show="planOpen" x-cloak class="flex w-full items-center gap-2 max-md:order-first md:mt-1">
+		<input
+			type="date"
+			x-model="planDate"
+			aria-label={ planDateLabel(primary.State) }
+			class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+		/>
+		if primary.State == wearStatePlanned {
+			<button
+				type="button"
+				hx-post={ movePlanURL(outfit) }
+				:hx-vals={ fmt.Sprintf("JSON.stringify({ entry_id: %q, from: %q, date: planDate })", primary.Entry.ID.String(), primary.Entry.Day.Format(time.DateOnly)) }
+				hx-swap="none"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+			>
+				Move
+			</button>
+		} else {
+			<button
+				type="button"
+				hx-post="/calendar/entries"
+				:hx-vals={ fmt.Sprintf("JSON.stringify({ date: planDate, outfit_ids: [%q], today })", outfit.ID.String()) }
+				hx-swap="none"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+			>
+				Plan
+			</button>
+		}
+	</div>
+}
+
+templ outfitNudgeLine(in OutfitDetailInput, primary outfitPrimary) {
+	if nudge := outfitNudge(in.Outfit.Items, in.Weather); nudge != "" {
+		<p id="outfit-nudge" class="text-muted-foreground text-sm">
+			{ nudge }
+			if len(primary.Away) > 0 {
+				@outfitSwapLink(in.Outfit, primary)
+			}
+		</p>
+	}
+}
+
+templ outfitSwapLink(outfit service.Outfit, primary outfitPrimary) {
+	if primary.State == wearStatePlanned {
+		· <button
+	type="button"
+	id="outfit-swap"
+	hx-get={ swapPickerURL(primary.Entry, primary.Away[0]) }
+	hx-target="#day-editor"
+	hx-swap="innerHTML"
+	hx-sync="#day-editor:replace"
+	class="text-foreground cursor-pointer font-semibold underline decoration-2 underline-offset-2"
+>swap it</button>
+	} else {
+		· <a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID)) } class="text-foreground font-semibold underline decoration-2 underline-offset-2">swap it</a>
+	}
 }
 
 templ outfitWearHistory(outfit service.Outfit, today time.Time) {

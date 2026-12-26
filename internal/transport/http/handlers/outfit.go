@@ -61,6 +61,8 @@ type BuilderWeather interface {
 
 type OutfitPlanner interface {
 	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
+	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
+	ClearEntry(ctx context.Context, ref service.EntryRef) error
 }
 
 type OutfitCollections interface {
@@ -501,9 +503,10 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	today := clock.Today(ctx)
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(pages.OutfitDetail(pages.OutfitDetailInput{
-		Outfit: outfit, Today: clock.Today(ctx), ShareRows: shareRows, Weather: h.outfitWeather(ctx, outfit.Items),
+		Outfit: outfit, Today: today, ShareRows: shareRows, Weather: h.outfitWeather(ctx, outfit.Items), Entries: h.outfitEntries(ctx, outfit.ID, today),
 	})).ServeHTTP(w, r)
 }
 

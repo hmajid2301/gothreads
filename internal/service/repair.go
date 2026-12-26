@@ -106,6 +106,7 @@ type RepairWrite struct {
 type RepairFilter struct {
 	Open            *bool
 	IncludeArchived bool
+	WithoutPhotos   bool
 }
 
 type AddRepairPhotoParams struct {

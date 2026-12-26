@@ -334,6 +334,43 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"status":"planned"`},
 		},
 		{
+			name: "list insights returns the inbox cards",
+			tool: "list_insights", args: `{}`,
+			setup: func(env *testEnv) {
+				env.insights.EXPECT().Inbox(mock.Anything).Return(service.InboxView{Cards: []service.Insight{
+					{
+						Key: "stuck_wash:2026-12-12", Rule: service.RuleStuckWash, Headline: "3 things have been in the wash for 6+ days", Evidence: "Oldest since Sat 12 Dec",
+						Action: service.InsightAction{Label: "Mark all washed", Post: "/items/bulk"},
+					},
+					{
+						Key: "spend_spike:2026-12", Rule: service.RuleSpendSpike, Headline: "December spend is 2.1× your average", Evidence: "£310 on 3 pieces",
+						Action: service.InsightAction{Label: "See them", Href: "/wardrobe?sort=newest"},
+					},
+				}}, nil)
+			},
+			wantJSON: []string{
+				`"key":"stuck_wash:2026-12-12"`, `"rule":"stuck_wash"`, `"headline":"3 things have been in the wash for 6+ days"`, `"evidence":"Oldest since Sat 12 Dec"`,
+				`"action_label":"Mark all washed"`, `"action_href":"/wardrobe?sort=newest"`, `"rule":"spend_spike"`,
+			},
+			wantNot: []string{`"action_href":"/items/bulk"`},
+		},
+		{
+			name: "list insights with nothing to show",
+			tool: "list_insights", args: `{}`,
+			setup: func(env *testEnv) {
+				env.insights.EXPECT().Inbox(mock.Anything).Return(service.InboxView{}, nil)
+			},
+			wantJSON: []string{`"insights":[]`},
+		},
+		{
+			name: "list insights hides internal errors",
+			tool: "list_insights", args: `{}`,
+			setup: func(env *testEnv) {
+				env.insights.EXPECT().Inbox(mock.Anything).Return(service.InboxView{}, fmt.Errorf("pq: secret dsn detail"))
+			},
+			wantError: "failed to run list_insights",
+		},
+		{
 			name: "outfit gaps default to five rows with the saved ranking",
 			tool: "get_outfit_gaps", args: `{}`,
 			setup: func(env *testEnv) {
@@ -966,6 +1003,7 @@ type testEnv struct {
 	colours     *mocks.MockColourOverrideService
 	collections *mocks.MockCollectionService
 	gaps        *mocks.MockGapsService
+	insights    *mocks.MockInsightsService
 	visual      *mocks.MockVisualSearch
 	imports     *mocks.MockImportLock
 	timezones   *mocks.MockTimezoneReader
@@ -1001,6 +1039,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		colours:     mocks.NewMockColourOverrideService(t),
 		collections: mocks.NewMockCollectionService(t),
 		gaps:        mocks.NewMockGapsService(t),
+		insights:    mocks.NewMockInsightsService(t),
 		imports:     mocks.NewMockImportLock(t),
 		timezones:   mocks.NewMockTimezoneReader(t),
 	}
@@ -1012,7 +1051,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Imports: env.imports, Timezones: env.timezones,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Imports: env.imports, Timezones: env.timezones,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {

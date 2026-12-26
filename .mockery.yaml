@@ -215,6 +215,7 @@ packages:
       RepairService:
       ColourOverrideService:
       GapsService:
+      InsightsService:
       VisualSearch:
       ImportLock:
       TimezoneReader:

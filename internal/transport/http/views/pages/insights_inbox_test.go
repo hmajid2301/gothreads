@@ -77,6 +77,21 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 			notWant: []string{"worth a look this week."},
 		},
 		{
+			name: "a repair card opens the repair modal with its key",
+			view: service.InboxView{HasWears: true, Cards: []service.Insight{{
+				Key: fmt.Sprintf("repair_due:%s:abc", knit.ID), Rule: service.RuleRepairDue, Headline: "Resole time for the Brown Work Boots", Badge: "118",
+				Action: service.InsightAction{
+					Label: "Log a repair", Modal: fmt.Sprintf("/items/%s/repairs/new?mode=away", knit.ID), Href: fmt.Sprintf("/items/%s", knit.ID),
+					Record: "logged_repair", ClearsOnSuccess: true,
+				},
+			}}},
+			want: []string{
+				fmt.Sprintf(`hx-get="/items/%s/repairs/new?mode=away&amp;insight=repair_due%%3A%s%%3Aabc"`, knit.ID, knit.ID), `hx-target="#repair-modal"`,
+				"open-repair-modal", `id="repair-modal"`, "Log a repair", "bg-primary-light text-ink", "Repairs",
+			},
+			notWant: []string{"/clear?next="},
+		},
+		{
 			name:    "no wears ever",
 			view:    service.InboxView{},
 			want:    []string{"Log a few wears and this fills up.", `href="/calendar"`, "Nothing needs a look this week."},

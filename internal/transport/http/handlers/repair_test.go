@@ -60,6 +60,7 @@ func TestUnitRepairHandler(t *testing.T) {
 		wantIn     []string
 		wantNot    []string
 		wantHeader map[string]string
+		wantCookie string
 	}{
 		{
 			name: "panel lists repairs open first", method: http.MethodGet, path: "/items/x/repairs",
@@ -83,6 +84,41 @@ func TestUnitRepairHandler(t *testing.T) {
 			setup:   func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
 			wantIn:  []string{`name="done_on" value="2026-12-12"`, `name="mode" value="done"`},
 			wantNot: []string{"/repairs/conflicts", `name="due_on"`},
+		},
+		{
+			name: "new form from an insight carries the key and reports errors in place", method: http.MethodGet, path: "/items/x/repairs/new?mode=away&insight=repair_due%3Aabc%3Adef",
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
+			setup:  func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
+			wantIn: []string{`name="insight" value="repair_due:abc:def"`, `name="from" value="insights"`, `hx-target="#repair-form-errors"`},
+		},
+		{
+			name: "new form rejects an unknown insight", method: http.MethodGet, path: "/items/x/repairs/new?mode=away&insight=weather%3Atoday",
+			values:     map[string]string{"id": itemID.String()},
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Unknown insight"},
+		},
+		{
+			name: "create from an insight clears it and reloads the inbox", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"mode":"away","kind":"shoe_repair","description":"Resole","insight":"repair_due:abc:def"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{ItemID: itemID, Mode: "away", Kind: "shoe_repair", Description: "Resole"}).Return(open, nil)
+				m.insights.EXPECT().Set(mock.Anything, service.SetInsightStateInput{Key: "repair_due:abc:def", State: service.InsightCleared, Action: "logged_repair"}).
+					Return(service.InsightState{}, nil)
+			},
+			wantHeader: map[string]string{"HX-Refresh": "true"},
+			wantCookie: "gothreads_flash",
+		},
+		{
+			name: "create from an unknown insight logs nothing", method: http.MethodPost, path: "/items/x/repairs",
+			body:       `{"mode":"away","kind":"shoe_repair","description":"Resole","insight":"weather:today"}`,
+			values:     map[string]string{"id": itemID.String()},
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Unknown insight"},
 		},
 		{
 			name: "create away", method: http.MethodPost, path: "/items/x/repairs",
@@ -317,13 +353,13 @@ func TestUnitRepairHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			m := repairMocks{repairs: mocks.NewMockRepairService(t), items: mocks.NewMockRepairItems(t)}
+			m := repairMocks{repairs: mocks.NewMockRepairService(t), items: mocks.NewMockRepairItems(t), insights: mocks.NewMockInsightStateSetter(t)}
 			m.repairs.EXPECT().Today(mock.Anything).Return(today).Maybe()
 			if tt.setup != nil {
 				tt.setup(m)
 			}
 			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: m.repairs, Items: m.items, Validate: httptransport.NewRequestValidator(),
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: m.repairs, Items: m.items, Insights: m.insights, Validate: httptransport.NewRequestValidator(),
 			})
 
 			req := repairRequest(t, repairRequestInput{method: tt.method, path: tt.path, body: tt.body, multipart: tt.multipart, userID: userID})
@@ -346,6 +382,9 @@ func TestUnitRepairHandler(t *testing.T) {
 			}
 			for k, v := range tt.wantHeader {
 				assert.Equal(t, v, w.Header().Get(k))
+			}
+			if tt.wantCookie != "" {
+				assert.Contains(t, w.Header().Get("Set-Cookie"), tt.wantCookie)
 			}
 		})
 	}
@@ -396,8 +435,9 @@ func TestUnitRepairHandler_List(t *testing.T) {
 }
 
 type repairMocks struct {
-	repairs *mocks.MockRepairService
-	items   *mocks.MockRepairItems
+	repairs  *mocks.MockRepairService
+	items    *mocks.MockRepairItems
+	insights *mocks.MockInsightStateSetter
 }
 
 type repairRequestInput struct {

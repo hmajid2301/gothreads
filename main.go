@@ -579,7 +579,7 @@ func mainLogic() error {
 		}),
 		SSEStylist: transport_sse.NewStylistStreamHandler(logger, stylistService, itemService),
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
-			Logger: logger, Repairs: repairService, Items: itemService, Validate: httptransport.NewRequestValidator(),
+			Logger: logger, Repairs: repairService, Items: itemService, Insights: insightStateService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{
 			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),

@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	RepairFromItem    = "item"
-	RepairFromHome    = "home"
-	RepairFromRepairs = "repairs"
+	RepairFromItem     = "item"
+	RepairFromHome     = "home"
+	RepairFromRepairs  = "repairs"
+	RepairFromInsights = "insights"
 
 	RepairFormErrorsID = "repair-form-errors"
 	RepairsPanelID     = "item-repairs"
@@ -21,10 +22,18 @@ const (
 const repairInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 type RepairFormInput struct {
-	Item   service.Item
-	Repair *service.Repair
-	Mode   string
-	Today  time.Time
+	Item    service.Item
+	Repair  *service.Repair
+	Mode    string
+	Today   time.Time
+	Insight string
+}
+
+func (in RepairFormInput) from() string {
+	if in.Insight != "" {
+		return RepairFromInsights
+	}
+	return RepairFromItem
 }
 
 func (in RepairFormInput) away() bool {
@@ -143,12 +152,15 @@ func repairFormAction(in RepairFormInput) templ.Attributes {
 templ RepairForm(in RepairFormInput) {
 	<form
 		{ repairFormAction(in)... }
-		{ repairFormTarget(RepairFromItem)... }
+		{ repairFormTarget(in.from())... }
 		@htmx:after-request.self="if ($event.detail.successful) $dispatch('close-repair-form')"
 		class="flex flex-col gap-4 p-5"
 		data-repair-form={ in.Mode }
 	>
-		<input type="hidden" name="from" value={ RepairFromItem }/>
+		<input type="hidden" name="from" value={ in.from() }/>
+		if in.Insight != "" {
+			<input type="hidden" name="insight" value={ in.Insight }/>
+		}
 		if in.Repair == nil {
 			<input type="hidden" name="mode" value={ in.Mode }/>
 		}

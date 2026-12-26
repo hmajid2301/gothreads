@@ -36,6 +36,7 @@ templ InsightsInbox(in service.InboxView) {
 			@insightsCleared(in, false)
 			@insightsAsk()
 		</div>
+		@components.RepairModal()
 	}
 }
 
@@ -196,7 +197,9 @@ func insightHasAction(c service.Insight) bool {
 }
 
 templ insightAction(c service.Insight) {
-	if c.Action.Post != "" {
+	if c.Action.Modal != "" {
+		<button type="button" { components.RepairModalAttrs(insightModalURL(c))... } class={ insightButtonClass }>{ c.Action.Label }</button>
+	} else if c.Action.Post != "" {
 		<button
 			type="button"
 			hx-post={ c.Action.Post }
@@ -378,6 +381,10 @@ func insightCardURL(key string) string {
 
 func insightFollowURL(c service.Insight) string {
 	return fmt.Sprintf("%s/clear?next=%s&action=%s", insightCardURL(c.Key), url.QueryEscape(c.Action.Href), url.QueryEscape(c.Action.Record))
+}
+
+func insightModalURL(c service.Insight) string {
+	return fmt.Sprintf("%s&insight=%s", c.Action.Modal, url.QueryEscape(c.Key))
 }
 
 func insightPostVals(c service.Insight) string {

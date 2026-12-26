@@ -38,6 +38,7 @@ packages:
       OutfitJobStore:
       WearStore:
       WearItems:
+      WearRepairs:
       RepairCostAttacher:
       CalendarStore:
       OccasionStore:

@@ -25,6 +25,7 @@ type WearService interface {
 	MarkWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)
 	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
 	DeleteWear(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error)
+	ItemHistory(ctx context.Context, itemID uuid.UUID) (service.ItemHistory, error)
 }
 
 const wearChanged = "wear-changed"
@@ -146,15 +147,19 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	events, err := h.service.ListItemWear(ctx, itemID)
+	history, err := h.service.ItemHistory(ctx, itemID)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list item wear", slog.Any("error", err), slog.String("item_id", itemID.String()))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load wear history")
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to load item history", slog.Any("error", err), slog.String("item_id", itemID.String()))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load history")
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: clock.Today(r.Context())})).ServeHTTP(w, r)
+	templ.Handler(pages.ItemHistoryTab(pages.ItemHistoryInput{ItemID: itemID, History: history, Today: clock.Today(ctx)})).ServeHTTP(w, r)
 }
 
 func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {

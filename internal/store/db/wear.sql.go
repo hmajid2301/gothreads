@@ -223,6 +223,86 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 	return i, err
 }
 
+const listItemCoWears = `-- name: ListItemCoWears :many
+SELECT DISTINCT o.worn_on, i.id, i.name, i.category, i.image_url, i.group_id, lower(i.name) AS sort_name
+FROM wear_history me
+JOIN wear_history o ON o.worn_on = me.worn_on AND o.item_id <> me.item_id
+JOIN items i ON i.id = o.item_id
+WHERE me.item_id = $1::uuid
+ORDER BY o.worn_on DESC, sort_name, i.id
+`
+
+type ListItemCoWearsRow struct {
+	WornOn   pgtype.Date   `json:"worn_on"`
+	ID       uuid.UUID     `json:"id"`
+	Name     string        `json:"name"`
+	Category string        `json:"category"`
+	ImageUrl *string       `json:"image_url"`
+	GroupID  uuid.NullUUID `json:"group_id"`
+	SortName string        `json:"sort_name"`
+}
+
+func (q *Queries) ListItemCoWears(ctx context.Context, itemID uuid.UUID) ([]ListItemCoWearsRow, error) {
+	rows, err := q.db.Query(ctx, listItemCoWears, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemCoWearsRow
+	for rows.Next() {
+		var i ListItemCoWearsRow
+		if err := rows.Scan(
+			&i.WornOn,
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.ImageUrl,
+			&i.GroupID,
+			&i.SortName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItemWashEvents = `-- name: ListItemWashEvents :many
+SELECT id, washed_on, wears_before
+FROM wash_events
+WHERE item_id = $1::uuid
+ORDER BY washed_on DESC, created_at DESC
+`
+
+type ListItemWashEventsRow struct {
+	ID          uuid.UUID   `json:"id"`
+	WashedOn    pgtype.Date `json:"washed_on"`
+	WearsBefore int32       `json:"wears_before"`
+}
+
+func (q *Queries) ListItemWashEvents(ctx context.Context, itemID uuid.UUID) ([]ListItemWashEventsRow, error) {
+	rows, err := q.db.Query(ctx, listItemWashEvents, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemWashEventsRow
+	for rows.Next() {
+		var i ListItemWashEventsRow
+		if err := rows.Scan(&i.ID, &i.WashedOn, &i.WearsBefore); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listItemWearEvents = `-- name: ListItemWearEvents :many
 SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name,
     coalesce((SELECT array_agg(oc.name ORDER BY lower(oc.name)) FROM outfit_day_occasions dox JOIN occasions oc ON oc.id = dox.occasion_id

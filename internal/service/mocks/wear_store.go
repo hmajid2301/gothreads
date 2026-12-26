@@ -180,6 +180,142 @@ func (_c *MockWearStore_DeleteWearEvent_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// ListItemCoWears provides a mock function for the type MockWearStore
+func (_mock *MockWearStore) ListItemCoWears(ctx context.Context, itemID uuid.UUID) ([]service.CoWear, error) {
+	ret := _mock.Called(ctx, itemID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItemCoWears")
+	}
+
+	var r0 []service.CoWear
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.CoWear, error)); ok {
+		return returnFunc(ctx, itemID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.CoWear); ok {
+		r0 = returnFunc(ctx, itemID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.CoWear)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWearStore_ListItemCoWears_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemCoWears'
+type MockWearStore_ListItemCoWears_Call struct {
+	*mock.Call
+}
+
+// ListItemCoWears is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+func (_e *MockWearStore_Expecter) ListItemCoWears(ctx any, itemID any) *MockWearStore_ListItemCoWears_Call {
+	return &MockWearStore_ListItemCoWears_Call{Call: _e.mock.On("ListItemCoWears", ctx, itemID)}
+}
+
+func (_c *MockWearStore_ListItemCoWears_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockWearStore_ListItemCoWears_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWearStore_ListItemCoWears_Call) Return(coWears []service.CoWear, err error) *MockWearStore_ListItemCoWears_Call {
+	_c.Call.Return(coWears, err)
+	return _c
+}
+
+func (_c *MockWearStore_ListItemCoWears_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) ([]service.CoWear, error)) *MockWearStore_ListItemCoWears_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListItemWashEvents provides a mock function for the type MockWearStore
+func (_mock *MockWearStore) ListItemWashEvents(ctx context.Context, itemID uuid.UUID) ([]service.WashEvent, error) {
+	ret := _mock.Called(ctx, itemID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItemWashEvents")
+	}
+
+	var r0 []service.WashEvent
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.WashEvent, error)); ok {
+		return returnFunc(ctx, itemID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.WashEvent); ok {
+		r0 = returnFunc(ctx, itemID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.WashEvent)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWearStore_ListItemWashEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemWashEvents'
+type MockWearStore_ListItemWashEvents_Call struct {
+	*mock.Call
+}
+
+// ListItemWashEvents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+func (_e *MockWearStore_Expecter) ListItemWashEvents(ctx any, itemID any) *MockWearStore_ListItemWashEvents_Call {
+	return &MockWearStore_ListItemWashEvents_Call{Call: _e.mock.On("ListItemWashEvents", ctx, itemID)}
+}
+
+func (_c *MockWearStore_ListItemWashEvents_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockWearStore_ListItemWashEvents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWearStore_ListItemWashEvents_Call) Return(washEvents []service.WashEvent, err error) *MockWearStore_ListItemWashEvents_Call {
+	_c.Call.Return(washEvents, err)
+	return _c
+}
+
+func (_c *MockWearStore_ListItemWashEvents_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) ([]service.WashEvent, error)) *MockWearStore_ListItemWashEvents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItemWearEvents provides a mock function for the type MockWearStore
 func (_mock *MockWearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error) {
 	ret := _mock.Called(ctx, itemID)

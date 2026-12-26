@@ -202,33 +202,43 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 		wantNotInBody []string
 	}{
 		{
-			name:   "lists events as a wear grid with caption",
+			name:   "renders the history tab with the wear grid and timeline",
 			itemID: itemID.String(),
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return([]service.WearEvent{
-					{ID: wearID, ItemID: itemID, WornOn: wornOn, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"},
+				svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{
+					Wears:  []service.WearEvent{{ID: wearID, ItemID: itemID, WornOn: wornOn, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"}},
+					Washes: []service.WashEvent{{WashedOn: wornOn, WearsBefore: 3}},
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", "bg-primary/50 ring-1 ring-ink"},
+			wantInBody:    []string{"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", "bg-primary/50 ring-1 ring-ink", ">Washes 1</button>", "after 3 wears"},
 			wantNotInBody: []string{"Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID), "Calendar"},
 		},
 		{
 			name:          "empty history",
 			itemID:        itemID.String(),
-			setupMock:     func(svc *mocks.MockWearService) { svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, nil) },
+			setupMock:     func(svc *mocks.MockWearService) { svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{}, nil) },
 			wantStatus:    http.StatusOK,
 			wantInBody:    []string{"Not worn yet", "Mark as worn today", fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID)},
 			wantNotInBody: []string{"bg-border-soft"},
 		},
 		{
+			name:   "missing item",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{}, fmt.Errorf("failed to get item for history: %w", service.ErrItemNotFound))
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Item not found"},
+		},
+		{
 			name:   "service error",
 			itemID: itemID.String(),
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, assert.AnError)
+				svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantInBody: []string{"Failed to load wear history"},
+			wantInBody: []string{"Failed to load history"},
 		},
 		{name: "invalid item id", itemID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
 	}

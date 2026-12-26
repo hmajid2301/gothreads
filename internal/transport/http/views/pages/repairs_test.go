@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,80 @@ import (
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
+
+func TestUnitRepairsPage(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	d := func(days int) *time.Time { v := today.AddDate(0, 0, days); return &v }
+	row := func(desc string, mut func(*service.Repair)) service.Repair {
+		r := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: uuid.Must(uuid.NewV7()), ItemName: "Brown Work Boots", Kind: "shoe_repair", Description: desc, DroppedOn: d(-5)}
+		mut(&r)
+		return r
+	}
+	late := row("Resole", func(r *service.Repair) { r.DueOn, r.DoneBy, r.Cost = d(-1), "The Camden Cobbler", &service.Money{Minor: 8500, Currency: "GBP"} })
+	tomorrow := row("Heel tips", func(r *service.Repair) { r.DueOn = d(1) })
+	dueToday := row("Polish", func(r *service.Repair) { r.DueOn = d(0) })
+	noDue := row("Stretch", func(*service.Repair) {})
+	done := row("Laces", func(r *service.Repair) { r.DoneOn = d(-2) })
+
+	tests := []struct {
+		name    string
+		in      pages.RepairsPageInput
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "open rows say when they are back and how to act",
+			in: pages.RepairsPageInput{
+				Ledger:    service.BuildRepairLedger(service.RepairLedgerInput{Repairs: []service.Repair{late, tomorrow, dueToday, noDue}, Today: today}),
+				Conflicts: map[uuid.UUID][]service.RepairConflict{tomorrow.ID: {{Date: d(1), URL: "/calendar?view=week&date=2026-12-13"}, {Date: d(3)}, {Date: d(4)}}},
+			},
+			want: []string{
+				"Care", "4 away · 1 overdue", `data-log-repair="header"`, `hx-get="/repairs/new"`,
+				`id="repairs-overdue"`, "1 day late", "The Camden Cobbler · dropped 7 Dec · due 11 Dec · £85",
+				`id="repairs-away"`, "back tomorrow", "due back today", "no due date",
+				"⚠ Planned for Sun 13 Dec and 2 more days on your calendar", `href="/calendar?view=week&amp;date=2026-12-13"`,
+				fmt.Sprintf(`hx-get="/repairs/%s/collect?from=repairs"`, late.ID),
+				fmt.Sprintf(`hx-get="/repairs/%s/edit?from=repairs"`, late.ID),
+				fmt.Sprintf(`hx-delete="/repairs/%s?from=repairs"`, late.ID),
+				`x-cloak role="menu"`,
+			},
+			notWant: []string{`id="repairs-done"`, "Everything"},
+		},
+		{
+			name: "all adds a done section",
+			in:   pages.RepairsPageInput{Ledger: service.BuildRepairLedger(service.RepairLedgerInput{Repairs: []service.Repair{noDue, done}, Show: service.RepairShowAll, Today: today})},
+			want: []string{`id="repairs-done"`, ">Done</h2>", "done 10 Dec", "1 away"},
+		},
+		{
+			name:    "empty away without history has one action",
+			in:      pages.RepairsPageInput{Ledger: service.BuildRepairLedger(service.RepairLedgerInput{Today: today})},
+			want:    []string{"Nothing away", "Everything&#39;s home", `data-log-repair="empty"`},
+			notWant: []string{"See ", "Overdue"},
+		},
+		{
+			name: "empty done",
+			in:   pages.RepairsPageInput{Ledger: service.BuildRepairLedger(service.RepairLedgerInput{Show: service.RepairShowDone, Today: today})},
+			want: []string{"Nothing collected yet"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tt.in.Today = today
+
+			html := render(t, pages.RepairsPage(tt.in))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
 
 func TestUnitItemDetailRepairs(t *testing.T) {
 	t.Parallel()

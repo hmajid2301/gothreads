@@ -32,6 +32,7 @@ type RepairService interface {
 	GetRepair(ctx context.Context, id uuid.UUID) (service.Repair, error)
 	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]service.Repair, error)
 	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
+	CalendarConflicts(ctx context.Context, repairs []service.Repair) (map[uuid.UUID][]service.RepairConflict, error)
 	RepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflict, error)
 	AddRepairPhoto(ctx context.Context, in service.AddRepairPhotoInput) (service.Repair, error)
 	DeleteRepairPhoto(ctx context.Context, in service.DeleteRepairPhotoInput) (service.Repair, error)
@@ -39,6 +40,7 @@ type RepairService interface {
 
 type RepairItems interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
+	ListItems(ctx context.Context) ([]service.Item, error)
 }
 
 type RepairHandler struct {
@@ -62,6 +64,7 @@ func NewRepairHandler(in NewRepairHandlerInput) *RepairHandler {
 }
 
 type repairRequest struct {
+	From        string `json:"from" validate:"omitempty,oneof=item insights repairs"`
 	Mode        string `json:"mode" validate:"required,oneof=away done"`
 	Kind        string `json:"kind" validate:"required,oneof=alteration repair shoe_repair cleaning care other"`
 	Description string `json:"description" validate:"required,max=200"`
@@ -75,6 +78,7 @@ type repairRequest struct {
 }
 
 type updateRepairRequest struct {
+	From        string `json:"from" validate:"omitempty,oneof=item repairs"`
 	Kind        string `json:"kind" validate:"required,oneof=alteration repair shoe_repair cleaning care other"`
 	Description string `json:"description" validate:"required,max=200"`
 	Cost        string `json:"cost" validate:"omitempty,max=12"`
@@ -175,6 +179,10 @@ func (h *RepairHandler) Create(w http.ResponseWriter, r *http.Request) {
 		h.clearInsight(w, r, req.Insight)
 		return
 	}
+	if req.From == components.RepairFromRepairs {
+		h.reloadWithFlash(w, r, flash.Message{Kind: flash.RepairLogged})
+		return
+	}
 	h.renderPanel(w, r, itemID, "Repair logged")
 }
 
@@ -195,10 +203,7 @@ func (h *RepairHandler) clearInsight(w http.ResponseWriter, r *http.Request, key
 	if _, err := h.insights.Set(ctx, service.SetInsightStateInput{Key: key, State: service.InsightCleared, Action: "logged_repair"}); err != nil {
 		h.logger.ErrorContext(ctx, "failed to clear insight after logging a repair", slog.Any("error", err), slog.String("insight", key))
 	}
-	if err := flash.Set(w, r, flash.Message{Kind: flash.RepairLogged}); err != nil {
-		h.logger.ErrorContext(ctx, "failed to set flash", slog.Any("error", err))
-	}
-	w.Header().Set("HX-Refresh", "true")
+	h.reloadWithFlash(w, r, flash.Message{Kind: flash.RepairLogged})
 }
 
 func (h *RepairHandler) EditForm(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +219,9 @@ func (h *RepairHandler) EditForm(w http.ResponseWriter, r *http.Request) {
 	if !repair.Open() {
 		mode = service.RepairModeDone
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
+	templ.Handler(components.RepairForm(components.RepairFormInput{
+		Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today(r.Context()), From: repairsPageFrom(r.URL.Query().Get("from")),
+	})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -236,6 +243,10 @@ func (h *RepairHandler) Update(w http.ResponseWriter, r *http.Request) {
 		DroppedOn: dates[0], DueOn: dates[1], DoneOn: dates[2],
 	})
 	if !h.serviceError(w, r, err, "failed to update repair") {
+		return
+	}
+	if req.From == components.RepairFromRepairs {
+		h.reloadWithFlash(w, r, flash.Message{Kind: flash.RepairUpdated})
 		return
 	}
 	h.renderPanel(w, r, repair.ItemID, "Repair updated")
@@ -279,10 +290,7 @@ func (h *RepairHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.From == components.RepairFromHome || req.From == components.RepairFromRepairs {
-		if err := flash.Set(w, r, flash.Message{Kind: flash.RepairCollected, IDs: []uuid.UUID{repair.ID}}); err != nil {
-			h.logger.ErrorContext(ctx, "failed to set flash", slog.Any("error", err))
-		}
-		w.Header().Set("HX-Refresh", "true")
+		h.reloadWithFlash(w, r, flash.Message{Kind: flash.RepairCollected, IDs: []uuid.UUID{repair.ID}})
 		return
 	}
 	h.renderPanel(w, r, repair.ItemID, "Collected")
@@ -306,6 +314,10 @@ func (h *RepairHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.serviceError(w, r, h.repairs.DeleteRepair(r.Context(), repair.ID), "failed to delete repair") {
+		return
+	}
+	if r.URL.Query().Get("from") == components.RepairFromRepairs {
+		h.reloadWithFlash(w, r, flash.Message{Kind: flash.RepairDeleted})
 		return
 	}
 	h.renderPanel(w, r, repair.ItemID, "Repair deleted")
@@ -349,27 +361,80 @@ func (h *RepairHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 	h.renderPanel(w, r, repair.ItemID, "Photo removed")
 }
 
+var legacyRepairStatus = map[string]string{
+	"open": service.RepairShowAway,
+	"done": service.RepairShowDone,
+	"all":  service.RepairShowAll,
+}
+
 func (h *RepairHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	status := r.URL.Query().Get("status")
-	filter := service.RepairFilter{IncludeArchived: true}
-	switch status {
-	case "done":
-		open := false
-		filter.Open = &open
-	case "all":
-	default:
-		status = "open"
-		open := true
-		filter = service.RepairFilter{Open: &open}
+	query := r.URL.Query()
+	if status := query.Get("status"); status != "" && query.Get("show") == "" {
+		show, ok := legacyRepairStatus[status]
+		if !ok {
+			show = service.RepairShowAway
+		}
+		http.Redirect(w, r, fmt.Sprintf("/repairs?show=%s", show), http.StatusMovedPermanently)
+		return
 	}
-	repairs, err := h.repairs.ListRepairs(ctx, filter)
+	repairs, err := h.repairs.ListRepairs(ctx, service.RepairFilter{IncludeArchived: true, WithoutPhotos: true})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list repairs", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{Status: status, Repairs: repairs, Today: h.repairs.Today(r.Context())})).ServeHTTP(w, r)
+	today := h.repairs.Today(ctx)
+	ledger := service.BuildRepairLedger(service.RepairLedgerInput{Repairs: repairs, Show: query.Get("show"), Today: today})
+	var conflicts map[uuid.UUID][]service.RepairConflict
+	if ledger.Show != service.RepairShowDone {
+		conflicts, err = h.repairs.CalendarConflicts(ctx, ledger.Open())
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list repair calendar conflicts", slog.Any("error", err))
+		}
+	}
+	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{Ledger: ledger, Conflicts: conflicts, Today: today})).ServeHTTP(w, r)
+}
+
+func (h *RepairHandler) NewRepairForm(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	raw := r.URL.Query().Get("item")
+	if raw == "" {
+		items, err := h.items.ListItems(ctx)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load items")
+			return
+		}
+		templ.Handler(components.RepairItemPicker(items)).ServeHTTP(w, r)
+		return
+	}
+	itemID, err := uuid.FromString(raw)
+	if err != nil || itemID == uuid.Nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose an item")
+		return
+	}
+	item, ok := h.item(w, r, itemID)
+	if !ok {
+		return
+	}
+	templ.Handler(components.RepairForm(components.RepairFormInput{
+		Item: item, Mode: service.RepairModeAway, Today: h.repairs.Today(ctx), From: components.RepairFromRepairs,
+	})).ServeHTTP(w, r)
+}
+
+func (h *RepairHandler) reloadWithFlash(w http.ResponseWriter, r *http.Request, msg flash.Message) {
+	if err := flash.Set(w, r, msg); err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to set flash", slog.Any("error", err))
+	}
+	w.Header().Set("HX-Refresh", "true")
+}
+
+func repairsPageFrom(from string) string {
+	if from == components.RepairFromRepairs {
+		return from
+	}
+	return ""
 }
 
 func (h *RepairHandler) renderPanel(w http.ResponseWriter, r *http.Request, itemID uuid.UUID, toast string) {

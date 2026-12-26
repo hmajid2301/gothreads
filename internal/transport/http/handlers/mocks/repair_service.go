@@ -115,6 +115,74 @@ func (_c *MockRepairService_AddRepairPhoto_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// CalendarConflicts provides a mock function for the type MockRepairService
+func (_mock *MockRepairService) CalendarConflicts(ctx context.Context, repairs []service.Repair) (map[uuid.UUID][]service.RepairConflict, error) {
+	ret := _mock.Called(ctx, repairs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CalendarConflicts")
+	}
+
+	var r0 map[uuid.UUID][]service.RepairConflict
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []service.Repair) (map[uuid.UUID][]service.RepairConflict, error)); ok {
+		return returnFunc(ctx, repairs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []service.Repair) map[uuid.UUID][]service.RepairConflict); ok {
+		r0 = returnFunc(ctx, repairs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]service.RepairConflict)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []service.Repair) error); ok {
+		r1 = returnFunc(ctx, repairs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairService_CalendarConflicts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CalendarConflicts'
+type MockRepairService_CalendarConflicts_Call struct {
+	*mock.Call
+}
+
+// CalendarConflicts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - repairs []service.Repair
+func (_e *MockRepairService_Expecter) CalendarConflicts(ctx any, repairs any) *MockRepairService_CalendarConflicts_Call {
+	return &MockRepairService_CalendarConflicts_Call{Call: _e.mock.On("CalendarConflicts", ctx, repairs)}
+}
+
+func (_c *MockRepairService_CalendarConflicts_Call) Run(run func(ctx context.Context, repairs []service.Repair)) *MockRepairService_CalendarConflicts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []service.Repair
+		if args[1] != nil {
+			arg1 = args[1].([]service.Repair)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairService_CalendarConflicts_Call) Return(uUIDToRepairConflicts map[uuid.UUID][]service.RepairConflict, err error) *MockRepairService_CalendarConflicts_Call {
+	_c.Call.Return(uUIDToRepairConflicts, err)
+	return _c
+}
+
+func (_c *MockRepairService_CalendarConflicts_Call) RunAndReturn(run func(ctx context.Context, repairs []service.Repair) (map[uuid.UUID][]service.RepairConflict, error)) *MockRepairService_CalendarConflicts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CompleteRepair provides a mock function for the type MockRepairService
 func (_mock *MockRepairService) CompleteRepair(ctx context.Context, in service.CompleteRepairInput) (service.Repair, error) {
 	ret := _mock.Called(ctx, in)

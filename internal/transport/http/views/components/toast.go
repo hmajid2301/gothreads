@@ -37,6 +37,12 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	if m.Kind == flash.RepairLogged {
 		return flashToast{message: "Repair logged", kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.RepairUpdated {
+		return flashToast{message: "Repair updated", kind: ToastSuccess}, true
+	}
+	if m.Kind == flash.RepairDeleted {
+		return flashToast{message: "Repair deleted", kind: ToastSuccess}, true
+	}
 	if len(m.IDs) == 0 {
 		return flashToast{}, false
 	}

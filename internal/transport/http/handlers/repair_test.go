@@ -148,6 +148,44 @@ func TestUnitRepairHandler(t *testing.T) {
 			wantNot: []string{"data-at-repair"},
 		},
 		{
+			name: "create from the repairs page reloads with a flash", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"from":"repairs","mode":"away","kind":"shoe_repair","description":"Resole"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{ItemID: itemID, Mode: "away", Kind: "shoe_repair", Description: "Resole"}).Return(open, nil)
+			},
+			wantHeader: map[string]string{"HX-Refresh": "true"},
+			wantCookie: "gothreads_flash",
+		},
+		{
+			name: "pick an item to log a repair for", method: http.MethodGet, path: "/repairs/new",
+			call: func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewRepairForm },
+			setup: func(m repairMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{item, {ID: uuid.Must(uuid.NewV7()), Name: "Suit", AtRepair: true}}, nil)
+			},
+			wantIn: []string{"Which item?", `hx-get="/repairs/new"`, fmt.Sprintf(`<option value="%s">Blazer</option>`, itemID), "Suit · already away"},
+		},
+		{
+			name: "pick an item with an empty wardrobe links to add one", method: http.MethodGet, path: "/repairs/new",
+			call:    func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewRepairForm },
+			setup:   func(m repairMocks) { m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil) },
+			wantIn:  []string{"data-repair-item-picker-empty", `href="/items/new"`, "Add an item"},
+			wantNot: []string{"Which item?", "<select"},
+		},
+		{
+			name: "pick an item with an invalid id", method: http.MethodGet, path: "/repairs/new?item=nope",
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewRepairForm },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Choose an item"},
+		},
+		{
+			name: "picked item opens the away form for the repairs page", method: http.MethodGet, path: "/repairs/new?item=" + itemID.String(),
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewRepairForm },
+			setup:  func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
+			wantIn: []string{fmt.Sprintf(`hx-post="/items/%s/repairs"`, itemID), `name="from" value="repairs"`, `name="mode" value="away"`, `hx-target="#repair-form-errors"`, "Blazer"},
+		},
+		{
 			name: "create validation errors render form errors", method: http.MethodPost, path: "/items/x/repairs",
 			body:       `{"mode":"away","kind":"magic","description":""}`,
 			values:     map[string]string{"id": itemID.String()},
@@ -219,6 +257,27 @@ func TestUnitRepairHandler(t *testing.T) {
 			wantIn: append(slices.Clone(costOOB), "Repair updated"),
 		},
 		{
+			name: "edit form from the repairs page", method: http.MethodGet, path: "/repairs/x/edit?from=repairs",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.EditForm },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(open, nil)
+				m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			},
+			wantIn: []string{`name="from" value="repairs"`, `hx-target="#repair-form-errors"`},
+		},
+		{
+			name: "update from the repairs page reloads with a flash", method: http.MethodPut, path: "/repairs/x",
+			body:   `{"from":"repairs","kind":"alteration","description":"Hem 3cm","dropped_on":"2026-12-12","due_on":"2026-12-17"}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Update },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().UpdateRepair(mock.Anything, service.UpdateRepairInput{ID: repairID, Kind: "alteration", Description: "Hem 3cm", DroppedOn: &today, DueOn: &due}).Return(open, nil)
+			},
+			wantHeader: map[string]string{"HX-Refresh": "true"},
+			wantCookie: "gothreads_flash",
+		},
+		{
 			name: "collect form prefills cost and who", method: http.MethodGet, path: "/repairs/x/collect?from=home",
 			values: map[string]string{"id": repairID.String()},
 			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.CollectForm },
@@ -283,6 +342,17 @@ func TestUnitRepairHandler(t *testing.T) {
 				panel(m, item)
 			},
 			wantIn: append(slices.Clone(costOOB), "Repair deleted", "No repairs, alterations or care logged yet."),
+		},
+		{
+			name: "delete from the repairs page reloads with a flash", method: http.MethodDelete, path: "/repairs/x?from=repairs",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Delete },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(open, nil)
+				m.repairs.EXPECT().DeleteRepair(mock.Anything, repairID).Return(nil)
+			},
+			wantHeader: map[string]string{"HX-Refresh": "true"},
+			wantCookie: "gothreads_flash",
 		},
 		{
 			name: "delete a missing repair", method: http.MethodDelete, path: "/repairs/x",
@@ -394,35 +464,50 @@ func TestUnitRepairHandler_List(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
-	overdue := today.AddDate(0, 0, -2)
-	yes, no := true, false
+	late, later := today.AddDate(0, 0, -2), today.AddDate(0, 0, 6)
+	overdue := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: uuid.Must(uuid.NewV7()), ItemName: "Navy Check Suit", Kind: "alteration", Description: "Take in the waist", DroppedOn: &late, DueOn: &late}
+	away := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: uuid.Must(uuid.NewV7()), ItemName: "Brown Work Boots", Kind: "shoe_repair", Description: "Resole", DroppedOn: &today, DueOn: &later}
+	done := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Heel tips", DoneOn: &today}
+	planned := today.AddDate(0, 0, 3)
+	conflicts := map[uuid.UUID][]service.RepairConflict{away.ID: {{Date: &planned, Kind: service.RepairConflictCalendar, Label: "Tue 15 Dec · Office", URL: "/calendar?view=week&date=2026-12-15"}}}
 
 	tests := []struct {
-		name    string
-		query   string
-		filter  service.RepairFilter
-		repairs []service.Repair
-		wantIn  []string
+		name      string
+		query     string
+		repairs   []service.Repair
+		conflicts bool
+		wantIn    []string
+		wantNot   []string
 	}{
-		{name: "defaults to open without archived", filter: service.RepairFilter{Open: &yes}, repairs: []service.Repair{
-			{ID: uuid.Must(uuid.NewV7()), ItemName: "Blazer", Kind: "alteration", Description: "Hem", DroppedOn: &overdue, DueOn: &overdue},
-		}, wantIn: []string{`aria-current="page" class="bg-secondary text-ink shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5">Open</a>`, "Blazer", "Overdue", "Mark collected"}},
-		{name: "done includes archived", query: "done", filter: service.RepairFilter{Open: &no, IncludeArchived: true}, repairs: []service.Repair{
-			{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Resole", DoneOn: &today},
-		}, wantIn: []string{"Old boots", "Archived", "opacity-60"}},
-		{name: "all includes archived", query: "all", filter: service.RepairFilter{IncludeArchived: true}, wantIn: []string{"Nothing at repair"}},
+		{
+			name: "defaults to away with overdue split out", repairs: []service.Repair{away, overdue, done}, conflicts: true,
+			wantIn: []string{"2 away · 1 overdue", `Away <span class="tabular-nums opacity-70">2</span>`, "Overdue", "At the shop", "Navy Check Suit", "2 days late", "back in 6 days", "Planned for Tue 15 Dec on your calendar", "Collected"},
+			wantNot: []string{"Old boots"},
+		},
+		{
+			name: "done lists collected jobs and skips conflicts", query: "?show=done", repairs: []service.Repair{away, done},
+			wantIn:  []string{"Old boots", "Archived", "opacity-60"},
+			wantNot: []string{"Brown Work Boots"},
+		},
+		{
+			name: "empty away links to done repairs", repairs: []service.Repair{done}, conflicts: true,
+			wantIn: []string{"Nothing away", "Everything&#39;s home", "See 1 done", `href="/repairs?show=done"`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			repairs := mocks.NewMockRepairService(t)
 			repairs.EXPECT().Today(mock.Anything).Return(today)
-			repairs.EXPECT().ListRepairs(mock.Anything, tt.filter).Return(tt.repairs, nil)
+			repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{IncludeArchived: true, WithoutPhotos: true}).Return(tt.repairs, nil)
+			if tt.conflicts {
+				repairs.EXPECT().CalendarConflicts(mock.Anything, mock.Anything).Return(conflicts, nil)
+			}
 			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: repairs, Items: mocks.NewMockRepairItems(t), Validate: httptransport.NewRequestValidator(),
 			})
 
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/repairs?status="+tt.query, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/repairs"+tt.query, nil)
 			w := httptest.NewRecorder()
 			h.List(w, req)
 
@@ -430,6 +515,40 @@ func TestUnitRepairHandler_List(t *testing.T) {
 			for _, s := range tt.wantIn {
 				assert.Contains(t, w.Body.String(), s)
 			}
+			for _, s := range tt.wantNot {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitRepairHandler_ListLegacyStatus(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{name: "open becomes away", query: "?status=open", want: "/repairs?show=away"},
+		{name: "done stays done", query: "?status=done", want: "/repairs?show=done"},
+		{name: "all stays all", query: "?status=all", want: "/repairs?show=all"},
+		{name: "unknown falls back to away", query: "?status=bogus", want: "/repairs?show=away"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: mocks.NewMockRepairService(t), Items: mocks.NewMockRepairItems(t), Validate: httptransport.NewRequestValidator(),
+			})
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("/repairs%s", tt.query), nil)
+			w := httptest.NewRecorder()
+
+			h.List(w, req)
+
+			assert.Equal(t, http.StatusMovedPermanently, w.Code)
+			assert.Equal(t, tt.want, w.Header().Get("Location"))
 		})
 	}
 }

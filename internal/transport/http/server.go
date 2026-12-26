@@ -360,6 +360,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /items/{id}/repairs/conflicts", s.handlers.Repair.Conflicts)
 	authed.HandleFunc("POST /items/{id}/repairs", s.handlers.Repair.Create)
 	authed.HandleFunc("GET /repairs", s.handlers.Repair.List)
+	authed.HandleFunc("GET /repairs/new", s.handlers.Repair.NewRepairForm)
 	authed.HandleFunc("GET /repairs/{id}/edit", s.handlers.Repair.EditForm)
 	authed.HandleFunc("PUT /repairs/{id}", s.handlers.Repair.Update)
 	authed.HandleFunc("DELETE /repairs/{id}", s.handlers.Repair.Delete)

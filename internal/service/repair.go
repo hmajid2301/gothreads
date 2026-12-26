@@ -106,6 +106,7 @@ type RepairWrite struct {
 type RepairFilter struct {
 	Open            *bool
 	IncludeArchived bool
+	WithoutPhotos   bool
 }
 
 type AddRepairPhotoParams struct {
@@ -139,6 +140,17 @@ type RepairConflictRow struct {
 	From, To time.Time
 }
 
+type RepairCalendarConflictsInput struct {
+	ItemIDs []uuid.UUID
+	From    time.Time
+}
+
+type RepairCalendarConflictRow struct {
+	ItemID uuid.UUID
+	Date   time.Time
+	Name   string
+}
+
 type RepairStore interface {
 	CreateRepair(ctx context.Context, in RepairWrite) (Repair, error)
 	GetRepair(ctx context.Context, id uuid.UUID) (Repair, error)
@@ -150,6 +162,7 @@ type RepairStore interface {
 	AddRepairPhoto(ctx context.Context, in AddRepairPhotoParams) (RepairPhoto, error)
 	DeleteRepairPhoto(ctx context.Context, in DeleteRepairPhotoInput) error
 	ListRepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflictRow, error)
+	ListRepairCalendarConflicts(ctx context.Context, in RepairCalendarConflictsInput) ([]RepairCalendarConflictRow, error)
 }
 
 type RepairService struct {

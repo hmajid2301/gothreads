@@ -156,6 +156,20 @@ func TestUnitToast(t *testing.T) {
 			},
 			want: []string{"Repair logged"},
 		},
+		{
+			name: "flash repair updated",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.RepairUpdated})
+			},
+			want: []string{"Repair updated"},
+		},
+		{
+			name: "flash repair deleted",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.RepairDeleted})
+			},
+			want: []string{"Repair deleted"},
+		},
 	}
 
 	for _, tt := range tests {

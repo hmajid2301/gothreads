@@ -264,7 +264,7 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 		want []string
 	}{
 		{name: "flat lay", key: "lay", want: []string{`id="outfit-layout"`}},
-		{name: "trading card", key: "card", want: []string{`id="outfit-card"`, ">Per wear</dt>", ">£5.00</dd>"}},
+		{name: "trading card", key: "card", want: []string{`id="outfit-card"`, ">Per wear</dt>", ">£5.00/wear</dd>"}},
 		{name: "receipt", key: "receipt", want: []string{`id="outfit-receipt"`, "GO THREADS"}},
 		{name: "head to toe", key: "stack", want: []string{`id="outfit-stack"`, ">top</span>"}},
 	}

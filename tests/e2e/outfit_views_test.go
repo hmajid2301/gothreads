@@ -35,6 +35,10 @@ func TestE2EOutfitViewTabsArrowKeys(t *testing.T) {
 	require.NoError(t, expect.Locator(tab("Card")).ToHaveAttribute("aria-selected", "true"))
 	require.NoError(t, expect.Locator(tab("Card")).ToBeFocused())
 	require.NoError(t, expect.Locator(page.Locator("#outfit-card")).ToBeVisible())
+	card := page.Locator("#outfit-card")
+	require.NoError(t, expect.Locator(card.GetByRole("img", playwright.LocatorGetByRoleOptions{Name: "Not rated"})).ToBeVisible())
+	require.NoError(t, expect.Locator(card).ToContainText("OUT-"))
+	require.NoError(t, expect.Locator(card).ToContainText("You/?"))
 	require.NoError(t, expect.Locator(page.Locator("#outfit-layout")).ToBeHidden())
 
 	require.NoError(t, page.Keyboard().Press("ArrowLeft"))

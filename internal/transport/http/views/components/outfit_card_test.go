@@ -2,9 +2,11 @@ package components_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,6 +19,7 @@ func TestUnitOutfitCard(t *testing.T) {
 
 	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
 	priced := service.Outfit{
+		ID:        uuid.Must(uuid.FromString("0193abcd-1234-7000-8000-00007f3a9c21")),
 		Name:      "Bomber & Jeans",
 		Seasons:   []string{"autumn", "winter"},
 		WornCount: 3,
@@ -46,6 +49,14 @@ func TestUnitOutfitCard(t *testing.T) {
 		{Name: "Coat", Category: "Outerwear"}, {Name: "Shirt", Category: "Tops"}, {Name: "Trousers", Category: "Bottoms"},
 		{Name: "Boots", Category: "Shoes"}, {Name: "Scarf", Category: "Accessories"}, {Name: "Hat", Category: "Accessories"},
 	}}
+	rated := priced
+	rated.ManualRating, rated.AIRatingScore = ptr(8), ptr(7)
+	rated.AIRatingFeedback = "  Earthy layers that work hard.  "
+	rated.Favourite = true
+	withFormality := func(f string) service.Outfit {
+		return service.Outfit{Name: "Fit", Items: []service.Item{{Name: "Shirt", Category: "Tops", Formality: f}}}
+	}
+	const collage = "bg-surface grid aspect-4/3 place-items-center"
 
 	tests := []struct {
 		name    string
@@ -58,37 +69,76 @@ func TestUnitOutfitCard(t *testing.T) {
 			in:   components.OutfitCardInput{Outfit: priced},
 			want: []string{
 				">Bomber &amp; Jeans</h3>",
-				"CASUAL · AUTUMN/WINTER · WEEKEND",
-				">Pieces</dt>", ">3</dd>",
+				"[Casual / Autumn·Winter / Weekend]",
+				">OUT-7F3A9C21</p>",
 				">Worn</dt>", ">3×</dd>",
-				">Last worn</dt>", ">24 Dec 2026</dd>",
-				">Per wear</dt>", ">£9.50</dd>",
+				">Per wear</dt>", ">£9.50/wear</dd>",
 				">10×</span>",
 			},
-			missing: []string{"bg-gradient-to-br", "from-accent", "via-white"},
+			missing: []string{"Last worn"},
 		},
 		{
 			name:    "never worn shows a dash for per wear even with prices",
 			in:      components.OutfitCardInput{Outfit: neverWorn},
-			want:    []string{">Per wear</dt>", ">—</dd>"},
+			want:    []string{">0×</dd>", ">—/wear</dd>"},
 			missing: []string{"£", " + "},
+		},
+		{
+			name: "both ratings fill the stars and the score row",
+			in:   components.OutfitCardInput{Outfit: rated},
+			want: []string{
+				`aria-label="Level 8 of 10"`,
+				`>You</dt><dd><span aria-hidden="true">/</span>8</dd>`,
+				`>AI</dt><dd><span aria-hidden="true">/</span>7</dd>`,
+			},
+			missing: []string{"Not rated"},
+		},
+		{
+			name: "missing ratings show empty stars and question marks",
+			in:   components.OutfitCardInput{Outfit: priced},
+			want: []string{
+				`aria-label="Not rated"`,
+				`>You</dt><dd><span aria-hidden="true">/</span>?</dd>`,
+				`>AI</dt><dd><span aria-hidden="true">/</span>?</dd>`,
+			},
+			missing: []string{">★</span>"},
+		},
+		{
+			name: "stored AI feedback is the flavour text",
+			in:   components.OutfitCardInput{Outfit: rated},
+			want: []string{`italic">Earthy layers that work hard.</p>`},
+		},
+		{
+			name:    "no AI feedback leaves the flavour text out",
+			in:      components.OutfitCardInput{Outfit: priced},
+			missing: []string{"italic"},
+		},
+		{
+			name: "favourites get the holo foil",
+			in:   components.OutfitCardInput{Outfit: rated},
+			want: []string{"animate-foil", "pointer-events-none", "motion-reduce:hidden"},
+		},
+		{
+			name:    "non-favourites stay solid",
+			in:      components.OutfitCardInput{Outfit: priced},
+			missing: []string{"animate-foil"},
 		},
 		{
 			name: "cover photo replaces the collage",
 			in:   components.OutfitCardInput{Outfit: covered},
-			want: []string{`<img src="/images/outfit-photos/cover.png?w=480" alt="Covered photo" class="border-border mt-3 aspect-4/3 w-full rounded-xl border-3 object-cover`},
-			missing: []string{"older.png", "bg-surface mt-3 rounded-xl border-3 px-6 py-3"},
+			want: []string{`<img src="/images/outfit-photos/cover.png?w=480" alt="Covered photo" class="aspect-4/3 w-full rounded-md object-cover`},
+			missing: []string{"older.png", collage},
 		},
 		{
 			name:    "first you in this photo stands in for a missing cover",
 			in:      components.OutfitCardInput{Outfit: photoOnly},
 			want:    []string{`src="/images/outfit-photos/me.png?w=480" alt="Snapped photo"`},
-			missing: []string{"bg-surface mt-3 rounded-xl border-3 px-6 py-3"},
+			missing: []string{collage},
 		},
 		{
 			name:    "no photo keeps the item collage",
 			in:      components.OutfitCardInput{Outfit: unpriced},
-			want:    []string{"bg-surface mt-3 rounded-xl border-3 px-6 py-3"},
+			want:    []string{collage},
 			missing: []string{`alt="Plain photo"`},
 		},
 		{
@@ -100,18 +150,27 @@ func TestUnitOutfitCard(t *testing.T) {
 			},
 		},
 		{
-			name:    "no prices or wears show a dash",
+			name:    "an occasion named like the formality is not repeated",
+			in:      components.OutfitCardInput{Outfit: service.Outfit{Name: "Cosy", Items: priced.Items[:2], Occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Casual"}, Count: 2}}}},
+			want:    []string{"[Casual]"},
+			missing: []string{"Casual / Casual"},
+		},
+		{
+			name:    "no formality falls back to the colour type on a neutral frame",
 			in:      components.OutfitCardInput{Outfit: unpriced},
-			want:    []string{">Per wear</dt>", ">—</dd>", "NAVY TYPE"},
-			missing: []string{"£"},
+			want:    []string{"[Navy type]", "bg-surface text-foreground"},
+			missing: []string{"£", "attribute", ">OUT-"},
 		},
 		{
 			name: "public card keeps to what the shared page shows",
-			in:   components.OutfitCardInput{Outfit: priced, Public: true},
+			in:   components.OutfitCardInput{Outfit: rated, Public: true},
 			want: []string{
-				">Pieces</dt>", ">Colours</dt>", ">Brands</dt>", "Uniqlo", "ORANGE TYPE",
+				">Pieces</dt>", ">Colours</dt>", ">Brands</dt>", "Uniqlo", "[Orange type]", "bg-surface text-foreground",
 			},
-			missing: []string{"Worn", "Last worn", "Per wear", "£", "WEEKEND", "AUTUMN", "CASUAL", "10×"},
+			missing: []string{
+				"Worn", "Per wear", "£", "Weekend", "Autumn", "Casual", "10×",
+				">You</dt>", ">AI</dt>", "Level 8", "Earthy layers", "animate-foil", "attribute",
+			},
 		},
 		{
 			name: "long outfits list four moves and a count",
@@ -124,9 +183,7 @@ func TestUnitOutfitCard(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var buf bytes.Buffer
-			require.NoError(t, components.OutfitCard(tt.in).Render(t.Context(), &buf))
-			html := buf.String()
+			html := renderOutfitCard(t, tt.in)
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
@@ -136,4 +193,57 @@ func TestUnitOutfitCard(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("frame and attribute follow formality", func(t *testing.T) {
+		t.Parallel()
+
+		frames := []struct {
+			formality string
+			frame     string
+			attribute string
+		}{
+			{formality: "casual", frame: "bg-highlight text-ink", attribute: `aria-label="Casual attribute"`},
+			{formality: "smart_casual", frame: "bg-primary text-ink", attribute: `aria-label="Smart casual attribute"`},
+			{formality: "smart", frame: "bg-secondary text-ink", attribute: `aria-label="Smart attribute"`},
+			{formality: "formal", frame: "bg-info text-ink", attribute: `aria-label="Formal attribute"`},
+		}
+		for _, f := range frames {
+			html := renderOutfitCard(t, components.OutfitCardInput{Outfit: withFormality(f.formality)})
+
+			assert.Contains(t, html, f.frame, f.formality)
+			assert.Contains(t, html, f.attribute, f.formality)
+		}
+	})
+
+	t.Run("stars fill to the rating", func(t *testing.T) {
+		t.Parallel()
+
+		levels := []struct {
+			rating *int
+			filled int
+		}{
+			{rating: nil, filled: 0},
+			{rating: ptr(0), filled: 0},
+			{rating: ptr(4), filled: 4},
+			{rating: ptr(10), filled: 10},
+		}
+		for _, l := range levels {
+			o := priced
+			o.ManualRating = l.rating
+
+			html := renderOutfitCard(t, components.OutfitCardInput{Outfit: o})
+
+			assert.Equal(t, l.filled, strings.Count(html, ">★</span>"))
+			assert.Equal(t, 10, strings.Count(html, "h-5 w-5"))
+		}
+	})
 }
+
+func renderOutfitCard(t *testing.T, in components.OutfitCardInput) string {
+	t.Helper()
+	var buf bytes.Buffer
+	require.NoError(t, components.OutfitCard(in).Render(t.Context(), &buf))
+	return buf.String()
+}
+
+func ptr(n int) *int { return &n }

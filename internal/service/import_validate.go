@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/clock"
+	"gothreads/internal/service/achievements"
 	"gothreads/internal/service/colours"
 	"gothreads/internal/service/formality"
 )
@@ -51,7 +53,8 @@ func ValidateExport(e *Export, files ImportFiles) (errs, warnings []string) {
 	v.colourOverrides(e.ColourOverrides)
 	v.insightStates(e.InsightStates)
 	v.collections(e.Collections, items)
-	v.trips(e.Trips, items, outfits)
+	trips := v.trips(e.Trips, items, outfits)
+	v.achievements(e.Achievements, achievementRefs{items: items, outfits: outfits, trips: trips})
 	v.wishlist(e.Wishlist)
 	v.fit(&e.Fit, items)
 	v.images(e)
@@ -430,7 +433,7 @@ func (v *importValidator) collections(list []ExportCollection, items map[uuid.UU
 	}
 }
 
-func (v *importValidator) trips(list []ExportTrip, items, outfits map[uuid.UUID]bool) {
+func (v *importValidator) trips(list []ExportTrip, items, outfits map[uuid.UUID]bool) map[uuid.UUID]bool {
 	ids := map[uuid.UUID]bool{}
 	for _, t := range list {
 		where := fmt.Sprintf("Trip to %q", t.Destination)
@@ -479,6 +482,47 @@ func (v *importValidator) trips(list []ExportTrip, items, outfits map[uuid.UUID]
 				v.errf("%s: two drafts on %s.", where, d.Day)
 			}
 			days[d.Day] = true
+		}
+	}
+	return ids
+}
+
+type achievementRefs struct {
+	items, outfits, trips map[uuid.UUID]bool
+}
+
+func (v *importValidator) achievements(list []ExportAchievement, refs achievementRefs) {
+	seen := map[string]bool{}
+	for _, a := range list {
+		where := fmt.Sprintf("Achievement %s %q", a.Kind, a.RefKey)
+		if !achievements.Kind(a.Kind).Valid() {
+			v.errf("%s: kind must be 1 to 50 characters.", where)
+		}
+		if !achievements.ValidRefKey(a.RefKey) {
+			v.errf("%s: ref key is too long.", where)
+		}
+		// Remapping with no IDs normalises keys such as wild_pair's sorted pair, as the import will.
+		ref := achievements.RemapRefKey(achievements.RemapRefKeyInput{Kind: achievements.Kind(a.Kind), Key: a.RefKey})
+		key := fmt.Sprintf("%s\x00%s", a.Kind, ref)
+		if seen[key] {
+			v.errf("%s: listed twice.", where)
+		}
+		seen[key] = true
+		v.requiredDate(where, "earned date", a.EarnedOn)
+		if len(a.Payload) > 0 {
+			var obj map[string]any
+			if err := json.Unmarshal(a.Payload, &obj); err != nil || obj == nil {
+				v.errf("%s: payload must be a JSON object.", where)
+			}
+		}
+		for _, r := range []struct {
+			id    *uuid.UUID
+			known map[uuid.UUID]bool
+			what  string
+		}{{a.ItemID, refs.items, "item"}, {a.OutfitID, refs.outfits, "outfit"}, {a.TripID, refs.trips, "trip"}} {
+			if r.id != nil {
+				v.ref(r.known, *r.id, where, r.what)
+			}
 		}
 	}
 }

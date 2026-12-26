@@ -320,3 +320,13 @@ UPDATE items i SET
     wears_since_wash = LEAST(i.wears_since_wash, coalesce(w.n, 0))
 FROM (SELECT it.id, (SELECT count(*) FROM wear_history wh WHERE wh.item_id = it.id)::int AS n FROM items it WHERE it.user_id = app_current_user_id()) w
 WHERE i.id = w.id AND i.user_id = app_current_user_id();
+
+-- name: WipeUserAchievements :exec
+DELETE FROM achievements WHERE user_id = app_current_user_id();
+
+-- name: WipeUserAchievementBackfills :exec
+DELETE FROM achievement_backfills WHERE user_id = app_current_user_id();
+
+-- name: ImportAchievement :exec
+INSERT INTO achievements (user_id, kind, ref_key, item_id, outfit_id, trip_id, payload, earned_on, seen_at, created_at)
+VALUES (app_current_user_id(), sqlc.arg(kind), sqlc.arg(ref_key), sqlc.narg(item_id), sqlc.narg(outfit_id), sqlc.narg(trip_id), sqlc.arg(payload), sqlc.arg(earned_on), sqlc.narg(seen_at), sqlc.arg(created_at));

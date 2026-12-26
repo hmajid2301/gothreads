@@ -80,6 +80,18 @@ func TestIntegrationExportStore_ExportV4Sections(t *testing.T) {
 		{Key: "never_worn:" + fx.copyID.String(), Rule: "never_worn", State: "snoozed", SnoozeUntil: "2027-01-01", CreatedAt: got.InsightStates[1].CreatedAt, UpdatedAt: got.InsightStates[1].UpdatedAt},
 	}, got.InsightStates)
 
+	require.Len(t, got.Achievements, 3)
+	firstWear, mono, tripDone := got.Achievements[0], got.Achievements[1], got.Achievements[2]
+	assert.Equal(t, fx.shirtID.String(), firstWear.RefKey)
+	assert.Equal(t, &fx.shirtID, firstWear.ItemID)
+	require.NotNil(t, firstWear.SeenAt)
+	assert.Equal(t, "2026-12-01", firstWear.EarnedOn)
+	assert.Equal(t, &fx.outfitID, mono.OutfitID)
+	assert.JSONEq(t, `{"swatch":"Navy","items":3}`, string(mono.Payload))
+	assert.Nil(t, mono.SeenAt)
+	require.NotNil(t, tripDone.TripID)
+	assert.Equal(t, tripDone.TripID.String(), tripDone.RefKey)
+
 	require.Len(t, got.Collections, 1)
 	assert.Equal(t, "Capsule", got.Collections[0].Name)
 	assert.Equal(t, "autumn", got.Collections[0].Season)
@@ -186,6 +198,10 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 	exec(`INSERT INTO trip_looks (trip_id, look_date, title) VALUES ($1, '2026-12-10', 'Dinner')`, tripID)
 	exec(`INSERT INTO trip_look_items (trip_id, look_date, item_id) VALUES ($1, '2026-12-10', $2)`, tripID, fx.shirtID)
 	exec(`INSERT INTO trip_day_drafts (trip_id, day, outfit_id) VALUES ($1, '2026-12-11', $2)`, tripID, fx.outfitID)
+	exec(`INSERT INTO achievements (user_id, kind, ref_key, item_id, earned_on, seen_at) VALUES ($1, 'first_wear', $2, $3, '2026-12-01', '2026-12-02T09:00:00Z')`, userID, fx.shirtID.String(), fx.shirtID)
+	exec(`INSERT INTO achievements (user_id, kind, ref_key, outfit_id, payload, earned_on) VALUES ($1, 'monochrome_day', $2, $3, '{"swatch":"Navy","items":3}', '2026-12-05')`, userID, fx.entryIDs[0].String(), fx.outfitID)
+	exec(`INSERT INTO achievements (user_id, kind, ref_key, trip_id, payload, earned_on) VALUES ($1, 'trip_done', $2, $3, '{"packed":1,"worn":0}', '2026-12-13')`, userID, tripID.String(), tripID)
+	exec(`INSERT INTO achievement_backfills (user_id, kind) VALUES ($1, 'first_wear')`, userID)
 
 	wantID, linkID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	exec(`INSERT INTO wants (id, user_id, kind, name, swatch, formality) VALUES ($1, $2, 'product', 'Navy blazer', 'Navy', 'smart')`, wantID, userID)

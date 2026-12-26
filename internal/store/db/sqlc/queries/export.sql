@@ -122,3 +122,7 @@ FROM item_fit_checks WHERE user_id = app_current_user_id() AND status = 'saved' 
 
 -- name: ExportFitEvents :many
 SELECT id, item_id, level, set_by, check_id, created_at FROM item_fit_events WHERE user_id = app_current_user_id() ORDER BY created_at, id;
+
+-- name: ExportAchievements :many
+SELECT kind, ref_key, item_id, outfit_id, trip_id, payload, earned_on, seen_at, created_at
+FROM achievements WHERE user_id = app_current_user_id() ORDER BY earned_on, kind, ref_key;

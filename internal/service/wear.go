@@ -119,10 +119,11 @@ type WearRepairs interface {
 }
 
 type WearService struct {
-	store   WearStore
-	items   WearItems
-	repairs WearRepairs
-	now     func() time.Time
+	store        WearStore
+	items        WearItems
+	repairs      WearRepairs
+	achievements AchievementsSweepEnqueuer
+	now          func() time.Time
 }
 
 func NewWearService(store WearStore) *WearService {
@@ -141,6 +142,11 @@ func (s *WearService) WithItems(items WearItems) *WearService {
 
 func (s *WearService) WithRepairs(repairs WearRepairs) *WearService {
 	s.repairs = repairs
+	return s
+}
+
+func (s *WearService) WithAchievements(enq AchievementsSweepEnqueuer) *WearService {
+	s.achievements = enq
 	return s
 }
 
@@ -169,6 +175,7 @@ func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (
 		return WearEvent{}, fmt.Errorf("failed to log wear: %w", err)
 	}
 
+	requestAchievementsSweep(ctx, s.achievements)
 	event.Item, event.Net = s.itemCost(ctx, event.ItemID)
 	return event, nil
 }
@@ -203,6 +210,7 @@ func (s *WearService) DeleteWear(ctx context.Context, input DeleteWearEventInput
 		return WearTotals{}, fmt.Errorf("failed to delete wear: %w", err)
 	}
 
+	requestAchievementsSweep(ctx, s.achievements)
 	totals.Item, totals.Net = s.itemCost(ctx, input.ItemID)
 	return totals, nil
 }

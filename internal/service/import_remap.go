@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/achievements"
 )
 
 type importIDs map[uuid.UUID]uuid.UUID
@@ -156,6 +158,11 @@ func RemapExport(e *Export) {
 	}
 	for i := range e.InsightStates {
 		e.InsightStates[i].Key = remapInsightKey(ids, e.InsightStates[i].Key)
+	}
+	for i := range e.Achievements {
+		a := &e.Achievements[i]
+		a.ItemID, a.OutfitID, a.TripID = ids.known(a.ItemID), ids.known(a.OutfitID), ids.known(a.TripID)
+		a.RefKey = achievements.RemapRefKey(achievements.RemapRefKeyInput{Kind: achievements.Kind(a.Kind), Key: a.RefKey, IDs: ids})
 	}
 }
 

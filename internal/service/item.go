@@ -109,7 +109,13 @@ type ItemService struct {
 	objects      UploadObjectRecorder
 	embeds       ItemEmbedEnqueuer
 	lookAlikes   LookAlikeFilter
+	achievements AchievementsSweepEnqueuer
 	now          func() time.Time
+}
+
+func (s *ItemService) WithAchievements(enq AchievementsSweepEnqueuer) *ItemService {
+	s.achievements = enq
+	return s
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {

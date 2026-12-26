@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,19 @@ func TestUnitValidateExport(t *testing.T) {
 		{name: "dismissed insight with a snooze date", mutate: func(e *service.Export) { e.InsightStates[2].SnoozeUntil = "2027-01-01" }, wantErr: "only snoozed"},
 		{name: "insight snooze date malformed", mutate: func(e *service.Export) { e.InsightStates[1].SnoozeUntil = "01/01/2027" }, wantErr: "YYYY-MM-DD"},
 		{name: "insight listed twice", mutate: func(e *service.Export) { e.InsightStates = append(e.InsightStates, e.InsightStates[0]) }, wantErr: "listed twice"},
+		{name: "achievement without a kind", mutate: func(e *service.Export) { e.Achievements[0].Kind = "" }, wantErr: "kind must be 1 to 50"},
+		{name: "achievement ref key too long", mutate: func(e *service.Export) { e.Achievements[0].RefKey = strings.Repeat("x", 201) }, wantErr: "ref key is too long"},
+		{name: "achievement listed twice", mutate: func(e *service.Export) { e.Achievements = append(e.Achievements, e.Achievements[0]) }, wantErr: "listed twice"},
+		{name: "wild pair listed twice in either order", mutate: func(e *service.Export) {
+			a, b, _ := strings.Cut(e.Achievements[1].RefKey, ":")
+			swapped := e.Achievements[1]
+			swapped.RefKey = fmt.Sprintf("%s:%s", b, a)
+			e.Achievements = append(e.Achievements, swapped)
+		}, wantErr: "listed twice"},
+		{name: "achievement without a date", mutate: func(e *service.Export) { e.Achievements[0].EarnedOn = "" }, wantErr: "earned date is required"},
+		{name: "achievement payload not an object", mutate: func(e *service.Export) { e.Achievements[1].Payload = json.RawMessage(`[1]`) }, wantErr: "payload must be a JSON object"},
+		{name: "achievement with an unknown item", mutate: func(e *service.Export) { e.Achievements[0].ItemID = &unknown }, wantErr: "unknown item"},
+		{name: "achievement with an unknown trip", mutate: func(e *service.Export) { e.Achievements[2].TripID = &unknown }, wantErr: "unknown trip"},
 		{name: "calendar with an unknown outfit", mutate: func(e *service.Export) { e.Calendar[0].OutfitID = unknown }, wantErr: "unknown outfit"},
 		{name: "unknown calendar status", mutate: func(e *service.Export) { e.Calendar[0].Status = "maybe" }, wantErr: "unknown status"},
 		{name: "repair kind unknown", mutate: func(e *service.Export) { e.Repairs[0].Kind = "magic" }, wantErr: "unknown kind"},
@@ -172,6 +186,13 @@ func TestUnitRemapExport(t *testing.T) {
 	assert.Equal(t, fmt.Sprintf("repair_due:%s:%s", items[0].ID, e.Repairs[0].ID), e.InsightStates[0].Key, "insight keys follow the item and repair")
 	assert.Equal(t, fmt.Sprintf("never_worn:%s", items[1].ID), e.InsightStates[1].Key)
 	assert.Equal(t, "spend_spike:2026-12", e.InsightStates[2].Key)
+	assert.Equal(t, items[0].ID.String(), e.Achievements[0].RefKey, "achievement keys follow the item")
+	assert.Equal(t, &items[0].ID, e.Achievements[0].ItemID)
+	pair := []string{items[0].ID.String(), items[1].ID.String()}
+	slices.Sort(pair)
+	assert.Equal(t, strings.Join(pair, ":"), e.Achievements[1].RefKey, "pair keys stay sorted")
+	assert.Equal(t, &e.Trips[0].ID, e.Achievements[2].TripID)
+	assert.Equal(t, &e.Outfits[0].ID, e.Achievements[2].OutfitID)
 	assert.Equal(t, []service.ExportOutfitItem{{ItemID: items[2].ID, Position: 0}, {ItemID: items[0].ID, Position: 1}}, e.Outfits[0].Items)
 	assert.Equal(t, e.Outfits[0].ID, e.Trips[0].DayDrafts[0].OutfitID)
 	assert.Equal(t, e.Wishlist[0].Links[0].ID, *e.Wishlist[0].Photos[0].LinkID)

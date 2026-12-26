@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
+	"gothreads/internal/service"
 	"gothreads/internal/store"
 )
 
@@ -39,7 +40,28 @@ func TestE2EHomeSentenceLogsAndUndoes(t *testing.T) {
 	require.NoError(t, expect.Locator(button("✓ Log as worn")).ToHaveCount(0))
 
 	require.NoError(t, button("Undo log").Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Outfit removed"))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Back to planned"))
+	require.NoError(t, expect.Locator(card).ToContainText("Today you've planned your"))
+	require.NoError(t, expect.Locator(button("Swap White Crew Tee")).ToBeVisible())
+	require.NoError(t, expect.Locator(button("✓ Log as worn")).ToBeVisible())
+	require.NoError(t, expect.Locator(button("Undo log")).ToHaveCount(0))
+}
+
+func TestE2EHomeSentenceUndoRemovesAnUnplannedWear(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("home-sentence-unplanned@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 1000))
+	seedOutfitWithItems(t, email, "Market Run", "bomber", "white-tee", "dark-jeans")
+	logWornDay(t, email, "Market Run", utcDay(0))
+
+	gotoAndWait(t, page, webappURL+"/")
+	card := page.Locator("#today-card")
+	require.NoError(t, expect.Locator(card).ToContainText("Today you're wearing your"))
+
+	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo log"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Log removed"))
 	require.NoError(t, expect.Locator(card).ToContainText("Nothing's planned for today yet."))
 }
 
@@ -119,4 +141,15 @@ func planOccasionDay(t *testing.T, in occasionDayInput) {
 	occasion, err := store.NewOccasionStore(seedPool).EnsureOccasion(ctx, in.Occasion)
 	require.NoError(t, err)
 	require.NoError(t, store.NewWearStore(seedPool).SetOutfitDayOccasions(ctx, in.Day, []uuid.UUID{occasion.ID}))
+}
+
+func logWornDay(t *testing.T, email, outfitName string, day time.Time) {
+	t.Helper()
+
+	user := resolveUser(t, email)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	var outfitID uuid.UUID
+	require.NoError(t, seedPool.QueryRow(ctx, "SELECT id FROM outfits WHERE user_id = $1 AND name = $2", user.ID, outfitName).Scan(&outfitID))
+	_, err := store.NewWearStore(seedPool).SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn})
+	require.NoError(t, err)
 }

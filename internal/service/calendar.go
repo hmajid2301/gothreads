@@ -16,6 +16,7 @@ import (
 var (
 	ErrFutureDay         = errors.New("day is in the future")
 	ErrOutfitDayNotFound = errors.New("no planned outfit for day")
+	ErrOutfitDayNotWorn  = errors.New("outfit day is not logged as worn")
 )
 
 type OutfitDayStatus string
@@ -79,6 +80,7 @@ type CalendarStore interface {
 	SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error
 	ConfirmCalendarEntry(ctx context.Context, ref EntryRef) (OutfitDay, error)
 	ClearCalendarEntry(ctx context.Context, ref EntryRef) error
+	UnlogCalendarEntry(ctx context.Context, ref EntryRef) (UnlogOutcome, error)
 	SetCalendarEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error)
 	SetCalendarEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) error
 	SetCalendarEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error
@@ -176,6 +178,18 @@ func (s *CalendarService) ConfirmEntry(ctx context.Context, in ConfirmEntryInput
 
 func (s *CalendarService) ClearEntry(ctx context.Context, ref EntryRef) error {
 	return calendarEntryError(s.store.ClearCalendarEntry(ctx, ref))
+}
+
+type UnlogOutcome int
+
+const (
+	UnlogBackToPlanned UnlogOutcome = iota + 1
+	UnlogRemoved
+)
+
+func (s *CalendarService) UnlogEntry(ctx context.Context, ref EntryRef) (UnlogOutcome, error) {
+	outcome, err := s.store.UnlogCalendarEntry(ctx, ref)
+	return outcome, calendarEntryError(err)
 }
 
 func (s *CalendarService) SetEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error) {

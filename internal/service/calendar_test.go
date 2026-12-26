@@ -99,6 +99,44 @@ func TestUnitCalendarService_ConfirmOutfitDay(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarService_UnlogEntry(t *testing.T) {
+	t.Parallel()
+
+	ref := service.EntryRef{Day: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), ID: uuid.Must(uuid.NewV7())}
+	storeErr := errors.New("boom")
+
+	tests := []struct {
+		name     string
+		outcome  service.UnlogOutcome
+		storeErr error
+		wantErr  error
+	}{
+		{name: "a logged plan goes back to planned", outcome: service.UnlogBackToPlanned},
+		{name: "a direct wear is removed", outcome: service.UnlogRemoved},
+		{name: "store not found maps to day not found", storeErr: service.ErrNotFound, wantErr: service.ErrOutfitDayNotFound},
+		{name: "a day that isn't worn passes through", storeErr: service.ErrOutfitDayNotWorn, wantErr: service.ErrOutfitDayNotWorn},
+		{name: "other store errors pass through", storeErr: storeErr, wantErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockCalendarStore(t)
+			store.EXPECT().UnlogCalendarEntry(mock.Anything, ref).Return(tt.outcome, tt.storeErr)
+
+			got, err := service.NewCalendarService(store).UnlogEntry(t.Context(), ref)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.outcome, got)
+		})
+	}
+}
+
 func TestUnitCalendarService_ListRange(t *testing.T) {
 	t.Parallel()
 

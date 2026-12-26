@@ -922,3 +922,69 @@ func (_c *MockCalendarService_SetOutfitDay_Call) RunAndReturn(run func(ctx conte
 	_c.Call.Return(run)
 	return _c
 }
+
+// UnlogEntry provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) UnlogEntry(ctx context.Context, ref service.EntryRef) (service.UnlogOutcome, error) {
+	ret := _mock.Called(ctx, ref)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UnlogEntry")
+	}
+
+	var r0 service.UnlogOutcome
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) (service.UnlogOutcome, error)); ok {
+		return returnFunc(ctx, ref)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) service.UnlogOutcome); ok {
+		r0 = returnFunc(ctx, ref)
+	} else {
+		r0 = ret.Get(0).(service.UnlogOutcome)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EntryRef) error); ok {
+		r1 = returnFunc(ctx, ref)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarService_UnlogEntry_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UnlogEntry'
+type MockCalendarService_UnlogEntry_Call struct {
+	*mock.Call
+}
+
+// UnlogEntry is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ref service.EntryRef
+func (_e *MockCalendarService_Expecter) UnlogEntry(ctx any, ref any) *MockCalendarService_UnlogEntry_Call {
+	return &MockCalendarService_UnlogEntry_Call{Call: _e.mock.On("UnlogEntry", ctx, ref)}
+}
+
+func (_c *MockCalendarService_UnlogEntry_Call) Run(run func(ctx context.Context, ref service.EntryRef)) *MockCalendarService_UnlogEntry_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.EntryRef
+		if args[1] != nil {
+			arg1 = args[1].(service.EntryRef)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_UnlogEntry_Call) Return(unlogOutcome service.UnlogOutcome, err error) *MockCalendarService_UnlogEntry_Call {
+	_c.Call.Return(unlogOutcome, err)
+	return _c
+}
+
+func (_c *MockCalendarService_UnlogEntry_Call) RunAndReturn(run func(ctx context.Context, ref service.EntryRef) (service.UnlogOutcome, error)) *MockCalendarService_UnlogEntry_Call {
+	_c.Call.Return(run)
+	return _c
+}

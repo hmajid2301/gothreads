@@ -34,6 +34,7 @@ type CalendarService interface {
 	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
 	ConfirmEntry(ctx context.Context, in service.ConfirmEntryInput) (service.OutfitDay, error)
 	ClearEntry(ctx context.Context, ref service.EntryRef) error
+	UnlogEntry(ctx context.Context, ref service.EntryRef) (service.UnlogOutcome, error)
 	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
 	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
 	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
@@ -659,6 +660,35 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) UnlogDay(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	ref, ok := h.parseEntry(w, r)
+	if !ok {
+		return
+	}
+
+	outcome, err := h.calendar.UnlogEntry(ctx, ref)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrOutfitDayNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		case errors.Is(err, service.ErrOutfitDayNotWorn):
+			response.ErrorWithToast(w, r, http.StatusConflict, "This day isn't logged as worn")
+		default:
+			h.logger.ErrorContext(ctx, "failed to unlog calendar day", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to undo the log")
+		}
+		return
+	}
+
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	if outcome == service.UnlogBackToPlanned {
+		response.SuccessWithToast(w, r, "Back to planned")
+		return
+	}
+	response.SuccessWithToast(w, r, "Log removed")
 }
 
 func setDayToast(od service.OutfitDay) string {

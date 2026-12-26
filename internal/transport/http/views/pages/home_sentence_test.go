@@ -45,7 +45,7 @@ func TestUnitTodayCardSentence(t *testing.T) {
 		return fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, item.ID)
 	}
 	surprise := `hx-post="/calendar/days/2026-12-25/surprise"`
-	undo := fmt.Sprintf(`hx-delete="/calendar/days/2026-12-25/entries/%s"`, entryID)
+	undo := fmt.Sprintf(`hx-delete="/calendar/days/2026-12-25/entries/%s/worn"`, entryID)
 
 	tests := []struct {
 		name    string

@@ -392,6 +392,30 @@ func (s *WearStore) writeCalendarEntry(ctx context.Context, in calendarEntryWrit
 	return mapNotFound(err)
 }
 
+func (s *WearStore) UnlogCalendarEntry(ctx context.Context, ref service.EntryRef) (service.UnlogOutcome, error) {
+	var outcome service.UnlogOutcome
+	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
+		state, err := q.GetOutfitDayLogState(ctx, id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case state.Status != string(service.OutfitDayWorn):
+			return service.ErrOutfitDayNotWorn
+		case state.LoggedFromPlan:
+			outcome = service.UnlogBackToPlanned
+			return q.RevertOutfitDayToPlanned(ctx, id)
+		default:
+			outcome = service.UnlogRemoved
+			return q.ClearOutfitDay(ctx, id)
+		}
+	}})
+	if err != nil {
+		return 0, fmt.Errorf("failed to unlog outfit day: %w", err)
+	}
+	return outcome, nil
+}
+
 func (s *WearStore) SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error {
 	return s.SetCalendarEntryPhoto(ctx, service.SetCalendarEntryPhotoInput{Ref: service.EntryRef{Day: day}, PhotoURL: photoURL})
 }

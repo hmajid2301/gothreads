@@ -49,7 +49,7 @@ func (q *Queries) ClearOutfitDayPhoto(ctx context.Context, entryID uuid.UUID) er
 const confirmOutfitDay = `-- name: ConfirmOutfitDay :one
 WITH day AS (
     UPDATE outfit_days
-    SET status = 'worn', updated_at = NOW()
+    SET status = 'worn', logged_from_plan = true, updated_at = NOW()
     WHERE id = $1::uuid AND status = 'planned'
     RETURNING id, worn_on, outfit_id, status, label
 ), kept AS (
@@ -242,6 +242,24 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 		&i.Currency,
 		&i.CalendarEntryID,
 	)
+	return i, err
+}
+
+const getOutfitDayLogState = `-- name: GetOutfitDayLogState :one
+SELECT status, logged_from_plan FROM outfit_days
+WHERE id = $1::uuid
+FOR UPDATE
+`
+
+type GetOutfitDayLogStateRow struct {
+	Status         string `json:"status"`
+	LoggedFromPlan bool   `json:"logged_from_plan"`
+}
+
+func (q *Queries) GetOutfitDayLogState(ctx context.Context, entryID uuid.UUID) (GetOutfitDayLogStateRow, error) {
+	row := q.db.QueryRow(ctx, getOutfitDayLogState, entryID)
+	var i GetOutfitDayLogStateRow
+	err := row.Scan(&i.Status, &i.LoggedFromPlan)
 	return i, err
 }
 
@@ -692,6 +710,34 @@ func (q *Queries) ResolveCalendarEntry(ctx context.Context, arg ResolveCalendarE
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const revertOutfitDayToPlanned = `-- name: RevertOutfitDayToPlanned :exec
+WITH day AS (
+    UPDATE outfit_days
+    SET status = 'planned', logged_from_plan = false, updated_at = NOW()
+    WHERE id = $1::uuid AND status = 'worn'
+    RETURNING id
+), unworn AS (
+    DELETE FROM wear_history w USING day WHERE w.calendar_entry_id = day.id
+    RETURNING w.item_id
+), unsnapshot AS (
+    DELETE FROM outfit_day_worn_items wi USING day WHERE wi.entry_id = day.id
+), delta AS (
+    SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    ORDER BY i.id FOR NO KEY UPDATE OF i
+)
+UPDATE items i
+SET wear_count = GREATEST(i.wear_count - locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - locked.n, 0)
+FROM locked
+WHERE i.id = locked.id
+`
+
+func (q *Queries) RevertOutfitDayToPlanned(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revertOutfitDayToPlanned, entryID)
+	return err
 }
 
 const setOutfitDay = `-- name: SetOutfitDay :one

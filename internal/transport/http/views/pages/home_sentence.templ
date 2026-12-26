@@ -88,7 +88,7 @@ templ todayActions(view HomeView) {
 			if s.Outfit.State == service.SentenceWorn && s.Outfit.EntryID != uuid.Nil {
 				<button
 					type="button"
-					hx-delete={ dayURL(view.Today, fmt.Sprintf("/entries/%s", s.Outfit.EntryID), false) }
+					hx-delete={ dayURL(view.Today, fmt.Sprintf("/entries/%s/worn", s.Outfit.EntryID), false) }
 					hx-swap="none"
 					hx-disabled-elt="this"
 					class="text-foreground hover:text-muted-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"

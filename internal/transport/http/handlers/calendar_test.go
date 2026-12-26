@@ -861,6 +861,55 @@ func TestUnitCalendarHandler_ClearDay(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_UnlogDay(t *testing.T) {
+	t.Parallel()
+
+	entryID := uuid.Must(uuid.NewV7())
+	ref := service.EntryRef{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), ID: entryID}
+
+	tests := []struct {
+		name        string
+		entry       string
+		outcome     service.UnlogOutcome
+		err         error
+		skipService bool
+		wantStatus  int
+		wantTrigger string
+		wantInBody  []string
+	}{
+		{name: "a logged plan goes back to planned", entry: entryID.String(), outcome: service.UnlogBackToPlanned, wantStatus: http.StatusOK, wantTrigger: "calendar-day-changed", wantInBody: []string{"Back to planned"}},
+		{name: "a direct wear is removed", entry: entryID.String(), outcome: service.UnlogRemoved, wantStatus: http.StatusOK, wantTrigger: "calendar-day-changed", wantInBody: []string{"Log removed"}},
+		{name: "a day that isn't worn", entry: entryID.String(), err: service.ErrOutfitDayNotWorn, wantStatus: http.StatusConflict, wantInBody: []string{"isn&#39;t logged as worn"}},
+		{name: "missing entry", entry: entryID.String(), err: service.ErrOutfitDayNotFound, wantStatus: http.StatusNotFound, wantInBody: []string{"No outfit on this day"}},
+		{name: "service error", entry: entryID.String(), err: assert.AnError, wantStatus: http.StatusInternalServerError, wantInBody: []string{"Failed to undo the log"}},
+		{name: "invalid entry", entry: "nope", skipService: true, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid calendar outfit"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, _, _ := setupCalendarTest(t)
+			if !tt.skipService {
+				cal.EXPECT().UnlogEntry(mock.Anything, ref).Return(tt.outcome, tt.err)
+			}
+
+			req := authedRequest(t, http.MethodDelete, fmt.Sprintf("/calendar/days/2026-12-01/entries/%s/worn", tt.entry), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-01")
+			req.SetPathValue("entry", tt.entry)
+			w := httptest.NewRecorder()
+
+			handler.UnlogDay(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitCalendarHandler_EditDay(t *testing.T) {
 	t.Parallel()
 

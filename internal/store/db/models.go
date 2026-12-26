@@ -442,15 +442,16 @@ type Outfit struct {
 }
 
 type OutfitDay struct {
-	UserID    uuid.UUID          `json:"user_id"`
-	WornOn    pgtype.Date        `json:"worn_on"`
-	OutfitID  uuid.UUID          `json:"outfit_id"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	Status    string             `json:"status"`
-	PhotoUrl  *string            `json:"photo_url"`
-	ID        uuid.UUID          `json:"id"`
-	Label     *string            `json:"label"`
+	UserID         uuid.UUID          `json:"user_id"`
+	WornOn         pgtype.Date        `json:"worn_on"`
+	OutfitID       uuid.UUID          `json:"outfit_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Status         string             `json:"status"`
+	PhotoUrl       *string            `json:"photo_url"`
+	ID             uuid.UUID          `json:"id"`
+	Label          *string            `json:"label"`
+	LoggedFromPlan bool               `json:"logged_from_plan"`
 }
 
 type OutfitDayItem struct {

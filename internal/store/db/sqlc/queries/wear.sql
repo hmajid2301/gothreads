@@ -215,7 +215,7 @@ JOIN outfits o ON o.id = day.outfit_id;
 -- name: ConfirmOutfitDay :one
 WITH day AS (
     UPDATE outfit_days
-    SET status = 'worn', updated_at = NOW()
+    SET status = 'worn', logged_from_plan = true, updated_at = NOW()
     WHERE id = sqlc.arg(entry_id)::uuid AND status = 'planned'
     RETURNING id, worn_on, outfit_id, status, label
 ), kept AS (
@@ -252,6 +252,33 @@ WITH unworn AS (
     RETURNING item_id
 ), removed AS (
     DELETE FROM outfit_days WHERE id = sqlc.arg(entry_id)::uuid AND (SELECT count(*) FROM unworn) >= 0
+), delta AS (
+    SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    ORDER BY i.id FOR NO KEY UPDATE OF i
+)
+UPDATE items i
+SET wear_count = GREATEST(i.wear_count - locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - locked.n, 0)
+FROM locked
+WHERE i.id = locked.id;
+
+-- name: GetOutfitDayLogState :one
+SELECT status, logged_from_plan FROM outfit_days
+WHERE id = sqlc.arg(entry_id)::uuid
+FOR UPDATE;
+
+-- name: RevertOutfitDayToPlanned :exec
+WITH day AS (
+    UPDATE outfit_days
+    SET status = 'planned', logged_from_plan = false, updated_at = NOW()
+    WHERE id = sqlc.arg(entry_id)::uuid AND status = 'worn'
+    RETURNING id
+), unworn AS (
+    DELETE FROM wear_history w USING day WHERE w.calendar_entry_id = day.id
+    RETURNING w.item_id
+), unsnapshot AS (
+    DELETE FROM outfit_day_worn_items wi USING day WHERE wi.entry_id = day.id
 ), delta AS (
     SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
 ), locked AS MATERIALIZED (

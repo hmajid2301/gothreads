@@ -13,6 +13,7 @@ import (
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
+	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 )
 
@@ -306,6 +307,69 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 		}
 		assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: tt.wantWears, jeans.ID: tt.wantWears})
 	}
+}
+
+func TestIntegrationWearStore_UnlogCalendarEntry(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	tee, jeans, chinos := createItem(t, ctx, env.items, userID), createItem(t, ctx, env.items, userID), createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, db.New(env.pool), userID, "Work", tee.ID, jeans.ID)
+	office, err := store.NewOccasionStore(env.pool).EnsureOccasion(ctx, "Office")
+	require.NoError(t, err)
+	plannedDay := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	directDay := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+
+	label := "Pitch day"
+	planned, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: plannedDay, OutfitID: work.ID, Status: service.OutfitDayPlanned, Label: &label})
+	require.NoError(t, err)
+	ref := service.EntryRef{Day: plannedDay, ID: planned.ID}
+	_, err = env.wear.SetCalendarEntryItems(ctx, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{tee.ID, chinos.ID}})
+	require.NoError(t, err)
+	require.NoError(t, env.wear.SetCalendarEntryOccasions(ctx, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: []uuid.UUID{office.ID}}))
+	require.NoError(t, env.wear.SetCalendarEntryPhoto(ctx, service.SetCalendarEntryPhotoInput{Ref: ref, PhotoURL: "/images/pitch.jpg"}))
+	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	require.NoError(t, err)
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1, chinos.ID: 1, jeans.ID: 0})
+
+	outcome, err := env.wear.UnlogCalendarEntry(ctx, ref)
+	require.NoError(t, err)
+	assert.Equal(t, service.UnlogBackToPlanned, outcome)
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 0, chinos.ID: 0, jeans.ID: 0})
+	assert.Zero(t, countCalendarWears(t, env, userID))
+	days, err := env.wear.ListOutfitDays(ctx, plannedDay, plannedDay)
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	assert.Equal(t, planned.ID, days[0].ID)
+	assert.Equal(t, service.OutfitDayPlanned, days[0].Status)
+	assert.Equal(t, "Pitch day", days[0].Label)
+	assert.Equal(t, "/images/pitch.jpg", days[0].Cover)
+	assert.True(t, days[0].Swapped)
+	assert.Equal(t, []uuid.UUID{tee.ID, chinos.ID}, dayItemIDs(t, env, ctx, plannedDay))
+	require.Len(t, days[0].Occasions, 1)
+	assert.Equal(t, office.ID, days[0].Occasions[0].ID)
+
+	_, err = env.wear.UnlogCalendarEntry(ctx, ref)
+	require.ErrorIs(t, err, service.ErrOutfitDayNotWorn, "a plan has nothing to unlog")
+	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	require.NoError(t, err, "the reverted plan can be logged again")
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1, chinos.ID: 1})
+
+	direct, err := env.wear.SetOutfitDay(ctx, worn(directDay, work.ID))
+	require.NoError(t, err)
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 2, jeans.ID: 1})
+	outcome, err = env.wear.UnlogCalendarEntry(ctx, service.EntryRef{Day: directDay, ID: direct.ID})
+	require.NoError(t, err)
+	assert.Equal(t, service.UnlogRemoved, outcome, "a wear logged without a plan has no plan to go back to")
+	days, err = env.wear.ListOutfitDays(ctx, directDay, directDay)
+	require.NoError(t, err)
+	assert.Empty(t, days)
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1, jeans.ID: 0})
+
+	_, err = env.wear.UnlogCalendarEntry(authContext(t.Context(), createUser(t, env.pool)), ref)
+	require.ErrorIs(t, err, service.ErrNotFound)
 }
 
 func TestIntegrationWearStore_CalendarItemLockOrder(t *testing.T) {

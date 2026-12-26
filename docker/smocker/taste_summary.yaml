@@ -1,0 +1,28 @@
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldMatch
+      value: '(?s)Summarise my clothing taste.*Suggested outfits skipped 3 or more times: Taste Refresh Charcoal Suit'
+  response:
+    delay: 2s
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {
+        "id": "chatcmpl-taste-test",
+        "object": "chat.completion",
+        "model": "test-text",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"bullets\":[\"You keep skipping the charcoal suit.\",\"You lean towards relaxed pieces.\"]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+      }

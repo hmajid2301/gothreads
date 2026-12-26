@@ -2,18 +2,128 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
+
+	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
 const plannedOnField = "planned_on"
+
+const outfitPlanHorizonDays = 90
+
+type movePlanRequest struct {
+	EntryID string `json:"entry_id" validate:"required,uuid"`
+	From    string `json:"from" validate:"required,datetime=2006-01-02"`
+	Date    string `json:"date" validate:"required,datetime=2006-01-02"`
+}
+
+func (h *OutfitHandler) outfitEntries(ctx context.Context, outfitID uuid.UUID, today time.Time) []service.OutfitDay {
+	if h.planner == nil {
+		return nil
+	}
+	entries, err := h.planner.ListRange(ctx, today, today.AddDate(0, 0, outfitPlanHorizonDays))
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to list calendar entries for outfit", slog.Any("error", err))
+		return nil
+	}
+	return slices.DeleteFunc(entries, func(e service.OutfitDay) bool { return e.OutfitID != outfitID })
+}
+
+func (h *OutfitHandler) MovePlan(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+	var req movePlanRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var invalid validator.ValidationErrors
+		if !errors.As(err, &invalid) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+			return
+		}
+		w.Header().Set("HX-Retarget", "#outfit-plan-errors")
+		w.Header().Set("HX-Reswap", "innerHTML")
+		templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		return
+	}
+	from, _ := time.Parse(time.DateOnly, req.From)
+	day, _ := time.Parse(time.DateOnly, req.Date)
+	today := clock.Today(ctx)
+	if day.Before(today) {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Move it to today or later")
+		return
+	}
+	ref := service.EntryRef{Day: from, ID: uuid.FromStringOrNil(req.EntryID)}
+
+	if ok, err := h.outfitOnDay(ctx, outfitID, ref); err != nil || !ok {
+		h.movePlanFailed(w, r, err, http.StatusNotFound, "No plan for this outfit on that day")
+		return
+	}
+	taken, err := h.outfitOnDay(ctx, outfitID, service.EntryRef{Day: day})
+	if err != nil {
+		h.movePlanFailed(w, r, err, http.StatusInternalServerError, "")
+		return
+	}
+	if taken {
+		w.Header().Set("HX-Reswap", "none")
+		response.WarningWithToast(w, r, "Already on this day")
+		return
+	}
+
+	od, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{Ref: service.EntryRef{Day: day}, Today: today, OutfitID: outfitID, Append: true})
+	if err != nil {
+		h.movePlanFailed(w, r, err, http.StatusInternalServerError, "")
+		return
+	}
+	if err := h.planner.ClearEntry(ctx, ref); err != nil {
+		h.logger.ErrorContext(ctx, "failed to clear the old plan after a move", slog.Any("error", err))
+	}
+
+	toast := fmt.Sprintf("Moved to %s", day.Format("Mon 2 Jan"))
+	if od.Status == service.OutfitDayWorn {
+		toast = setDayToast(od)
+	}
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	response.SuccessWithToast(w, r, toast)
+}
+
+func (h *OutfitHandler) outfitOnDay(ctx context.Context, outfitID uuid.UUID, ref service.EntryRef) (bool, error) {
+	entries, err := h.planner.ListRange(ctx, ref.Day, ref.Day)
+	if err != nil {
+		return false, fmt.Errorf("failed to list calendar entries: %w", err)
+	}
+	return slices.ContainsFunc(entries, func(e service.OutfitDay) bool {
+		return e.OutfitID == outfitID && (ref.ID == uuid.Nil || e.ID == ref.ID)
+	}), nil
+}
+
+func (h *OutfitHandler) movePlanFailed(w http.ResponseWriter, r *http.Request, err error, status int, msg string) {
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to move outfit plan", slog.Any("error", err))
+		status, msg = http.StatusInternalServerError, "Failed to move the plan"
+	}
+	response.ErrorWithToast(w, r, status, msg)
+}
 
 func (h *OutfitHandler) builderPlan(ctx context.Context, raw string) *pages.BuilderPlan {
 	day, ok := parsePlanDay(raw)

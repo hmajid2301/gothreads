@@ -456,6 +456,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
 	authed.HandleFunc("DELETE /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
 	authed.HandleFunc("POST /outfits/{id}/photos", s.handlers.Outfit.UploadPhoto)
+	authed.HandleFunc("POST /outfits/{id}/plan/move", s.handlers.Outfit.MovePlan)
 	authed.HandleFunc("DELETE /outfits/{id}/photos/{photoID}", s.handlers.Outfit.DeletePhoto)
 	authed.HandleFunc("GET /outfits/ai/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
 		s.handlers.SSEOutfit.StreamAIEvents(w, r, user.UserID)

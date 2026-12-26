@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
@@ -80,6 +81,54 @@ func TestUnitOutfitNudge(t *testing.T) {
 
 			assert.Equal(t, tt.want, outfitNudge(tt.items, tt.weather))
 			assert.Equal(t, tt.needsWeather, OutfitNeedsWeather(tt.items))
+		})
+	}
+}
+
+func TestUnitOutfitPrimaryState(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	outfitID := uuid.Must(uuid.NewV7())
+	otherID := uuid.Must(uuid.NewV7())
+	tee := service.Item{Name: "White Crew Tee"}
+	washing := service.Item{Name: "Oxford Shirt", InWash: true}
+	repairing := service.Item{Name: "Brown Boots", AtRepair: true}
+	wornToday := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: outfitID, Status: service.OutfitDayWorn}
+	plannedToday := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: outfitID, Status: service.OutfitDayPlanned}
+	plannedSoon := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, 5), OutfitID: outfitID, Status: service.OutfitDayPlanned}
+	plannedLater := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, 9), OutfitID: outfitID, Status: service.OutfitDayPlanned}
+	otherOutfit := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: otherID, Status: service.OutfitDayWorn}
+	pastPlan := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, -1), OutfitID: outfitID, Status: service.OutfitDayPlanned}
+
+	tests := []struct {
+		name      string
+		items     []service.Item
+		entries   []service.OutfitDay
+		want      outfitWearState
+		wantEntry uuid.UUID
+		wantAway  int
+	}{
+		{name: "nothing on the calendar means wear today", items: []service.Item{tee}, want: wearStateWear},
+		{name: "worn today shows the receipt", items: []service.Item{tee}, entries: []service.OutfitDay{plannedSoon, wornToday}, want: wearStateWorn, wantEntry: wornToday.ID},
+		{name: "worn today wins over a piece in the wash", items: []service.Item{washing}, entries: []service.OutfitDay{wornToday}, want: wearStateWorn, wantEntry: wornToday.ID, wantAway: 1},
+		{name: "the earliest plan is the one to move", items: []service.Item{tee}, entries: []service.OutfitDay{plannedLater, plannedSoon}, want: wearStatePlanned, wantEntry: plannedSoon.ID},
+		{name: "a plan for today still counts as planned", items: []service.Item{tee}, entries: []service.OutfitDay{plannedToday}, want: wearStatePlanned, wantEntry: plannedToday.ID},
+		{name: "planned keeps the away pieces for the swap", items: []service.Item{tee, repairing}, entries: []service.OutfitDay{plannedSoon}, want: wearStatePlanned, wantEntry: plannedSoon.ID, wantAway: 1},
+		{name: "a piece in the wash keeps wear today with a swap", items: []service.Item{tee, washing, repairing}, want: wearStateWash, wantAway: 2},
+		{name: "another outfit worn today is ignored", items: []service.Item{tee}, entries: []service.OutfitDay{otherOutfit}, want: wearStateWear},
+		{name: "an old plan is ignored", items: []service.Item{tee}, entries: []service.OutfitDay{pastPlan}, want: wearStateWear},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := outfitPrimaryState(OutfitDetailInput{Outfit: service.Outfit{ID: outfitID, Items: tt.items}, Today: today, Entries: tt.entries})
+
+			assert.Equal(t, tt.want, got.State)
+			assert.Equal(t, tt.wantEntry, got.Entry.ID)
+			assert.Len(t, got.Away, tt.wantAway)
 		})
 	}
 }

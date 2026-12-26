@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -192,6 +193,163 @@ func TestUnitSuggestOutfitForPlannedDay(t *testing.T) {
 			handler.SuggestOutfit(w, req)
 
 			assert.Equal(t, http.StatusOK, w.Code)
+		})
+	}
+}
+
+func TestUnitGetOutfitWearState(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	otherID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name    string
+		entries func(today time.Time) []service.OutfitDay
+		listErr error
+		want    string
+		notWant string
+	}{
+		{
+			name: "worn today shows the receipt",
+			entries: func(today time.Time) []service.OutfitDay {
+				return []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: outfitID, Status: service.OutfitDayWorn}}
+			},
+			want: "✓ Worn today", notWant: "Wear today",
+		},
+		{
+			name: "another outfit's entries are ignored",
+			entries: func(today time.Time) []service.OutfitDay {
+				return []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: otherID, Status: service.OutfitDayWorn}}
+			},
+			want: "Wear today", notWant: "✓ Worn today",
+		},
+		{
+			name: "a planned day offers move",
+			entries: func(today time.Time) []service.OutfitDay {
+				return []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, 4), OutfitID: outfitID, Status: service.OutfitDayPlanned}}
+			},
+			want: "Wear today instead",
+		},
+		{name: "calendar failure falls back to wear today", listErr: assert.AnError, want: "Wear today"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc, _, planner := setupOutfitPlanTest(t)
+			svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Airport"}, nil)
+			svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{}, nil)
+			planner.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, from, to time.Time) ([]service.OutfitDay, error) {
+				assert.Equal(t, from.AddDate(0, 0, 90), to, "looks 90 days ahead")
+				if tt.listErr != nil {
+					return nil, tt.listErr
+				}
+				return tt.entries(from), nil
+			})
+			req := authedRequest(t, http.MethodGet, "/outfits/"+outfitID.String(), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
+			w := httptest.NewRecorder()
+
+			handler.GetOutfit(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, w.Body.String(), tt.want)
+			if tt.notWant != "" {
+				assert.NotContains(t, w.Body.String(), tt.notWant)
+			}
+		})
+	}
+}
+
+func TestUnitMovePlan(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	entryID := uuid.Must(uuid.NewV7())
+	from := time.Date(2099, 1, 5, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2099, 1, 9, 0, 0, 0, 0, time.UTC)
+	mine := service.OutfitDay{ID: entryID, Day: from, OutfitID: outfitID, Status: service.OutfitDayPlanned}
+	validBody := fmt.Sprintf(`{"entry_id":%q,"from":"2099-01-05","date":"2099-01-09"}`, entryID)
+
+	tests := []struct {
+		name        string
+		body        string
+		setup       func(*mocks.MockOutfitPlanner)
+		wantStatus  int
+		wantTrigger string
+		wantBody    string
+	}{
+		{
+			name: "moves the plan to the new day",
+			body: validBody,
+			setup: func(p *mocks.MockOutfitPlanner) {
+				p.EXPECT().ListRange(mock.Anything, from, from).Return([]service.OutfitDay{mine}, nil)
+				p.EXPECT().ListRange(mock.Anything, to, to).Return(nil, nil)
+				p.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
+					return in.Ref.Day.Equal(to) && in.Ref.ID == uuid.Nil && in.OutfitID == outfitID && in.Append
+				})).Return(service.OutfitDay{Day: to, OutfitID: outfitID, Status: service.OutfitDayPlanned}, nil)
+				p.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: from, ID: entryID}).Return(nil)
+			},
+			wantStatus: http.StatusOK, wantTrigger: "calendar-day-changed", wantBody: fmt.Sprintf("Moved to %s", to.Format("Mon 2 Jan")),
+		},
+		{
+			name:       "invalid body renders form errors",
+			body:       `{"entry_id":"nope","from":"2099-01-05","date":""}`,
+			setup:      func(*mocks.MockOutfitPlanner) {},
+			wantStatus: http.StatusBadRequest, wantBody: `role="alert"`,
+		},
+		{
+			name:       "a past day is refused",
+			body:       fmt.Sprintf(`{"entry_id":%q,"from":"2099-01-05","date":"2000-01-01"}`, entryID),
+			setup:      func(*mocks.MockOutfitPlanner) {},
+			wantStatus: http.StatusBadRequest, wantBody: "today or later",
+		},
+		{
+			name: "an entry that isn't this outfit's is not found",
+			body: validBody,
+			setup: func(p *mocks.MockOutfitPlanner) {
+				p.EXPECT().ListRange(mock.Anything, from, from).Return([]service.OutfitDay{{ID: entryID, Day: from, OutfitID: uuid.Must(uuid.NewV7())}}, nil)
+			},
+			wantStatus: http.StatusNotFound, wantBody: "No plan for this outfit",
+		},
+		{
+			name: "already on the new day leaves things alone",
+			body: validBody,
+			setup: func(p *mocks.MockOutfitPlanner) {
+				p.EXPECT().ListRange(mock.Anything, from, from).Return([]service.OutfitDay{mine}, nil)
+				p.EXPECT().ListRange(mock.Anything, to, to).Return([]service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: to, OutfitID: outfitID}}, nil)
+			},
+			wantStatus: http.StatusOK, wantBody: "Already on this day",
+		},
+		{
+			name: "saving the new day fails",
+			body: validBody,
+			setup: func(p *mocks.MockOutfitPlanner) {
+				p.EXPECT().ListRange(mock.Anything, from, from).Return([]service.OutfitDay{mine}, nil)
+				p.EXPECT().ListRange(mock.Anything, to, to).Return(nil, nil)
+				p.EXPECT().SetEntry(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError, wantBody: "Failed to move the plan",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, _, _, planner := setupOutfitPlanTest(t)
+			tt.setup(planner)
+			req := authedRequest(t, http.MethodPost, "/outfits/"+outfitID.String()+"/plan/move", strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
+			w := httptest.NewRecorder()
+
+			handler.MovePlan(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
+			assert.Contains(t, w.Body.String(), tt.wantBody)
 		})
 	}
 }

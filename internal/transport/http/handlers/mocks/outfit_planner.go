@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service"
+	"time"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -45,6 +46,137 @@ type MockOutfitPlanner_Expecter struct {
 
 func (_m *MockOutfitPlanner) EXPECT() *MockOutfitPlanner_Expecter {
 	return &MockOutfitPlanner_Expecter{mock: &_m.Mock}
+}
+
+// ClearEntry provides a mock function for the type MockOutfitPlanner
+func (_mock *MockOutfitPlanner) ClearEntry(ctx context.Context, ref service.EntryRef) error {
+	ret := _mock.Called(ctx, ref)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClearEntry")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) error); ok {
+		r0 = returnFunc(ctx, ref)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOutfitPlanner_ClearEntry_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClearEntry'
+type MockOutfitPlanner_ClearEntry_Call struct {
+	*mock.Call
+}
+
+// ClearEntry is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ref service.EntryRef
+func (_e *MockOutfitPlanner_Expecter) ClearEntry(ctx any, ref any) *MockOutfitPlanner_ClearEntry_Call {
+	return &MockOutfitPlanner_ClearEntry_Call{Call: _e.mock.On("ClearEntry", ctx, ref)}
+}
+
+func (_c *MockOutfitPlanner_ClearEntry_Call) Run(run func(ctx context.Context, ref service.EntryRef)) *MockOutfitPlanner_ClearEntry_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.EntryRef
+		if args[1] != nil {
+			arg1 = args[1].(service.EntryRef)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitPlanner_ClearEntry_Call) Return(err error) *MockOutfitPlanner_ClearEntry_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOutfitPlanner_ClearEntry_Call) RunAndReturn(run func(ctx context.Context, ref service.EntryRef) error) *MockOutfitPlanner_ClearEntry_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListRange provides a mock function for the type MockOutfitPlanner
+func (_mock *MockOutfitPlanner) ListRange(ctx context.Context, from time.Time, to time.Time) ([]service.OutfitDay, error) {
+	ret := _mock.Called(ctx, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRange")
+	}
+
+	var r0 []service.OutfitDay
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, time.Time) ([]service.OutfitDay, error)); ok {
+		return returnFunc(ctx, from, to)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, time.Time) []service.OutfitDay); ok {
+		r0 = returnFunc(ctx, from, to)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.OutfitDay)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitPlanner_ListRange_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRange'
+type MockOutfitPlanner_ListRange_Call struct {
+	*mock.Call
+}
+
+// ListRange is a helper method to define mock.On call
+//   - ctx context.Context
+//   - from time.Time
+//   - to time.Time
+func (_e *MockOutfitPlanner_Expecter) ListRange(ctx any, from any, to any) *MockOutfitPlanner_ListRange_Call {
+	return &MockOutfitPlanner_ListRange_Call{Call: _e.mock.On("ListRange", ctx, from, to)}
+}
+
+func (_c *MockOutfitPlanner_ListRange_Call) Run(run func(ctx context.Context, from time.Time, to time.Time)) *MockOutfitPlanner_ListRange_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitPlanner_ListRange_Call) Return(outfitDays []service.OutfitDay, err error) *MockOutfitPlanner_ListRange_Call {
+	_c.Call.Return(outfitDays, err)
+	return _c
+}
+
+func (_c *MockOutfitPlanner_ListRange_Call) RunAndReturn(run func(ctx context.Context, from time.Time, to time.Time) ([]service.OutfitDay, error)) *MockOutfitPlanner_ListRange_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // SetEntry provides a mock function for the type MockOutfitPlanner

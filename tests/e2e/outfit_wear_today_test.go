@@ -26,12 +26,15 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 
 	wear := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Wear today", Exact: playwright.Bool(true)})
-	for range 2 {
-		resp, err := page.ExpectResponse("**/calendar/days/*", func() error { return wear.Click() })
-		require.NoError(t, err)
-		require.Equal(t, 200, resp.Status(), "Wear today request must succeed")
-		require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
-	}
+	resp, err := page.ExpectResponse("**/calendar/days/*", func() error { return wear.Click() })
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status(), "Wear today request must succeed")
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
+	require.NoError(t, expect.Locator(wear).ToHaveCount(0), "Wear today turns into the worn receipt")
+
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, expect.Locator(page.GetByText("✓ Worn today")).ToBeVisible())
+	require.NoError(t, expect.Locator(wear).ToHaveCount(0), "a reload can't log the same day twice")
 
 	today := time.Now().UTC().Format(time.DateOnly)
 	gotoAndWait(t, page, webappURL+"/calendar")
@@ -43,7 +46,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	itemHref, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+itemHref)
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("once"), "repeated Wear today must not double-count")
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("once"), "one wear for the day")
 }
 
 func TestE2EOutfitWearTodayThenBackToCalendar(t *testing.T) {

@@ -124,6 +124,7 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
 	openBuilderSlot(t, page, "Shoes")
 	bootsID, err := builderPickerItem(page, "Shoes", bootsName).GetAttribute("data-id")
 	require.NoError(t, err)
+	openBuilderDetails(t, page)
 	require.NoError(t, page.GetByLabel("What are you dressing for? (optional)").Fill("Pick practical boots for rain"))
 	registerSmockerMocks(t, fmt.Sprintf(`
 - request:
@@ -141,7 +142,7 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
       {"id":"chatcmpl-one","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"name\":\"Easy\",\"description\":\"\",\"reasoning\":\"\",\"items\":[{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"Shoes\",\"reason\":\"Grounds the tee\"}]}"},"finish_reason":"stop"}]}
 `, bootsID, bootsName))
 
-	require.NoError(t, builderPicker(page, "Shoes").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Suggest one"}).Click())
+	require.NoError(t, builderPicker(page, "Shoes").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Suggest one", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Thinking…")).ToBeVisible())
 
 	shoes := builderSlot(page, "Shoes")

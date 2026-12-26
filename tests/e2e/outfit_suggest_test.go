@@ -54,13 +54,14 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
 
 			gotoAndWait(t, page, webappURL+"/outfits/new")
 			waitForAlpine(t, page)
+			openBuilderDetails(t, page)
 			field := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "What are you dressing for? (optional)", Exact: playwright.Bool(true)})
 			require.NoError(t, expect.Locator(field).ToBeVisible())
 			require.NoError(t, expect.Locator(field).ToHaveValue(""))
 			if tt.brief != "" {
 				require.NoError(t, field.Fill(tt.brief))
 			}
-			require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "✨ Dress with AI", Exact: playwright.Bool(true)}).Click())
+			require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)}).Click())
 
 			require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Brunch Layers", playwright.LocatorAssertionsToHaveValueOptions{Timeout: playwright.Float(20000)}))
 			for _, row := range rows {

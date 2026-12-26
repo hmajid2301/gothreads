@@ -432,3 +432,51 @@ func jsString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+const builderNameInclude = "#selected-items-list input[name='item_ids'], #outfit-description, #outfit-name, #name-outfit-context"
+
+func builderNameSuggest() components.AIButtonInput {
+	return components.AIButtonInput{
+		Label:        "Suggest",
+		PendingLabel: "Naming…",
+		Action:       service.AIOutfitName,
+		Size:         components.AIButtonSmall,
+		Attrs: templ.Attributes{
+			"hx-post":             "/outfits/name",
+			"hx-include":          builderNameInclude,
+			"hx-swap":             "none",
+			"@click":              "naming = true",
+			"@htmx:after-request": "naming = false",
+			":disabled":           "selectedItems.length === 0 || naming",
+			"aria-label":          "Suggest a name",
+			"title":               "Pick some items, then let AI name the outfit",
+		},
+	}
+}
+
+func builderFinishButton() components.AIButtonInput {
+	return components.AIButtonInput{
+		Label:        "Finish with AI",
+		PendingLabel: "Thinking…",
+		Action:       service.AIOutfitSuggest,
+		Attrs: templ.Attributes{
+			"hx-post":             builderSuggestURL(nil),
+			"hx-include":          builderSuggestFields(nil),
+			"hx-swap":             "none",
+			"@click":              "startSuggest()",
+			"@htmx:after-request": builderSuggestRecover,
+			":disabled":           "aiLoading",
+			"title":               "Uses your preferences, tags and selected pieces.",
+		},
+	}
+}
+
+func builderAIPending(in components.AIButtonInput) components.AIButtonInput {
+	in.State = components.AIPending
+	return in
+}
+
+func (in OutfitBuilderInput) detailsOpen() bool {
+	o := in.Outfit
+	return o != nil && (o.Description != "" || len(o.Tags) > 0 || len(o.Seasons) > 0)
+}

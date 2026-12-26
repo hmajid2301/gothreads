@@ -40,11 +40,13 @@ func TestE2EBuilderWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(badge).ToContainText("45% rain"))
 	require.NoError(t, expect.Locator(badge.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "London, England, United Kingdom"})).ToHaveAttribute("href", "/settings"))
 
+	openBuilderDetails(t, page)
 	require.NoError(t, page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "What are you dressing for? (optional)", Exact: playwright.Bool(true)}).Fill("Keep me dry on my commute"))
-	dress := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Dress with AI"})
+	dress := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)})
 	require.NoError(t, dress.Click())
 	// The mock only answers when the prompt carries the weather, and with no items, so reaching the empty-suggestion message proves the weather was sent.
 	require.NoError(t, expect.Locator(page.Locator("p[role='status']", playwright.PageLocatorOptions{HasText: "AI couldn't find a good combination this time."})).ToBeVisible())
-	require.NoError(t, expect.Locator(dress.GetByText("Thinking…")).ToBeHidden(), "suggestion event must reset the loading state inside the builder")
-	require.NoError(t, expect.Locator(dress.GetByText("✨ Dress with AI")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("Thinking…")).ToBeHidden(), "suggestion event must reset the loading state inside the builder")
+	require.NoError(t, expect.Locator(dress).ToBeVisible())
+	require.NoError(t, expect.Locator(dress).ToBeEnabled())
 }

@@ -118,10 +118,6 @@ func (v BuilderPickerView) showNotWornChip() bool {
 	return v.NotWornOn || len(v.NotWorn) > 0
 }
 
-func (v BuilderPickerView) suggestVals() string {
-	return builderSuggestVals(v.Slot)
-}
-
 type pickerQuery struct {
 	goes      bool
 	notWorn   bool

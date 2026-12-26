@@ -59,17 +59,16 @@ func TestUnitOutfitBuilderNameButton(t *testing.T) {
 			name: "new outfit",
 			want: []string{
 				`hx-post="/outfits/name"`,
-				`hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #outfit-name, #name-outfit-context"`,
+				`hx-include="#selected-items-list input[name=&#39;item_ids&#39;], #outfit-description, #outfit-name, #name-outfit-context"`,
 				`:disabled="selectedItems.length === 0 || naming"`,
-				`aria-label="Name with AI"`,
-				`AI may use one attached outfit photo or covers of selected pieces.`,
+				`aria-label="Suggest a name"`,
 				`id="outfit-name"`, `id="outfit-description"`,
 			},
 		},
 		{
 			name:   "editing keeps the saved name",
 			outfit: &service.Outfit{Name: "Office Fit", Description: "Smart"},
-			want:   []string{`value="Office Fit"`, ">Smart</textarea>", `aria-label="Name with AI"`},
+			want:   []string{`value="Office Fit"`, ">Smart</textarea>", `aria-label="Suggest a name"`},
 		},
 	}
 
@@ -155,7 +154,7 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 				`@click="addTag(&#34;date night&#34;)"`, `x-show="!tags.includes(&#34;date night&#34;) &amp;&amp; tags.length &lt; 8"`,
 				`hx-include="[name=&#39;tags&#39;], #selected-items-list input[name=&#39;keep_item_ids&#39;], #outfit-suggestion-brief, #outfit-planned-on"`, "tags: []", "tagDraft: &#39;&#39;",
 			},
-			notWant: []string{`name="occasion"`, "Occasion"},
+			notWant: []string{`name="occasion"`, `>Occasion<`},
 		},
 		{
 			name:   "editing seeds the saved tags",
@@ -521,10 +520,10 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name:  "label switches once something is picked and keeps the picks",
-			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			name:  "trip label switches once something is picked and keeps the picks",
+			input: inTrip(pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")}),
 			want: []string{
-				`x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'"`,
+				`'✨ Finish with AI' : '✨ Dress with AI'`,
 				"picks and fills what's missing.",
 				`<input type="hidden" name="keep_item_ids" :value="item.id">`,
 				`applySuggestion(items)`,

@@ -159,6 +159,7 @@ func startOutfit(t *testing.T, page playwright.Page, name, itemName string) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	pickBuilderItem(t, page, "Tops", itemName)
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(name))
+	openBuilderDetails(t, page)
 }
 
 func saveOutfit(t *testing.T, page playwright.Page, button string) {

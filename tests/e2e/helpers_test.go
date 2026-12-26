@@ -261,6 +261,18 @@ func pickBuilderItem(t *testing.T, page playwright.Page, slot, name string) {
 	require.NoError(t, builderPickerItem(page, slot, name).First().Click())
 }
 
+func openBuilderDetails(t *testing.T, page playwright.Page) {
+	t.Helper()
+	details := page.Locator("details[data-builder-details]")
+	open, err := details.Evaluate("el => el.open", nil)
+	require.NoError(t, err)
+	if open == true {
+		return
+	}
+	require.NoError(t, details.Locator("summary").Click())
+	require.NoError(t, expect.Locator(details).ToHaveAttribute("open", ""))
+}
+
 func uniqueEmail(base string) string {
 	return strings.Replace(base, "@", fmt.Sprintf("-%s@", uuid.Must(uuid.NewV7())), 1)
 }

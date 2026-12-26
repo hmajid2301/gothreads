@@ -21,17 +21,11 @@ templ BuilderPicker(v BuilderPickerView) {
 		></div>
 		<div class="flex items-center gap-2">
 			<h2 id="builder-picker-title" class="text-foreground min-w-0 grow text-lg font-bold">{ v.title() }</h2>
-			<button
-				type="button"
-				@click="startSuggest(); closePicker()"
-				@htmx:after-request={ builderSuggestRecover }
-				hx-post={ builderSuggestURL(nil) }
-				hx-swap="none"
-				hx-include={ builderSuggestFields(nil) }
-				hx-vals={ v.suggestVals() }
-				:disabled="aiLoading"
-				class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-2.5 py-1 text-xs font-semibold shadow-sm disabled:cursor-wait disabled:opacity-70"
-			>✨ Suggest one</button>
+			@components.AIButton(components.AIButtonInput{
+				Label: "Suggest one",
+				Size:  components.AIButtonSmall,
+				Attrs: templ.Attributes{"@click": "suggestOne(); closePicker()", ":disabled": "aiLoading"},
+			})
 			<button type="button" @click="closePicker()" class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold lg:hidden">Done</button>
 		</div>
 		<input

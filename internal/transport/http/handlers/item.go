@@ -234,6 +234,7 @@ func (h *ItemHandler) ShowNewItem(w http.ResponseWriter, r *http.Request) {
 	} else if shared := strings.TrimSpace(r.URL.Query().Get("text")); shared != "" {
 		input.ImportURLs = shared
 	}
+	input.Shared = r.URL.Query().Get("shared") == "1"
 	input.Retailers = h.retailerSuggestions(r.Context())
 	templ.Handler(pages.NewItem(input)).ServeHTTP(w, r)
 }

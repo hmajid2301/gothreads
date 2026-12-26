@@ -178,3 +178,27 @@ func TestUnitNewItemShareTargetPrefill(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitNewItemSharedPhotosLanding(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		shared bool
+		want   string
+	}{
+		{name: "shared photos put the upload feed first on mobile", shared: true, want: `id="new-item-uploads" class="order-first @3xl:order-none @3xl:col-span-1"`},
+		{name: "a plain visit keeps the feed in the side column", shared: false, want: `id="new-item-uploads" class="@3xl:col-span-1"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.NewItem(pages.NewItemInput{Shared: tt.shared}))
+
+			assert.Contains(t, html, tt.want)
+			assert.Contains(t, html, `id="item-upload-queue-card"`)
+		})
+	}
+}

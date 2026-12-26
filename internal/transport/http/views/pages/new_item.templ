@@ -21,6 +21,7 @@ type NewItemInput struct {
 	SourceURL  string
 	ImportURLs string
 	Retailers  []string
+	Shared     bool
 }
 
 templ NewItem(input NewItemInput) {
@@ -219,7 +220,7 @@ templ NewItem(input NewItemInput) {
 						</div>
 					</form>
 				</div>
-				<div class="@3xl:col-span-1">
+				<div id="new-item-uploads" class={ newItemUploadsClass(input.Shared) }>
 					<div id="item-upload-queue-card" hx-get="/items/new/queue" hx-trigger="load" hx-swap="outerHTML"></div>
 				</div>
 			</div>
@@ -236,4 +237,11 @@ func newItemCategory(category string) string {
 		return "Tops"
 	}
 	return category
+}
+
+func newItemUploadsClass(shared bool) string {
+	if shared {
+		return "order-first @3xl:order-none @3xl:col-span-1"
+	}
+	return "@3xl:col-span-1"
 }

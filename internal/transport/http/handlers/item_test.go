@@ -1630,6 +1630,16 @@ func TestUnitItemHandler_ShowNewItemShareTarget(t *testing.T) {
 			query:   "",
 			missing: "shop.example",
 		},
+		{
+			name:  "shared photos land with the upload feed first",
+			query: "?shared=1",
+			want:  `id="new-item-uploads" class="order-first`,
+		},
+		{
+			name:    "a plain visit keeps the upload feed beside the forms",
+			query:   "",
+			missing: "order-first",
+		},
 	}
 
 	for _, tt := range tests {

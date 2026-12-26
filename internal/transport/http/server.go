@@ -44,6 +44,7 @@ type Handlers struct {
 	Wishlist            *handlers.WishlistHandler
 	Search              *handlers.SearchHandler
 	Sizes               *handlers.SizesHandler
+	Taste               *handlers.TasteHandler
 	Trip                *handlers.TripHandler
 	Auth                *handlers.AuthHandler
 	Outfit              *handlers.OutfitHandler
@@ -428,6 +429,13 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /sizes/measurements", s.handlers.Sizes.SetMeasurements)
 	authed.HandleFunc("POST /sizes/mine", s.handlers.Sizes.SaveMySize)
 	authed.HandleFunc("DELETE /sizes/mine/{id}", s.handlers.Sizes.DeleteMySize)
+	authed.HandleFunc("GET /taste", s.handlers.Taste.Show)
+	authed.HandleFunc("DELETE /taste", s.handlers.Taste.Forget)
+	authed.HandleFunc("GET /taste/refresh", s.handlers.Taste.RefreshStatus)
+	authed.HandleFunc("POST /taste/refresh", s.handlers.Taste.Refresh)
+	authed.HandleFunc("PUT /taste/summary", s.handlers.Taste.SaveSummary)
+	authed.HandleFunc("POST /taste/pending/accept", s.handlers.Taste.AcceptPending)
+	authed.HandleFunc("POST /taste/pending/dismiss", s.handlers.Taste.DismissPending)
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
 	authed.HandleFunc("POST /settings/import", s.handlers.Import.Upload)

@@ -1,0 +1,205 @@
+package pages
+
+import (
+	"context"
+	"fmt"
+
+	"gothreads/internal/clock"
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+const (
+	TasteProfileID          = "taste-profile"
+	TasteRefreshID          = "taste-refresh"
+	tastePendingID          = "taste-pending"
+	TasteSummaryStatusID    = "taste-summary-status"
+	tasteSummaryPlaceholder = "- You lean towards navy and grey\n- You rarely pick loafers"
+	tasteForgetConfirm      = "Forget your taste? This deletes every swap, skip, pick and rating threads has noted, and your taste notes."
+)
+
+func tasteRefreshButton(state service.TasteRefreshState) components.AIButtonInput {
+	in := components.AIButtonInput{
+		Label:        "Refresh now",
+		PendingLabel: "Refreshing…",
+		Action:       service.AITasteRefresh,
+		StartedAt:    state.StartedAt,
+		Attrs: templ.Attributes{
+			"hx-post":         "/taste/refresh",
+			"hx-target":       fmt.Sprintf("#%s", TasteRefreshID),
+			"hx-swap":         "outerHTML",
+			"hx-disabled-elt": "this",
+		},
+	}
+	switch {
+	case state.Running:
+		in.State = components.AIPending
+	case state.Failed != "":
+		in.State = components.AIError
+	}
+	return in
+}
+
+func tasteBuiltFrom(ctx context.Context, p service.TasteProfile) string {
+	switch {
+	case p.EditedAt != nil && p.GeneratedAt != nil:
+		return fmt.Sprintf("Edited by you · refreshed %s", p.GeneratedAt.In(clock.Location(ctx)).Format("2 Jan"))
+	case p.EditedAt != nil:
+		return "Written by you"
+	case p.GeneratedAt != nil:
+		signals := "signals"
+		if p.SignalCount == 1 {
+			signals = "signal"
+		}
+		return fmt.Sprintf("Built from %d %s · refreshed %s", p.SignalCount, signals, p.GeneratedAt.In(clock.Location(ctx)).Format("2 Jan"))
+	default:
+		return "threads fills this in overnight once you’ve swapped, skipped or rated a few outfits"
+	}
+}
+
+templ Taste(page service.TastePage) {
+	@layouts.Base("Your taste", "taste") {
+		<div id="taste-page" class="max-w-3xl">
+			@components.PageHeader(components.PageHeaderInput{Eyebrow: "You", Title: "Your taste", Subtitle: "What threads has picked up from your swaps, skips and ratings. Edit it any time."})
+			@TasteRefresh(page.Refresh, false)
+			@TasteProfile(page)
+			@tasteForget()
+		</div>
+	}
+}
+
+templ TasteRefresh(state service.TasteRefreshState, oob bool) {
+	<div
+		id={ TasteRefreshID }
+		if oob {
+			hx-swap-oob="true"
+		}
+		if state.Running {
+			hx-get="/taste/refresh"
+			hx-trigger="every 2s"
+			hx-swap="outerHTML"
+		}
+		class="flex flex-col gap-2"
+	>
+		if state.Failed != "" {
+			<p role="alert" class="text-error text-sm font-semibold">{ state.Failed }</p>
+		}
+		@components.AIButton(tasteRefreshButton(state))
+	</div>
+}
+
+templ TasteProfile(page service.TastePage) {
+	{{ profile := page.Profile }}
+	<div id={ TasteProfileID } class="mt-6 flex flex-col gap-6">
+		@tastePendingSlot(profile.PendingSummary, false)
+		<section aria-labelledby="taste-notes-heading" class="rounded-card border-border bg-card shadow-card border-3 px-5 pt-4 pb-4">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3">
+				<h2 id="taste-notes-heading" class="text-muted-foreground text-xs font-bold tracking-widest uppercase">
+					<label for="taste-summary">Taste notes</label>
+				</h2>
+				@tasteBuiltFromLabel(profile, false)
+			</div>
+			@tasteSummaryField(profile.Summary, false)
+			<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 pt-2 text-xs">
+				<p id="taste-summary-hint" class="text-muted-foreground">One note per line. Saves as you type, and threads never overwrites your edits.</p>
+				<p id={ TasteSummaryStatusID } aria-live="polite" class="text-muted-foreground min-h-4"></p>
+			</div>
+		</section>
+	</div>
+}
+
+// The textarea is only swapped while the notes are threads' own, so a refresh
+// never clobbers text the user is typing.
+templ TasteRefreshed(page service.TastePage) {
+	@tastePendingSlot(page.Profile.PendingSummary, true)
+	@tasteBuiltFromLabel(page.Profile, true)
+	if page.Profile.EditedAt == nil {
+		@tasteSummaryField(page.Profile.Summary, true)
+	}
+}
+
+templ tastePendingSlot(pending string, oob bool) {
+	<div
+		id={ tastePendingID }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="empty:hidden"
+	>
+		if pending != "" {
+			@tastePending(pending)
+		}
+	</div>
+}
+
+templ tasteBuiltFromLabel(profile service.TasteProfile, oob bool) {
+	<span
+		id="taste-built-from"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-muted-foreground text-xs sm:ml-auto"
+	>{ tasteBuiltFrom(ctx, profile) }</span>
+}
+
+templ tasteSummaryField(summary string, oob bool) {
+	<textarea
+		id="taste-summary"
+		if oob {
+			hx-swap-oob="true"
+		}
+		name="summary"
+		rows="9"
+		maxlength={ fmt.Sprint(service.MaxTasteSummaryLen) }
+		placeholder={ tasteSummaryPlaceholder }
+		hx-put="/taste/summary"
+		hx-trigger="input changed delay:800ms, change"
+		hx-target={ fmt.Sprintf("#%s", TasteSummaryStatusID) }
+		hx-swap="innerHTML"
+		hx-sync="this:replace"
+		aria-describedby="taste-summary-hint taste-summary-status"
+		class={ sizesInputClass, "leading-relaxed" }
+	>{ summary }</textarea>
+}
+
+templ TasteSummarySaved() {
+	<span class="text-success font-semibold">Saved ✓</span>
+}
+
+templ tastePending(pending string) {
+	<section aria-labelledby="taste-pending-heading" class="rounded-card border-border bg-highlight text-ink shadow-card border-3 px-5 py-4">
+		<h2 id="taste-pending-heading" class="text-ink font-bold">threads noticed something new</h2>
+		<p class="text-ink text-sm">Your notes stay as they are unless you accept these.</p>
+		<ul class="text-ink mt-3 list-disc space-y-1 pl-5 text-sm">
+			for _, bullet := range service.TasteBullets(pending) {
+				<li>{ bullet }</li>
+			}
+		</ul>
+		<div class="mt-4 flex flex-wrap gap-2">
+			@components.ButtonPrimary("Accept", templ.Attributes{
+				"type": "button", "hx-post": "/taste/pending/accept", "hx-target": fmt.Sprintf("#%s", TasteProfileID), "hx-swap": "outerHTML",
+			})
+			@components.ButtonGhost("Dismiss", templ.Attributes{
+				"type": "button", "hx-post": "/taste/pending/dismiss", "hx-target": fmt.Sprintf("#%s", TasteProfileID), "hx-swap": "outerHTML",
+			})
+		</div>
+	</section>
+}
+
+templ tasteForget() {
+	<section aria-labelledby="taste-forget-heading" class="rounded-card border-border-soft mt-6 flex flex-wrap items-center gap-3 border-2 px-5 py-4">
+		<div class="min-w-0 flex-1 basis-64">
+			<h2 id="taste-forget-heading" class="text-foreground font-semibold">Forget everything</h2>
+			<p class="text-muted-foreground text-sm">Deletes every swap, skip, pick and rating threads has noted, and your taste notes.</p>
+		</div>
+		<button
+			type="button"
+			hx-delete="/taste"
+			hx-confirm={ tasteForgetConfirm }
+			hx-target={ fmt.Sprintf("#%s", TasteProfileID) }
+			hx-swap="outerHTML"
+			class="border-error text-error bg-card hover:bg-surface rounded-btn min-h-8 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold"
+		>Forget everything</button>
+	</section>
+}

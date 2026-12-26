@@ -540,6 +540,9 @@ func mainLogic() error {
 			Units:    settingsService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
+		Taste: handlers.NewTasteHandler(handlers.NewTasteHandlerInput{
+			Logger: logger, Taste: tasteProfileService, Validate: httptransport.NewRequestValidator(),
+		}),
 		Trip: handlers.NewTripHandler(handlers.NewTripHandlerInput{
 			Logger:   logger,
 			Trips:    tripService,

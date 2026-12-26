@@ -290,9 +290,8 @@ func layerWord(item Item) string {
 }
 
 const (
-	sentencePieceLimit   = 5
-	sentenceExampleLimit = 2
-	sentenceLabelLimit   = 28
+	sentencePieceLimit = 5
+	sentenceLabelLimit = 28
 )
 
 type SentenceOutfitState int
@@ -309,8 +308,6 @@ type HomeSentenceInput struct {
 	Weather    WeatherReport
 	Day        *OutfitDay
 	HasOutfits bool
-	Items      []Item
-	LastWorn   map[uuid.UUID]time.Time
 }
 
 type SentencePiece struct {
@@ -332,31 +329,17 @@ type SentenceOutfit struct {
 	More     int
 }
 
-type SentenceWash struct {
-	Piece  SentencePiece
-	Others int
-}
-
-type SentenceNotWorn struct {
-	Count    int
-	Examples []SentencePiece
-}
-
 type HomeSentence struct {
 	Today    time.Time
 	Location string
 	Weather  *SentenceWeather
 	Outfit   SentenceOutfit
-	Wash     *SentenceWash
-	NotWorn  *SentenceNotWorn
 }
 
 func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
 	s := HomeSentence{
-		Today:   in.Today,
-		Outfit:  sentenceOutfit(in.Day, in.HasOutfits),
-		Wash:    sentenceWash(in.Items),
-		NotWorn: sentenceNotWorn(in.Items, in.LastWorn, in.Today),
+		Today:  in.Today,
+		Outfit: sentenceOutfit(in.Day, in.HasOutfits),
 	}
 	if loc := in.Weather.Location; loc != nil {
 		short, _, _ := strings.Cut(loc.Name, ",")
@@ -396,35 +379,6 @@ func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
 		out.Pieces = append(out.Pieces, sentencePiece(item))
 	}
 	out.More = len(day.Items) - len(shown)
-	return out
-}
-
-func sentenceWash(items []Item) *SentenceWash {
-	var due []Item
-	for _, item := range items {
-		l := item.Laundry
-		if !item.InWash && !item.IsDraft && l.Threshold > NeverWashThreshold && l.WearsSinceWash >= l.Threshold {
-			due = append(due, item)
-		}
-	}
-	if len(due) == 0 {
-		return nil
-	}
-	slices.SortStableFunc(due, func(a, b Item) int {
-		return cmp.Compare(b.Laundry.WearsSinceWash-b.Laundry.Threshold, a.Laundry.WearsSinceWash-a.Laundry.Threshold)
-	})
-	return &SentenceWash{Piece: sentencePiece(due[0]), Others: len(due) - 1}
-}
-
-func sentenceNotWorn(items []Item, lastWorn map[uuid.UUID]time.Time, today time.Time) *SentenceNotWorn {
-	stale := GroupCopies(NotWornSince(items, lastWorn, today.AddDate(0, 0, -NotWornDays), len(items)))
-	if len(stale) == 0 {
-		return nil
-	}
-	out := &SentenceNotWorn{Count: len(stale)}
-	for _, item := range stale[:min(len(stale), sentenceExampleLimit)] {
-		out.Examples = append(out.Examples, sentencePiece(item))
-	}
 	return out
 }
 

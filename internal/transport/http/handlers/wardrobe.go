@@ -292,19 +292,6 @@ func wardrobeSeason(value string) string {
 
 const homeAlternativeCandidates = 20
 
-func draftItems(items []service.Item, limit int) []service.Item {
-	var out []service.Item
-	for _, item := range items {
-		if len(out) == limit {
-			break
-		}
-		if item.IsDraft {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -371,22 +358,9 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var chips []pages.HomeChip
-	if wash := len(service.DueForWash(items, len(items))); wash > 0 {
-		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🫧 %d to wash", wash), Href: "/wardrobe?due=1"})
-	}
-	if drafts := len(draftItems(items, len(items))); drafts > 0 {
-		label := fmt.Sprintf("🧺 %d drafts", drafts)
-		if drafts == 1 {
-			label = "🧺 1 draft"
-		}
-		chips = append(chips, pages.HomeChip{Label: label, Href: "/wardrobe?filter=drafts"})
-	}
 	lastWorn, lastWornErr := h.lastWorn.ListLastWornDates(ctx)
 	if lastWornErr != nil {
 		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", lastWornErr))
-	} else if stale := len(service.NotWornSince(service.InSeason(items, season), lastWorn, today.AddDate(0, 0, -service.NotWornDays), len(items))); stale > 0 {
-		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("👕 %d not worn lately", stale), Href: "/wardrobe?notworn=1"})
 	}
 
 	var tripWash *service.TripWashPrompt
@@ -404,24 +378,23 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		pastPlans = nil
 	}
 
-	repairs := h.homeRepairs(ctx, today)
-	if repairs != nil && len(repairs.Away) > 0 {
-		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧵 %d at repair", len(repairs.Away)), Href: "/repairs"})
+	summary := service.BuildHomeSummary(service.HomeSummaryInput{
+		Items: items, LastWorn: lastWorn, Repairs: h.openRepairs(ctx), Today: today, Location: clock.Location(ctx),
+	})
+	if lastWornErr != nil {
+		summary.Idle = nil
 	}
 
 	sentence := service.BuildHomeSentence(service.HomeSentenceInput{
-		Today: today, Weather: report, Day: day, HasOutfits: hasOutfits, Items: items, LastWorn: lastWorn,
+		Today: today, Weather: report, Day: day, HasOutfits: hasOutfits,
 	})
-	if lastWornErr != nil {
-		sentence.NotWorn = nil
-	}
 
 	view := pages.HomeView{
 		Sentence:     sentence,
 		SentenceOpen: h.homeSentenceOpen(ctx),
 		TripWash:     tripWash,
 		PastPlans:    pastPlans,
-		Repairs:      repairs,
+		Summary:      summary,
 		Today:        today,
 		Day:          day,
 		Week:         week,
@@ -429,7 +402,6 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		OutfitItemIDs: outfitItemIDs,
 		Weather:      report,
 		Alternatives: alternatives,
-		Chips:        chips,
 		HasOutfits:   hasOutfits,
 	}
 
@@ -448,7 +420,7 @@ func (h *WardrobeHandler) homeSentenceOpen(ctx context.Context) bool {
 	return open
 }
 
-func (h *WardrobeHandler) homeRepairs(ctx context.Context, today time.Time) *pages.HomeRepairs {
+func (h *WardrobeHandler) openRepairs(ctx context.Context) []service.Repair {
 	if h.repairs == nil {
 		return nil
 	}
@@ -458,14 +430,5 @@ func (h *WardrobeHandler) homeRepairs(ctx context.Context, today time.Time) *pag
 		h.logger.ErrorContext(ctx, "failed to list open repairs", slog.Any("error", err))
 		return nil
 	}
-	if len(repairs) == 0 {
-		return nil
-	}
-	out := &pages.HomeRepairs{Away: repairs}
-	for _, r := range repairs {
-		if r.Overdue(today) {
-			out.Overdue = append(out.Overdue, r)
-		}
-	}
-	return out
+	return repairs
 }

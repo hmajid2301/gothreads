@@ -68,16 +68,18 @@ func (h *NavHandler) More(w http.ResponseWriter, r *http.Request) {
 	loaders := []func() (layouts.MoreHint, error){
 		func() (layouts.MoreHint, error) {
 			items, err := h.items.ListItems(ctx)
-			return layouts.LaundryHint(len(service.DueForWash(items, len(items)))), err
+			due := 0
+			if l := service.SummarizeLaundry(items, nil); l != nil {
+				due = l.Count
+			}
+			return layouts.LaundryHint(due), err
 		},
 		func() (layouts.MoreHint, error) {
 			open := true
 			repairs, err := h.repairs.ListRepairs(ctx, service.RepairFilter{Open: &open})
-			counts := layouts.RepairCounts{Away: len(repairs)}
-			for _, repair := range repairs {
-				if repair.Overdue(today) {
-					counts.Overdue++
-				}
+			var counts layouts.RepairCounts
+			if r := service.SummarizeRepairs(repairs, today); r != nil {
+				counts = layouts.RepairCounts{Away: len(r.Open), Overdue: r.Overdue}
 			}
 			return layouts.RepairsHint(counts), err
 		},

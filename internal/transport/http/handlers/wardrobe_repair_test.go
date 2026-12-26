@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -80,9 +81,9 @@ func TestUnitHomeRepairs(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "overdue banner and chip", repairs: []service.Repair{overdue, away}, want: []string{"Collect your Blazer from Tailor Joe", "🧵 2 at repair"}},
-		{name: "chip without banner", repairs: []service.Repair{away}, want: []string{"🧵 1 at repair"}, missing: []string{`id="home-repairs"`}},
-		{name: "nothing open", missing: []string{`id="home-repairs"`, "at repair"}},
+		{name: "overdue first with the rest counted", repairs: []service.Repair{away, overdue}, want: []string{"Collect the Blazer from Tailor Joe", "2 days late", "1 more at repair", fmt.Sprintf("/repairs/%s/collect?from=home", overdue.ID)}},
+		{name: "one away", repairs: []service.Repair{away}, want: []string{"Collect the Boots", "Due back"}, missing: []string{"more at repair", "days late"}},
+		{name: "nothing open", missing: []string{`id="needs-you"`, "Collect the"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

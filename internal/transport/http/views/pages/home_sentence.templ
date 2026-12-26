@@ -47,7 +47,6 @@ templ HomeSentence(s service.HomeSentence, open bool) {
 				<p class="text-foreground text-2xl leading-normal font-semibold sm:text-4xl sm:leading-relaxed lg:text-5xl lg:leading-relaxed">
 					@homeParts(leadParts(s))
 					@sentenceActions(s)
-					@sentenceNudges(s)
 					<span class="mt-6 flex flex-wrap items-center gap-3 text-xl sm:mt-8 sm:text-3xl">
 						Hey threads,
 						<a href="/ask" aria-label="Ask threads" class={ sentenceButtonClass(sentencePrimary) }>Ask →</a>
@@ -95,14 +94,6 @@ templ sentenceDayEditorButton(s service.HomeSentence, kind sentenceButton, label
 	>{ label }</button>
 }
 
-templ sentenceNudges(s service.HomeSentence) {
-	if parts := nudgeParts(s); len(parts) > 0 {
-		<span class="text-muted-foreground mt-6 block text-xl leading-normal font-medium sm:mt-8 sm:text-3xl sm:leading-relaxed">
-			@homeParts(parts)
-		</span>
-	}
-}
-
 templ homeParts(parts []homePart) {
 	for _, p := range parts {
 		switch p.kind {
@@ -116,8 +107,6 @@ templ homeParts(parts []homePart) {
 				<span class={ sentenceWeatherChipClass() }>{ p.text }</span>
 			case homePartMark:
 				<span class="mark-highlight px-1">{ p.text }</span>
-			case homePartBold:
-				<b class="text-foreground font-semibold">{ p.text }</b>
 			default:
 				{ p.text }
 		}
@@ -167,7 +156,6 @@ const (
 	homePartLink
 	homePartWeather
 	homePartMark
-	homePartBold
 )
 
 type homePart struct {
@@ -224,34 +212,6 @@ func leadParts(s service.HomeSentence) []homePart {
 			}
 			parts = append(parts, part)
 		}
-	}
-	return append(parts, plainPart("."))
-}
-
-func nudgeParts(s service.HomeSentence) []homePart {
-	var parts []homePart
-	if w := s.Wash; w != nil {
-		parts = append(parts, plainPart("Your "), homePart{kind: homePartItem, piece: w.Piece, small: true})
-		if w.Others > 0 {
-			parts = append(parts, plainPart(fmt.Sprintf(" and %s ", plural(w.Others, "other"))), homePart{kind: homePartBold, text: "need a wash"})
-		} else {
-			parts = append(parts, plainPart(" "), homePart{kind: homePartBold, text: "needs a wash"})
-		}
-		if s.NotWorn != nil {
-			parts = append(parts, plainPart(", and "))
-		}
-	}
-	if nw := s.NotWorn; nw != nil {
-		parts = append(parts, homePart{kind: homePartLink, text: plural(nw.Count, "thing"), href: "/wardrobe?notworn=1", small: true})
-		if nw.Count == 1 {
-			parts = append(parts, plainPart(" hasn't left the wardrobe in a month: your "))
-		} else {
-			parts = append(parts, plainPart(" haven't left the wardrobe in a month, like your "))
-		}
-		parts = append(parts, itemParts(nw.Examples, 0, true)...)
-	}
-	if len(parts) == 0 {
-		return nil
 	}
 	return append(parts, plainPart("."))
 }

@@ -7,29 +7,28 @@ import (
 )
 
 templ WeatherBadgeLoader() {
-	<div id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted-foreground text-sm">
-		Checking the weather...
-	</div>
+	<p id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted-foreground text-xs">
+		Checking the weather…
+	</p>
 }
 
 templ WeatherBadge(report service.WeatherReport) {
-	<div id="weather-badge" role="status" class="flex flex-wrap items-center gap-2 text-sm">
+	<p id="weather-badge" role="status" class="text-muted-foreground text-xs">
 		if report.Weather != nil {
 			{{ emoji, label := report.Weather.Condition() }}
-			<span class="text-ink bg-info border-border inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 font-semibold">
-				<span aria-hidden="true">{ emoji }</span>
-				<span>{ label }, { report.Weather.Range() }</span>
-				if report.Weather.PrecipChance > 0 {
-					<span class="font-medium">· { fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }</span>
-				}
-			</span>
-			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">{ report.Location.Name }</a>
+			<span aria-hidden="true">{ emoji }</span>
+			<span class="text-foreground font-semibold">{ label }, { report.Weather.Range() }</span>
+			if report.Weather.PrecipChance > 0 {
+				<span>· { fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }</span>
+			}
+			<span>·</span>
+			<a href="/settings" class="hover:text-foreground underline">{ report.Location.Name }</a>
 		} else if report.Unavailable() {
-			<span class="text-muted-foreground">Weather unavailable right now. Suggestions won't use it.</span>
-			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">Settings</a>
+			Weather unavailable right now. Suggestions won't use it.
+			<a href="/settings" class="hover:text-foreground underline">Settings</a>
 		} else {
-			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">Set your location</a>
-			<span class="text-muted-foreground">to dress for the weather.</span>
+			<a href="/settings" class="hover:text-foreground underline">Set your location</a>
+			to dress for the weather.
 		}
-	</div>
+	</p>
 }

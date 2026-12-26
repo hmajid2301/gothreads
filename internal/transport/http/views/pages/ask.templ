@@ -25,7 +25,7 @@ var askSuggestions = []askSuggestion{
 }
 
 templ AskCard(today time.Time, next *service.UpcomingOccasion) {
-	<section x-data="{ message: '' }" aria-labelledby="ask-card-heading" class="border-border bg-card rounded-card shadow-card border-3 p-5">
+	<section x-data="{ message: '' }" aria-labelledby="ask-card-heading" class="border-border bg-card rounded-card shadow-card border-3 p-4 sm:p-5">
 		<h2 id="ask-card-heading" class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Ask threads</h2>
 		<div class="mb-3 flex flex-wrap gap-2">
 			if next != nil {
@@ -39,7 +39,7 @@ templ AskCard(today time.Time, next *service.UpcomingOccasion) {
 				name="message"
 				x-model="message"
 				aria-label="Ask threads question"
-				rows="2"
+				rows="1"
 				placeholder="What should I wear to…"
 				class="border-border bg-surface text-foreground w-full rounded-lg border-2 p-3 text-sm"
 			></textarea>

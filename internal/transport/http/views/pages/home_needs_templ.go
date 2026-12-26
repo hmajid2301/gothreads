@@ -45,7 +45,7 @@ func NeedsYou(s service.HomeSummary, today time.Time) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if !s.Empty() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"needs-you\" aria-labelledby=\"needs-you-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><h2 id=\"needs-you-heading\" class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">Needs you</h2><ul class=\"mt-2 flex flex-col\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"needs-you\" aria-labelledby=\"needs-you-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-4 sm:p-5\"><h2 id=\"needs-you-heading\" class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">Needs you</h2><ul class=\"mt-2 flex flex-col\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -401,7 +401,7 @@ func needsRow(topic needsTopic, action templ.Component) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</span><div class=\"flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4\"><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</span><div class=\"flex min-w-0 flex-1 flex-row items-center gap-3 sm:gap-4\"><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

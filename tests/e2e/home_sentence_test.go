@@ -97,11 +97,9 @@ func TestE2EHomeSaysItOnceOnMobile(t *testing.T) {
 
 	email := uniqueEmail("home-once-mobile@example.com")
 	page := setupTestWithLogin(t, email)
-	seedOutfitWithItems(t, email, "Five Piece", "leather", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
-	seedOutfitWithItems(t, email, "Office Monday", "chambray", "suit", "boots")
+	seedYear(t, email)
 	backdateItems(t, email, 60)
-	planPastDay(t, email, "Five Piece", utcDay(0))
-	planOccasionDay(t, occasionDayInput{Email: email, Outfit: "Office Monday", Day: utcDay(2), Occasion: "Work"})
+	planOccasionDay(t, occasionDayInput{Email: email, Outfit: "Office Tuesday", Day: utcDay(1), Occasion: "Sarah & Tom's wedding reception"})
 	require.NoError(t, page.SetViewportSize(390, 844))
 
 	gotoAndWait(t, page, webappURL+"/")
@@ -112,7 +110,13 @@ func TestE2EHomeSaysItOnceOnMobile(t *testing.T) {
 	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Surprise me"})).ToHaveCount(1))
 	require.NoError(t, expect.Locator(main.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Ask threads question"})).ToHaveCount(1))
 	require.NoError(t, expect.Locator(main.Locator("[data-prompt]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "What should I wear for Sarah & Tom's wedding reception tomorrow?"})).ToBeVisible())
 	require.NoError(t, expect.Locator(main.GetByText("left the wardrobe in a month")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByText("need a wash")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Collected"})).ToHaveCount(1))
+	today, err := main.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Today, "}).BoundingBox()
+	require.NoError(t, err)
+	assert.True(t, today.X >= 0 && today.X+today.Width <= 390, "today's tile is scrolled off the week strip: %+v", today)
 
 	result, err := page.Evaluate(`async () => {
 		await document.fonts.ready;

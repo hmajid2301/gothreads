@@ -36,7 +36,7 @@ func TodayCard(view HomeView) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		s := view.Sentence
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"today-card\" tabindex=\"-1\" aria-labelledby=\"today-heading\" hx-get=\"/\" hx-select=\"#today-card\" hx-swap=\"outerHTML\" hx-trigger=\"calendar-day-changed from:body\" hx-disinherit=\"*\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5 sm:p-6\"><h2 id=\"today-heading\" class=\"sr-only\">Today</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"today-card\" tabindex=\"-1\" aria-labelledby=\"today-heading\" hx-get=\"/\" hx-select=\"#today-card\" hx-swap=\"outerHTML\" hx-trigger=\"calendar-day-changed from:body\" hx-disinherit=\"*\" class=\"rounded-card border-border bg-card shadow-card border-3 p-4 sm:p-6\"><h2 id=\"today-heading\" class=\"sr-only\">Today</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -165,7 +165,7 @@ func sentenceText(view HomeView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-foreground text-2xl leading-normal font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-foreground text-xl leading-normal font-semibold sm:text-2xl\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -200,7 +200,7 @@ func todayActions(view HomeView) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		s := view.Sentence
 		if s.Outfit.State != service.SentenceNoOutfits {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"mt-5 flex flex-wrap items-center gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"mt-4 flex flex-wrap items-center gap-3 sm:mt-5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1168,7 +1168,7 @@ func sentenceLinkChipClass() string {
 }
 
 func sentenceItemChipClass(item service.Item) string {
-	return fmt.Sprintf("%s text-ink border-border hover:shadow-btn inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border-2 py-0.5 pr-3 pl-0.5 align-middle text-lg font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-y-0.5", sentenceChipFill(item.Category))
+	return fmt.Sprintf("%s text-ink border-border hover:shadow-btn inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border-2 py-0.5 pr-3 pl-0.5 align-middle text-base font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-y-0.5 sm:text-lg", sentenceChipFill(item.Category))
 }
 
 func sentenceChipFill(category string) string {
@@ -1191,7 +1191,7 @@ func sentenceChipFill(category string) string {
 }
 
 func sentenceChipImageClass() string {
-	return "border-border bg-photo flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 object-contain p-0.5 text-base"
+	return "border-border bg-photo flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 object-contain p-0.5 text-sm sm:size-7 sm:text-base"
 }
 
 var _ = templruntime.GeneratedTemplate

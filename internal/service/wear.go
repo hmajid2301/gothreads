@@ -34,6 +34,18 @@ type WearEvent struct {
 	Price      *Money
 	Item       *Item
 	Net        *NetCost
+	WornWith   []ItemRef
+}
+
+type WashEvent struct {
+	ID          uuid.UUID
+	WashedOn    time.Time
+	WearsBefore int
+}
+
+type CoWear struct {
+	WornOn time.Time
+	Item   Item
 }
 
 type Laundry struct {
@@ -73,6 +85,8 @@ type WearStore interface {
 	MarkItemWashed(ctx context.Context, input MarkWashedInput) (Laundry, error)
 	ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]WearEvent, error)
 	DeleteWearEvent(ctx context.Context, input DeleteWearEventInput) (WearTotals, error)
+	ListItemCoWears(ctx context.Context, itemID uuid.UUID) ([]CoWear, error)
+	ListItemWashEvents(ctx context.Context, itemID uuid.UUID) ([]WashEvent, error)
 }
 
 type WearItems interface {

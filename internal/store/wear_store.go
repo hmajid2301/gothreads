@@ -75,6 +75,34 @@ func (s *WearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([
 	return events, nil
 }
 
+func (s *WearStore) ListItemCoWears(ctx context.Context, itemID uuid.UUID) ([]service.CoWear, error) {
+	rows, err := s.queries.ListItemCoWears(ctx, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list item co-wears: %w", err)
+	}
+	out := make([]service.CoWear, len(rows))
+	for i, r := range rows {
+		item := service.Item{ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl)}
+		if r.GroupID.Valid {
+			item.GroupID = &r.GroupID.UUID
+		}
+		out[i] = service.CoWear{WornOn: r.WornOn.Time, Item: item}
+	}
+	return out, nil
+}
+
+func (s *WearStore) ListItemWashEvents(ctx context.Context, itemID uuid.UUID) ([]service.WashEvent, error) {
+	rows, err := s.queries.ListItemWashEvents(ctx, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list item wash events: %w", err)
+	}
+	out := make([]service.WashEvent, len(rows))
+	for i, r := range rows {
+		out[i] = service.WashEvent{ID: r.ID, WashedOn: r.WashedOn.Time, WearsBefore: int(r.WearsBefore)}
+	}
+	return out, nil
+}
+
 func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error) {
 	row, err := s.queries.DeleteWearEvent(ctx, db.DeleteWearEventParams{WearID: input.WearID, ItemID: input.ItemID})
 	if err != nil {

@@ -31,6 +31,20 @@ LEFT JOIN outfits o ON o.id = d.outfit_id
 WHERE wh.item_id = sqlc.arg(item_id)::uuid
 ORDER BY wh.worn_on DESC, wh.created_at DESC;
 
+-- name: ListItemCoWears :many
+SELECT DISTINCT o.worn_on, i.id, i.name, i.category, i.image_url, i.group_id, lower(i.name) AS sort_name
+FROM wear_history me
+JOIN wear_history o ON o.worn_on = me.worn_on AND o.item_id <> me.item_id
+JOIN items i ON i.id = o.item_id
+WHERE me.item_id = sqlc.arg(item_id)::uuid
+ORDER BY o.worn_on DESC, sort_name, i.id;
+
+-- name: ListItemWashEvents :many
+SELECT id, washed_on, wears_before
+FROM wash_events
+WHERE item_id = sqlc.arg(item_id)::uuid
+ORDER BY washed_on DESC, created_at DESC;
+
 -- name: DeleteWearEvent :one
 WITH deleted AS (
     DELETE FROM wear_history

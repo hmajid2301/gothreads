@@ -39,7 +39,7 @@ templ outfitCardFull(in OutfitCardInput) {
 			</p>
 		}
 		<div class="border-border bg-card relative mt-2 rounded-lg border-3 p-1 shadow-sm">
-			if hero := outfitCardHero(in.Outfit); hero != "" {
+			if hero := OutfitCardHero(in.Outfit); hero != "" {
 				<img src={ Thumb(hero) } alt={ fmt.Sprintf("%s photo", in.Outfit.Name) } class="aspect-4/3 w-full rounded-md object-cover dark:brightness-90"/>
 			} else {
 				<div class="bg-surface grid aspect-4/3 place-items-center rounded-md px-6 py-3">
@@ -136,7 +136,7 @@ templ outfitCardMini(in OutfitCardInput) {
 			<span class="line-clamp-2">{ in.Outfit.Name }</span>
 		</h3>
 		<div class="border-border bg-card relative rounded-md border-2 p-0.5">
-			if hero := outfitCardHero(in.Outfit); hero != "" {
+			if hero := OutfitCardHero(in.Outfit); hero != "" {
 				<img src={ Thumb(hero) } alt={ fmt.Sprintf("%s photo", in.Outfit.Name) } loading="lazy" class="aspect-square w-full rounded-sm object-cover dark:brightness-90"/>
 			} else {
 				<div class="bg-surface grid aspect-square place-items-center rounded-sm p-2">

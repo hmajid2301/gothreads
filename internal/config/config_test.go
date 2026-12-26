@@ -151,6 +151,37 @@ func TestUnitMCPConfig(t *testing.T) {
 	}
 }
 
+func TestUnitPublicBaseURLConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    string
+		wantErr string
+	}{
+		{name: "unset", want: ""},
+		{name: "absolute url", raw: "https://threads.example", want: "https://threads.example"},
+		{name: "trailing slash trimmed", raw: "https://threads.example/", want: "https://threads.example"},
+		{name: "relative url", raw: "/threads", wantErr: `expected GOTHREADS_PUBLIC_BASE_URL to be an absolute URL but received: "/threads"`},
+		{name: "unsupported scheme", raw: "ftp://threads.example", wantErr: `expected GOTHREADS_PUBLIC_BASE_URL to be an absolute URL but received: "ftp://threads.example"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("GOTHREADS_PUBLIC_BASE_URL", tt.raw)
+
+			cfg, err := LoadConfig(t.Context())
+
+			if tt.wantErr != "" {
+				require.EqualError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, cfg.App.PublicBaseURL)
+		})
+	}
+}
+
 func TestUnitEmbedConfig(t *testing.T) {
 	tests := []struct {
 		name        string

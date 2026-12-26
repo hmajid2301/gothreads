@@ -18,7 +18,7 @@ func flattenGroups(groups []service.SlotGroup) []service.Item {
 
 templ SharedCollectionDetail(view layouts.ShareView, collection service.Collection, groups []service.SlotGroup) {
 	{{ items := sharedDialogItems(flattenGroups(groups), view.ShowSizes) }}
-	@layouts.Shared(collection.Name, view) {
+	@layouts.Shared(collection.Name, view, layouts.OG{}) {
 		<div
 			data-items={ templ.JSONString(items) }
 			x-data="{ lightbox: null, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"

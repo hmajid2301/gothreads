@@ -573,6 +573,7 @@ func mainLogic() error {
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Outfits: outfitService, Collections: collectionService, Items: itemService,
+			PublicBaseURL: conf.App.PublicBaseURL,
 		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),

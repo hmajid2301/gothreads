@@ -8,6 +8,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
 )
 
 type sharedLayRow struct {
@@ -22,18 +23,18 @@ type sharedOutfitPhoto struct {
 }
 
 type sharedDialogItem struct {
-	Name      string   `json:"name"`
-	Brand     string   `json:"brand,omitempty"`
-	Category  string   `json:"category"`
-	CatClass  string   `json:"catClass"`
-	Swatch    string   `json:"swatch"`
-	Colour    string   `json:"colour,omitempty"`
-	Size      string   `json:"size,omitempty"`
-	Desc      string   `json:"desc,omitempty"`
-	Materials string   `json:"materials,omitempty"`
-	Shop      string   `json:"shop,omitempty"`
-	ShopURL   string   `json:"shopUrl,omitempty"`
-	Emoji     string   `json:"emoji"`
+	Name      string        `json:"name"`
+	Brand     string        `json:"brand,omitempty"`
+	Category  string        `json:"category"`
+	CatClass  string        `json:"catClass"`
+	Swatch    string        `json:"swatch"`
+	Colour    string        `json:"colour,omitempty"`
+	Size      string        `json:"size,omitempty"`
+	Desc      string        `json:"desc,omitempty"`
+	Materials string        `json:"materials,omitempty"`
+	Shop      string        `json:"shop,omitempty"`
+	ShopURL   string        `json:"shopUrl,omitempty"`
+	Emoji     string        `json:"emoji"`
 	Gallery   []sharedImage `json:"gallery"`
 }
 
@@ -200,6 +201,32 @@ func sharedMetaLine(itemCount, photoCount int) string {
 		}
 	}
 	return s
+}
+
+func sharedOutfitOG(view layouts.ShareView, outfit service.Outfit) layouts.OG {
+	og := layouts.OG{Title: outfit.Name, Description: sharedOutfitOGDescription(view, outfit), URL: view.URL}
+	if hero := components.OutfitCardHero(outfit); hero != "" {
+		og.Image = fmt.Sprintf("%s%s", view.BaseURL, hero)
+	}
+	return og
+}
+
+func sharedOutfitOGDescription(view layouts.ShareView, outfit service.Outfit) string {
+	var parts []string
+	switch n := len(outfit.Items); n {
+	case 0:
+	case 1:
+		parts = append(parts, "1 piece")
+	default:
+		parts = append(parts, fmt.Sprintf("%d pieces", n))
+	}
+	if f := components.DominantFormality(outfit.Items); f != "" {
+		parts = append(parts, service.FormalityLabel(f))
+	}
+	if owner := layouts.OwnerLabel(view.OwnerName); owner != "" {
+		parts = append(parts, fmt.Sprintf("by %s", owner))
+	}
+	return strings.Join(parts, " · ")
 }
 
 type sentencePart struct {

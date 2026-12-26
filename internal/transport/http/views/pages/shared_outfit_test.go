@@ -175,10 +175,10 @@ func TestUnitSharedOutfitDetailFlatLayHidesEmptyRows(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		items       []service.Item
-		wantShown   []string
-		wantHidden  []string
+		name       string
+		items      []service.Item
+		wantShown  []string
+		wantHidden []string
 	}{
 		{name: "tops only", items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}, wantShown: []string{"Upper"}, wantHidden: []string{"Lower", "Accessories"}},
 		{name: "bottoms and shoes only", items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"}, {ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes"}}, wantShown: []string{"Lower"}, wantHidden: []string{"Upper", "Accessories"}},
@@ -258,7 +258,7 @@ func TestUnitSharedOutfitDetailDialogData(t *testing.T) {
 		ID: uuid.Must(uuid.NewV7()), Name: "Jumper", Category: "Outerwear", Brand: "Uniqlo",
 		Color: "Cream", ColorSwatch: "Beige", SourceURL: "https://uniqlo.com/product/123",
 		Description: "Chunky rib knit", Materials: []service.Material{{Name: "cotton", Percent: ptr(70)}, {Name: "wool", Percent: ptr(30)}},
-		Price: &service.Money{Minor: 5900, Currency: "GBP"},
+		Price:  &service.Money{Minor: 5900, Currency: "GBP"},
 		Photos: []service.ItemPhoto{{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/items/jumper-back.png"}},
 	}}}
 
@@ -451,6 +451,96 @@ func TestUnitSharedOutfitDetailReceipt(t *testing.T) {
 			assert.Equal(t, tt.wantQR, strings.Contains(receipt, `aria-label="QR code to the shared outfit"`))
 		})
 	}
+}
+
+func TestUnitSharedOutfitDetailOGTags(t *testing.T) {
+	t.Parallel()
+
+	smart := func(name, category string) service.Item {
+		return service.Item{Name: name, Category: category, Formality: "smart_casual"}
+	}
+	four := []service.Item{smart("Navy Blazer", "Outerwear"), smart("Oxford Shirt", "Tops"), smart("Chinos", "Bottoms"), {Name: "Loafers", Category: "Shoes", Formality: "casual"}}
+	photos := []service.OutfitPhoto{{ImageURL: "/images/outfits/u/p1.jpg"}, {ImageURL: "/images/outfits/u/p2.jpg"}}
+	view := layouts.ShareView{Token: "tok", OwnerName: "Haseeb", BaseURL: "https://threads.example", URL: "https://threads.example/s/tok"}
+
+	tests := []struct {
+		name      string
+		view      layouts.ShareView
+		outfit    service.Outfit
+		want      []string
+		wantNotIn []string
+	}{
+		{
+			name:   "cover photo, owner and formality",
+			view:   view,
+			outfit: service.Outfit{Name: "Office Friday", Items: four, Cover: "/images/outfits/u/cover.jpg", Photos: photos},
+			want: []string{
+				`<meta property="og:title" content="Office Friday">`,
+				`<meta property="og:description" content="4 pieces · Smart casual · by Haseeb">`,
+				`<meta property="og:image" content="https://threads.example/images/outfits/u/cover.jpg">`,
+				`<meta property="og:url" content="https://threads.example/s/tok">`,
+				`<meta property="og:type" content="website">`,
+				`<meta name="twitter:card" content="summary_large_image">`,
+			},
+		},
+		{
+			name:   "first photo when there is no cover",
+			view:   view,
+			outfit: service.Outfit{Name: "Office Friday", Items: four, Photos: photos},
+			want:   []string{`<meta property="og:image" content="https://threads.example/images/outfits/u/p1.jpg">`},
+		},
+		{
+			name:      "no photos means no image and a small card",
+			view:      view,
+			outfit:    service.Outfit{Name: "Office Friday", Items: four[:1]},
+			want:      []string{`<meta property="og:description" content="1 piece · Smart casual · by Haseeb">`, `<meta name="twitter:card" content="summary">`},
+			wantNotIn: []string{`og:image`, `summary_large_image`},
+		},
+		{
+			name:      "email owner and no formality are left out",
+			view:      layouts.ShareView{Token: "tok", OwnerName: "sam@example.com", BaseURL: "https://threads.example", URL: "https://threads.example/s/tok"},
+			outfit:    service.Outfit{Name: "Weekend", Items: []service.Item{{Name: "Tee", Category: "Tops"}, {Name: "Jeans", Category: "Bottoms"}}},
+			want:      []string{`<meta property="og:description" content="2 pieces">`},
+			wantNotIn: []string{"@example.com"},
+		},
+		{
+			name:   "empty outfit keeps only the owner",
+			view:   view,
+			outfit: service.Outfit{Name: "Draft"},
+			want:   []string{`<meta property="og:description" content="by Haseeb">`},
+		},
+		{
+			name:   "name is attribute-escaped",
+			view:   view,
+			outfit: service.Outfit{Name: `"Best" <fit>`},
+			want:   []string{`<meta property="og:title" content="&#34;Best&#34; &lt;fit&gt;">`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.SharedOutfitDetail(tt.view, tt.outfit))
+
+			head := html[:strings.Index(html, "</head>")]
+			for _, s := range tt.want {
+				assert.Contains(t, head, s)
+			}
+			for _, s := range tt.wantNotIn {
+				assert.NotContains(t, head, s)
+			}
+		})
+	}
+}
+
+func TestUnitSharedCollectionDetailHasNoOGTags(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.SharedCollectionDetail(layouts.ShareView{Token: "tok", OwnerName: "Haseeb", BaseURL: "https://threads.example"}, service.Collection{Name: "Summer"}, nil))
+
+	assert.NotContains(t, html, `property="og:`)
+	assert.NotContains(t, html, `name="twitter:card"`)
 }
 
 func sharedFlatLayHTML(t *testing.T, body string) string {

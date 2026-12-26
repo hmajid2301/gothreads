@@ -1109,14 +1109,14 @@ func ItemFitRow(in ItemFitRowInput, oob bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<p class=\"text-foreground min-w-0 flex-1 text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<p class=\"text-muted-foreground min-w-0 flex-1 text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var44 string
 		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(fitRowLine(in))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/item_detail.templ`, Line: 280, Col: 68}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/item_detail.templ`, Line: 280, Col: 74}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 		if templ_7745c5c3_Err != nil {
@@ -2565,10 +2565,7 @@ func ItemAnchorURL(itemID uuid.UUID, anchor string) string {
 }
 
 func fitRowLine(in ItemFitRowInput) string {
-	parts := []string{"Fit not set"}
-	if label := in.Item.Fit.Level.Label(); label != "" {
-		parts[0] = label
-	}
+	var parts []string
 	if in.LastCheck != nil {
 		parts = append(parts, fmt.Sprintf("checked %s", shortDate(in.LastCheck.CreatedAt, in.Today)))
 	}

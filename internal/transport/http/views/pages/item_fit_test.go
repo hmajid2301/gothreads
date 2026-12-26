@@ -95,24 +95,24 @@ func TestUnitItemFitViews(t *testing.T) {
 		{
 			name: "fit row with a check uses its date and tip",
 			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{Tip: "Size up to an L", CreatedAt: setAt}, Today: setAt}, false),
-			want: []string{"Fits badly · checked 17 Dec · Size up to an L", fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "Re-check"},
+			want: []string{"Fits badly</span>", ">checked 17 Dec · Size up to an L</p>", fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "Re-check"},
 			missing: []string{"hx-swap-oob", "Add fit photos"},
 		},
 		{
 			name: "fit row from another year shows the year",
 			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{CreatedAt: setAt}, Today: setAt.AddDate(1, 0, 0)}, true),
-			want: []string{"Fits badly · checked 17 Dec 2026<", `hx-swap-oob="true"`},
+			want: []string{">checked 17 Dec 2026</p>", `hx-swap-oob="true"`},
 		},
 		{
 			name:    "fit row without a check falls back to the size note",
 			page:    pages.ItemFitRow(pages.ItemFitRowInput{Item: service.Item{ID: itemID, Fit: service.ItemFit{Level: service.FitWell}, Size: service.ItemSize{FitNote: "Runs small"}}, Today: setAt}, false),
-			want:    []string{"Fits well · Runs small", fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), ">Add fit photos<"},
+			want:    []string{"Fits well</span>", ">Runs small</p>", fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), ">Add fit photos<"},
 			missing: []string{"checked", "Re-check"},
 		},
 		{
 			name: "fit row with nothing set",
 			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: item, Today: setAt}, false),
-			want: []string{">Fit not set<"},
+			want: []string{"Not checked yet</span>", "></p>"},
 		},
 	}
 

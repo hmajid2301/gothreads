@@ -277,7 +277,7 @@ templ ItemFitRow(in ItemFitRowInput, oob bool) {
 		class="border-border bg-card flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3"
 	>
 		@components.FitBar(in.Item.Fit.Level)
-		<p class="text-foreground min-w-0 flex-1 text-sm">{ fitRowLine(in) }</p>
+		<p class="text-muted-foreground min-w-0 flex-1 text-sm">{ fitRowLine(in) }</p>
 		if in.LastCheck != nil {
 			<button
 				type="button"
@@ -796,10 +796,7 @@ func ItemAnchorURL(itemID uuid.UUID, anchor string) string {
 }
 
 func fitRowLine(in ItemFitRowInput) string {
-	parts := []string{"Fit not set"}
-	if label := in.Item.Fit.Level.Label(); label != "" {
-		parts[0] = label
-	}
+	var parts []string
 	if in.LastCheck != nil {
 		parts = append(parts, fmt.Sprintf("checked %s", shortDate(in.LastCheck.CreatedAt, in.Today)))
 	}

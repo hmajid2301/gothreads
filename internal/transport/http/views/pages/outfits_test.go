@@ -130,7 +130,7 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 		},
 	}
 
-	html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), nil))
+	html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: outfit, Today: time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)}))
 	_, body, ok := strings.Cut(html, "<main")
 	require.True(t, ok)
 	assert.Equal(t, 1, strings.Count(body, ">Cold Morning Walk</h1>"), "the name is shown once in the header")
@@ -184,7 +184,7 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 
 			tt.outfit.ID = outfitID
 			tt.outfit.Name = "Walk"
-			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: today}))
 			if len(tt.outfit.Occasions) == 0 {
 				assert.NotContains(t, html, "Worn for")
 			}

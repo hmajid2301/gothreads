@@ -122,8 +122,8 @@ func TestUnitOutfitFavourite(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{name: "PUT stars", method: http.MethodPut, want: true, wantStatus: http.StatusOK, wantBody: `aria-pressed="true"`},
-		{name: "DELETE unstars", method: http.MethodDelete, want: false, wantStatus: http.StatusOK, wantBody: `aria-pressed="false"`},
+		{name: "PUT stars", method: http.MethodPut, want: true, wantStatus: http.StatusOK, wantBody: `aria-pressed="true" aria-label="Favourite" title="Remove from favourites" class="group border-border`},
+		{name: "DELETE unstars", method: http.MethodDelete, want: false, wantStatus: http.StatusOK, wantBody: `<span class="hidden md:inline">Favourite</span>`},
 		{name: "missing outfit", method: http.MethodPut, want: true, err: service.ErrOutfitNotFound, wantStatus: http.StatusNotFound},
 	}
 	for _, tt := range tests {

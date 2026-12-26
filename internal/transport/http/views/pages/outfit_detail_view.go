@@ -5,12 +5,101 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
 
 const receiptNone = "—"
+
+type OutfitDetailInput struct {
+	Outfit    service.Outfit
+	Today     time.Time
+	ShareRows []ShareLinkView
+	Weather   *service.Weather
+}
+
+func outfitStatusLine(outfit service.Outfit, today time.Time) string {
+	parts := []string{outfitWearHeadline(outfit, today)}
+	if outfit.WornCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d×", outfit.WornCount))
+	}
+	if n := len(outfit.Items); n > 0 {
+		parts = append(parts, piecesLabel(n), outfitCleanLine(outfit.Items))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func piecesLabel(n int) string {
+	if n == 1 {
+		return "1 piece"
+	}
+	return fmt.Sprintf("%d pieces", n)
+}
+
+func outfitCleanLine(items []service.Item) string {
+	dirty := 0
+	for _, item := range items {
+		if itemDueForWash(item) {
+			dirty++
+		}
+	}
+	switch {
+	case dirty == 0:
+		return "all clean"
+	case dirty == 1 && len(items) == 1:
+		return "needs a wash"
+	case dirty == len(items):
+		return "all need a wash"
+	default:
+		return fmt.Sprintf("all clean except %d", dirty)
+	}
+}
+
+func OutfitNeedsWeather(items []service.Item) bool {
+	return len(items) > 0 && len(awayPieces(items)) == 0 && !slices.ContainsFunc(items, service.IsOutdoorLayer)
+}
+
+func outfitNudge(items []service.Item, weather *service.Weather) string {
+	if away := awayPieces(items); len(away) > 0 {
+		return awayNudge(away)
+	}
+	if weather == nil || !weather.Wet() || !OutfitNeedsWeather(items) {
+		return ""
+	}
+	for _, item := range items {
+		if item.Category == "Outerwear" {
+			return fmt.Sprintf("%s today: the %s will get wet", weather.Badge(), item.Name)
+		}
+	}
+	return fmt.Sprintf("%s today: nothing here keeps the rain off", weather.Badge())
+}
+
+func awayPieces(items []service.Item) []service.Item {
+	var away []service.Item
+	for _, item := range items {
+		if item.InWash || item.AtRepair {
+			away = append(away, item)
+		}
+	}
+	return away
+}
+
+func awayNudge(away []service.Item) string {
+	first := away[0]
+	line := fmt.Sprintf("🧺 %s is in the wash", first.Name)
+	if !first.InWash {
+		line = fmt.Sprintf("🧵 %s is at repair", first.Name)
+	}
+	switch more := len(away) - 1; {
+	case more == 1:
+		return fmt.Sprintf("%s, plus 1 more piece away", line)
+	case more > 1:
+		return fmt.Sprintf("%s, plus %d more pieces away", line, more)
+	}
+	return line
+}
 
 var outfitViews = []components.Tab{{Label: "Flat lay", Key: "lay", Active: true}, {Label: "Card", Key: "card"}, {Label: "Receipt", Key: "receipt"}, {Label: "Head to toe", Key: "stack"}}
 

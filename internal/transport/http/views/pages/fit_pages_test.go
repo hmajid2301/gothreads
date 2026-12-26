@@ -139,7 +139,7 @@ func TestUnitOutfitDetailFit(t *testing.T) {
 			t.Parallel()
 
 			var buf bytes.Buffer
-			require.NoError(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: tt.items}, time.Now(), nil).Render(t.Context(), &buf))
+			require.NoError(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: tt.items}, Today: time.Now()}).Render(t.Context(), &buf))
 			for _, s := range tt.want {
 				assert.Contains(t, buf.String(), s)
 			}

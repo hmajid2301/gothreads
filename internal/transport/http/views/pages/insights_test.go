@@ -174,6 +174,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, 1, strings.Count(html, `id="wardrobe-analysis"`))
+			assert.NotContains(t, html, ":class", "htmx snapshots this page for Back, so Alpine toggles attributes, not classes")
 		})
 	}
 }

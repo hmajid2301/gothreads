@@ -340,7 +340,7 @@ templ seasonFavourites(in service.Insights) {
 				</div>
 				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold md:hidden">
 					for _, s := range in.SeasonFavourites {
-						<button type="button" @click={ fmt.Sprintf("season = '%s'", s.Season) } :aria-pressed={ fmt.Sprintf("season === '%s'", s.Season) } :class={ fmt.Sprintf("season === '%s' ? 'bg-secondary text-ink' : 'text-foreground'", s.Season) } class="cursor-pointer px-3 py-1" aria-label={ service.SeasonLabel(s.Season) }>{ seasonEmoji(s.Season) }</button>
+						<button type="button" @click={ fmt.Sprintf("season = '%s'", s.Season) } aria-pressed={ fmt.Sprint(s.Season == currentSeason(in.SeasonFavourites)) } :aria-pressed={ fmt.Sprintf("season === '%s'", s.Season) } class="text-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer px-3 py-1" aria-label={ service.SeasonLabel(s.Season) }>{ seasonEmoji(s.Season) }</button>
 					}
 				</div>
 			</div>
@@ -397,8 +397,8 @@ templ costPerWearTable(rows []service.CostPerWearRow, best *service.ItemCostPerW
 			</div>
 			if len(rows) > 1 {
 				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold">
-					<button type="button" @click="sort = 'priciest'" :aria-pressed="sort === 'priciest'" :class="sort === 'priciest' ? 'bg-secondary text-ink' : 'text-foreground'" class="cursor-pointer px-3 py-1">Priciest</button>
-					<button type="button" @click="sort = 'value'" :aria-pressed="sort === 'value'" :class="sort === 'value' ? 'bg-secondary text-ink' : 'text-foreground'" class="cursor-pointer px-3 py-1">Best value</button>
+					<button type="button" @click="sort = 'priciest'" aria-pressed="true" :aria-pressed="sort === 'priciest'" class="text-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer px-3 py-1">Priciest</button>
+					<button type="button" @click="sort = 'value'" aria-pressed="false" :aria-pressed="sort === 'value'" class="text-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer px-3 py-1">Best value</button>
 				</div>
 			}
 		</div>
@@ -622,8 +622,8 @@ templ closetGhosts(in service.Insights) {
 			</div>
 			if len(never) > 0 && len(dormant) > 0 {
 				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold">
-					<button type="button" @click="group = 'never'" :aria-pressed="group === 'never'" :class="group === 'never' ? 'bg-accent text-ink' : 'text-foreground'" class="cursor-pointer px-3 py-1">{ fmt.Sprintf("Never worn · %d", len(never)) }</button>
-					<button type="button" @click="group = 'dormant'" :aria-pressed="group === 'dormant'" :class="group === 'dormant' ? 'bg-accent text-ink' : 'text-foreground'" class="cursor-pointer px-3 py-1">{ fmt.Sprintf("Dormant · %d", len(dormant)) }</button>
+					<button type="button" @click="group = 'never'" aria-pressed={ fmt.Sprint(ghostDefaultGroup(never) == "never") } :aria-pressed="group === 'never'" class="text-foreground aria-pressed:bg-accent aria-pressed:text-ink cursor-pointer px-3 py-1">{ fmt.Sprintf("Never worn · %d", len(never)) }</button>
+					<button type="button" @click="group = 'dormant'" aria-pressed={ fmt.Sprint(ghostDefaultGroup(never) == "dormant") } :aria-pressed="group === 'dormant'" class="text-foreground aria-pressed:bg-accent aria-pressed:text-ink cursor-pointer px-3 py-1">{ fmt.Sprintf("Dormant · %d", len(dormant)) }</button>
 				</div>
 			}
 		</div>

@@ -8,6 +8,8 @@ import (
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/seed"
 )
 
 func TestE2EOutfitEditBackShowsOnePage(t *testing.T) {
@@ -130,6 +132,37 @@ func TestE2ENavBackKeepsOneActiveItem(t *testing.T) {
 	}
 }
 
+func TestE2EInsightsTogglesSurviveBack(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		path  string
+		width int
+		group string
+		probe string
+	}{
+		{name: "inbox chips", path: "/insights", width: 1440, group: "#insights-inbox [role=group][aria-label=Show]", probe: "bg-secondary text-ink"},
+		{name: "cost per wear sort", path: "/insights/stats", width: 1440, group: "#cost-per-wear", probe: "bg-secondary text-ink"},
+		{name: "closet ghosts", path: "/insights/stats?range=30d", width: 1440, group: "#closet-ghosts", probe: "bg-accent text-ink"},
+		{name: "season favourites", path: "/insights/stats", width: 390, group: "#season-favourites", probe: "bg-secondary text-ink"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			email := uniqueEmail("insights-back@example.com")
+			page := setupTestWithLogin(t, email)
+			user := resolveUser(t, email)
+			require.NoError(t, seed.Load(t.Context(), seedPool, seedS3, user.ID))
+			require.NoError(t, seed.LoadInbox(t.Context(), seed.LoadInboxInput{Pool: seedPool, Photos: seedS3, UserID: user.ID}))
+			require.NoError(t, page.SetViewportSize(tt.width, 900))
+			gotoAndWait(t, page, fmt.Sprintf("%s%s", webappURL, tt.path))
+			assertToggleSurvivesBack(t, page, activeGroup{Group: page.Locator(tt.group), Items: "button[aria-pressed]", State: "aria-pressed", Probe: tt.probe})
+		})
+	}
+}
+
 func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {
 	t.Helper()
 	require.NoError(t, expect.Locator(page.Locator("#main")).ToHaveCSS("opacity", "1"), "page content is dimmed")
@@ -137,6 +170,36 @@ func assertNoVisibleBackdrop(t *testing.T, page playwright.Page) {
 	for _, sel := range []string{".bg-ink\\/40:visible", ".bg-black\\/50:visible", ".bg-ink\\/50:visible", ".backdrop-blur-sm:visible"} {
 		require.NoError(t, expect.Locator(page.Locator(sel)).ToHaveCount(0), "visible backdrop %s", sel)
 	}
+}
+
+func assertToggleSurvivesBack(t *testing.T, page playwright.Page, g activeGroup) {
+	t.Helper()
+	buttons := g.Group.Locator(g.Items)
+	initial := toggleLabel(t, g.Group.Locator(g.Items+"[aria-pressed=true]"))
+	other := buttons.And(page.Locator("[aria-pressed=false]")).First()
+	otherLabel := toggleLabel(t, other)
+
+	require.NoError(t, other.Click())
+	assertOnlyActive(t, page, g, otherLabel)
+
+	from := page.URL()
+	require.NoError(t, page.Locator("header nav:visible, nav[aria-label='Main']:visible").First().GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Home", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/", webappURL)))
+	_, err := page.GoBack()
+	require.NoError(t, err)
+	require.NoError(t, page.WaitForURL(from))
+	waitForAlpine(t, page)
+	assertOnlyActive(t, page, g, initial)
+
+	require.NoError(t, g.Group.Locator(g.Items).Filter(playwright.LocatorFilterOptions{HasText: otherLabel}).Or(g.Group.Locator(fmt.Sprintf("%s[aria-label=%q]", g.Items, otherLabel))).First().Click())
+	assertOnlyActive(t, page, g, otherLabel)
+}
+
+func toggleLabel(t *testing.T, button playwright.Locator) string {
+	t.Helper()
+	label, err := button.Evaluate(`(b) => (b.getAttribute('aria-label') || b.textContent).trim().replace(/\s+/g, ' ')`, nil)
+	require.NoError(t, err)
+	return label.(string)
 }
 
 type activeGroup struct {

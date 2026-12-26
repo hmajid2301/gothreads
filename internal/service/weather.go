@@ -96,6 +96,12 @@ func (w Weather) Wet() bool {
 	return w.PrecipChance >= rainPrecipThreshold
 }
 
+const outdoorLayerMaxC = 12
+
+func (w Weather) NeedsOutdoorLayer() bool {
+	return w.Wet() || w.TempMax <= outdoorLayerMaxC
+}
+
 func (w Weather) Summary() string {
 	_, label := w.Condition()
 	return fmt.Sprintf("%s, %s, %d%% chance of rain", label, w.Range(), w.PrecipChance)

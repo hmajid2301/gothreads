@@ -81,7 +81,7 @@ func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitR
 		rating.Harmony = photoHarmony(result.Harmony, items)
 	}
 	if rating.Harmony == nil {
-		rating.Harmony = rulesHarmony(items, s.colourHarmonies(ctx))
+		rating.Harmony = rulesHarmony(items, s.ColourHarmonies(ctx))
 	}
 	return rating, nil
 }

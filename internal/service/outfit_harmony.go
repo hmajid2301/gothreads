@@ -128,7 +128,7 @@ func rulesReason(pair [2]HarmonyColour, level outfitformula.Level) string {
 	}
 }
 
-func (s *OutfitService) colourHarmonies(ctx context.Context) outfitformula.Harmonies {
+func (s *OutfitService) ColourHarmonies(ctx context.Context) outfitformula.Harmonies {
 	if s.colourOverrides == nil {
 		return outfitformula.EffectiveHarmonies(nil)
 	}

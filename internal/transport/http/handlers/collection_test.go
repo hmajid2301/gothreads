@@ -519,7 +519,7 @@ func TestUnitShowWardrobe_Collections(t *testing.T) {
 		{
 			name: "collection filter chip", query: "?collection=" + collectionID.String(),
 			collections: []service.Collection{{ID: collectionID, Name: "Capsule"}},
-			wantInBody:  []string{"Collection: Capsule ✕", fmt.Sprintf(`name="collection" value="%s"`, collectionID), `href="/collections"`, "Add to collection…", "<option value=\"" + collectionID.String() + "\">Capsule</option>"},
+			wantInBody:  []string{`aria-label="Remove filter: Collection: Capsule"`, fmt.Sprintf(`name="collection" value="%s"`, collectionID), `href="/collections"`, "Add to collection…", "<option value=\"" + collectionID.String() + "\">Capsule</option>"},
 		},
 		{
 			name:          "bulk panel without collections",

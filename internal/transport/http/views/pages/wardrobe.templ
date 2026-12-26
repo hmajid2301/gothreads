@@ -3,6 +3,7 @@ package pages
 import (
 	"fmt"
 	"net/url"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -76,38 +77,59 @@ func (v WardrobeView) showFormalityNudge() bool {
 
 type activeFilter struct {
 	Key       string
-	Label     string
+	Kind      components.FilterKind
+	Prefix    string
+	Value     string
+	Swatch    string
 	RemoveURL string
+}
+
+func (f activeFilter) Label() string {
+	if f.Kind == components.FilterKindIs {
+		return f.Value
+	}
+	return fmt.Sprintf("%s%s: %s", strings.ToUpper(f.Prefix[:1]), f.Prefix[1:], f.Value)
+}
+
+func (f activeFilter) display() string {
+	if f.Kind == components.FilterKindSearch {
+		return fmt.Sprintf("%q", f.Value)
+	}
+	return f.Value
 }
 
 func (v WardrobeView) activeFilters() []activeFilter {
 	f := v.Filter
+	is, attr := components.FilterKindIs, components.FilterKindAttribute
 	facets := []struct {
-		key, label, value string
-		on                bool
+		activeFilter
+		on bool
 	}{
-		{key: "collection", label: fmt.Sprintf("Collection: %s", v.collectionName()), value: v.collectionParam(), on: f.Collection != nil},
-		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
-		{key: "notworn", label: "Not worn lately", value: "1", on: f.NotWorn},
-		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
-		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
-		{key: "wash", label: "In the wash", value: "1", on: f.InWash},
-		{key: "repair", label: "At repair", value: "1", on: f.AtRepair},
-		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
-		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
-		{key: "formality", label: fmt.Sprintf("Formality: %s", formalityFilterLabel(f.Formality)), value: f.Formality, on: f.Formality != ""},
-		{key: "pattern", label: fmt.Sprintf("Pattern: %s", patternFilterLabel(f.Pattern)), value: f.Pattern, on: f.Pattern != ""},
-		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
-		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
-		{key: "swatch", label: fmt.Sprintf("Colour: %s", f.Swatch), value: f.Swatch, on: f.Swatch != ""},
-		{key: "size", label: fmt.Sprintf("Size: %s", sizeLabel(f.Size)), value: sizeKey(f.Size), on: f.Size != nil},
-		{key: "material", label: fmt.Sprintf("Material: %s", f.Material), value: f.Material, on: f.Material != ""},
-		{key: "dest", label: fmt.Sprintf("Went: %s", destinationLabel(f.Destination)), value: f.Destination, on: f.Destination != ""},
+		{activeFilter{Key: "category", Kind: components.FilterKindCategory, Prefix: "category", Value: f.Category}, f.Category != ""},
+		{activeFilter{Key: "collection", Kind: components.FilterKindCollection, Prefix: "collection", Value: v.collectionName()}, f.Collection != nil},
+		{activeFilter{Key: "due", Kind: is, Prefix: "is", Value: "Due for a wash"}, f.Due},
+		{activeFilter{Key: "notworn", Kind: is, Prefix: "is", Value: "Not worn lately"}, f.NotWorn},
+		{activeFilter{Key: "fav", Kind: is, Prefix: "is", Value: "Favourites"}, f.Favourite},
+		{activeFilter{Key: "filter", Kind: is, Prefix: "is", Value: "Drafts"}, f.DraftsOnly},
+		{activeFilter{Key: "wash", Kind: is, Prefix: "is", Value: "In the wash"}, f.InWash},
+		{activeFilter{Key: "repair", Kind: is, Prefix: "is", Value: "At repair"}, f.AtRepair},
+		{activeFilter{Key: "fit", Kind: attr, Prefix: "fit", Value: f.Fit.Label()}, f.Fit != ""},
+		{activeFilter{Key: "season", Kind: attr, Prefix: "season", Value: service.SeasonLabel(f.Season)}, f.Season != ""},
+		{activeFilter{Key: "formality", Kind: attr, Prefix: "formality", Value: formalityFilterLabel(f.Formality)}, f.Formality != ""},
+		{activeFilter{Key: "pattern", Kind: attr, Prefix: "pattern", Value: patternFilterLabel(f.Pattern)}, f.Pattern != ""},
+		{activeFilter{Key: "brand", Kind: components.FilterKindBrand, Prefix: "brand", Value: f.Brand}, f.Brand != ""},
+		{activeFilter{Key: "color", Kind: components.FilterKindColour, Prefix: "colour", Value: f.Color}, f.Color != ""},
+		{activeFilter{Key: "swatch", Kind: components.FilterKindColour, Prefix: "colour", Value: f.Swatch, Swatch: f.Swatch}, f.Swatch != ""},
+		{activeFilter{Key: "size", Kind: attr, Prefix: "size", Value: sizeLabel(f.Size)}, f.Size != nil},
+		{activeFilter{Key: "material", Kind: attr, Prefix: "material", Value: f.Material}, f.Material != ""},
+		{activeFilter{Key: "dest", Kind: attr, Prefix: "went", Value: destinationLabel(f.Destination)}, f.Destination != ""},
+		{activeFilter{Key: "q", Kind: components.FilterKindSearch, Prefix: "search", Value: f.Query}, f.Query != ""},
 	}
 	var out []activeFilter
 	for _, facet := range facets {
 		if facet.on {
-			out = append(out, activeFilter{Key: facet.key, Label: facet.label, RemoveURL: v.urlWithout(facet.key)})
+			facet.RemoveURL = v.urlWithout(facet.Key)
+			out = append(out, facet.activeFilter)
 		}
 	}
 	return out
@@ -393,23 +415,30 @@ templ wardrobeSearch(view WardrobeView) {
 }
 
 templ activeFilterChips(view WardrobeView) {
-	<div id="active-filters" class="mb-4 flex flex-wrap items-center gap-2 empty:hidden">
-		for _, f := range view.activeFilters() {
-			<a
-				href={ templ.SafeURL(f.RemoveURL) }
-				{ wardrobeFilterLink(view.Filter.Due && f.Key == "due")... }
-				aria-label={ fmt.Sprintf("Remove filter: %s", f.Label) }
-				class="border-border bg-accent text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm"
-			>{ f.Label } ✕</a>
-		}
-		if view.Filter.Active() {
-			<a
-				class="text-muted-foreground hover:text-foreground text-sm font-semibold underline"
-				href={ templ.SafeURL(view.clearFiltersURL()) }
-				{ wardrobeFilterLink(view.Filter.Due)... }
-			>Clear filters</a>
-		}
+	<div id="active-filters" class="mb-4 flex flex-nowrap items-center gap-2 overflow-x-auto pr-1 pb-1 empty:hidden lg:flex-wrap">
+		@filterChipList(view)
 	</div>
+}
+
+templ filterChipList(view WardrobeView) {
+	for _, f := range view.activeFilters() {
+		@components.FilterChip(components.FilterChipInput{
+			Kind:      f.Kind,
+			Prefix:    f.Prefix,
+			Label:     f.display(),
+			Swatch:    f.Swatch,
+			AriaLabel: f.Label(),
+			RemoveURL: f.RemoveURL,
+			Attrs:     wardrobeFilterLink(view.Filter.Due && f.Key == "due"),
+		})
+	}
+	if view.Filter.Active() {
+		<a
+			class="text-muted-foreground hover:text-foreground shrink-0 text-sm font-semibold whitespace-nowrap underline"
+			href={ templ.SafeURL(view.clearFiltersURL()) }
+			{ wardrobeFilterLink(view.Filter.Due)... }
+		>Clear filters</a>
+	}
 }
 
 templ wardrobeEmptyState(view WardrobeView) {

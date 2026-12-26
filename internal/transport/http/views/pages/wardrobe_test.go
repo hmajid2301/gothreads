@@ -193,6 +193,53 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeFilterChips(t *testing.T) {
+	t.Parallel()
+
+	m := service.Size{System: service.SizeLetter, Value: "M"}
+	tests := []struct {
+		name   string
+		filter service.ItemFilter
+		fill   string
+		prefix string
+		label  string
+		aria   string
+		extra  string
+	}{
+		{name: "show only", filter: service.ItemFilter{NotWorn: true}, fill: "bg-info text-ink", prefix: "is", label: "Not worn lately", aria: "Not worn lately"},
+		{name: "swatch", filter: service.ItemFilter{Swatch: "Navy"}, fill: "bg-highlight text-ink", prefix: "colour", label: "Navy", aria: "Colour: Navy", extra: "bg-swatch-navy"},
+		{name: "free-text colour", filter: service.ItemFilter{Color: "Sky"}, fill: "bg-highlight text-ink", prefix: "colour", label: "Sky", aria: "Colour: Sky"},
+		{name: "category", filter: service.ItemFilter{Category: "Tops"}, fill: "bg-secondary text-ink", prefix: "category", label: "Tops", aria: "Category: Tops"},
+		{name: "brand", filter: service.ItemFilter{Brand: "Uniqlo"}, fill: "bg-accent text-ink", prefix: "brand", label: "Uniqlo", aria: "Brand: Uniqlo"},
+		{name: "size", filter: service.ItemFilter{Size: &m}, fill: "bg-primary-light text-ink", prefix: "size", label: "M", aria: "Size: M"},
+		{name: "destination", filter: service.ItemFilter{Archived: true, Destination: "donated"}, fill: "bg-primary-light text-ink", prefix: "went", label: "Donated", aria: "Went: Donated"},
+		{name: "search", filter: service.ItemFilter{Query: "oxford"}, fill: "bg-card text-foreground", prefix: "search", label: "&#34;oxford&#34;", aria: "Search: oxford"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Items: items, Filter: tt.filter, ShowArchived: tt.filter.Archived}))
+			_, row, found := strings.Cut(html, `id="active-filters"`)
+			require.True(t, found)
+			row, _, _ = strings.Cut(row, `id="wardrobe-empty-state"`)
+
+			rowTag, _, _ := strings.Cut(row, ">")
+			_, rowClasses, _ := strings.Cut(rowTag, `class="`)
+			assert.Subset(t, strings.Fields(strings.TrimSuffix(rowClasses, `"`)), []string{"flex-nowrap", "overflow-x-auto", "lg:flex-wrap"})
+			assert.Contains(t, row, fmt.Sprintf(`aria-label="Remove filter: %s"`, tt.aria))
+			assert.Contains(t, row, tt.fill)
+			assert.Contains(t, row, fmt.Sprintf(`<span class="opacity-70">%s ·</span>`, tt.prefix))
+			assert.Contains(t, row, fmt.Sprintf("<span>%s</span>", tt.label))
+			if tt.extra != "" {
+				assert.Contains(t, row, tt.extra)
+			}
+			assert.Greater(t, strings.LastIndex(row, "Clear filters"), strings.LastIndex(row, "Remove filter:"))
+		})
+	}
+}
+
 func TestUnitWardrobeCategoryCounts(t *testing.T) {
 	t.Parallel()
 

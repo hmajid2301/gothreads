@@ -37,12 +37,12 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 		},
 		{
 			name: "shared layout keeps auto instead of overwriting it",
-			page: layouts.Shared("T", layouts.ShareView{Token: "tok"}),
+			page: layouts.Shared("T", layouts.ShareView{Token: "tok"}, layouts.OG{}),
 			want: []string{"localStorage.getItem('theme') || 'auto'", `x-effect="localStorage.setItem('theme', theme)"`},
 		},
 		{
 			name: "bare layout keeps auto instead of overwriting it",
-			page: layouts.Bare("T"),
+			page: layouts.Bare("T", layouts.OG{}),
 			want: []string{"localStorage.getItem('theme') || 'auto'", `x-effect="localStorage.setItem('theme', theme)"`},
 		},
 	}

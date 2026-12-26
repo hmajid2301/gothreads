@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -321,6 +322,52 @@ func TestUnitSharedHandler_ShowSizesPropagation(t *testing.T) {
 			} else {
 				assert.NotContains(t, w.Body.String(), "UK 38R")
 			}
+		})
+	}
+}
+
+func TestUnitSharedHandler_ShowOutfitOGURLs(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	outfit := service.Outfit{ID: outfitID, Name: "Weekend", Cover: "/images/outfits/u/cover.jpg"}
+
+	tests := []struct {
+		name          string
+		publicBaseURL string
+		host          string
+		wantBase      string
+	}{
+		{name: "configured public base url", publicBaseURL: "https://threads.example", host: "internal:9090", wantBase: "https://threads.example"},
+		{name: "falls back to the request host", host: "threads.example", wantBase: "https://threads.example"},
+		{name: "plain http on localhost", host: "localhost:9072", wantBase: "http://localhost:9072"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resolver := mocks.NewMockShareResolver(t)
+			outfits := mocks.NewMockOutfitService(t)
+			handler := handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+				Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Resolver:      resolver,
+				Outfits:       outfits,
+				PublicBaseURL: tt.publicBaseURL,
+			})
+			resolver.EXPECT().ResolveShare(mock.Anything).Return(service.ShareOwner{Name: "Sam", OutfitID: &outfitID}, nil)
+			outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+
+			mux := http.NewServeMux()
+			mux.Handle("GET /s/{token}/outfits/{id}", handler.Middleware(http.HandlerFunc(handler.ShowOutfit)))
+			req := httptest.NewRequest(http.MethodGet, "/s/tok/outfits/"+outfitID.String(), nil)
+			req.Host = tt.host
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:url" content="%s/s/tok">`, tt.wantBase))
+			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:image" content="%s/images/outfits/u/cover.jpg">`, tt.wantBase))
 		})
 	}
 }

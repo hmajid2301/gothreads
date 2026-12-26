@@ -9,7 +9,7 @@ import (
 )
 
 templ ShareNotFound() {
-	@layouts.Bare("Link not available") {
+	@layouts.Bare("Link not available", layouts.OG{}) {
 		<div class="flex flex-col items-center py-12 text-center">
 			@components.Gopher(components.GopherNotFound, "mb-6 h-48 w-auto")
 			<h1 class="text-foreground mb-2 text-3xl font-bold">This link isn't available</h1>
@@ -21,7 +21,7 @@ templ ShareNotFound() {
 templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 	{{ photos := sharedOutfitPhotos(outfit) }}
 	{{ items := sharedDialogItems(outfit.Items, view.ShowSizes) }}
-	@layouts.Shared(outfit.Name, view) {
+	@layouts.Shared(outfit.Name, view, sharedOutfitOG(view, outfit)) {
 		<div
 			data-photos={ templ.JSONString(photos) }
 			data-items={ templ.JSONString(items) }
@@ -267,10 +267,11 @@ type ShareUnlockView struct {
 	Action    string
 	Next      string
 	Error     string
+	OG        layouts.OG
 }
 
 templ ShareUnlock(v ShareUnlockView) {
-	@layouts.Bare("Password required") {
+	@layouts.Bare("Password required", v.OG) {
 		<div class="flex flex-col items-center py-12 text-center">
 			<span class="mb-4 text-5xl" aria-hidden="true">🔒</span>
 			<h1 class="text-foreground mb-2 text-3xl font-bold">

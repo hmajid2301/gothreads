@@ -59,8 +59,9 @@ type Server struct {
 }
 
 type App struct {
-	Environment string `env:"ENVIRONMENT, default=development"`
-	LogLevel    string `env:"LOG_LEVEL, default=info"`
+	Environment   string `env:"ENVIRONMENT, default=development"`
+	LogLevel      string `env:"LOG_LEVEL, default=info"`
+	PublicBaseURL string `env:"PUBLIC_BASE_URL"`
 }
 
 type OAuth struct {
@@ -151,6 +152,17 @@ func validateMCPConfig(cfg MCP) error {
 	return nil
 }
 
+func normalizePublicBaseURL(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return "", fmt.Errorf("expected GOTHREADS_PUBLIC_BASE_URL to be an absolute URL but received: %q", raw)
+	}
+	return strings.TrimRight(raw, "/"), nil
+}
+
 type Rembg struct {
 	URL   string `env:"URL, required"`
 	Model string `env:"MODEL, default=u2net"`
@@ -169,6 +181,12 @@ func LoadConfig(ctx context.Context) (*Config, error) {
 	if err := validateMCPConfig(cfg.MCP); err != nil {
 		return nil, err
 	}
+
+	publicBaseURL, err := normalizePublicBaseURL(cfg.App.PublicBaseURL)
+	if err != nil {
+		return nil, err
+	}
+	cfg.App.PublicBaseURL = publicBaseURL
 
 	return &cfg, nil
 }

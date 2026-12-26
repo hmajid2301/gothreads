@@ -37,14 +37,16 @@ type SharedHandler struct {
 	collections SharedCollectionReader
 	items       CollectionItemSearcher
 	limiter     *attemptLimiter
+	baseURL     string
 }
 
 type NewSharedHandlerInput struct {
-	Logger      *slog.Logger
-	Resolver    ShareResolver
-	Outfits     SharedOutfitReader
-	Collections SharedCollectionReader
-	Items       CollectionItemSearcher
+	Logger        *slog.Logger
+	Resolver      ShareResolver
+	Outfits       SharedOutfitReader
+	Collections   SharedCollectionReader
+	Items         CollectionItemSearcher
+	PublicBaseURL string
 }
 
 func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
@@ -55,6 +57,7 @@ func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
 		collections: input.Collections,
 		items:       input.Items,
 		limiter:     newAttemptLimiter(shareUnlockAttempts, time.Minute),
+		baseURL:     input.PublicBaseURL,
 	}
 }
 
@@ -200,7 +203,7 @@ func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.SharedOutfitDetail(shareView(r), outfit)).ServeHTTP(w, r)
+	templ.Handler(pages.SharedOutfitDetail(h.shareView(r), outfit)).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {
@@ -226,7 +229,7 @@ func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.SharedCollectionDetail(shareView(r), collection, service.GroupBySlot(items))).ServeHTTP(w, r)
+	templ.Handler(pages.SharedCollectionDetail(h.shareView(r), collection, service.GroupBySlot(items))).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) NotFound(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +241,18 @@ func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ShareNotFound()).ServeHTTP(w, r)
 }
 
-func shareView(r *http.Request) layouts.ShareView {
+func (h *SharedHandler) shareView(r *http.Request) layouts.ShareView {
 	share, _ := identity.GetShareFromContext(r.Context())
-	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, CollectionID: share.CollectionID, ShowSizes: share.ShowSizes, URL: shareURL(r, share.Token)}
+	base := h.publicBaseURL(r)
+	return layouts.ShareView{
+		Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, CollectionID: share.CollectionID, ShowSizes: share.ShowSizes,
+		URL: fmt.Sprintf("%s/s/%s", base, share.Token), BaseURL: base,
+	}
+}
+
+func (h *SharedHandler) publicBaseURL(r *http.Request) string {
+	if h.baseURL != "" {
+		return h.baseURL
+	}
+	return requestBaseURL(r)
 }

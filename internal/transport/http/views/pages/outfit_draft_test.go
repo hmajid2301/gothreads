@@ -164,7 +164,7 @@ func TestUnitOutfitDetailDraft(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(tt.outfit, time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), nil))
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)}))
 			assert.Contains(t, html, tt.want)
 			if tt.wantShare {
 				assert.Contains(t, html, `>Share<`)

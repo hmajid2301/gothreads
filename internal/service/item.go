@@ -350,7 +350,7 @@ func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, erro
 		return Item{}, fmt.Errorf("failed to list item photos: %w", err)
 	}
 	item := ItemFromRow(row.Item)
-	item.Laundry.Threshold = int(row.LaundryThreshold)
+	item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	item.Photos = make([]ItemPhoto, len(photos))
 	for i, photo := range photos {
 		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt)}
@@ -402,7 +402,7 @@ func (s *ItemService) SearchItems(ctx context.Context, filter ItemFilter) ([]Ite
 	items := make([]Item, len(rows))
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
-		items[i].Laundry.Threshold = int(row.LaundryThreshold)
+		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	}
 	return items, nil
 }
@@ -505,7 +505,7 @@ func (s *ItemService) ListCopies(ctx context.Context, groupID *uuid.UUID) ([]Ite
 	items := make([]Item, len(rows))
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
-		items[i].Laundry.Threshold = int(row.LaundryThreshold)
+		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	}
 	return items, nil
 }

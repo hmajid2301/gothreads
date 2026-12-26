@@ -305,8 +305,13 @@ func (e *seedTestEnv) assertLaundryState(t *testing.T) {
 		wantWears := expectedWears[seedItem.Key]
 		assert.Equal(t, int32(wantWears), row.Item.WearCount, row.Item.Name)
 		assert.Equal(t, int32(wantWears), row.Item.WearsSinceWash, row.Item.Name)
-		assert.Equal(t, int32(seedItem.Threshold), row.LaundryThreshold, row.Item.Name)
-		if row.Item.WearsSinceWash >= row.LaundryThreshold {
+		threshold := service.EffectiveLaundryThreshold(service.LaundryThresholdInput{
+			Resolved: int(row.LaundryThreshold), Inherited: row.LaundryInherited, Category: row.Item.Category, Materials: service.DecodeMaterials(row.Item.Materials),
+		})
+		if seedItem.Threshold > 0 {
+			assert.Equal(t, seedItem.Threshold, threshold, row.Item.Name)
+		}
+		if threshold > service.NeverWashThreshold && int(row.Item.WearsSinceWash) >= threshold {
 			due = append(due, row.Item.Name)
 		}
 	}
@@ -314,8 +319,6 @@ func (e *seedTestEnv) assertLaundryState(t *testing.T) {
 		"Navy Check Suit",
 		"Chambray Shirt",
 		"Dark Straight Jeans",
-		"Tan Leather Sneakers",
-		"Brown Work Boots",
 	}, due)
 }
 

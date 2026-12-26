@@ -303,7 +303,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				items, err := queries.GetOutfitItems(ctx, *outfitID)
 				require.NoError(t, err)
 				require.Len(t, items, 1)
-				require.Equal(t, drafts[0].ID, items[0].ID)
+				require.Equal(t, drafts[0].ID, items[0].Item.ID)
 			}
 		})
 	}

@@ -146,7 +146,7 @@ func TestIntegrationDrafts(t *testing.T) {
 			items, err := queries.GetOutfitItems(ctx, outfit.ID)
 			require.NoError(t, err)
 			require.Len(t, items, 2)
-			assert.Equal(t, second.ID, items[1].ID)
+			assert.Equal(t, second.ID, items[1].Item.ID)
 		}},
 		{name: "finished and draft outfits both exist", check: func(t *testing.T) {
 			finished := createOutfitWith(t, ctx, queries, userID, "Finished")

@@ -115,7 +115,7 @@ func TestUnitOutfitService_ListOutfitsForItem(t *testing.T) {
 				store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{firstID}).Return(nil, nil)
 				store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
 				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{firstID}).Return([]db.ListOutfitItemsByOutfitRow{
-					{OutfitID: firstID, Item: db.Item{ID: firstItem, Name: "Jeans", Category: "Bottoms", LaundryThreshold: &threshold}},
+					{OutfitID: firstID, Item: db.Item{ID: firstItem, Name: "Jeans", Category: "Bottoms", LaundryThreshold: &threshold}, LaundryThreshold: threshold},
 				}, nil)
 				store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{firstID}).Return(nil, nil)
 			},

@@ -27,7 +27,7 @@ type OutfitQueries interface {
 	ListDraftOutfits(context.Context, int32) ([]db.Outfit, error)
 	DeleteOutfitDraft(context.Context, uuid.UUID) (int64, error)
 	UpdateOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
-	GetOutfitItems(context.Context, uuid.UUID) ([]db.Item, error)
+	GetOutfitItems(context.Context, uuid.UUID) ([]db.GetOutfitItemsRow, error)
 	GetOutfitWearStats(context.Context, uuid.UUID) (db.GetOutfitWearStatsRow, error)
 	ListOutfitWornDates(context.Context, uuid.UUID) ([]pgtype.Date, error)
 	ListOutfitOccasionCounts(context.Context, uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)
@@ -99,7 +99,8 @@ func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) 
 	}
 	items := make([]Item, len(rows))
 	for i, row := range rows {
-		items[i] = outfitItemFromRow(row)
+		items[i] = ItemFromRow(row.Item)
+		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	}
 	photos, err := s.queries.ListItemPhotosByOutfit(ctx, outfitID)
 	if err != nil {
@@ -169,7 +170,9 @@ func (s *OutfitService) listItemsByOutfit(ctx context.Context, ids []uuid.UUID) 
 	}
 	items := make(map[uuid.UUID][]Item, len(ids))
 	for _, row := range rows {
-		items[row.OutfitID] = append(items[row.OutfitID], outfitItemFromRow(row.Item))
+		item := ItemFromRow(row.Item)
+		item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		items[row.OutfitID] = append(items[row.OutfitID], item)
 	}
 	return items, nil
 }
@@ -188,12 +191,4 @@ func outfitArchived(items []Item) bool {
 		}
 	}
 	return false
-}
-
-func outfitItemFromRow(row db.Item) Item {
-	item := ItemFromRow(row)
-	if row.LaundryThreshold != nil {
-		item.Laundry.Threshold = int(*row.LaundryThreshold)
-	}
-	return item
 }

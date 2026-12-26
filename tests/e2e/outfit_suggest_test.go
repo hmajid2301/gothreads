@@ -32,11 +32,11 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
 			require.Len(t, rows, 4)
 			result := ai.OutfitSuggestion{Name: "Brunch Layers", Description: "An easy weekend look."}
 			for _, row := range rows {
-				result.Items = append(result.Items, ai.SuggestedItem{ID: row.ID.String(), Name: row.Name, Category: row.Category, Reason: "A relaxed weekend piece."})
+				result.Items = append(result.Items, ai.SuggestedItem{ID: row.Item.ID.String(), Name: row.Item.Name, Category: row.Item.Category, Reason: "A relaxed weekend piece."})
 			}
 			reply, err := json.Marshal(result)
 			require.NoError(t, err)
-			matcher := fmt.Sprintf("(?s)%s.*%s", tt.matcher, rows[0].ID)
+			matcher := fmt.Sprintf("(?s)%s.*%s", tt.matcher, rows[0].Item.ID)
 			registerSmockerMocks(t, fmt.Sprintf(`
 - request:
     method: POST
@@ -64,7 +64,7 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
 
 			require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Brunch Layers", playwright.LocatorAssertionsToHaveValueOptions{Timeout: playwright.Float(20000)}))
 			for _, row := range rows {
-				require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Remove %s", row.Name), Exact: playwright.Bool(true)})).ToBeVisible())
+				require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Remove %s", row.Item.Name), Exact: playwright.Bool(true)})).ToBeVisible())
 			}
 			require.NoError(t, expect.Locator(field).ToHaveValue(tt.brief))
 

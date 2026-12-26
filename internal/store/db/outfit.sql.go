@@ -168,73 +168,87 @@ func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
 }
 
 const getOutfitItems = `-- name: GetOutfitItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+FROM items i
+JOIN outfit_items oi ON i.id = oi.item_id
+JOIN users u ON u.id = i.user_id
+WHERE oi.outfit_id = $1
+ORDER BY oi.position ASC, i.id ASC
 `
 
-func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
+type GetOutfitItemsRow struct {
+	Item             Item  `json:"item"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+	LaundryInherited bool  `json:"laundry_inherited"`
+}
+
+func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]GetOutfitItemsRow, error) {
 	rows, err := q.db.Query(ctx, getOutfitItems, outfitID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Item
+	var items []GetOutfitItemsRow
 	for rows.Next() {
-		var i Item
+		var i GetOutfitItemsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Name,
-			&i.Description,
-			&i.Category,
-			&i.Brand,
-			&i.Color,
-			&i.ImageUrl,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.WearCount,
-			&i.WearsSinceWash,
-			&i.PriceMinor,
-			&i.Currency,
-			&i.SourceUrl,
-			&i.AccessoryType,
-			&i.ArchivedAt,
-			&i.WashingDetails,
-			&i.AcquiredOn,
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
+			&i.Item.AccessoryType,
+			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
+			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
+			&i.Item.CareAi,
+			&i.Item.OutdoorLayer,
+			&i.Item.Favourite,
+			&i.Item.Seasons,
+			&i.Item.IsDraft,
+			&i.Item.SizeSystem,
+			&i.Item.SizeValue,
+			&i.Item.SizeExtra,
+			&i.Item.SizeFit,
+			&i.Item.SizeFitNote,
+			&i.Item.FitLevel,
+			&i.Item.FitSetAt,
+			&i.Item.FitSetBy,
+			&i.Item.FitCheckID,
+			&i.Item.CareInstructions,
+			&i.Item.InWash,
+			&i.Item.OuterwearType,
+			&i.Item.ColorSwatch,
+			&i.Item.GroupID,
+			&i.Item.ArchivedNote,
+			&i.Item.ArchiveDestination,
+			&i.Item.ArchiveWhy,
+			&i.Item.ArchiveAmountMinor,
+			&i.Item.ArchiveCurrency,
+			&i.Item.LeftOn,
+			&i.Item.Formality,
+			&i.Item.FormalityReviewedAt,
+			&i.Item.AtRepair,
+			&i.Item.RepairDueOn,
+			&i.Item.RepairNextDueOn,
+			&i.Item.Pattern,
+			&i.Item.InWashSince,
+			&i.Item.Retailer,
 			&i.LaundryThreshold,
-			&i.Materials,
-			&i.CareAi,
-			&i.OutdoorLayer,
-			&i.Favourite,
-			&i.Seasons,
-			&i.IsDraft,
-			&i.SizeSystem,
-			&i.SizeValue,
-			&i.SizeExtra,
-			&i.SizeFit,
-			&i.SizeFitNote,
-			&i.FitLevel,
-			&i.FitSetAt,
-			&i.FitSetBy,
-			&i.FitCheckID,
-			&i.CareInstructions,
-			&i.InWash,
-			&i.OuterwearType,
-			&i.ColorSwatch,
-			&i.GroupID,
-			&i.ArchivedNote,
-			&i.ArchiveDestination,
-			&i.ArchiveWhy,
-			&i.ArchiveAmountMinor,
-			&i.ArchiveCurrency,
-			&i.LeftOn,
-			&i.Formality,
-			&i.FormalityReviewedAt,
-			&i.AtRepair,
-			&i.RepairDueOn,
-			&i.RepairNextDueOn,
-			&i.Pattern,
-			&i.InWashSince,
-			&i.Retailer,
+			&i.LaundryInherited,
 		); err != nil {
 			return nil, err
 		}
@@ -315,14 +329,20 @@ func (q *Queries) ListDraftOutfits(ctx context.Context, rowLimit int32) ([]Outfi
 }
 
 const listOutfitItemsByOutfit = `-- name: ListOutfitItemsByOutfit :many
-SELECT oi.outfit_id, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer FROM items i JOIN outfit_items oi ON i.id = oi.item_id
+SELECT oi.outfit_id, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+FROM items i
+JOIN outfit_items oi ON i.id = oi.item_id
+JOIN users u ON u.id = i.user_id
 WHERE oi.outfit_id = ANY($1::uuid[])
 ORDER BY oi.outfit_id, oi.position ASC, i.id ASC
 `
 
 type ListOutfitItemsByOutfitRow struct {
-	OutfitID uuid.UUID `json:"outfit_id"`
-	Item     Item      `json:"item"`
+	OutfitID         uuid.UUID `json:"outfit_id"`
+	Item             Item      `json:"item"`
+	LaundryThreshold int32     `json:"laundry_threshold"`
+	LaundryInherited bool      `json:"laundry_inherited"`
 }
 
 func (q *Queries) ListOutfitItemsByOutfit(ctx context.Context, outfitIds []uuid.UUID) ([]ListOutfitItemsByOutfitRow, error) {
@@ -390,6 +410,8 @@ func (q *Queries) ListOutfitItemsByOutfit(ctx context.Context, outfitIds []uuid.
 			&i.Item.Pattern,
 			&i.Item.InWashSince,
 			&i.Item.Retailer,
+			&i.LaundryThreshold,
+			&i.LaundryInherited,
 		); err != nil {
 			return nil, err
 		}

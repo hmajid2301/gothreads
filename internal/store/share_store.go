@@ -58,8 +58,8 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 		return service.ShareLink{}, fmt.Errorf("failed to get shared outfit items: %w", err)
 	}
 	link := toShareLink(row, outfitName)
-	for _, item := range items {
-		link.Collage = append(link.Collage, service.Item{ID: item.ID, Name: item.Name, Category: item.Category, ImageURL: ptrToString(item.ImageUrl)})
+	for _, row := range items {
+		link.Collage = append(link.Collage, service.Item{ID: row.Item.ID, Name: row.Item.Name, Category: row.Item.Category, ImageURL: ptrToString(row.Item.ImageUrl)})
 	}
 	return link, nil
 }

@@ -159,6 +159,11 @@ func TestUnitEditItemGroups(t *testing.T) {
 				"wash every 7 wears · outdoor layer",
 			},
 		},
+		{
+			name: "never-wash items say so",
+			item: service.Item{ID: id, Name: "Boots", Category: "Shoes", Laundry: service.Laundry{Threshold: service.NeverWashThreshold}},
+			want: []string{"never washed · not an outdoor layer"},
+		},
 	}
 
 	for _, tt := range tests {

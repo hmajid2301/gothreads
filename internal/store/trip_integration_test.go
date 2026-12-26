@@ -568,7 +568,7 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Dinner", original.Name)
 	require.Len(t, originalItems, 2)
-	require.ElementsMatch(t, []uuid.UUID{shoe.ID, top.ID}, []uuid.UUID{originalItems[0].ID, originalItems[1].ID})
+	require.ElementsMatch(t, []uuid.UUID{shoe.ID, top.ID}, []uuid.UUID{originalItems[0].Item.ID, originalItems[1].Item.ID})
 
 	plan(trips.SetLook(ctx, owner, id, trip.PlanVersion, middle, "Lunch", []uuid.UUID{top.ID}))
 	plan(move(depart, middle))

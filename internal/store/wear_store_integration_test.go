@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -216,6 +217,55 @@ func TestIntegrationWearStore_ItemLaundryThreshold(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, refetched.LaundryThreshold)
 	assert.Equal(t, 10, refetched.Laundry.Threshold, "falls back to the category override")
+}
+
+func TestIntegrationWearStore_NeverWashDefaults(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	worn := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	boots, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
+	require.NoError(t, err)
+	hat, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Cap", Category: "Accessories"})
+	require.NoError(t, err)
+	biker, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Biker", Category: "Outerwear", Materials: []service.Material{{Name: "Leather"}}})
+	require.NoError(t, err)
+	tee, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+
+	thresholds := listThresholds(t, ctx, env.items)
+	assert.Equal(t, map[string]int{"Boots": 0, "Cap": 0, "Biker": 0, "Tee": 5}, thresholds, "shoes, accessories and leather default to never wash")
+
+	outfits := service.NewOutfitService(slog.New(slog.DiscardHandler), db.New(env.pool), nil, nil, nil, nil, nil)
+	outfit := createOutfitWith(t, ctx, db.New(env.pool), userID, "Weekend", boots.ID, hat.ID, biker.ID, tee.ID)
+	assert.Equal(t, thresholds, listOutfitThresholds(t, ctx, outfits), "outfit list uses the same defaults")
+	detail, err := outfits.GetOutfit(ctx, outfit.ID)
+	require.NoError(t, err)
+	assert.Equal(t, thresholds, itemThresholds(detail.Items), "outfit detail uses the same defaults")
+
+	event, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: boots.ID, WornOn: worn, Source: service.WearSourceManual})
+	require.NoError(t, err)
+	assert.Equal(t, service.NeverWashThreshold, event.Laundry.Threshold, "never wash on log")
+
+	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: boots.ID, WashedOn: worn})
+	require.NoError(t, err)
+	assert.Equal(t, service.NeverWashThreshold, laundry.Threshold, "never wash on wash")
+
+	totals, err := env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: boots.ID, WearID: event.ID})
+	require.NoError(t, err)
+	assert.Equal(t, service.NeverWashThreshold, totals.Laundry.Threshold, "never wash on delete")
+
+	require.NoError(t, store.NewSettingsStore(db.New(env.pool)).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Shoes": 10, "Outerwear": 8}}))
+
+	thresholds = listThresholds(t, ctx, env.items)
+	assert.Equal(t, map[string]int{"Boots": 10, "Cap": 0, "Biker": 8, "Tee": 5}, thresholds, "explicit category thresholds win")
+
+	event, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: boots.ID, WornOn: worn, Source: service.WearSourceManual})
+	require.NoError(t, err)
+	assert.Equal(t, 10, event.Laundry.Threshold, "explicit shoes threshold on log")
 }
 
 func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
@@ -726,6 +776,31 @@ func createUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 
 func authContext(ctx context.Context, userID uuid.UUID) context.Context {
 	return identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
+}
+
+func listThresholds(t *testing.T, ctx context.Context, items *service.ItemService) map[string]int {
+	t.Helper()
+
+	listed, err := items.ListItems(ctx)
+	require.NoError(t, err)
+	return itemThresholds(listed)
+}
+
+func listOutfitThresholds(t *testing.T, ctx context.Context, outfits *service.OutfitService) map[string]int {
+	t.Helper()
+
+	listed, err := outfits.ListOutfits(ctx)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	return itemThresholds(listed[0].Items)
+}
+
+func itemThresholds(items []service.Item) map[string]int {
+	thresholds := map[string]int{}
+	for _, item := range items {
+		thresholds[item.Name] = item.Laundry.Threshold
+	}
+	return thresholds
 }
 
 func createItem(t *testing.T, ctx context.Context, items *service.ItemService, userID uuid.UUID) service.Item {

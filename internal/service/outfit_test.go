@@ -52,8 +52,8 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 			Name: "Weekend Casual",
 		}, nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
-			{ID: itemID, Name: "Blue Shirt", Category: "Tops"},
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{
+			{Item: db.Item{ID: itemID, Name: "Blue Shirt", Category: "Tops"}},
 		}, nil)
 		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 
@@ -226,7 +226,7 @@ func TestUnitOutfitService_HydrateArchived(t *testing.T) {
 
 		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{ID: outfitID, Name: "Date Night"}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{archived(uuid.Must(uuid.NewV7()))}, nil)
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{{Item: archived(uuid.Must(uuid.NewV7()))}}, nil)
 		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 		store.EXPECT().LatestOutfitPhoto(mock.Anything, outfitID).Return("", nil)
 		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return(nil, nil)
@@ -369,7 +369,7 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 				store.EXPECT().UpdateOutfit(mock.Anything, db.UpdateOutfitParams{
 					ID: outfitID, Name: "Office", Description: &valid.Description, ItemIds: []uuid.UUID{itemID}, Positions: []int32{0}, Tags: []string{}, Seasons: []string{},
 				}).Return(db.UpdateOutfitRow{ID: outfitID, Name: "Office"}, nil)
-				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: itemID}}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{{Item: db.Item{ID: itemID}}}, nil)
 				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			},
 			wantItems: 1,
@@ -531,7 +531,7 @@ func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
 			if tt.wantErr == nil {
 				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool { return p.Name == tt.wantName })).
 					Return(db.CreateOutfitRow{ID: outfitID, Name: tt.wantName}, nil)
-				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: tee.ID}, {ID: coat.ID}}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{{Item: db.Item{ID: tee.ID}}, {Item: db.Item{ID: coat.ID}}}, nil)
 				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
@@ -554,7 +554,7 @@ func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
 			if tt.wantErr == nil {
 				store.EXPECT().UpdateOutfit(mock.Anything, mock.MatchedBy(func(p db.UpdateOutfitParams) bool { return p.Name == tt.wantName })).
 					Return(db.UpdateOutfitRow{ID: outfitID, Name: tt.wantName}, nil)
-				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: tee.ID}, {ID: coat.ID}}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{{Item: db.Item{ID: tee.ID}}, {Item: db.Item{ID: coat.ID}}}, nil)
 				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
@@ -586,8 +586,8 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 		}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
-			{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"},
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{
+			{Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"}},
 		}, nil)
 		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 

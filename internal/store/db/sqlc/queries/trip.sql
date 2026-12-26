@@ -269,7 +269,8 @@ WITH plan AS MATERIALIZED (
     WHERE t.id = ANY(sqlc.arg(trip_ids)::uuid[])
 )
 SELECT sqlc.embed(ti), sqlc.embed(i),
-    COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
+    COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND c.threshold IS NULL)::bool AS laundry_inherited
 FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = sqlc.arg(user_id)
 JOIN users u ON u.id = i.user_id
@@ -279,7 +280,8 @@ WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
 ORDER BY ti.trip_id, i.category, i.name, i.id;
 
 -- name: ListMissingTripPieceItems :many
-SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND c.threshold IS NULL)::bool AS laundry_inherited
 FROM items i JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE i.user_id = app_current_user_id() AND i.id = ANY(@item_ids::uuid[]) AND i.archived_at IS NULL

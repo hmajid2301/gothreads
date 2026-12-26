@@ -35,11 +35,11 @@ type InboxStateSeed struct {
 
 var InboxItems = []InboxItemSeed{
 	{
-		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Navy"},
+		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Formality: "casual", Swatch: "Navy"},
 		AcquiredDaysAgo: 75,
 	},
 	{
-		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Brown"},
+		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Formality: "casual", Swatch: "Brown"},
 		AcquiredDaysAgo: 41,
 	},
 }

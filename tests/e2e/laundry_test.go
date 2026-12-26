@@ -37,15 +37,16 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, page.WaitForURL("**/wardrobe?*fit=unset*"))
 	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"][value="unset"]`)).ToBeChecked())
 	pendingFilter := holdNextWardrobeRequest(t, page)
-	require.NoError(t, filters.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="category"][value="Shoes"]`)}).Click())
+	require.NoError(t, filters.Locator("label", playwright.LocatorLocatorOptions{Has: page.Locator(`input[name="swatch"][value="Navy"]`)}).Click())
 	releaseFilter := holdWardrobeResponse(t, pendingFilter)
 	require.NoError(t, expect.Locator(page.Locator("[inert] > #wardrobe-results")).ToHaveCount(1))
 	releaseFilter()
-	boots := button("Mark washed: Brown Work Boots")
-	sneakers := button("Mark washed: Tan Leather Sneakers")
-	require.NoError(t, expect.Locator(boots).ToBeVisible())
-	require.NoError(t, expect.Locator(sneakers).ToBeVisible())
+	jeans := button("Mark washed: Dark Straight Jeans")
+	suit := button("Mark washed: Navy Check Suit")
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
+	require.NoError(t, expect.Locator(suit).ToBeVisible())
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Chambray Shirt"))
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Brown Work Boots"))
 	washAll := button("Mark all shown as washed")
 	confirmation := make(chan string, 1)
 	page.Once("dialog", func(d playwright.Dialog) {
@@ -60,8 +61,8 @@ func TestE2ELaundry(t *testing.T) {
 		t.Fatal("expected a bulk wash confirmation")
 	}
 	gotoAndWait(t, page, page.URL())
-	require.NoError(t, expect.Locator(boots).ToBeVisible())
-	require.NoError(t, expect.Locator(sneakers).ToBeVisible())
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
+	require.NoError(t, expect.Locator(suit).ToBeVisible())
 
 	page.Once("dialog", func(d playwright.Dialog) { _ = d.Accept() })
 	require.NoError(t, washAll.Click())
@@ -74,7 +75,7 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "More"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Laundry"})).ToHaveAttribute("aria-current", "page"))
 	require.NoError(t, link("Laundry").Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
-	require.NoError(t, expect.Locator(grid).Not().ToContainText("Brown Work Boots"))
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Dark Straight Jeans"))
 	pendingWash := make(chan playwright.Route, 1)
 	require.NoError(t, page.Route("**/items/bulk", func(route playwright.Route) {
 		pendingWash <- route

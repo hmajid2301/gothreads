@@ -437,23 +437,23 @@ func (_c *MockOutfitQueries_GetOutfit_Call) RunAndReturn(run func(context1 conte
 }
 
 // GetOutfitItems provides a mock function for the type MockOutfitQueries
-func (_mock *MockOutfitQueries) GetOutfitItems(context1 context.Context, uUID uuid.UUID) ([]db.Item, error) {
+func (_mock *MockOutfitQueries) GetOutfitItems(context1 context.Context, uUID uuid.UUID) ([]db.GetOutfitItemsRow, error) {
 	ret := _mock.Called(context1, uUID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetOutfitItems")
 	}
 
-	var r0 []db.Item
+	var r0 []db.GetOutfitItemsRow
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.Item, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.GetOutfitItemsRow, error)); ok {
 		return returnFunc(context1, uUID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.Item); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.GetOutfitItemsRow); ok {
 		r0 = returnFunc(context1, uUID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]db.Item)
+			r0 = ret.Get(0).([]db.GetOutfitItemsRow)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
@@ -494,12 +494,12 @@ func (_c *MockOutfitQueries_GetOutfitItems_Call) Run(run func(context1 context.C
 	return _c
 }
 
-func (_c *MockOutfitQueries_GetOutfitItems_Call) Return(items []db.Item, err error) *MockOutfitQueries_GetOutfitItems_Call {
-	_c.Call.Return(items, err)
+func (_c *MockOutfitQueries_GetOutfitItems_Call) Return(getOutfitItemsRows []db.GetOutfitItemsRow, err error) *MockOutfitQueries_GetOutfitItems_Call {
+	_c.Call.Return(getOutfitItemsRows, err)
 	return _c
 }
 
-func (_c *MockOutfitQueries_GetOutfitItems_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) ([]db.Item, error)) *MockOutfitQueries_GetOutfitItems_Call {
+func (_c *MockOutfitQueries_GetOutfitItems_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) ([]db.GetOutfitItemsRow, error)) *MockOutfitQueries_GetOutfitItems_Call {
 	_c.Call.Return(run)
 	return _c
 }

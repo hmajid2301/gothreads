@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	defaultThreshold  = 5
 	wearSpacingInDays = 7
 )
 
@@ -36,6 +35,7 @@ type ItemSeed struct {
 	Price     string
 	Image     string
 	Threshold int
+	Materials []service.Material
 	Seasons   []string
 	Favourite bool
 	Outerwear string
@@ -65,22 +65,22 @@ type CalendarDaySeed struct {
 }
 
 var Items = []ItemSeed{
-	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange", Retailer: "Selfridges"},
-	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Threshold: 11, Formality: "smart_casual", Swatch: "Black", Retailer: "Selfridges"},
+	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange", Retailer: "Selfridges"},
+	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Materials: []service.Material{{Name: "Lambskin leather"}}, Formality: "smart_casual", Swatch: "Black", Retailer: "Selfridges"},
 	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy", Pattern: "check", Retailer: "Suitsupply"},
-	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Beige", Pattern: "knit"},
+	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Formality: "casual", Swatch: "Beige", Pattern: "knit"},
 	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
-	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
-	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
-	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Light blue", Retailer: "End Clothing"},
-	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Navy", Retailer: "John Lewis"},
+	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Formality: "casual", Swatch: "Grey"},
+	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Formality: "smart_casual", Swatch: "Light blue", Retailer: "End Clothing"},
+	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Formality: "casual", Swatch: "Navy", Retailer: "John Lewis"},
 	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Threshold: 9, Formality: "casual", Swatch: "Blue"},
-	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Brown", Retailer: "Mr Porter"},
-	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "White"},
-	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
-	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Brown", Retailer: "Clutch Cafe"},
-	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold, Accessory: "Bag", Formality: "smart", Swatch: "Red"},
-	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Accessory: "Hat", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Materials: []service.Material{{Name: "Leather"}}, Formality: "smart_casual", Swatch: "Brown", Retailer: "Mr Porter"},
+	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Formality: "casual", Swatch: "White"},
+	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Formality: "casual", Swatch: "Grey"},
+	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Materials: []service.Material{{Name: "Leather"}}, Formality: "smart_casual", Swatch: "Brown", Retailer: "Clutch Cafe"},
+	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Accessory: "Bag", Formality: "smart", Swatch: "Red"},
+	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Accessory: "Hat", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
 }
 
 type ArchivedSeed struct {
@@ -96,31 +96,31 @@ type ArchivedSeed struct {
 
 var Archived = []ArchivedSeed{
 	{
-		Item:        ItemSeed{Key: "denim-jacket", Name: "Faded Denim Jacket", Category: "Outerwear", Brand: "Levi's", Price: "£80", Image: "images/bomber.jpg", Threshold: defaultThreshold},
+		Item:        ItemSeed{Key: "denim-jacket", Name: "Faded Denim Jacket", Category: "Outerwear", Brand: "Levi's", Price: "£80", Image: "images/bomber.jpg"},
 		Destination: "sold", Why: "doesnt_fit", Amount: "£35", Note: "Sold on Vinted", KeptDays: 820, LeftDaysAgo: 21, Wears: 18,
 	},
 	{
-		Item:        ItemSeed{Key: "striped-tee", Name: "Breton Striped Tee", Category: "Tops", Brand: "Saint James", Price: "£55", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Pattern: "stripes"},
+		Item:        ItemSeed{Key: "striped-tee", Name: "Breton Striped Tee", Category: "Tops", Brand: "Saint James", Price: "£55", Image: "images/grey-tee.jpg", Pattern: "stripes"},
 		Destination: "donated", Why: "not_my_style", KeptDays: 400, LeftDaysAgo: 30, Wears: 6,
 	},
 	{
-		Item:        ItemSeed{Key: "old-runners", Name: "Worn-out Runners", Category: "Shoes", Brand: "Asics", Price: "£85", Image: "images/runners.jpg", Threshold: defaultThreshold},
+		Item:        ItemSeed{Key: "old-runners", Name: "Worn-out Runners", Category: "Shoes", Brand: "Asics", Price: "£85", Image: "images/runners.jpg"},
 		Destination: "recycled", Why: "worn_out", Note: "Shoe bank at the gym", KeptDays: 640, LeftDaysAgo: 12, Wears: 74,
 	},
 	{
-		Item:        ItemSeed{Key: "linen-shirt", Name: "Linen Overshirt", Category: "Tops", Brand: "Arket", Price: "£69", Image: "images/chambray.jpg", Threshold: defaultThreshold},
+		Item:        ItemSeed{Key: "linen-shirt", Name: "Linen Overshirt", Category: "Tops", Brand: "Arket", Price: "£69", Image: "images/chambray.jpg"},
 		Destination: "returned", Why: "doesnt_fit", Amount: "£69", KeptDays: 9, LeftDaysAgo: 45, Wears: 0,
 	},
 	{
-		Item: ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold, Accessory: "Hat"},
+		Item: ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Accessory: "Hat"},
 		Why:  "damaged", KeptDays: 300, LeftDaysAgo: 60, Wears: 22,
 	},
 	{
-		Item:        ItemSeed{Key: "waxed-jacket", Name: "Vintage Waxed Jacket", Category: "Outerwear", Brand: "Barbour", Price: "£60", Image: "images/leather.jpg", Threshold: defaultThreshold},
+		Item:        ItemSeed{Key: "waxed-jacket", Name: "Vintage Waxed Jacket", Category: "Outerwear", Brand: "Barbour", Price: "£60", Image: "images/leather.jpg"},
 		Destination: "sold", Why: "upgraded", Amount: "£95", Note: "Sold at the vintage fair", KeptDays: 540, LeftDaysAgo: 8, Wears: 34,
 	},
 	{
-		Item:     ItemSeed{Key: "white-sneakers", Name: "Old White Sneakers", Category: "Shoes", Brand: "Adidas", Price: "£70", Image: "images/court.jpg", Threshold: defaultThreshold},
+		Item:     ItemSeed{Key: "white-sneakers", Name: "Old White Sneakers", Category: "Shoes", Brand: "Adidas", Price: "£70", Image: "images/court.jpg"},
 		KeptDays: 700, LeftDaysAgo: 75, Wears: 41,
 	},
 }

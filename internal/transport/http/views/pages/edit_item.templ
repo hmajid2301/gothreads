@@ -411,6 +411,9 @@ func laundrySummary(item service.Item) string {
 	if service.IsOutdoorLayer(item) {
 		layer = "outdoor layer"
 	}
+	if item.Laundry.Threshold == service.NeverWashThreshold {
+		return fmt.Sprintf("never washed · %s", layer)
+	}
 	return fmt.Sprintf("wash every %d wears · %s", item.Laundry.Threshold, layer)
 }
 

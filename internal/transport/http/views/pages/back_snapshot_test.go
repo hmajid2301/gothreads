@@ -60,6 +60,11 @@ func TestUnitBackSnapshotPagesHaveNoClassBindings(t *testing.T) {
 			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, OutfitItemIDs: []uuid.UUID{tee.ID}, HasOutfits: true, Sentence: sentence, SentenceOpen: true}),
 			want: []string{`:data-swapping="swapping"`, "data-swapping:ring-primary", "aria-pressed:ring-primary", `id="sentence-swap-chip-`},
 		},
+		{
+			name: "colour pairs matrix toggle",
+			page: pages.ColourPairs(nil, service.ColourGrid(nil)),
+			want: []string{`:aria-expanded="matrixOpen ? 'true' : 'false'"`, "group-aria-expanded:rotate-180"},
+		},
 	}
 
 	for _, tt := range tests {

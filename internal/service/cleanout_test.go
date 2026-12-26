@@ -43,8 +43,9 @@ func TestUnitBuildCleanoutDeck(t *testing.T) {
 		scope     service.CleanoutScope
 		decisions []service.CleanoutDecision
 		want      []string
-		wantTotal int
-		wantTally map[string]int
+		wantTotal  int
+		wantTally  map[string]int
+		wantGroups map[string][]string
 	}{
 		{
 			name:      "all orders by wears per month owned, unworn and longest owned first, recent buys last",
@@ -73,9 +74,23 @@ func TestUnitBuildCleanoutDeck(t *testing.T) {
 				{ItemID: oxford.ID, Decision: service.CleanoutDonate},
 				{ItemID: blazer.ID, Decision: service.CleanoutKeep},
 			},
-			want:      []string{"Grey Tee"},
-			wantTotal: 2,
-			wantTally: map[string]int{service.CleanoutDonate: 1},
+			want:       []string{"Grey Tee"},
+			wantTotal:  2,
+			wantTally:  map[string]int{service.CleanoutDonate: 1},
+			wantGroups: map[string][]string{service.CleanoutDonate: {"Oxford Shirt"}},
+		},
+		{
+			name: "groups list decided pieces by name",
+			decisions: []service.CleanoutDecision{
+				{ItemID: tee.ID, Decision: service.CleanoutKeep},
+				{ItemID: chinos.ID, Decision: service.CleanoutKeep},
+				{ItemID: boots.ID, Decision: service.CleanoutKeep},
+				{ItemID: loafers.ID, Decision: service.CleanoutRepair},
+			},
+			want:       []string{"Navy Blazer", "Oxford Shirt", "New Scarf"},
+			wantTotal:  7,
+			wantTally:  map[string]int{service.CleanoutKeep: 3, service.CleanoutRepair: 1},
+			wantGroups: map[string][]string{service.CleanoutKeep: {"Chelsea Boots", "Grey Tee", "Stone Chinos"}, service.CleanoutRepair: {"Loafers"}},
 		},
 	}
 	for _, tt := range tests {
@@ -93,6 +108,7 @@ func TestUnitBuildCleanoutDeck(t *testing.T) {
 			assert.Equal(t, tt.wantTotal, deck.Total)
 			assert.Equal(t, tt.wantTally, deck.Tally)
 			assert.Equal(t, tt.wantTotal-len(tt.want), deck.Decided())
+			assert.Equal(t, tt.wantGroups, groupNames(deck.Groups))
 		})
 	}
 }
@@ -236,10 +252,157 @@ func TestUnitCleanoutServiceScopes(t *testing.T) {
 	}, scopes)
 }
 
+func TestUnitCleanoutServiceApply(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
+	old := now.AddDate(-1, 0, 0)
+	tee := cleanoutItem("Grey Tee", "Tops", old, 1)
+	chinos := cleanoutItem("Stone Chinos", "Bottoms", old, 0)
+	boots := cleanoutItem("Chelsea Boots", "Shoes", old, 3)
+	sessionID := uuid.Must(uuid.NewV7())
+	session := service.CleanoutSession{ID: sessionID, Decisions: []service.CleanoutDecision{
+		{ItemID: tee.ID, Decision: service.CleanoutDonate},
+		{ItemID: chinos.ID, Decision: service.CleanoutDonate},
+		{ItemID: boots.ID, Decision: service.CleanoutSell},
+	}}
+	keepOnly := service.CleanoutSession{ID: sessionID, Decisions: []service.CleanoutDecision{{ItemID: boots.ID, Decision: service.CleanoutKeep}}}
+
+	tests := []struct {
+		name    string
+		why     string
+		setup   func(d cleanoutDeps)
+		want    []uuid.UUID
+		wantErr error
+	}{
+		{
+			name: "archives donations as donated with the chosen why, then marks the session applied",
+			why:  "doesnt_fit",
+			setup: func(d cleanoutDeps) {
+				d.store.EXPECT().OpenCleanoutSession(mock.Anything).Return(session, nil)
+				d.expectWardrobe(tee, chinos, boots)
+				d.archiver.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{
+					Action: service.BulkArchive, IDs: []uuid.UUID{tee.ID, chinos.ID}, Destination: "donated", Why: "doesnt_fit",
+				}).Return(service.BulkResult{Count: 2, ArchivedIDs: []uuid.UUID{tee.ID, chinos.ID}}, nil)
+				d.store.EXPECT().ApplyCleanoutSession(mock.Anything, sessionID).Return(nil)
+			},
+			want: []uuid.UUID{tee.ID, chinos.ID},
+		},
+		{
+			name: "why defaults to not my style",
+			setup: func(d cleanoutDeps) {
+				d.store.EXPECT().OpenCleanoutSession(mock.Anything).Return(session, nil)
+				d.expectWardrobe(tee, chinos, boots)
+				d.archiver.EXPECT().BulkUpdate(mock.Anything, mock.MatchedBy(func(in service.BulkItemsInput) bool {
+					return in.Destination == "donated" && in.Why == "not_my_style"
+				})).Return(service.BulkResult{Count: 2, ArchivedIDs: []uuid.UUID{tee.ID, chinos.ID}}, nil)
+				d.store.EXPECT().ApplyCleanoutSession(mock.Anything, sessionID).Return(nil)
+			},
+			want: []uuid.UUID{tee.ID, chinos.ID},
+		},
+		{
+			name: "nothing to donate only marks the session applied",
+			setup: func(d cleanoutDeps) {
+				d.store.EXPECT().OpenCleanoutSession(mock.Anything).Return(keepOnly, nil)
+				d.expectWardrobe(boots)
+				d.store.EXPECT().ApplyCleanoutSession(mock.Anything, sessionID).Return(nil)
+			},
+		},
+		{
+			name: "an applied session is not applied again",
+			setup: func(d cleanoutDeps) {
+				d.store.EXPECT().OpenCleanoutSession(mock.Anything).Return(service.CleanoutSession{}, service.ErrNotFound)
+			},
+			wantErr: service.ErrNotFound,
+		},
+		{
+			name: "a different open session is not applied",
+			setup: func(d cleanoutDeps) {
+				d.store.EXPECT().OpenCleanoutSession(mock.Anything).Return(service.CleanoutSession{ID: uuid.Must(uuid.NewV7())}, nil)
+			},
+			wantErr: service.ErrNotFound,
+		},
+		{
+			name:    "unknown why",
+			why:     "bored",
+			wantErr: service.ErrInvalidCleanoutWhy,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, d := newCleanoutService(t)
+			if tt.setup != nil {
+				tt.setup(d)
+			}
+
+			donated, err := svc.Apply(clock.WithNow(t.Context(), now), service.CleanoutApplyInput{SessionID: sessionID, Why: tt.why})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, donated)
+		})
+	}
+}
+
+func TestUnitCleanoutServiceFollowUp(t *testing.T) {
+	t.Parallel()
+
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots"}
+	sold := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Suede Loafers", Archived: true}
+	tests := []struct {
+		name     string
+		followUp service.CleanoutFollowUp
+		err      error
+		wantErr  error
+	}{
+		{
+			name:     "an open repair keeps the list",
+			followUp: service.CleanoutFollowUp{Sell: []service.CleanoutFollowUpItem{{Item: sold}}, Repair: []service.CleanoutFollowUpItem{{Item: boots}}},
+		},
+		{
+			name:     "an unsold piece keeps the list",
+			followUp: service.CleanoutFollowUp{Sell: []service.CleanoutFollowUpItem{{Item: boots}}},
+		},
+		{
+			name:     "everything sold or logged hides the list",
+			followUp: service.CleanoutFollowUp{Sell: []service.CleanoutFollowUpItem{{Item: sold}}, Repair: []service.CleanoutFollowUpItem{{Item: boots, RepairLogged: true}}},
+			wantErr:  service.ErrNotFound,
+		},
+		{
+			name:    "no applied session",
+			err:     service.ErrNotFound,
+			wantErr: service.ErrNotFound,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, d := newCleanoutService(t)
+			d.store.EXPECT().LastCleanoutFollowUp(mock.Anything).Return(tt.followUp, tt.err)
+
+			got, err := svc.FollowUp(t.Context())
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.followUp, got)
+		})
+	}
+}
+
 type cleanoutDeps struct {
 	store *mocks.MockCleanoutStore
 	items *mocks.MockCleanoutItems
-	wears *mocks.MockCleanoutWears
+	wears    *mocks.MockCleanoutWears
+	archiver *mocks.MockCleanoutArchiver
 }
 
 func newCleanoutService(t *testing.T) (*service.CleanoutService, cleanoutDeps) {
@@ -248,9 +411,10 @@ func newCleanoutService(t *testing.T) (*service.CleanoutService, cleanoutDeps) {
 	d := cleanoutDeps{
 		store: mocks.NewMockCleanoutStore(t),
 		items: mocks.NewMockCleanoutItems(t),
-		wears: mocks.NewMockCleanoutWears(t),
+		wears:    mocks.NewMockCleanoutWears(t),
+		archiver: mocks.NewMockCleanoutArchiver(t),
 	}
-	return service.NewCleanoutService(service.NewCleanoutServiceInput{Store: d.store, Items: d.items, Wears: d.wears}), d
+	return service.NewCleanoutService(service.NewCleanoutServiceInput{Store: d.store, Items: d.items, Wears: d.wears, Archiver: d.archiver}), d
 }
 
 func (d cleanoutDeps) expectWardrobe(items ...service.Item) {
@@ -260,6 +424,19 @@ func (d cleanoutDeps) expectWardrobe(items ...service.Item) {
 
 func cleanoutItem(name, category string, createdAt time.Time, wears int) service.Item {
 	return service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: category, CreatedAt: createdAt, WearCount: wears}
+}
+
+func groupNames(groups map[string][]service.Item) map[string][]string {
+	if len(groups) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(groups))
+	for decision, items := range groups {
+		for _, item := range items {
+			out[decision] = append(out[decision], item.Name)
+		}
+	}
+	return out
 }
 
 func cardNames(cards []service.CleanoutCard) []string {

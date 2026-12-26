@@ -635,7 +635,7 @@ func mainLogic() error {
 		}),
 		Cleanout: handlers.NewCleanoutHandler(handlers.NewCleanoutHandlerInput{
 			Logger:   logger,
-			Service:  service.NewCleanoutService(service.NewCleanoutServiceInput{Store: store.NewCleanoutStore(pool), Items: itemService, Wears: wearStore}),
+			Service:  service.NewCleanoutService(service.NewCleanoutServiceInput{Store: store.NewCleanoutStore(pool), Items: itemService, Wears: wearStore, Archiver: itemService}),
 			Validate: httptransport.NewRequestValidator(),
 		}),
 		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{

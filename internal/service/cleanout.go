@@ -27,7 +27,11 @@ const (
 var (
 	ErrInvalidCleanoutScope    = errors.New("invalid clean-out scope")
 	ErrInvalidCleanoutDecision = errors.New("invalid clean-out decision")
+	ErrInvalidCleanoutWhy      = errors.New("invalid clean-out why")
 )
+
+const CleanoutDefaultWhy = "not_my_style"
+
 
 var CleanoutDecisions = []string{CleanoutKeep, CleanoutSell, CleanoutDonate, CleanoutRepair, CleanoutSkip}
 
@@ -77,6 +81,30 @@ type CleanoutFollowUp struct {
 	Repair    []CleanoutFollowUpItem
 }
 
+type CleanoutArchiver interface {
+	BulkUpdate(ctx context.Context, in BulkItemsInput) (BulkResult, error)
+}
+
+type CleanoutApplyInput struct {
+	SessionID uuid.UUID
+	Why       string
+}
+
+func (f CleanoutFollowUp) Outstanding() int {
+	n := 0
+	for _, it := range f.Sell {
+		if !it.Item.Archived {
+			n++
+		}
+	}
+	for _, it := range f.Repair {
+		if !it.Item.Archived && !it.RepairLogged {
+			n++
+		}
+	}
+	return n
+}
+
 type CleanoutItems interface {
 	ListItems(ctx context.Context) ([]Item, error)
 }
@@ -113,6 +141,7 @@ type CleanoutDeck struct {
 	Cards   []CleanoutCard
 	Total   int
 	Tally   map[string]int
+	Groups  map[string][]Item
 }
 
 func (d CleanoutDeck) Decided() int {
@@ -143,6 +172,10 @@ func BuildCleanoutDeck(in BuildCleanoutDeckInput) CleanoutDeck {
 	for _, item := range inScope {
 		if decision, ok := decided[item.ID]; ok {
 			deck.Tally[decision]++
+			if deck.Groups == nil {
+				deck.Groups = map[string][]Item{}
+			}
+			deck.Groups[decision] = append(deck.Groups[decision], item)
 			continue
 		}
 		card := CleanoutCard{Item: item, LastWorn: in.LastWorn[item.ID]}
@@ -152,6 +185,11 @@ func BuildCleanoutDeck(in BuildCleanoutDeckInput) CleanoutDeck {
 			}
 		}
 		deck.Cards = append(deck.Cards, card)
+	}
+	for _, group := range deck.Groups {
+		slices.SortStableFunc(group, func(a, b Item) int {
+			return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID.String(), b.ID.String()))
+		})
 	}
 	slices.SortStableFunc(deck.Cards, func(a, b CleanoutCard) int {
 		return cmp.Or(
@@ -212,19 +250,21 @@ func wearsPerMonth(item Item, today time.Time) float64 {
 }
 
 type CleanoutService struct {
-	store CleanoutStore
-	items CleanoutItems
-	wears CleanoutWears
+	store    CleanoutStore
+	items    CleanoutItems
+	wears    CleanoutWears
+	archiver CleanoutArchiver
 }
 
 type NewCleanoutServiceInput struct {
-	Store CleanoutStore
-	Items CleanoutItems
-	Wears CleanoutWears
+	Store    CleanoutStore
+	Items    CleanoutItems
+	Wears    CleanoutWears
+	Archiver CleanoutArchiver
 }
 
 func NewCleanoutService(in NewCleanoutServiceInput) *CleanoutService {
-	return &CleanoutService{store: in.Store, items: in.Items, wears: in.Wears}
+	return &CleanoutService{store: in.Store, items: in.Items, wears: in.Wears, archiver: in.Archiver}
 }
 
 func (s *CleanoutService) Open(ctx context.Context) (CleanoutDeck, error) {
@@ -277,6 +317,51 @@ func (s *CleanoutService) Discard(ctx context.Context, sessionID uuid.UUID) erro
 		return fmt.Errorf("failed to end clean-out session: %w", err)
 	}
 	return nil
+}
+
+func (s *CleanoutService) Apply(ctx context.Context, in CleanoutApplyInput) ([]uuid.UUID, error) {
+	why := cmp.Or(in.Why, CleanoutDefaultWhy)
+	if !validArchiveOption(ArchiveWhys, why) {
+		return nil, ErrInvalidCleanoutWhy
+	}
+	session, err := s.store.OpenCleanoutSession(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open clean-out session: %w", err)
+	}
+	if session.ID != in.SessionID {
+		return nil, fmt.Errorf("failed to apply clean-out session %s: %w", in.SessionID, ErrNotFound)
+	}
+	deck, err := s.deal(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	var donated []uuid.UUID
+	if group := deck.Groups[CleanoutDonate]; len(group) > 0 {
+		ids := make([]uuid.UUID, len(group))
+		for i, item := range group {
+			ids[i] = item.ID
+		}
+		res, err := s.archiver.BulkUpdate(ctx, BulkItemsInput{Action: BulkArchive, IDs: ids, Destination: "donated", Why: why})
+		if err != nil {
+			return nil, fmt.Errorf("failed to archive donated pieces: %w", err)
+		}
+		donated = res.ArchivedIDs
+	}
+	if err := s.store.ApplyCleanoutSession(ctx, in.SessionID); err != nil {
+		return nil, fmt.Errorf("failed to apply clean-out session: %w", err)
+	}
+	return donated, nil
+}
+
+func (s *CleanoutService) FollowUp(ctx context.Context) (CleanoutFollowUp, error) {
+	followUp, err := s.store.LastCleanoutFollowUp(ctx)
+	if err != nil {
+		return CleanoutFollowUp{}, fmt.Errorf("failed to load clean-out follow-up: %w", err)
+	}
+	if followUp.Outstanding() == 0 {
+		return CleanoutFollowUp{}, fmt.Errorf("failed to load clean-out follow-up: %w", ErrNotFound)
+	}
+	return followUp, nil
 }
 
 func (s *CleanoutService) Scopes(ctx context.Context) ([]CleanoutScopeOption, error) {

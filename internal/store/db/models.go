@@ -589,6 +589,17 @@ type StylistMessage struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type TasteProfile struct {
+	UserID         uuid.UUID          `json:"user_id"`
+	Summary        string             `json:"summary"`
+	PendingSummary *string            `json:"pending_summary"`
+	Facts          []byte             `json:"facts"`
+	SignalCount    int32              `json:"signal_count"`
+	GeneratedAt    pgtype.Timestamptz `json:"generated_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type TasteSignal struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

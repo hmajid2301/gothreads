@@ -9,7 +9,91 @@ import (
 	"context"
 
 	uuid "github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const acceptPendingTasteSummary = `-- name: AcceptPendingTasteSummary :execrows
+UPDATE taste_profiles
+SET summary = pending_summary, pending_summary = NULL, edited_at = NULL, updated_at = now()
+WHERE user_id = app_current_user_id() AND pending_summary IS NOT NULL
+`
+
+func (q *Queries) AcceptPendingTasteSummary(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptPendingTasteSummary)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTasteProfile = `-- name: DeleteTasteProfile :exec
+DELETE FROM taste_profiles WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) DeleteTasteProfile(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteTasteProfile)
+	return err
+}
+
+const deleteTasteSignals = `-- name: DeleteTasteSignals :exec
+DELETE FROM taste_signals WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) DeleteTasteSignals(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteTasteSignals)
+	return err
+}
+
+const dismissPendingTasteSummary = `-- name: DismissPendingTasteSummary :execrows
+UPDATE taste_profiles
+SET pending_summary = NULL, updated_at = now()
+WHERE user_id = app_current_user_id() AND pending_summary IS NOT NULL
+`
+
+func (q *Queries) DismissPendingTasteSummary(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, dismissPendingTasteSummary)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getTasteProfile = `-- name: GetTasteProfile :one
+SELECT user_id, summary, pending_summary, facts, signal_count, generated_at, edited_at, updated_at FROM taste_profiles WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) GetTasteProfile(ctx context.Context) (TasteProfile, error) {
+	row := q.db.QueryRow(ctx, getTasteProfile)
+	var i TasteProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.Summary,
+		&i.PendingSummary,
+		&i.Facts,
+		&i.SignalCount,
+		&i.GeneratedAt,
+		&i.EditedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getTasteSignalStats = `-- name: GetTasteSignalStats :one
+SELECT count(*)::int AS signal_count, max(created_at)::timestamptz AS latest_at
+FROM taste_signals
+`
+
+type GetTasteSignalStatsRow struct {
+	SignalCount int32              `json:"signal_count"`
+	LatestAt    pgtype.Timestamptz `json:"latest_at"`
+}
+
+func (q *Queries) GetTasteSignalStats(ctx context.Context) (GetTasteSignalStatsRow, error) {
+	row := q.db.QueryRow(ctx, getTasteSignalStats)
+	var i GetTasteSignalStatsRow
+	err := row.Scan(&i.SignalCount, &i.LatestAt)
+	return i, err
+}
 
 const insertTasteSignal = `-- name: InsertTasteSignal :exec
 INSERT INTO taste_signals (user_id, kind, item_id, outfit_id, weight, context)
@@ -35,4 +119,188 @@ func (q *Queries) InsertTasteSignal(ctx context.Context, arg InsertTasteSignalPa
 		arg.Context,
 	)
 	return err
+}
+
+const listTasteSignalItems = `-- name: ListTasteSignalItems :many
+SELECT i.id, i.name, COALESCE(i.color_swatch, '')::text AS colour, COALESCE(i.formality, '')::text AS formality
+FROM items i
+WHERE i.id IN (
+    SELECT s.item_id FROM taste_signals s WHERE s.item_id IS NOT NULL
+    UNION
+    SELECT oi.item_id FROM outfit_items oi JOIN taste_signals s ON s.outfit_id = oi.outfit_id
+)
+`
+
+type ListTasteSignalItemsRow struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	Colour    string    `json:"colour"`
+	Formality string    `json:"formality"`
+}
+
+func (q *Queries) ListTasteSignalItems(ctx context.Context) ([]ListTasteSignalItemsRow, error) {
+	rows, err := q.db.Query(ctx, listTasteSignalItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTasteSignalItemsRow
+	for rows.Next() {
+		var i ListTasteSignalItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Colour,
+			&i.Formality,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTasteSignalOutfits = `-- name: ListTasteSignalOutfits :many
+SELECT o.id, o.name, COALESCE(array_agg(oi.item_id ORDER BY oi.position) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids
+FROM outfits o
+LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+WHERE o.id IN (SELECT s.outfit_id FROM taste_signals s WHERE s.outfit_id IS NOT NULL)
+GROUP BY o.id, o.name
+`
+
+type ListTasteSignalOutfitsRow struct {
+	ID      uuid.UUID   `json:"id"`
+	Name    string      `json:"name"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) ListTasteSignalOutfits(ctx context.Context) ([]ListTasteSignalOutfitsRow, error) {
+	rows, err := q.db.Query(ctx, listTasteSignalOutfits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTasteSignalOutfitsRow
+	for rows.Next() {
+		var i ListTasteSignalOutfitsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.ItemIds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTasteSignalRows = `-- name: ListTasteSignalRows :many
+SELECT kind, item_id, outfit_id, weight, created_at
+FROM taste_signals
+ORDER BY created_at, id
+`
+
+type ListTasteSignalRowsRow struct {
+	Kind      string             `json:"kind"`
+	ItemID    uuid.NullUUID      `json:"item_id"`
+	OutfitID  uuid.NullUUID      `json:"outfit_id"`
+	Weight    int16              `json:"weight"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListTasteSignalRows(ctx context.Context) ([]ListTasteSignalRowsRow, error) {
+	rows, err := q.db.Query(ctx, listTasteSignalRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTasteSignalRowsRow
+	for rows.Next() {
+		var i ListTasteSignalRowsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ItemID,
+			&i.OutfitID,
+			&i.Weight,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveGeneratedTasteProfile = `-- name: SaveGeneratedTasteProfile :one
+INSERT INTO taste_profiles (user_id, summary, facts, signal_count, generated_at, updated_at)
+SELECT app_current_user_id(), $1::text, $2::jsonb, $3::int, now(), now()
+WHERE EXISTS (SELECT 1 FROM taste_signals WHERE created_at <= $4::timestamptz)
+ON CONFLICT (user_id) DO UPDATE SET
+    summary = CASE WHEN taste_profiles.edited_at IS NULL THEN EXCLUDED.summary ELSE taste_profiles.summary END,
+    pending_summary = CASE WHEN taste_profiles.edited_at IS NULL THEN NULL ELSE EXCLUDED.summary END,
+    facts = EXCLUDED.facts,
+    signal_count = EXCLUDED.signal_count,
+    generated_at = EXCLUDED.generated_at,
+    updated_at = EXCLUDED.updated_at
+RETURNING user_id, summary, pending_summary, facts, signal_count, generated_at, edited_at, updated_at
+`
+
+type SaveGeneratedTasteProfileParams struct {
+	Summary     string             `json:"summary"`
+	Facts       []byte             `json:"facts"`
+	SignalCount int32              `json:"signal_count"`
+	LatestAt    pgtype.Timestamptz `json:"latest_at"`
+}
+
+func (q *Queries) SaveGeneratedTasteProfile(ctx context.Context, arg SaveGeneratedTasteProfileParams) (TasteProfile, error) {
+	row := q.db.QueryRow(ctx, saveGeneratedTasteProfile,
+		arg.Summary,
+		arg.Facts,
+		arg.SignalCount,
+		arg.LatestAt,
+	)
+	var i TasteProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.Summary,
+		&i.PendingSummary,
+		&i.Facts,
+		&i.SignalCount,
+		&i.GeneratedAt,
+		&i.EditedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const saveTasteSummary = `-- name: SaveTasteSummary :one
+INSERT INTO taste_profiles (user_id, summary, edited_at, updated_at)
+VALUES (app_current_user_id(), $1::text, now(), now())
+ON CONFLICT (user_id) DO UPDATE SET
+    summary = EXCLUDED.summary,
+    edited_at = EXCLUDED.edited_at,
+    updated_at = EXCLUDED.updated_at
+RETURNING user_id, summary, pending_summary, facts, signal_count, generated_at, edited_at, updated_at
+`
+
+func (q *Queries) SaveTasteSummary(ctx context.Context, summary string) (TasteProfile, error) {
+	row := q.db.QueryRow(ctx, saveTasteSummary, summary)
+	var i TasteProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.Summary,
+		&i.PendingSummary,
+		&i.Facts,
+		&i.SignalCount,
+		&i.GeneratedAt,
+		&i.EditedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

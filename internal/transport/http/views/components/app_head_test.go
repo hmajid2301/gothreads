@@ -131,6 +131,44 @@ func TestUnitManifestShortcuts(t *testing.T) {
 	}, got)
 }
 
+func TestUnitManifestShareTarget(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(staticPath(t, "/static/manifest.webmanifest"))
+	require.NoError(t, err)
+
+	var manifest struct {
+		ShareTarget struct {
+			Action  string `json:"action"`
+			Method  string `json:"method"`
+			Enctype string `json:"enctype"`
+			Params  struct {
+				Title string `json:"title"`
+				Text  string `json:"text"`
+				URL   string `json:"url"`
+				Files []struct {
+					Name   string   `json:"name"`
+					Accept []string `json:"accept"`
+				} `json:"files"`
+			} `json:"params"`
+		} `json:"share_target"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &manifest))
+
+	share := manifest.ShareTarget
+	assert.Equal(t, "/share-target", share.Action)
+	assert.Equal(t, "POST", share.Method)
+	assert.Equal(t, "multipart/form-data", share.Enctype)
+	assert.Equal(t, "title", share.Params.Title)
+	assert.Equal(t, "text", share.Params.Text)
+	assert.Equal(t, "url", share.Params.URL)
+	require.Len(t, share.Params.Files, 1)
+	assert.Equal(t, "files", share.Params.Files[0].Name)
+	for _, accept := range []string{"image/jpeg", "image/png", "image/webp", "image/avif"} {
+		assert.Contains(t, share.Params.Files[0].Accept, accept)
+	}
+}
+
 func staticPath(t *testing.T, href string) string {
 	t.Helper()
 

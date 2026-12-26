@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"html"
 	"strings"
 	"testing"
 	"time"
@@ -242,6 +243,45 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 			assert.Contains(t, html, `x-show="view === '`+tt.key+`'"`)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailViewTabs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		key  string
+		next string
+		prev string
+	}{
+		{key: "lay", next: "card", prev: "stack"},
+		{key: "card", next: "receipt", prev: "lay"},
+		{key: "receipt", next: "stack", prev: "card"},
+		{key: "stack", next: "lay", prev: "receipt"},
+	}
+
+	page := html.UnescapeString(render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics"}, time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), nil)))
+
+	assert.Contains(t, page, `<div role="tablist" aria-label="Outfit views" class="bg-card border-border inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full border-3 p-1">`)
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			t.Parallel()
+
+			start := strings.Index(page, `id="outfit-tab-`+tt.key+`"`)
+			require.GreaterOrEqual(t, start, 0)
+			tab := page[start : start+strings.Index(page[start:], ">")]
+
+			for _, s := range []string{
+				`aria-controls="outfit-view-` + tt.key + `"`,
+				`:aria-selected="(view === '` + tt.key + `').toString()"`,
+				`:tabindex="view === '` + tt.key + `' ? 0 : -1"`,
+				`:class="view === '` + tt.key + `' ? 'bg-primary text-ink shadow-sm' : 'text-foreground hover:bg-surface'"`,
+				`@keydown.right.prevent="view = '` + tt.next + `'; $refs.tab_` + tt.next + `.focus()"`,
+				`@keydown.left.prevent="view = '` + tt.prev + `'; $refs.tab_` + tt.prev + `.focus()"`,
+			} {
+				assert.Contains(t, tab, s)
 			}
 		})
 	}

@@ -28,7 +28,9 @@ func TestUnitOutfitRarity(t *testing.T) {
 		{name: "nine wears and a star", in: service.RarityInput{WornDays: 9, Favourite: true}, want: service.RaritySuperRare, wantOK: true, wantLbl: "Super Rare"},
 		{name: "ten wears and a star", in: service.RarityInput{WornDays: 10, Favourite: true}, want: service.RarityUltra, wantOK: true, wantLbl: "Ultra"},
 		{name: "eleven in a season", in: service.RarityInput{WornDays: 20, BestSeasonWornDays: 11}, want: service.RaritySuperRare, wantOK: true, wantLbl: "Super Rare"},
-		{name: "twelve in a season", in: service.RarityInput{WornDays: 12, BestSeasonWornDays: 12}, want: service.RaritySecret, wantOK: true, wantLbl: "Secret ✦"},
+		{name: "twelve in a season without a star", in: service.RarityInput{WornDays: 12, BestSeasonWornDays: 12}, want: service.RaritySuperRare, wantOK: true, wantLbl: "Super Rare"},
+		{name: "twelve in a season and a star", in: service.RarityInput{WornDays: 12, BestSeasonWornDays: 12, Favourite: true}, want: service.RaritySecret, wantOK: true, wantLbl: "Secret ✦"},
+		{name: "ultra with eleven in a season", in: service.RarityInput{WornDays: 30, BestSeasonWornDays: 11, Favourite: true}, want: service.RarityUltra, wantOK: true, wantLbl: "Ultra"},
 	}
 
 	for _, tt := range tests {

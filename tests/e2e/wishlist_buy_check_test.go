@@ -25,7 +25,7 @@ func TestE2EWishlistBuyCheck(t *testing.T) {
 
 	card := page.Locator(`article`).First()
 	panel := card.Locator(`section[aria-label="Buy check"]`)
-	require.NoError(t, card.Locator(`details:has(form[action$="/brand"]) > summary`).Click())
+	openShopOptions(t, card.Locator(`section[aria-label="Where to buy"] > ul > li`))
 	brand := card.GetByLabel("Listing brand")
 	require.NoError(t, brand.Fill("Draft brand"))
 

@@ -89,6 +89,30 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 	}
 }
 
+func TestUnitWishlistPhotoUploadOnChange(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	photoID := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+	var photo bytes.Buffer
+	require.NoError(t, png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	store := mocks.NewMockWishlistStore(t)
+	store.EXPECT().AddWantPhoto(t.Context(), mock.MatchedBy(func(in service.AddWantPhotoInput) bool {
+		return in.WantID == id && in.LinkID == nil
+	})).Return(photoID, nil).Once()
+	store.EXPECT().GetWant(t.Context(), id).Return(service.Want{ID: id, Kind: service.WantStyle, Name: "Olive overshirt", PhotoIDs: []uuid.UUID{photoID}}, nil).Once()
+	h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+	r := wishlistPhotoRequest(t, photo.Bytes())
+	r.Header.Set("HX-Request", "true")
+	r.SetPathValue("id", id.String())
+	w := httptest.NewRecorder()
+
+	h.UploadPhoto(w, r)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	require.True(t, strings.HasPrefix(strings.TrimSpace(w.Body.String()), "<article"))
+	require.Contains(t, w.Body.String(), "/wishlist/"+id.String()+"/photos/"+photoID.String())
+	require.Contains(t, w.Body.String(), `hx-trigger="change"`)
+}
+
 func TestUnitWishlistPhotoAccess(t *testing.T) {
 	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
 	photoID := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))

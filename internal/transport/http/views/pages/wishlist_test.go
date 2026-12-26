@@ -6,7 +6,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
 	"github.com/stretchr/testify/require"
@@ -89,13 +91,11 @@ func TestUnitWishlistComparisonLayout(t *testing.T) {
 	}
 	html := buf.String()
 	require.Contains(t, html, "Wool pleats")
-	require.Contains(t, html, ">2. cotton pleats ")
-	require.Contains(t, html, ">3. cotton pleats ")
+	require.Equal(t, 2, strings.Count(html, ">cotton pleats "))
 	require.Contains(t, html, fmt.Sprintf(`src="/wishlist/%s/links/%s/image"`, styleID, linkID))
-	require.Equal(t, 1, strings.Count(html, "/image\""))
-	require.Contains(t, html, `name="urls"`)
-	require.Contains(t, html, `value="https://shop.example/loafers"`)
-	require.Contains(t, html, "Preview unavailable")
+	require.Contains(t, html, `name="url" required`)
+	require.Contains(t, html, `href="https://shop.example/loafers"`)
+	require.Contains(t, html, "shop.example · preview unavailable")
 }
 
 func TestUnitWishlistCardUsualSizes(t *testing.T) {
@@ -151,6 +151,129 @@ func TestUnitWishlistPageUniqueIDs(t *testing.T) {
 	for _, m := range regexp.MustCompile(`<label for="([^"]+)"`).FindAllStringSubmatch(html, -1) {
 		require.Contains(t, buf.String(), fmt.Sprintf(`id="%s"`, m[1]), "label for=%s has no matching id", m[1])
 	}
+}
+
+func TestUnitWishlistProductPage(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	link := uuid.Must(uuid.FromString("edc28361-9543-429b-b782-386b64b6179f"))
+	photo := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+	checked := time.Now().Add(-49 * time.Hour)
+	shop := service.WantLink{
+		ID: link, URL: "https://www.uniqlo.com/uk/overshirt", Title: "Linen-blend overshirt", Brand: "Uniqlo",
+		Price: &service.Money{Minor: 3990, Currency: "GBP"}, CheckedAt: &checked, HasPreviewImage: true,
+	}
+
+	for _, tt := range []struct {
+		name     string
+		want     service.Want
+		contains []string
+		noscript []string
+		absent   []string
+	}{
+		{
+			name: "style want",
+			want: service.Want{ID: id, Kind: service.WantStyle, Name: "Olive overshirt", Category: "Outerwear", PhotoIDs: []uuid.UUID{photo}, Links: []service.WantLink{shop}},
+			contains: []string{
+				"Where to buy", "Uniqlo · Linen-blend overshirt", "£39.90",
+				fmt.Sprintf(`src="/wishlist/%s/links/%s/image"`, id, link),
+				fmt.Sprintf(`src="/wishlist/%s/photos/%s"`, id, photo),
+				"Add a shop link", fmt.Sprintf(`hx-post="/wishlist/%s/links"`, id),
+				"Photo or paste", "@paste.window", `closest?.(&#39;input, textarea, select, [contenteditable]&#39;)`, `enctype="multipart/form-data" hx-post`,
+				fmt.Sprintf(`hx-get="/wishlist/%s/edit"`, id), "Bought it →", `aria-label="More actions"`,
+				`aria-label="Remove reference photo 1"`,
+			},
+			noscript: []string{
+				fmt.Sprintf(`action="/wishlist/%s/photos" enctype="multipart/form-data"`, id),
+				fmt.Sprintf(`action="/wishlist/%s/links/%s/refresh"`, id, link),
+				fmt.Sprintf(`action="/wishlist/%s/links/%s/remove"`, id, link),
+				fmt.Sprintf(`action="/wishlist/%s/remove"`, id),
+				`class="hidden noscript:block"`, "Remove want", "noscript:grid!", "noscript:hidden",
+			},
+		},
+		{
+			name:     "product want",
+			want:     service.Want{ID: id, Kind: service.WantProduct, Name: "Suede loafers", Category: "Shoes", Links: []service.WantLink{shop}},
+			contains: []string{"Where to buy", "£39.90", "Check price", `aria-label="Buy check"`},
+			noscript: []string{
+				fmt.Sprintf(`action="/wishlist/%s/links/%s/check-price"`, id, link),
+				fmt.Sprintf(`action="/wishlist/%s/links/%s/brand"`, id, link),
+				fmt.Sprintf(`action="/wishlist/%s/links/%s/photos" enctype="multipart/form-data"`, id, link),
+			},
+			absent:   []string{"Add a shop link"},
+		},
+		{
+			name:     "style want without links",
+			want:     service.Want{ID: id, Kind: service.WantStyle, Name: "Navy chinos", Category: "Bottoms"},
+			contains: []string{"Add a shop link", "Add a reference photo"},
+			absent:   []string{`aria-label="Buy check"`},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+
+			require.NoError(t, pages.WishlistCard(pages.WishlistCardInput{Want: tt.want}).Render(t.Context(), &buf))
+
+			html := buf.String()
+			for _, s := range tt.contains {
+				require.Contains(t, html, s)
+			}
+			for _, s := range tt.absent {
+				require.NotContains(t, html, s)
+			}
+			require.NotContains(t, html, "<summary")
+			require.NotContains(t, html, "<details")
+			for _, s := range tt.noscript {
+				require.Contains(t, html, s)
+			}
+			requireFileInputsInFileDrop(t, html)
+		})
+	}
+}
+
+func TestUnitWishlistEditForm(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	want := service.Want{ID: id, Kind: service.WantStyle, Name: "Olive overshirt", Notes: "Boxy"}
+
+	for _, tt := range []struct {
+		name string
+		view templ.Component
+		page bool
+	}{
+		{name: "fragment", view: pages.WishlistEditForm(want)},
+		{name: "page", view: pages.WishlistEditPage(want), page: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+
+			require.NoError(t, tt.view.Render(t.Context(), &buf))
+
+			html := buf.String()
+			require.Contains(t, html, fmt.Sprintf(`action="/wishlist/%s/edit"`, id))
+			require.Equal(t, !tt.page, strings.Contains(html, fmt.Sprintf(`hx-post="/wishlist/%s/edit"`, id)))
+			require.Contains(t, html, "Save changes")
+			require.Contains(t, html, "Boxy")
+			require.Equal(t, !tt.page, strings.Contains(html, "$root.remove()"))
+			require.Equal(t, tt.page, strings.Contains(html, "<html"))
+		})
+	}
+}
+
+func requireFileInputsInFileDrop(t *testing.T, html string) {
+	t.Helper()
+	forms := regexp.MustCompile(`(?s)<form[^>]*>.*?</form>`).FindAllString(html, -1)
+	inputs := 0
+	for _, form := range forms {
+		n := strings.Count(form, `type="file"`)
+		if n > 0 && strings.Contains(form, `class="hidden flex-wrap items-end gap-2 noscript:flex"`) {
+			require.Contains(t, form, `enctype="multipart/form-data"`)
+			require.Contains(t, form, "Upload photo")
+		} else if n > 0 {
+			require.Contains(t, form, `hx-trigger="change"`, "file input outside an auto-submitting FileDrop")
+			require.Contains(t, form, `x-ref="input"`, "file input outside FileDrop")
+		}
+		inputs += n
+	}
+	require.Equal(t, strings.Count(html, `type="file"`), inputs)
 }
 
 func stripTemplates(html string) string {

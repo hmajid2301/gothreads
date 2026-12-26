@@ -337,6 +337,34 @@ func TestUnitWeather_Phrase(t *testing.T) {
 	}
 }
 
+func TestUnitWeather_Wet(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		weather service.Weather
+		want    bool
+	}{
+		{name: "clear and dry", weather: service.Weather{Code: 0}},
+		{name: "fog stays dry", weather: service.Weather{Code: 45, PrecipChance: 20}},
+		{name: "drizzle", weather: service.Weather{Code: 53}, want: true},
+		{name: "rain", weather: service.Weather{Code: 63}, want: true},
+		{name: "showers", weather: service.Weather{Code: 81}, want: true},
+		{name: "snow", weather: service.Weather{Code: 73}, want: true},
+		{name: "thunderstorm", weather: service.Weather{Code: 95}, want: true},
+		{name: "rain likely on a grey day", weather: service.Weather{Code: 3, PrecipChance: 40}, want: true},
+		{name: "rain chance below the threshold", weather: service.Weather{Code: 3, PrecipChance: 39}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.weather.Wet())
+		})
+	}
+}
+
 func TestUnitWeatherService_ForecastAt(t *testing.T) {
 	t.Parallel()
 

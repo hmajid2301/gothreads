@@ -251,6 +251,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /wardrobe/clean-out", s.handlers.Cleanout.Start)
 	authed.HandleFunc("POST /wardrobe/clean-out/decisions", s.handlers.Cleanout.Decide)
 	authed.HandleFunc("POST /wardrobe/clean-out/undo", s.handlers.Cleanout.Undo)
+	authed.HandleFunc("POST /wardrobe/clean-out/apply", s.handlers.Cleanout.Apply)
 	authed.HandleFunc("DELETE /wardrobe/clean-out/{id}", s.handlers.Cleanout.Discard)
 	authed.HandleFunc("GET /wardrobe/analysis", handlers.RedirectToInsights)
 	authed.HandleFunc("POST /wardrobe/analysis", s.handlers.WardrobeAnalysis.Analyse)

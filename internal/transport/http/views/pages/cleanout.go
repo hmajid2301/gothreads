@@ -15,8 +15,9 @@ const (
 )
 
 type CleanoutView struct {
-	Deck   *service.CleanoutDeck
-	Scopes []service.CleanoutScopeOption
+	Deck     *service.CleanoutDeck
+	Scopes   []service.CleanoutScopeOption
+	FollowUp *service.CleanoutFollowUp
 }
 
 type cleanoutChoice struct {
@@ -71,6 +72,97 @@ const cleanoutDeckData = `{
 }`
 
 const cleanoutCardStyle = "dragging ? `transform: translate(${x}px, ${y}px) rotate(${x / 18}deg)` : ''"
+
+type cleanoutGroup struct {
+	Decision string
+	Label    string
+	Hint     string
+}
+
+var cleanoutGroups = []cleanoutGroup{
+	{Decision: service.CleanoutDonate, Label: "Donate", Hint: "Archived as donated when you apply."},
+	{Decision: service.CleanoutSell, Label: "Sell", Hint: "Stays in your wardrobe until you mark it sold."},
+	{Decision: service.CleanoutRepair, Label: "Repair", Hint: "Goes on a checklist to log the repair."},
+	{Decision: service.CleanoutKeep, Label: "Keep", Hint: "Nothing changes."},
+	{Decision: service.CleanoutSkip, Label: "Skipped", Hint: "Nothing changes."},
+}
+
+func cleanoutPieces(n int) string {
+	if n == 1 {
+		return "1 piece"
+	}
+	return fmt.Sprintf("%d pieces", n)
+}
+
+func cleanoutRowVals(in cleanoutRowValsInput) map[string]string {
+	return map[string]string{
+		"session_id": in.Deck.Session.ID.String(),
+		"item_id":    in.Item.ID.String(),
+		"decision":   in.Decision,
+	}
+}
+
+type cleanoutRowValsInput struct {
+	Deck     service.CleanoutDeck
+	Item     service.Item
+	Decision string
+}
+
+func cleanoutPressed(current, decision string) string {
+	if current == decision {
+		return "true"
+	}
+	return "false"
+}
+
+func cleanoutRowChoiceClass(decision string) string {
+	switch decision {
+	case service.CleanoutKeep:
+		return "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold aria-pressed:shadow-sm"
+	case service.CleanoutSell:
+		return "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold aria-pressed:shadow-sm"
+	case service.CleanoutDonate:
+		return "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-accent aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold aria-pressed:shadow-sm"
+	default:
+		return "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-info aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold aria-pressed:shadow-sm"
+	}
+}
+
+func cleanoutGroupBadgeClass(decision string) string {
+	switch decision {
+	case service.CleanoutKeep:
+		return "border-border bg-secondary text-ink rounded-full border-2 px-3 py-0.5 text-sm font-bold"
+	case service.CleanoutSell:
+		return "border-border bg-primary text-ink rounded-full border-2 px-3 py-0.5 text-sm font-bold"
+	case service.CleanoutDonate:
+		return "border-border bg-accent text-ink rounded-full border-2 px-3 py-0.5 text-sm font-bold"
+	case service.CleanoutRepair:
+		return "border-border bg-info text-ink rounded-full border-2 px-3 py-0.5 text-sm font-bold"
+	default:
+		return "border-border bg-surface text-foreground rounded-full border-2 px-3 py-0.5 text-sm font-bold"
+	}
+}
+
+func cleanoutFollowUpCurrency(item service.Item) string {
+	if item.Price != nil {
+		return item.Price.Currency
+	}
+	return components.Currencies[0]
+}
+
+func cleanoutFollowUpGone(item service.Item) string {
+	if item.Archive.Destination == "sold" && item.Archive.Amount != nil {
+		return fmt.Sprintf("Sold for %s", components.MoneyTotal(*item.Archive.Amount))
+	}
+	if label := service.ArchiveDestinationLabel(item.Archive.Destination); label != "" {
+		return label
+	}
+	return "Archived"
+}
+
+func cleanoutFollowUpMeta(f service.CleanoutFollowUp, loc *time.Location) string {
+	return fmt.Sprintf("Applied %s · %d still to do", f.AppliedAt.In(loc).Format("2 Jan"), f.Outstanding())
+}
 
 func cleanoutScopeVals(scope service.CleanoutScope) map[string]string {
 	switch {

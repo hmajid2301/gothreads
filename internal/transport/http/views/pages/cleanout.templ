@@ -19,25 +19,39 @@ templ CleanoutPage(v CleanoutView) {
 		<div id={ CleanoutErrorsID } class="mx-auto mb-4 max-w-md empty:hidden"></div>
 		<p id={ CleanoutStatusID } role="status" class="sr-only"></p>
 		@CleanoutBody(v)
+		@components.RepairModal()
 	}
 }
 
 templ CleanoutStatus(v CleanoutView) {
-	<p id={ CleanoutStatusID } hx-swap-oob="innerHTML">{ cleanoutStatus(v) }</p>
+	@CleanoutStatusText(cleanoutStatus(v))
+}
+
+templ CleanoutStatusText(text string) {
+	<p id={ CleanoutStatusID } hx-swap-oob="innerHTML">{ text }</p>
 }
 
 templ CleanoutBody(v CleanoutView) {
 	if v.Deck == nil {
-		@cleanoutStart(v.Scopes)
+		@cleanoutStart(v)
 	} else if card, ok := v.Deck.Current(); ok {
 		@cleanoutDeck(*v.Deck, card)
 	} else {
-		@cleanoutDone(*v.Deck)
+		@cleanoutSummary(*v.Deck)
 	}
 }
 
-templ cleanoutStart(scopes []service.CleanoutScopeOption) {
-	<section id="cleanout" aria-labelledby="cleanout-start-heading" class="mx-auto max-w-xl">
+templ cleanoutStart(v CleanoutView) {
+	<div id="cleanout" class="mx-auto flex max-w-xl flex-col gap-6">
+		if v.FollowUp != nil {
+			@cleanoutFollowUp(*v.FollowUp)
+		}
+		@cleanoutScopes(v.Scopes)
+	</div>
+}
+
+templ cleanoutScopes(scopes []service.CleanoutScopeOption) {
+	<section aria-labelledby="cleanout-start-heading">
 		<div class="border-border bg-card shadow-card rounded-card border-3 p-6">
 			<h2 id="cleanout-start-heading" class="text-foreground text-xl font-bold">What are we clearing out?</h2>
 			<p class="text-muted-foreground mt-1 text-sm">One card at a time, least worn for how long you've had it first. Decisions save as you go and nothing leaves your wardrobe yet.</p>
@@ -209,27 +223,189 @@ templ cleanoutEnd(deck service.CleanoutDeck, label string) {
 	>{ label }</button>
 }
 
-templ cleanoutDone(deck service.CleanoutDeck) {
-	<section id="cleanout" data-cleanout-done aria-labelledby="cleanout-done-heading" class="mx-auto flex max-w-xl flex-col gap-4">
-		<div class="border-border bg-card shadow-card rounded-card border-3 p-6 text-center">
-			<h2 id="cleanout-done-heading" class="text-foreground text-2xl font-bold">That's the lot</h2>
-			<p class="text-muted-foreground mt-1 text-sm">{ fmt.Sprintf("You went through %d pieces.", deck.Total) } Your decisions are saved and nothing has left your wardrobe.</p>
-			<ul class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-				for _, c := range cleanoutChoices {
-					<li class={ cleanoutStickerClass(c.Decision) }>
-						<span class="block text-2xl tabular-nums">{ fmt.Sprint(deck.Tally[c.Decision]) }</span>
-						<span class="block text-sm">{ c.Label }</span>
-					</li>
-				}
-			</ul>
-			<p data-cleanout-tally class="sr-only">{ cleanoutTally(deck.Tally) }</p>
+templ cleanoutSummary(deck service.CleanoutDeck) {
+	<section id="cleanout" data-cleanout-done aria-labelledby="cleanout-done-heading" class="mx-auto flex max-w-2xl flex-col gap-4">
+		<form
+			hx-post="/wardrobe/clean-out/apply"
+			hx-target="#cleanout"
+			hx-swap="outerHTML settle:0ms"
+			hx-sync="#cleanout:drop"
+			class="border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-5 md:p-6"
+		>
+			<input type="hidden" name="session_id" value={ deck.Session.ID.String() }/>
+			<div>
+				<h2 id="cleanout-done-heading" class="text-foreground text-2xl font-bold">That's the lot</h2>
+				<p class="text-muted-foreground mt-1 text-sm">{ fmt.Sprintf("You went through %s.", cleanoutPieces(deck.Total)) } Change anything below, then apply. Nothing leaves your wardrobe until you do.</p>
+			</div>
+			<p data-cleanout-tally class="text-foreground text-lg font-bold tabular-nums">{ cleanoutTally(deck.Tally) }</p>
 			if n := deck.Tally[service.CleanoutSkip]; n > 0 {
-				<p class="text-muted-foreground mt-4 text-sm">{ fmt.Sprintf("%d skipped", n) }</p>
+				<p class="text-muted-foreground -mt-3 text-sm">{ fmt.Sprintf("%d skipped", n) }</p>
 			}
-		</div>
+			if deck.Tally[service.CleanoutDonate] > 0 {
+				@cleanoutWhy()
+			}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-muted-foreground text-xs">Sell and repair pieces stay in your wardrobe and wait on a list here after you apply.</p>
+				<button type="submit" id="cleanout-apply" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2 text-base font-bold transition-all duration-150 ease-out">Apply</button>
+			</div>
+		</form>
+		for _, g := range cleanoutGroups {
+			if items := deck.Groups[g.Decision]; len(items) > 0 {
+				@cleanoutGroupList(cleanoutGroupListInput{Deck: deck, Group: g, Items: items})
+			}
+		}
 		<div class="flex items-center justify-between gap-2">
 			@cleanoutUndo(deck)
 			@cleanoutEnd(deck, "Start a new clean-out")
 		</div>
 	</section>
+}
+
+templ cleanoutWhy() {
+	<fieldset class="flex flex-wrap gap-2">
+		<legend class="text-foreground mb-1.5 text-sm font-semibold">Why are the donations going?</legend>
+		for _, o := range service.ArchiveWhys {
+			<label class="relative flex-shrink-0 cursor-pointer">
+				<input type="radio" name="why" value={ o.Value } checked?={ o.Value == service.CleanoutDefaultWhy } class="peer sr-only"/>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+			</label>
+		}
+	</fieldset>
+}
+
+type cleanoutGroupListInput struct {
+	Deck  service.CleanoutDeck
+	Group cleanoutGroup
+	Items []service.Item
+}
+
+templ cleanoutGroupList(in cleanoutGroupListInput) {
+	<section data-cleanout-group={ in.Group.Decision } aria-labelledby={ fmt.Sprintf("cleanout-group-%s", in.Group.Decision) } class="border-border bg-card shadow-card rounded-card border-3">
+		<header class="border-border flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 px-4 py-3">
+			<h3 id={ fmt.Sprintf("cleanout-group-%s", in.Group.Decision) } class={ cleanoutGroupBadgeClass(in.Group.Decision) }>{ fmt.Sprintf("%s %d", in.Group.Label, len(in.Items)) }</h3>
+			<p class="text-muted-foreground text-xs">{ in.Group.Hint }</p>
+		</header>
+		<ul>
+			for _, item := range in.Items {
+				<li data-cleanout-row={ item.ID.String() } class="border-border flex flex-col gap-2 border-t-2 px-4 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+					@cleanoutItemLabel(item)
+					<div role="group" aria-label={ fmt.Sprintf("Change decision for %s", item.Name) } class="flex flex-wrap gap-1.5">
+						for _, c := range cleanoutChoices {
+							<button
+								type="button"
+								data-decision={ c.Decision }
+								aria-pressed={ cleanoutPressed(in.Group.Decision, c.Decision) }
+								hx-post="/wardrobe/clean-out/decisions"
+								hx-vals={ templ.JSONString(cleanoutRowVals(cleanoutRowValsInput{Deck: in.Deck, Item: item, Decision: c.Decision})) }
+								hx-target="#cleanout"
+								hx-swap="outerHTML settle:0ms"
+								hx-sync="#cleanout:drop"
+								class={ cleanoutRowChoiceClass(c.Decision) }
+							>{ c.Label }</button>
+						}
+					</div>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+templ cleanoutItemLabel(item service.Item) {
+	<div class="flex min-w-0 items-center gap-3">
+		<div class="border-border bg-surface text-muted-foreground flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border-2">
+			if item.ImageURL != "" {
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
+			} else {
+				@components.Icon(components.CategoryIcon(item.Category), "h-6 w-6")
+			}
+		</div>
+		<div class="min-w-0">
+			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="text-foreground block truncate font-semibold hover:underline">{ item.Name }</a>
+			if sub := cleanoutCardSubtitle(item); sub != "" {
+				<p class="text-muted-foreground truncate text-xs">{ sub }</p>
+			}
+		</div>
+	</div>
+}
+
+templ cleanoutFollowUp(f service.CleanoutFollowUp) {
+	<section data-cleanout-followup aria-labelledby="cleanout-followup-heading" class="border-border bg-card shadow-card rounded-card border-3">
+		<header class="border-border border-b-2 px-5 py-4">
+			<h2 id="cleanout-followup-heading" class="text-foreground text-xl font-bold">From your last clean-out</h2>
+			<p class="text-muted-foreground mt-0.5 text-sm">{ cleanoutFollowUpMeta(f, clock.Location(ctx)) }</p>
+		</header>
+		if len(f.Sell) > 0 {
+			<h3 class="text-foreground px-5 pt-4 text-sm font-bold tracking-wide uppercase">To sell</h3>
+			<ul>
+				for _, it := range f.Sell {
+					<li data-followup-item={ it.Item.ID.String() } class="border-border flex flex-col gap-2 border-t-2 px-5 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+						@cleanoutItemLabel(it.Item)
+						if it.Item.Archived {
+							@cleanoutDoneLabel(cleanoutFollowUpGone(it.Item))
+						} else {
+							@cleanoutMarkSold(it.Item)
+						}
+					</li>
+				}
+			</ul>
+		}
+		if len(f.Repair) > 0 {
+			<h3 class="text-foreground px-5 pt-4 text-sm font-bold tracking-wide uppercase">To repair</h3>
+			<ul>
+				for _, it := range f.Repair {
+					<li data-followup-item={ it.Item.ID.String() } class="border-border flex flex-col gap-2 border-t-2 px-5 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+						@cleanoutItemLabel(it.Item)
+						switch  {
+							case it.RepairLogged:
+								@cleanoutDoneLabel("Repair logged")
+							case it.Item.Archived:
+								@cleanoutDoneLabel(cleanoutFollowUpGone(it.Item))
+							default:
+								<button
+									type="button"
+									{ components.RepairModalAttrs(fmt.Sprintf("/repairs/new?item=%s", it.Item.ID))... }
+									class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer self-start border-2 px-4 py-2 text-sm font-semibold shadow-sm sm:self-auto"
+								>Log a repair</button>
+						}
+					</li>
+				}
+			</ul>
+		}
+		<div class="h-2"></div>
+	</section>
+}
+
+templ cleanoutDoneLabel(text string) {
+	<span class="text-muted-foreground inline-flex items-center gap-1.5 text-sm font-semibold">
+		<span aria-hidden="true">✓</span> { text }
+	</span>
+}
+
+templ cleanoutMarkSold(item service.Item) {
+	<div class="flex flex-col gap-1">
+		<form
+			hx-post={ fmt.Sprintf("/items/%s/archive", item.ID) }
+			hx-ext="ignore:json-enc"
+			hx-target={ fmt.Sprintf("#cleanout-sold-errors-%s", item.ID) }
+			hx-swap="innerHTML"
+			class="flex items-center gap-2"
+		>
+			<input type="hidden" name="destination" value="sold"/>
+			<input type="hidden" name="why" value={ service.CleanoutDefaultWhy }/>
+			<label for={ fmt.Sprintf("cleanout-sold-%s", item.ID) } class="sr-only">{ fmt.Sprintf("Sale price for %s", item.Name) }</label>
+			<input
+				type="text"
+				inputmode="decimal"
+				pattern="[0-9]+(\.[0-9]{1,2})?"
+				name="amount"
+				id={ fmt.Sprintf("cleanout-sold-%s", item.ID) }
+				placeholder="35.00"
+				required
+				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-24 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+			/>
+			@components.CurrencySelect(components.CurrencySelectInput{ID: fmt.Sprintf("cleanout-sold-currency-%s", item.ID), Selected: cleanoutFollowUpCurrency(item)})
+			<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-2 px-3 py-2 text-sm font-semibold whitespace-nowrap">Mark sold</button>
+		</form>
+		<div id={ fmt.Sprintf("cleanout-sold-errors-%s", item.ID) } aria-live="polite" class="empty:hidden"></div>
+	</div>
 }

@@ -340,6 +340,41 @@ func (q *Queries) ListRepairPhotos(ctx context.Context, repairIds []uuid.UUID) (
 	return items, nil
 }
 
+const listRepairShops = `-- name: ListRepairShops :many
+SELECT btrim(done_by)::text AS shop,
+       coalesce(array_agg(due_on - dropped_on ORDER BY created_at, id) FILTER (WHERE due_on IS NOT NULL AND dropped_on IS NOT NULL), '{}')::int[] AS turnarounds
+FROM item_repairs
+WHERE done_by IS NOT NULL AND btrim(done_by) <> '' AND lower(btrim(done_by)) <> 'me'
+GROUP BY btrim(done_by)
+ORDER BY max(created_at) DESC, btrim(done_by)
+LIMIT $1::int
+`
+
+type ListRepairShopsRow struct {
+	Shop        string  `json:"shop"`
+	Turnarounds []int32 `json:"turnarounds"`
+}
+
+func (q *Queries) ListRepairShops(ctx context.Context, maxShops int32) ([]ListRepairShopsRow, error) {
+	rows, err := q.db.Query(ctx, listRepairShops, maxShops)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRepairShopsRow
+	for rows.Next() {
+		var i ListRepairShopsRow
+		if err := rows.Scan(&i.Shop, &i.Turnarounds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRepairTripBagConflicts = `-- name: ListRepairTripBagConflicts :many
 SELECT t.id AS trip_id, t.destination, t.depart_on, t.return_on
 FROM trips t

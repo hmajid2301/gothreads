@@ -53,6 +53,7 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 				"Logged this week", ">6</b>", "of 7 days", "Worn this month", "of 86 pieces", "£0.94", "↓ 4p",
 				"Logging streak", "23 days", "Away", "7</b>", "washing", "at repair", `href="/insights/stats"`, "All numbers →",
 				`role="group" aria-label="Show"`, `@click="kind = &#39;all&#39;"`, `@click="kind = &#39;stuck_wash&#39;"`, "In the wash", "Never worn",
+				`All <span class="tabular-nums opacity-70">2</span>`, "aria-pressed:bg-info aria-pressed:text-ink",
 				`<ol id="insight-list"`, `data-rule="stuck_wash"`, `x-show="kind === &#39;all&#39; || kind === &#39;stuck_wash&#39;"`, "x-cloak",
 				`hx-get="/insights/cards/stuck_wash:2026-12-19"`, `hx-trigger="toggle once"`, "bg-info text-ink", "bg-accent text-ink",
 				`hx-post="/items/bulk"`, `&#34;insight&#34;:&#34;stuck_wash:2026-12-19&#34;`, `&#34;action&#34;:&#34;washed&#34;`, tee.ID.String(),
@@ -62,7 +63,7 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 				`action="/ask"`, `name="q"`, "Ask the stylist", "Ask about your wardrobe", `placeholder="Which jumper do I wear least?"`,
 				`href="/insights/2026"`, "Your 2026 so far →",
 			},
-			notWant: []string{"Nothing needs a look this week.", "Log a few wears and this fills up.", "threaded"},
+			notWant: []string{"Nothing needs a look this week.", "Log a few wears and this fills up.", "threaded", ":class"},
 		},
 		{
 			name:    "no cards",

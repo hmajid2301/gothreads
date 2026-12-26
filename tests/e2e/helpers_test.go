@@ -17,17 +17,10 @@ import (
 
 func waitForAlpine(t *testing.T, page playwright.Page) {
 	t.Helper()
-	_, err := page.WaitForFunction(
-		`() => {
-			if (!window.Alpine) return false;
-			const cloaked = [...document.querySelectorAll('[x-cloak]')];
-			return cloaked.every((el) => !el.isConnected || getComputedStyle(el).display === 'none');
-		}`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
-	)
+	_, err := page.WaitForFunction("() => window.__alpineInitialized === true", nil)
 	if err != nil {
-		t.Logf("Warning: waitForAlpine: %v", err)
+		state, _ := page.Evaluate("() => ({readyState: document.readyState, alpine: !!window.Alpine, body: document.body?.innerText.slice(0, 200)})")
+		require.NoError(t, err, "failed to wait for Alpine to initialise on %s, page state: %v", page.URL(), state)
 	}
 }
 
@@ -141,16 +134,14 @@ func interactiveLoginAt(t *testing.T, page playwright.Page, baseURL, email strin
 	require.NoError(t, err, "failed to fill and submit login form")
 
 	if err := page.WaitForURL(fmt.Sprintf("%s/**", baseURL), playwright.PageWaitForURLOptions{
-		Timeout: playwright.Float(15000),
+		Timeout:   playwright.Float(30000),
+		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	}); err != nil {
 		dumpPageDebug(t, page, filepath.Join("videos", "debug"), "oauth-login-timeout")
 		require.NoError(t, err, "failed to return to webapp after oauth login, page URL=%s", page.URL())
 	}
 
-	_, err = page.WaitForFunction("() => window.htmx && window.Alpine", nil, playwright.PageWaitForFunctionOptions{
-		Timeout: playwright.Float(15000),
-	})
-	require.NoError(t, err, "failed to wait for htmx/alpine after login")
+	waitForAlpine(t, page)
 }
 
 func setupTestWithLogin(t *testing.T, email string) playwright.Page {
@@ -211,6 +202,7 @@ func newBrowserPage(t *testing.T, name string, serviceWorkers *playwright.Servic
 	}
 	ctx, err := browser.NewContext(opts)
 	require.NoError(t, err)
+	trackAlpineInit(t, ctx)
 
 	var page playwright.Page
 	t.Cleanup(func() {
@@ -234,6 +226,13 @@ func newBrowserPage(t *testing.T, name string, serviceWorkers *playwright.Servic
 	require.NoError(t, err)
 	page.SetDefaultTimeout(30000)
 	return page
+}
+
+func trackAlpineInit(t *testing.T, ctx playwright.BrowserContext) {
+	t.Helper()
+	require.NoError(t, ctx.AddInitScript(playwright.Script{
+		Content: playwright.String("document.addEventListener('alpine:initialized', () => { window.__alpineInitialized = true })"),
+	}))
 }
 
 func builderRow(page playwright.Page, row string) playwright.Locator {

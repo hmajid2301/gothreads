@@ -289,6 +289,7 @@ func newAnonymousPage(t *testing.T) playwright.Page {
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ctx.Close() })
+	trackAlpineInit(t, ctx)
 
 	page, err := ctx.NewPage()
 	require.NoError(t, err)

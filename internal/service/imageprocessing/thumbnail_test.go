@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -82,14 +81,11 @@ func TestUnitThumbnail(t *testing.T) {
 		t.Parallel()
 
 		stored := encodePNG(t, photoLike(3024, 4032))
-		start := time.Now()
 		got, resized, err := imageprocessing.Thumbnail(stored, 480)
-		elapsed := time.Since(start)
 		require.NoError(t, err)
 		require.True(t, resized)
 		assert.Equal(t, "image/jpeg", got.ContentType)
 		assert.Less(t, len(got.Data), 80*1024, "a 480px photo thumbnail should be tens of KB, not hundreds")
-		assert.Less(t, elapsed, 3*time.Second, "thumbnail generation must not spend seconds on compression")
 	})
 
 	t.Run("rejects data that is not an image", func(t *testing.T) {

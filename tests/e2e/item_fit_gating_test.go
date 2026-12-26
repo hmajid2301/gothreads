@@ -60,7 +60,10 @@ func setMinFit(t *testing.T, page playwright.Page, label string) {
 
 func openDayPane(t *testing.T, page playwright.Page, day string) playwright.Locator {
 	t.Helper()
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar/days/%s/edit", webappURL, day))
+	_, err := page.Goto(fmt.Sprintf("%s/calendar/days/%s/edit", webappURL, day), playwright.PageGotoOptions{
+		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
+	})
+	require.NoError(t, err)
 	pane := page.Locator("body")
 	require.NoError(t, expect.Locator(pane).ToContainText("Add outfits"))
 	return pane

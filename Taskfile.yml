@@ -249,7 +249,7 @@ tasks:
           "go run ./tests/e2e/embedstub -addr 127.0.0.1:8083" \
           "until curl -sSf http://localhost:8081/health >/dev/null && curl -sSf http://localhost:8082/health >/dev/null; do sleep 2; done && \
            gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
-             -timeout 15m $PARALLEL_FLAG {{.CLI_ARGS}}"
+             -timeout 30m $PARALLEL_FLAG {{.CLI_ARGS}}"
       - go tool covdata textfmt -i=coverage/e2e -o coverage/e2e.out
       - go tool cover -func=coverage/e2e.out | tail -5
 

@@ -24,6 +24,13 @@ func plural(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
+func insightsCompared(in service.Insights) string {
+	if in.Previous == nil {
+		return ""
+	}
+	return fmt.Sprintf("Compared with the previous %d days", in.RangeDays)
+}
+
 func heroDays(in service.Insights) string {
 	if in.RangeDays == 0 {
 		return plural(in.DaysDressed, "day")

@@ -13,14 +13,10 @@ import (
 
 templ InsightsInbox(in service.InboxView) {
 	@layouts.Base("Insights", "insights") {
-		<div id="insights-inbox" x-data="{ kind: 'all' }" class="mx-auto flex max-w-5xl flex-col gap-6">
-			<header class="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h1 class="text-foreground text-3xl font-bold md:text-4xl">Insights</h1>
-					@insightsLead(in, false)
-				</div>
+		<div id="insights-inbox" x-data="{ kind: 'all' }" class="flex flex-col gap-6">
+			@components.PageHeader(components.PageHeaderInput{Title: "Insights", Lede: insightsLead(in, false)}) {
 				<a data-year-link href={ templ.SafeURL(fmt.Sprintf("/insights/%d", in.Review.Year)) } class={ reviewLinkClass(in.Review.Highlight) }>{ reviewLinkLabel(in.Review) }</a>
-			</header>
+			}
 			if in.HasWears {
 				@insightsStrip(in.Strip)
 			} else {
@@ -54,7 +50,7 @@ templ insightsLead(in service.InboxView, oob bool) {
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="text-muted-foreground mt-1 text-lg"
+		class={ components.PageHeaderLedeClass }
 	>
 		if len(in.Cards) > 0 {
 			<b class="text-foreground">{ plural(len(in.Cards), "thing") }</b> worth a look this week.

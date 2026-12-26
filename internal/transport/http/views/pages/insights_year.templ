@@ -18,71 +18,71 @@ templ InsightsYear(in service.YearReview) {
 				x-init="track()"
 				@scroll.window.throttle.100ms="track()"
 			}
-			class="flex flex-col gap-6 lg:flex-row lg:gap-10"
 		>
-			<aside class="snap-start scroll-mt-20 md:scroll-mt-24 lg:w-52 lg:shrink-0">
-				<div class="lg:sticky lg:top-24">
-					@yearHeader(in, len(chapters))
-					if len(chapters) > 0 {
-						@yearRail(chapters)
+			<div class="snap-start scroll-mt-20 md:scroll-mt-24">
+				@components.PageHeader(components.PageHeaderInput{
+					Title:    yearTitleHead(in),
+					Mark:     yearTitleTail(in),
+					Subtitle: yearChaptersLabel(len(chapters)),
+					Back:     components.PageHeaderLink{Label: "Insights", Href: "/insights"},
+					Tabs:     yearSwitcher(in),
+				})
+			</div>
+			<div class="flex flex-col gap-6 lg:flex-row lg:gap-10">
+				if len(chapters) > 0 {
+					<aside class="hidden lg:block lg:w-52 lg:shrink-0">
+						<div class="lg:sticky lg:top-24">
+							@yearRail(chapters)
+						</div>
+					</aside>
+					@yearChapterBar(chapters)
+				}
+				<div class="flex min-w-0 flex-1 flex-col gap-8">
+					if len(chapters) == 0 {
+						<section class="rounded-card border-border bg-card shadow-card flex flex-col items-center gap-3 border-3 p-8 text-center">
+							@components.Gopher(components.GopherHappy, "h-20 w-auto")
+							<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Nothing logged in %d.", in.Year) }</p>
+						</section>
+					}
+					if in.Days != nil {
+						@yearDaysChapter(in, chapterEyebrow(chapters, "days"))
+					}
+					if in.Uniform != nil {
+						@yearUniformChapter(in.Uniform, chapterEyebrow(chapters, "uniform"))
+					}
+					if in.Colour != nil {
+						@yearColourChapter(in.Colour, chapterEyebrow(chapters, "colour"))
+					}
+					if in.Money != nil {
+						@yearMoneyChapter(in.Money, chapterEyebrow(chapters, "money"))
+					}
+					if in.Road != nil {
+						@yearRoadChapter(in.Road, chapterEyebrow(chapters, "road"))
+					}
+					if in.Goodbyes != nil {
+						@yearGoodbyesChapter(in, chapterEyebrow(chapters, "goodbyes"))
+					}
+					if in.Next != nil {
+						@yearNextChapter(in, chapterEyebrow(chapters, "next"))
 					}
 				</div>
-			</aside>
-			if len(chapters) > 0 {
-				@yearChapterBar(chapters)
-			}
-			<div class="flex min-w-0 flex-1 flex-col gap-8">
-				if len(chapters) == 0 {
-					<section class="rounded-card border-border bg-card shadow-card flex flex-col items-center gap-3 border-3 p-8 text-center">
-						@components.Gopher(components.GopherHappy, "h-20 w-auto")
-						<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Nothing logged in %d.", in.Year) }</p>
-					</section>
-				}
-				if in.Days != nil {
-					@yearDaysChapter(in, chapterEyebrow(chapters, "days"))
-				}
-				if in.Uniform != nil {
-					@yearUniformChapter(in.Uniform, chapterEyebrow(chapters, "uniform"))
-				}
-				if in.Colour != nil {
-					@yearColourChapter(in.Colour, chapterEyebrow(chapters, "colour"))
-				}
-				if in.Money != nil {
-					@yearMoneyChapter(in.Money, chapterEyebrow(chapters, "money"))
-				}
-				if in.Road != nil {
-					@yearRoadChapter(in.Road, chapterEyebrow(chapters, "road"))
-				}
-				if in.Goodbyes != nil {
-					@yearGoodbyesChapter(in, chapterEyebrow(chapters, "goodbyes"))
-				}
-				if in.Next != nil {
-					@yearNextChapter(in, chapterEyebrow(chapters, "next"))
-				}
 			</div>
 		</div>
 	}
 }
 
-templ yearHeader(in service.YearReview, chapters int) {
-	<header>
-		<a href="/insights" class="text-muted-foreground hover:text-foreground text-sm font-semibold">← Insights</a>
-		<h1 class="text-foreground mt-2 text-4xl leading-none font-bold tracking-tight lg:text-5xl"><span class="lg:block">{ yearTitleHead(in) }</span> @components.Mark(yearTitleTail(in))</h1>
-		if chapters > 0 {
-			<p class="text-muted-foreground mt-2 text-sm">{ plural(chapters, "chapter") }</p>
+templ yearSwitcher(in service.YearReview) {
+	<nav aria-label="Year" class="flex flex-wrap gap-1">
+		for _, y := range in.Years {
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/insights/%d", y)) }
+				if y == in.Year {
+					aria-current="page"
+				}
+				class={ yearPillClass(y == in.Year) }
+			>{ fmt.Sprint(y) }</a>
 		}
-		<nav aria-label="Year" class="mt-4 flex flex-wrap gap-1">
-			for _, y := range in.Years {
-				<a
-					href={ templ.SafeURL(fmt.Sprintf("/insights/%d", y)) }
-					if y == in.Year {
-						aria-current="page"
-					}
-					class={ yearPillClass(y == in.Year) }
-				>{ fmt.Sprint(y) }</a>
-			}
-		</nav>
-	</header>
+	</nav>
 }
 
 func yearPillClass(current bool) string {
@@ -93,7 +93,7 @@ func yearPillClass(current bool) string {
 }
 
 templ yearRail(chapters []yearChapter) {
-	<nav aria-label="Chapters" class="mt-8 hidden lg:block">
+	<nav aria-label="Chapters" class="hidden lg:block">
 		<ol class="flex flex-col gap-1 text-sm font-medium">
 			for i, c := range chapters {
 				<li>

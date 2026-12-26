@@ -1,0 +1,309 @@
+package pages
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type ItemHistoryInput struct {
+	ItemID  uuid.UUID
+	History service.ItemHistory
+	Today   time.Time
+}
+
+templ ItemHistoryTab(in ItemHistoryInput) {
+	{{ h := in.History }}
+	{{ aside := len(h.OftenWornWith) > 0 }}
+	<div class="flex flex-col gap-5">
+		@WearHistory(WearHistoryInput{ItemID: in.ItemID, Events: h.Wears, Today: in.Today})
+		<div class={ "grid gap-5", templ.KV("lg:grid-cols-5", aside) }>
+			if aside {
+				@oftenWornWith(h.OftenWornWith)
+			}
+			<section aria-label="Timeline" x-data="{ kind: 'all' }" class={ "flex min-w-0 flex-col gap-4", templ.KV("lg:col-span-3 lg:row-start-1", aside) }>
+				<div role="group" aria-label="Show" class="flex flex-wrap gap-2">
+					for _, chip := range historyChips(h) {
+						<button
+							type="button"
+							@click={ fmt.Sprintf("kind = '%s'", chip.Kind) }
+							:aria-pressed={ fmt.Sprintf("(kind === '%s').toString()", chip.Kind) }
+							aria-pressed={ fmt.Sprint(chip.Kind == historyAll) }
+							class="border-border bg-card text-foreground aria-pressed:bg-foreground aria-pressed:text-background focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold focus-visible:ring-3"
+						>{ chip.Label }</button>
+					}
+				</div>
+				for _, group := range historyTimeline(h, in.Today) {
+					<div x-show={ group.show() } x-cloak class="flex flex-col gap-2">
+						@components.Eyebrow(group.Label, "")
+						<ol class="flex flex-col gap-4">
+							for _, row := range group.Rows {
+								@historyRowItem(row, in.Today)
+							}
+						</ol>
+					</div>
+				}
+			</section>
+		</div>
+	</div>
+}
+
+templ historyRowItem(row historyRow, today time.Time) {
+	<li data-kind={ string(row.Kind) } x-show={ fmt.Sprintf("kind === 'all' || kind === '%s'", row.Kind) } x-cloak class="flex items-start gap-3">
+		<span class="shrink-0">
+			@components.IconTile(row.tile())
+		</span>
+		<div class="min-w-0">
+			<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ historyDay(row.On, today) }</p>
+			<p class="text-foreground text-sm break-words">
+				<span class="font-semibold">{ row.Title }</span>
+				if row.Detail != "" {
+					<span class="text-muted-foreground">{ fmt.Sprintf("· %s", row.Detail) }</span>
+				}
+			</p>
+			if len(row.WornWith) > 0 {
+				<p class="text-foreground text-sm break-words">
+					with
+					for i, ref := range row.WornWith {
+						{ listJoiner(i, len(row.WornWith)) }
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", ref.ID)) } class="font-semibold underline-offset-2 hover:underline">{ ref.Name }</a>
+					}
+				</p>
+			}
+			if row.Note != "" {
+				<p class="text-muted-foreground text-sm break-words">{ row.Note }</p>
+			}
+		</div>
+	</li>
+}
+
+templ oftenWornWith(counts []service.ItemCount) {
+	<aside aria-labelledby="often-worn-with-heading" class="border-border bg-card rounded-card shadow-card flex flex-col gap-3 border-3 p-3 lg:col-span-2 lg:col-start-4 lg:row-start-1 lg:self-start">
+		<h2 id="often-worn-with-heading" class="text-foreground font-bold">Often worn with</h2>
+		<ul class="flex flex-col gap-2">
+			for _, c := range counts {
+				<li>
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", c.Item.ID)) } class="group flex items-center gap-3">
+						if c.Item.ImageURL != "" {
+							<img src={ components.Thumb(c.Item.ImageURL) } alt="" loading="lazy" class="border-border dark:bg-photo h-10 w-10 shrink-0 rounded-lg border-2 object-cover"/>
+						} else {
+							<span aria-hidden="true" class="border-border bg-surface text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2">
+								@components.Icon(components.CategoryIcon(c.Item.Category), "h-6 w-6")
+							</span>
+						}
+						<span class="min-w-0">
+							<span class="text-foreground block text-sm font-semibold break-words group-hover:underline">{ c.Item.Name }</span>
+							<span class="text-muted-foreground block text-xs">{ daysTogether(c.Wears) }</span>
+						</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</aside>
+}
+
+type historyKind string
+
+const (
+	historyAll      historyKind = "all"
+	historyWear     historyKind = "wear"
+	historyWash     historyKind = "wash"
+	historyRepair   historyKind = "repair"
+	historyPurchase historyKind = "purchase"
+)
+
+type historyChip struct {
+	Kind  historyKind
+	Label string
+}
+
+func historyChips(h service.ItemHistory) []historyChip {
+	chips := []historyChip{{Kind: historyAll, Label: "Everything"}}
+	for _, c := range []struct {
+		kind  historyKind
+		label string
+		n     int
+	}{
+		{historyWear, "Wears", len(h.Wears)},
+		{historyWash, "Washes", len(h.Washes)},
+		{historyRepair, "Repairs", len(h.Repairs)},
+	} {
+		if c.n > 0 {
+			chips = append(chips, historyChip{Kind: c.kind, Label: fmt.Sprintf("%s %d", c.label, c.n)})
+		}
+	}
+	return chips
+}
+
+type historyRow struct {
+	Kind     historyKind
+	On       time.Time
+	Title    string
+	Detail   string
+	Note     string
+	WornWith []service.ItemRef
+	rank     int
+}
+
+func (r historyRow) tile() components.IconTileInput {
+	switch r.Kind {
+	case historyWear:
+		return components.IconTileInput{Fill: components.IconTileSecondary, Size: components.IconTileSmall, Glyph: "👕"}
+	case historyWash:
+		return components.IconTileInput{Fill: components.IconTileInfo, Size: components.IconTileSmall, Glyph: "🫧"}
+	case historyRepair:
+		return components.IconTileInput{Fill: components.IconTilePrimaryLight, Size: components.IconTileSmall, Glyph: "🧵"}
+	default:
+		return components.IconTileInput{Fill: components.IconTileHighlight, Size: components.IconTileSmall, Glyph: "🛍️"}
+	}
+}
+
+type monthGroup struct {
+	Label string
+	Kinds []historyKind
+	Rows  []historyRow
+}
+
+func (g monthGroup) show() string {
+	quoted := make([]string, len(g.Kinds))
+	for i, k := range g.Kinds {
+		quoted[i] = fmt.Sprintf("'%s'", k)
+	}
+	return fmt.Sprintf("kind === 'all' || [%s].includes(kind)", strings.Join(quoted, ", "))
+}
+
+// Same-day rows read newest first: collected, washed, worn, dropped off, bought.
+const (
+	rankCollected = iota
+	rankWash
+	rankWear
+	rankDropped
+	rankPurchase
+)
+
+func historyTimeline(h service.ItemHistory, today time.Time) []monthGroup {
+	rows := make([]historyRow, 0, len(h.Wears)+len(h.Washes)+2*len(h.Repairs)+1)
+	for _, w := range h.Wears {
+		rows = append(rows, historyRow{Kind: historyWear, On: w.WornOn, Title: "Worn", Detail: w.OutfitName, Note: w.Notes, WornWith: w.WornWith, rank: rankWear})
+	}
+	for _, w := range h.Washes {
+		rows = append(rows, historyRow{Kind: historyWash, On: w.WashedOn, Title: "Washed", Detail: washDetail(w.WearsBefore), rank: rankWash})
+	}
+	for _, r := range h.Repairs {
+		rows = append(rows, repairRows(r)...)
+	}
+	rows = append(rows, purchaseRow(h.Purchase))
+
+	slices.SortStableFunc(rows, func(a, b historyRow) int {
+		return cmp.Or(b.On.Compare(a.On), cmp.Compare(a.rank, b.rank))
+	})
+
+	var groups []monthGroup
+	for _, row := range rows {
+		label := monthLabel(row.On, today)
+		if len(groups) == 0 || groups[len(groups)-1].Label != label {
+			groups = append(groups, monthGroup{Label: label})
+		}
+		g := &groups[len(groups)-1]
+		g.Rows = append(g.Rows, row)
+		if !slices.Contains(g.Kinds, row.Kind) {
+			g.Kinds = append(g.Kinds, row.Kind)
+		}
+	}
+	return groups
+}
+
+func washDetail(wears int) string {
+	switch wears {
+	case 0:
+		return ""
+	case 1:
+		return "after 1 wear"
+	default:
+		return fmt.Sprintf("after %d wears", wears)
+	}
+}
+
+func repairRows(r service.Repair) []historyRow {
+	what := r.Description
+	if what == "" {
+		what = strings.ToLower(service.RepairKindLabel(r.Kind))
+	}
+	detail := []string{what}
+	if r.Cost != nil {
+		detail = append(detail, components.MoneyTotal(*r.Cost))
+	}
+	details := strings.Join(slices.DeleteFunc(detail, func(s string) bool { return s == "" }), " · ")
+
+	if r.DroppedOn == nil {
+		title := "Repaired"
+		if r.DoneBy != "" {
+			title = fmt.Sprintf("Repaired by %s", r.DoneBy)
+		}
+		return []historyRow{{Kind: historyRepair, On: *r.DoneOn, Title: title, Detail: details, rank: rankCollected}}
+	}
+
+	repairer := cmp.Or(r.DoneBy, "the repairer")
+	rows := []historyRow{{Kind: historyRepair, On: *r.DroppedOn, Title: fmt.Sprintf("At %s", repairer), Detail: details, rank: rankDropped}}
+	if r.DoneOn != nil {
+		rows = append(rows, historyRow{Kind: historyRepair, On: *r.DoneOn, Title: fmt.Sprintf("Back from %s", repairer), rank: rankCollected})
+	}
+	return rows
+}
+
+func purchaseRow(p service.Purchase) historyRow {
+	row := historyRow{Kind: historyPurchase, On: p.On, rank: rankPurchase}
+	var price string
+	if p.Price != nil {
+		price = components.MoneyTotal(*p.Price)
+	}
+	switch {
+	case p.Bought && p.Retailer != "":
+		row.Title, row.Detail = fmt.Sprintf("Bought at %s", p.Retailer), price
+	case p.Bought:
+		row.Title, row.Detail = "Bought", price
+	default:
+		row.Title = "Added to your wardrobe"
+		row.Detail = strings.Join(slices.DeleteFunc([]string{p.Retailer, price}, func(s string) bool { return s == "" }), " · ")
+	}
+	return row
+}
+
+func monthLabel(on, today time.Time) string {
+	if on.Year() == today.Year() && on.Month() == today.Month() {
+		return "This month"
+	}
+	return on.Format("January 2006")
+}
+
+func historyDay(on, today time.Time) string {
+	if on.Year() != today.Year() {
+		return on.Format("Mon 2 Jan 2006")
+	}
+	return on.Format("Mon 2 Jan")
+}
+
+func listJoiner(i, n int) string {
+	switch {
+	case i == 0:
+		return ""
+	case i == n-1:
+		return " and "
+	default:
+		return ", "
+	}
+}
+
+func daysTogether(n int) string {
+	if n == 1 {
+		return "1 day together"
+	}
+	return fmt.Sprintf("%d days together", n)
+}

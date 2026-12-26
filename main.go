@@ -23,6 +23,7 @@ import (
 	"gothreads/internal/jobs"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
+	"gothreads/internal/service/achievements"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/productpage"
 	"gothreads/internal/service/visual"
@@ -211,6 +212,8 @@ func mainLogic() error {
 	}
 	handler := jobs.NewJobHandler()
 	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
+	sweepEnqueuer := &jobprocessors.AchievementsSweepEnqueuer{Queue: queueStore}
+	calendarService := service.NewCalendarService(wearStore).WithAchievements(sweepEnqueuer).WithPhotoStorage(s3Client)
 
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:       logger,
@@ -307,7 +310,7 @@ func mainLogic() error {
 		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,
 		Formula: service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
 	})
-	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
+	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client}).WithAchievements(sweepEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
@@ -349,7 +352,7 @@ func mainLogic() error {
 	handler.Register(service.OutfitGapsRankJobKind, &jobprocessors.OutfitGapsRank{Svc: gapsService})
 	stylistService := service.NewStylistService(service.StylistServiceInput{
 		Items:    itemService,
-		Calendar: service.NewCalendarService(wearStore),
+		Calendar: calendarService,
 		Weather:  weatherService,
 		Wishlist: wishlistStore,
 		Gaps:     gapsService,
@@ -416,8 +419,8 @@ func mainLogic() error {
 			},
 		},
 	}
-	// Placeholder until feat/achievements registers the real sweep processor.
-	handler.Register(jobprocessors.AchievementsSweepKind, &jobprocessors.Noop{Kind: jobprocessors.AchievementsSweepKind, Logger: logger})
+	achievementsService := achievements.NewService(achievements.NewServiceInput{Store: store.NewAchievementStore(pool)})
+	handler.Register(jobprocessors.AchievementsSweepKind, &jobprocessors.AchievementsSweep{Svc: achievementsService, Zones: settingsStore, Logger: logger})
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
 	if conf.Embed.Enabled() {
@@ -482,7 +485,8 @@ func mainLogic() error {
 		TokenRefresher: authHandler,
 	})
 
-	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
+	itemService.WithAchievements(sweepEnqueuer)
+	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService).WithAchievements(sweepEnqueuer)
 	httpHandlers := httptransport.Handlers{
 		Health: handlers.NewHealthHandler(handlers.NewHealthHandlerInput{
 			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
@@ -499,7 +503,7 @@ func mainLogic() error {
 			Logger:      logger,
 			Service:     itemService,
 			Outfits:     outfitService,
-			Calendar:    service.NewCalendarService(wearStore),
+			Calendar:    calendarService,
 			LastWorn:    wearStore,
 			Weather:     weatherService,
 			Trips:       tripService,
@@ -533,7 +537,7 @@ func mainLogic() error {
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService).
-			WithPlanner(service.NewCalendarService(wearStore)).
+			WithPlanner(calendarService).
 			WithLastWorn(wearStore).
 			WithShares(shareService).
 			WithCollections(collectionService),
@@ -541,7 +545,7 @@ func mainLogic() error {
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
 			Trips:     tripService,
-			Calendar:  service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
+			Calendar:  calendarService,
 			Outfits:   outfitService,
 			Weather:   weatherService,
 			Occasions: occasionService,
@@ -549,7 +553,7 @@ func mainLogic() error {
 			LastWorn:  wearStore,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
-		Sharing:        handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
+		Sharing: handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
 		Nav: handlers.NewNavHandler(handlers.NewNavHandlerInput{
 			Logger: logger, Items: itemService, Repairs: repairService, Trips: tripService,
 			Wants: wishlistStore, Insights: insightsService, Shares: shareService,
@@ -594,7 +598,7 @@ func mainLogic() error {
 		}),
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
 		Stylist: handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
-			Logger: logger, Service: stylistService, Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore), Validate: httptransport.NewRequestValidator(),
+			Logger: logger, Service: stylistService, Items: itemService, Outfits: outfitService, Calendar: calendarService, Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEStylist: transport_sse.NewStylistStreamHandler(logger, stylistService, itemService),
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
@@ -616,7 +620,7 @@ func mainLogic() error {
 	if conf.MCP.Enabled {
 		mcpHandler, err := newMCPHandler(newMCPHandlerInput{
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
-			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
+			Items: itemService, Outfits: outfitService, Calendar: calendarService,
 			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Visual: visualService,
 			Imports: importService, Timezones: settingsStore,

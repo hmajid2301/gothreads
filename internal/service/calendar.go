@@ -86,8 +86,9 @@ type CalendarStore interface {
 }
 
 type CalendarService struct {
-	store  CalendarStore
-	photos ImageStorage
+	store        CalendarStore
+	photos       ImageStorage
+	achievements AchievementsSweepEnqueuer
 }
 
 func NewCalendarService(store CalendarStore) *CalendarService {
@@ -97,6 +98,18 @@ func NewCalendarService(store CalendarStore) *CalendarService {
 func (s *CalendarService) WithPhotoStorage(photos ImageStorage) *CalendarService {
 	s.photos = photos
 	return s
+}
+
+func (s *CalendarService) WithAchievements(enq AchievementsSweepEnqueuer) *CalendarService {
+	s.achievements = enq
+	return s
+}
+
+func (s *CalendarService) afterWorn(ctx context.Context, err error) error {
+	if err == nil {
+		requestAchievementsSweep(ctx, s.achievements)
+	}
+	return err
 }
 
 func (s *CalendarService) ListRange(ctx context.Context, from, to time.Time) ([]OutfitDay, error) {
@@ -158,7 +171,7 @@ func (s *CalendarService) SetEntry(ctx context.Context, in CalendarSetEntryInput
 	if err != nil {
 		return OutfitDay{}, fmt.Errorf("failed to save calendar entry: %w", err)
 	}
-	return od, nil
+	return od, s.afterWorn(ctx, nil)
 }
 
 type ConfirmEntryInput struct {
@@ -171,17 +184,17 @@ func (s *CalendarService) ConfirmEntry(ctx context.Context, in ConfirmEntryInput
 		return OutfitDay{}, ErrFutureDay
 	}
 	od, err := s.store.ConfirmCalendarEntry(ctx, in.Ref)
-	return od, calendarEntryError(err)
+	return od, s.afterWorn(ctx, calendarEntryError(err))
 }
 
 func (s *CalendarService) ClearEntry(ctx context.Context, ref EntryRef) error {
-	return calendarEntryError(s.store.ClearCalendarEntry(ctx, ref))
+	return s.afterWorn(ctx, calendarEntryError(s.store.ClearCalendarEntry(ctx, ref)))
 }
 
 func (s *CalendarService) SetEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error) {
 	in.ItemIDs = nonNilUniqueIDs(in.ItemIDs)
 	od, err := s.store.SetCalendarEntryItems(ctx, in)
-	return od, calendarEntryError(err)
+	return od, s.afterWorn(ctx, calendarEntryError(err))
 }
 
 func (s *CalendarService) SetEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) (OutfitDay, error) {
@@ -218,7 +231,7 @@ func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time
 		}
 		return OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", err)
 	}
-	return od, nil
+	return od, s.afterWorn(ctx, nil)
 }
 
 func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.Time) (OutfitDay, error) {
@@ -232,7 +245,7 @@ func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.
 		}
 		return OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", err)
 	}
-	return od, nil
+	return od, s.afterWorn(ctx, nil)
 }
 
 func (s *CalendarService) SetDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) (OutfitDay, error) {
@@ -260,14 +273,14 @@ func (s *CalendarService) SetDayItems(ctx context.Context, day time.Time, itemID
 		}
 		return OutfitDay{}, fmt.Errorf("failed to set day items: %w", err)
 	}
-	return od, nil
+	return od, s.afterWorn(ctx, nil)
 }
 
 func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	if err := s.store.ClearOutfitDay(ctx, day); err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)
 	}
-	return nil
+	return s.afterWorn(ctx, nil)
 }
 
 type UploadCalendarEntryPhotoInput struct {
@@ -303,7 +316,7 @@ func (s *CalendarService) SetEntryPhoto(ctx context.Context, in UploadCalendarEn
 		}
 		return fmt.Errorf("failed to set day photo: %w", err)
 	}
-	return nil
+	return s.afterWorn(ctx, nil)
 }
 
 func (s *CalendarService) saveEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error {

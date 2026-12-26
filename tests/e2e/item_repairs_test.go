@@ -135,11 +135,11 @@ func TestE2EItemRepairs_DoneWithPhotos(t *testing.T) {
 	card := page.Locator("[data-repair]").First()
 	require.NoError(t, expect.Locator(card).ToContainText("Wax and polish"))
 	require.NoError(t, expect.Locator(card).ToContainText("Me"))
-	for i, stage := range []string{"Before", "After", "After", "After"} {
-		upload := page.Locator("[data-repair]").First().Locator("[data-repair-photo-upload]")
-		_, err := page.WaitForFunction(`() => document.querySelector("[data-repair-photo-upload]")?.["htmx-internal-data"]?.initHash`, nil)
+	for i, stage := range []string{"before", "after", "after", "after"} {
+		selector := fmt.Sprintf(`[data-repair-photo-upload="%s"]`, stage)
+		upload := page.Locator("[data-repair]").First().Locator(selector)
+		_, err := page.WaitForFunction(fmt.Sprintf(`() => document.querySelector('%s')?.["htmx-internal-data"]?.initHash`, selector), nil)
 		require.NoError(t, err)
-		require.NoError(t, upload.GetByLabel(stage, playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)}).Check())
 		require.NoError(t, upload.Locator(`input[type="file"]`).SetInputFiles([]playwright.InputFile{
 			{Name: fmt.Sprintf("repair-%d.png", i), MimeType: "image/png", Buffer: testUploadPNGBytes()},
 		}))

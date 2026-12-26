@@ -220,6 +220,22 @@ func (s *RepairStore) ListRepairCalendarConflicts(ctx context.Context, in servic
 	return out, nil
 }
 
+func (s *RepairStore) ListRepairShops(ctx context.Context, limit int) ([]service.RepairShopRow, error) {
+	rows, err := s.queries.ListRepairShops(ctx, int32(limit)) //nolint:gosec // a handful of shops
+	if err != nil {
+		return nil, fmt.Errorf("failed to list repair shops: %w", err)
+	}
+	out := make([]service.RepairShopRow, 0, len(rows))
+	for _, row := range rows {
+		days := make([]int, len(row.Turnarounds))
+		for i, d := range row.Turnarounds {
+			days[i] = int(d)
+		}
+		out = append(out, service.RepairShopRow{Name: row.Shop, Turnarounds: days})
+	}
+	return out, nil
+}
+
 func (s *RepairStore) attachPhotos(ctx context.Context, repairs []service.Repair) error {
 	if len(repairs) == 0 {
 		return nil

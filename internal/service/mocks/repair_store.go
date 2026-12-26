@@ -564,6 +564,74 @@ func (_c *MockRepairStore_ListRepairConflicts_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// ListRepairShops provides a mock function for the type MockRepairStore
+func (_mock *MockRepairStore) ListRepairShops(ctx context.Context, limit int) ([]service.RepairShopRow, error) {
+	ret := _mock.Called(ctx, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRepairShops")
+	}
+
+	var r0 []service.RepairShopRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]service.RepairShopRow, error)); ok {
+		return returnFunc(ctx, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []service.RepairShopRow); ok {
+		r0 = returnFunc(ctx, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RepairShopRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairStore_ListRepairShops_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRepairShops'
+type MockRepairStore_ListRepairShops_Call struct {
+	*mock.Call
+}
+
+// ListRepairShops is a helper method to define mock.On call
+//   - ctx context.Context
+//   - limit int
+func (_e *MockRepairStore_Expecter) ListRepairShops(ctx any, limit any) *MockRepairStore_ListRepairShops_Call {
+	return &MockRepairStore_ListRepairShops_Call{Call: _e.mock.On("ListRepairShops", ctx, limit)}
+}
+
+func (_c *MockRepairStore_ListRepairShops_Call) Run(run func(ctx context.Context, limit int)) *MockRepairStore_ListRepairShops_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairShops_Call) Return(repairShopRows []service.RepairShopRow, err error) *MockRepairStore_ListRepairShops_Call {
+	_c.Call.Return(repairShopRows, err)
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairShops_Call) RunAndReturn(run func(ctx context.Context, limit int) ([]service.RepairShopRow, error)) *MockRepairStore_ListRepairShops_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRepairs provides a mock function for the type MockRepairStore
 func (_mock *MockRepairStore) ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error) {
 	ret := _mock.Called(ctx, filter)

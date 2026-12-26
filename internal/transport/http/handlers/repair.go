@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ type RepairService interface {
 	RepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflict, error)
 	AddRepairPhoto(ctx context.Context, in service.AddRepairPhotoInput) (service.Repair, error)
 	DeleteRepairPhoto(ctx context.Context, in service.DeleteRepairPhotoInput) (service.Repair, error)
+	RepairShops(ctx context.Context) ([]service.RepairShop, error)
 }
 
 type RepairItems interface {
@@ -75,6 +77,11 @@ type repairRequest struct {
 	DueOn       string `json:"due_on" validate:"omitempty,datetime=2006-01-02"`
 	DoneOn      string `json:"done_on" validate:"omitempty,datetime=2006-01-02"`
 	Insight     string `json:"insight" validate:"omitempty,max=200"`
+}
+
+type createRepairRequest struct {
+	ItemID string `json:"item_id" validate:"required,uuid"`
+	repairRequest
 }
 
 type updateRepairRequest struct {
@@ -126,13 +133,19 @@ func (h *RepairHandler) NewForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{Item: item, Mode: mode, Today: h.repairs.Today(r.Context()), Insight: insight})).ServeHTTP(w, r)
+	templ.Handler(components.RepairForm(components.RepairFormInput{
+		Item: item, Mode: mode, Today: h.repairs.Today(r.Context()), Insight: insight, Shops: h.shops(r.Context()),
+	})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) Conflicts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	itemID, ok := pathID(w, r, "id", "Invalid item ID")
-	if !ok {
+	raw := r.PathValue("id")
+	if raw == "" {
+		raw = r.URL.Query().Get("item_id")
+	}
+	itemID, err := uuid.FromString(raw)
+	if err != nil || itemID == uuid.Nil {
 		return
 	}
 	in := service.RepairConflictsInput{ItemID: itemID}
@@ -152,7 +165,6 @@ func (h *RepairHandler) Conflicts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RepairHandler) Create(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	itemID, ok := pathID(w, r, "id", "Invalid item ID")
 	if !ok {
 		return
@@ -161,6 +173,19 @@ func (h *RepairHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &req) {
 		return
 	}
+	h.logRepair(w, r, itemID, req)
+}
+
+func (h *RepairHandler) CreateRepair(w http.ResponseWriter, r *http.Request) {
+	var req createRepairRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	h.logRepair(w, r, uuid.FromStringOrNil(req.ItemID), req.repairRequest)
+}
+
+func (h *RepairHandler) logRepair(w http.ResponseWriter, r *http.Request, itemID uuid.UUID, req repairRequest) {
+	ctx := r.Context()
 	if !h.validInsight(w, r, req.Insight) {
 		return
 	}
@@ -220,7 +245,7 @@ func (h *RepairHandler) EditForm(w http.ResponseWriter, r *http.Request) {
 		mode = service.RepairModeDone
 	}
 	templ.Handler(components.RepairForm(components.RepairFormInput{
-		Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today(r.Context()), From: repairsPageFrom(r.URL.Query().Get("from")),
+		Item: item, Repair: &repair, Mode: mode, Today: h.repairs.Today(r.Context()), From: repairsPageFrom(r.URL.Query().Get("from")), Shops: h.shops(r.Context()),
 	})).ServeHTTP(w, r)
 }
 
@@ -398,29 +423,74 @@ func (h *RepairHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *RepairHandler) NewRepairForm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	raw := r.URL.Query().Get("item")
-	if raw == "" {
-		items, err := h.items.ListItems(ctx)
-		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
-			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load items")
+	var picked uuid.UUID
+	if raw := r.URL.Query().Get("item"); raw != "" {
+		id, err := uuid.FromString(raw)
+		if err != nil || id == uuid.Nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose an item")
 			return
 		}
-		templ.Handler(components.RepairItemPicker(items)).ServeHTTP(w, r)
-		return
+		picked = id
 	}
-	itemID, err := uuid.FromString(raw)
-	if err != nil || itemID == uuid.Nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose an item")
-		return
-	}
-	item, ok := h.item(w, r, itemID)
+	items, open, ok := h.pickerData(w, r)
 	if !ok {
 		return
 	}
-	templ.Handler(components.RepairForm(components.RepairFormInput{
-		Item: item, Mode: service.RepairModeAway, Today: h.repairs.Today(ctx), From: components.RepairFromRepairs,
-	})).ServeHTTP(w, r)
+	if len(items) == 0 {
+		templ.Handler(components.RepairNoItems()).ServeHTTP(w, r)
+		return
+	}
+	var item service.Item
+	if picked != uuid.Nil {
+		i := slices.IndexFunc(items, func(it service.Item) bool { return it.ID == picked && !it.Archived })
+		if i < 0 {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		item = items[i]
+	}
+	in := components.RepairFormInput{
+		Item: item, Mode: service.RepairModeAway, Today: h.repairs.Today(ctx), From: components.RepairFromRepairs, Shops: h.shops(ctx),
+		Picker: service.RepairPickerOptions(service.RepairPickerInput{Items: items, Open: open, Limit: service.MaxRepairPickerOptions}),
+	}
+	templ.Handler(components.RepairForm(in)).ServeHTTP(w, r)
+}
+
+func (h *RepairHandler) ItemOptions(w http.ResponseWriter, r *http.Request) {
+	items, open, ok := h.pickerData(w, r)
+	if !ok {
+		return
+	}
+	query := r.URL.Query().Get("q")
+	options := service.RepairPickerOptions(service.RepairPickerInput{Items: items, Open: open, Query: query, Limit: service.MaxRepairPickerOptions})
+	templ.Handler(components.RepairItemOptions(options, query)).ServeHTTP(w, r)
+}
+
+func (h *RepairHandler) pickerData(w http.ResponseWriter, r *http.Request) ([]service.Item, []service.Repair, bool) {
+	ctx := r.Context()
+	items, err := h.items.ListItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load items")
+		return nil, nil, false
+	}
+	if len(items) == 0 {
+		return nil, nil, true
+	}
+	openOnly := true
+	open, err := h.repairs.ListRepairs(ctx, service.RepairFilter{Open: &openOnly, WithoutPhotos: true})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list open repairs", slog.Any("error", err))
+	}
+	return items, open, true
+}
+
+func (h *RepairHandler) shops(ctx context.Context) []service.RepairShop {
+	shops, err := h.repairs.RepairShops(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list repair shops", slog.Any("error", err))
+	}
+	return shops
 }
 
 func (h *RepairHandler) reloadWithFlash(w http.ResponseWriter, r *http.Request, msg flash.Message) {

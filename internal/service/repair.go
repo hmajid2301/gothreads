@@ -163,6 +163,7 @@ type RepairStore interface {
 	DeleteRepairPhoto(ctx context.Context, in DeleteRepairPhotoInput) error
 	ListRepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflictRow, error)
 	ListRepairCalendarConflicts(ctx context.Context, in RepairCalendarConflictsInput) ([]RepairCalendarConflictRow, error)
+	ListRepairShops(ctx context.Context, limit int) ([]RepairShopRow, error)
 }
 
 type RepairService struct {

@@ -92,54 +92,43 @@ templ repairCard(item service.Item, r service.Repair, today time.Time) {
 }
 
 templ repairPhotos(r service.Repair) {
-	<ul class="flex flex-wrap items-end gap-2" aria-label="Repair photos">
-		for _, p := range r.Photos {
-			<li class="flex flex-col items-center gap-1">
-				<img src={ p.ImageURL } alt={ fmt.Sprintf("%s photo", repairStageLabel(p.Stage)) } class="border-border h-16 w-16 rounded-xl border-2 object-cover" loading="lazy"/>
-				<span class="flex items-center gap-1 text-xs font-semibold">
-					{ repairStageLabel(p.Stage) }
-					<button type="button" hx-delete={ fmt.Sprintf("/repairs/%s/photos/%s", r.ID, p.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Delete this photo?" aria-label={ fmt.Sprintf("Delete %s photo", repairStageLabel(p.Stage)) } class="cursor-pointer px-1">✕</button>
-				</span>
-			</li>
-		}
-		if len(r.Photos) < service.MaxRepairPhotos {
-			<li>
-				<form
-					hx-post={ fmt.Sprintf("/repairs/%s/photos", r.ID) }
-					hx-encoding="multipart/form-data"
-					hx-ext="ignore:json-enc"
-					hx-trigger="change from:find input[type='file']"
-					hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) }
-					hx-swap="outerHTML"
-					hx-disabled-elt="find input"
-					class="flex items-end gap-2"
-					data-repair-photo-upload
-				>
-					<fieldset class="flex flex-col gap-1 text-xs font-semibold">
-						<legend class="sr-only">Photo stage</legend>
-						for i, s := range service.RepairPhotoStages {
-							<label class="flex items-center gap-1">
-								<input type="radio" name="stage" value={ s.Value } checked?={ i == defaultStageIndex(r) }/>
-								{ s.Label }
-							</label>
-						}
-					</fieldset>
-					<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted-foreground flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3">
-						<span class="text-lg" aria-hidden="true">＋</span>
-						Photo
-						<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only" aria-label="Add repair photo"/>
-					</label>
-				</form>
-			</li>
-		}
-	</ul>
+	if len(r.Photos) > 0 {
+		<ul class="flex flex-wrap items-end gap-2" aria-label="Repair photos">
+			for _, p := range r.Photos {
+				<li class="flex flex-col items-center gap-1">
+					<img src={ p.ImageURL } alt={ fmt.Sprintf("%s photo", repairStageLabel(p.Stage)) } class="border-border h-16 w-16 rounded-xl border-2 object-cover" loading="lazy"/>
+					<span class="flex items-center gap-1 text-xs font-semibold">
+						{ repairStageLabel(p.Stage) }
+						<button type="button" hx-delete={ fmt.Sprintf("/repairs/%s/photos/%s", r.ID, p.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Delete this photo?" aria-label={ fmt.Sprintf("Delete %s photo", repairStageLabel(p.Stage)) } class="cursor-pointer px-1">✕</button>
+					</span>
+				</li>
+			}
+		</ul>
+	}
+	if len(r.Photos) < service.MaxRepairPhotos {
+		<div class="grid grid-cols-2 gap-2">
+			for _, stage := range service.RepairPhotoStages {
+				@components.FileDrop(components.FileDropInput{
+					Name:       "image",
+					Accept:     "image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg",
+					Label:      fmt.Sprintf("＋ %s", stage.Label),
+					AutoSubmit: true,
+					Attrs:      repairPhotoAttrs(r, stage.Value),
+				}) {
+					<input type="hidden" name="stage" value={ stage.Value }/>
+				}
+			}
+		</div>
+	}
 }
 
-func defaultStageIndex(r service.Repair) int {
-	if r.Open() {
-		return 0
+func repairPhotoAttrs(r service.Repair, stage string) templ.Attributes {
+	return templ.Attributes{
+		"hx-post":                  fmt.Sprintf("/repairs/%s/photos", r.ID),
+		"hx-target":                fmt.Sprintf("#%s", components.RepairsPanelID),
+		"hx-swap":                  "outerHTML",
+		"data-repair-photo-upload": stage,
 	}
-	return 1
 }
 
 func repairStageLabel(stage string) string {

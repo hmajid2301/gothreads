@@ -103,7 +103,7 @@ func tabsListClass(v TabsVariant) string {
 	if v == TabsPill {
 		return "border-border bg-card inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full border-2 p-1 text-sm font-semibold whitespace-nowrap"
 	}
-	return "border-border flex max-w-full gap-5 overflow-x-auto border-b-2 text-sm font-semibold whitespace-nowrap"
+	return "flex max-w-full gap-5 overflow-x-auto text-sm font-semibold whitespace-nowrap inset-shadow-tabs"
 }
 
 func tabStateClass(v TabsVariant, active bool) string {
@@ -126,9 +126,9 @@ func tabClass(v TabsVariant, active bool) string {
 	case v == TabsPill:
 		return "text-muted-foreground hover:bg-surface hover:text-foreground shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
 	case active:
-		return "border-primary text-foreground -mb-0.5 shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
+		return "border-primary text-foreground shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
 	default:
-		return "text-muted-foreground hover:text-foreground -mb-0.5 shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors"
+		return "text-muted-foreground hover:text-foreground shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors"
 	}
 }
 
@@ -136,7 +136,7 @@ func tabBaseClass(v TabsVariant) string {
 	if v == TabsPill {
 		return "shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
 	}
-	return "-mb-0.5 shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
+	return "shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
 }
 
 func tabIndex(active bool) string {

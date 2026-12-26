@@ -183,17 +183,15 @@ templ RepairsPage(in RepairsPageInput) {
 }
 
 templ repairStatusNav(status string) {
-	<nav aria-label="Repair status" class="border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold">
-		for _, tab := range repairStatusTabs {
-			<a
-				href={ templ.SafeURL(fmt.Sprintf("/repairs?status=%s", tab[0])) }
-				if tab[0] == status {
-					aria-current="page"
-				}
-				class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == status), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != status) }
-			>{ tab[1] }</a>
-		}
-	</nav>
+	@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Repair status", Variant: components.TabsPill, Tabs: repairStatusTabList(status)})
+}
+
+func repairStatusTabList(status string) []components.Tab {
+	tabs := make([]components.Tab, 0, len(repairStatusTabs))
+	for _, tab := range repairStatusTabs {
+		tabs = append(tabs, components.Tab{Label: tab[1], Href: fmt.Sprintf("/repairs?status=%s", tab[0]), Active: tab[0] == status})
+	}
+	return tabs
 }
 
 templ repairRow(r service.Repair, today time.Time) {

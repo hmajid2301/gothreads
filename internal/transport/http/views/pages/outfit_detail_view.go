@@ -12,12 +12,7 @@ import (
 
 const receiptNone = "—"
 
-type outfitView struct {
-	Key   string
-	Label string
-}
-
-var outfitViews = []outfitView{{Key: "lay", Label: "Flat lay"}, {Key: "card", Label: "Card"}, {Key: "receipt", Label: "Receipt"}, {Key: "stack", Label: "Head to toe"}}
+var outfitViews = []components.Tab{{Label: "Flat lay", Key: "lay", Active: true}, {Label: "Card", Key: "card"}, {Label: "Receipt", Key: "receipt"}, {Label: "Head to toe", Key: "stack"}}
 
 type stackPiece struct {
 	Item  service.Item

@@ -107,6 +107,7 @@
   --shadow-btn-accent-active: 1px 1px 0 var(--color-shadow);
   --shadow-fab: 4px 4px 0 var(--color-shadow);
   --shadow-inset: inset 0 2px 0 rgba(58, 31, 61, 0.08);
+  --inset-shadow-tabs: inset 0 -2px 0 var(--color-border);
 
   --radius-card: 22px;
   --radius-card-tail: 10px;

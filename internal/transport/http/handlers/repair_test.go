@@ -406,7 +406,7 @@ func TestUnitRepairHandler_List(t *testing.T) {
 	}{
 		{name: "defaults to open without archived", filter: service.RepairFilter{Open: &yes}, repairs: []service.Repair{
 			{ID: uuid.Must(uuid.NewV7()), ItemName: "Blazer", Kind: "alteration", Description: "Hem", DroppedOn: &overdue, DueOn: &overdue},
-		}, wantIn: []string{`aria-current="page" class="rounded-full px-4 py-1 bg-primary text-ink">Open`, "Blazer", "Overdue", "Mark collected"}},
+		}, wantIn: []string{`aria-current="page" class="bg-secondary text-ink shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5">Open</a>`, "Blazer", "Overdue", "Mark collected"}},
 		{name: "done includes archived", query: "done", filter: service.RepairFilter{Open: &no, IncludeArchived: true}, repairs: []service.Repair{
 			{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Resole", DoneOn: &today},
 		}, wantIn: []string{"Old boots", "Archived", "opacity-60"}},

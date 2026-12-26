@@ -75,8 +75,8 @@ templ NewItem(input NewItemInput) {
 							@dragleave="over = false"
 							@drop.prevent="over = false; drop($event.dataTransfer.files)"
 							@click.prevent="$refs.fileInput.click()"
-							:class="over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'"
-							class="border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 p-8 text-center transition-colors focus-within:ring-3"
+							:data-over="over"
+							class="bg-surface data-over:bg-secondary border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 border-dashed p-8 text-center transition-colors focus-within:ring-3 data-over:border-solid"
 						>
 							<input
 								id="new-item-photo"
@@ -103,7 +103,7 @@ templ NewItem(input NewItemInput) {
 									<div class="border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2" x-show="selectedFiles.length > 1" x-cloak>
 										<template x-for="(f, i) in selectedFiles" :key="f.name">
 											<div class="relative shrink-0 cursor-pointer" @click.stop.prevent="activeIndex = i">
-												<img :src="f.url" :alt="f.name" class="border-border dark:bg-photo h-14 w-14 rounded-lg border-2 object-cover" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
+												<img :src="f.url" :alt="f.name" class="border-border data-active:border-primary data-active:ring-primary dark:bg-photo h-14 w-14 rounded-lg border-2 object-cover data-active:ring-1" :data-active="i === activeIndex"/>
 											</div>
 										</template>
 									</div>

@@ -97,6 +97,7 @@ func TestUnitInsightsYear(t *testing.T) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, tt.rail*2, strings.Count(html, `:aria-current="current === `), "rail and bar both list each chapter")
+			assert.NotContains(t, html, ":class", "htmx snapshots this page for Back, so Alpine toggles attributes, not classes")
 		})
 	}
 }

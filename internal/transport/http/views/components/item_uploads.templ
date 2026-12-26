@@ -286,7 +286,7 @@ templ pasteForm(upload service.ItemUpload) {
 			@input="size = new Blob([$el.value]).size; html = $el.value.trim() === '' || /<(html|head|body|!doctype)/i.test($el.value)"
 			class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 font-mono text-xs focus:ring-3 focus:outline-none"
 		></textarea>
-		<p x-show="size > 0" x-cloak class="text-xs" :class="size > max ? 'text-error font-semibold' : 'text-muted-foreground'" x-text="(size / 1048576).toFixed(1) + ' MB of 2 MB' + (size > max ? ', too large' : '')"></p>
+		<p x-show="size > 0" x-cloak :data-too-big="size > max" class="text-muted-foreground data-too-big:text-error text-xs data-too-big:font-semibold" x-text="(size / 1048576).toFixed(1) + ' MB of 2 MB' + (size > max ? ', too large' : '')"></p>
 		<p x-show="!html" x-cloak class="text-error text-xs">This doesn't look like page source. Copy from the view-source tab, not the page itself.</p>
 		<div>
 			<button type="submit" :disabled="size === 0 || size > max" class="text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50">Read pasted page</button>

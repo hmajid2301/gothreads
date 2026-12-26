@@ -214,6 +214,80 @@ func TestUnitSharedHandler_MiddlewarePassword(t *testing.T) {
 	}
 }
 
+func TestUnitSharedHandler_LockedLinkOGTags(t *testing.T) {
+	t.Parallel()
+
+	hash, err := bcrypt.GenerateFromPassword([]byte("hunter2"), bcrypt.MinCost)
+	require.NoError(t, err)
+	outfitID := uuid.Must(uuid.NewV7())
+	collectionID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name      string
+		owner     service.ShareOwner
+		path      string
+		pathID    string
+		want      []string
+		wantNotIn []string
+	}{
+		{
+			name:  "outfit share gets a generic title only",
+			owner: service.ShareOwner{Name: "Sam", PasswordHash: hash, OutfitID: &outfitID},
+			path:  "/s/tok/outfits/" + outfitID.String(), pathID: outfitID.String(),
+			want: []string{
+				`<meta property="og:title" content="A shared outfit on go threads">`,
+				`<meta property="og:url" content="https://threads.example/s/tok">`,
+				`<meta name="twitter:card" content="summary">`,
+			},
+			wantNotIn: []string{"og:image", "og:description", "Sam"},
+		},
+		{
+			name:  "share root is locked the same way",
+			owner: service.ShareOwner{Name: "Sam", PasswordHash: hash, OutfitID: &outfitID},
+			path:  "/s/tok",
+			want:  []string{`<meta property="og:title" content="A shared outfit on go threads">`},
+		},
+		{
+			name:      "collection share gets no tags",
+			owner:     service.ShareOwner{Name: "Sam", PasswordHash: hash, CollectionID: &collectionID},
+			path:      "/s/tok/collections/" + collectionID.String(),
+			pathID:    collectionID.String(),
+			wantNotIn: []string{`property="og:`, "twitter:card"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resolver := mocks.NewMockShareResolver(t)
+			handler := handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+				Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Resolver:      resolver,
+				PublicBaseURL: "https://threads.example",
+			})
+			resolver.EXPECT().ResolveShare(mock.Anything).Return(tt.owner, nil)
+
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			req.SetPathValue("token", "tok")
+			if tt.pathID != "" {
+				req.SetPathValue("id", tt.pathID)
+			}
+			w := httptest.NewRecorder()
+			handler.Middleware(http.NotFoundHandler()).ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusUnauthorized, w.Code)
+			head := w.Body.String()[:strings.Index(w.Body.String(), "</head>")]
+			for _, s := range tt.want {
+				assert.Contains(t, head, s)
+			}
+			for _, s := range tt.wantNotIn {
+				assert.NotContains(t, head, s)
+			}
+		})
+	}
+}
+
 func TestUnitSharedHandler_MiddlewarePasswordRateLimit(t *testing.T) {
 	t.Parallel()
 

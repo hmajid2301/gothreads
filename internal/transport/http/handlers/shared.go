@@ -120,9 +120,13 @@ func (h *SharedHandler) serveUnlock(w http.ResponseWriter, r *http.Request, owne
 	if !strings.HasPrefix(next, fmt.Sprintf("/s/%s", token)) || strings.HasSuffix(next, "/unlock") {
 		next = fmt.Sprintf("/s/%s", token)
 	}
+	var og layouts.OG
+	if owner.OutfitID != nil {
+		og = layouts.OG{Title: "A shared outfit on go threads", URL: fmt.Sprintf("%s/s/%s", h.publicBaseURL(r), token)}
+	}
 	render := func(status int, errMsg string) {
 		w.WriteHeader(status)
-		templ.Handler(pages.ShareUnlock(pages.ShareUnlockView{OwnerName: owner.Name, Action: action, Next: next, Error: errMsg})).ServeHTTP(w, r)
+		templ.Handler(pages.ShareUnlock(pages.ShareUnlockView{OwnerName: owner.Name, Action: action, Next: next, Error: errMsg, OG: og})).ServeHTTP(w, r)
 	}
 
 	if r.Method != http.MethodPost || r.URL.Path != action {

@@ -22,8 +22,8 @@ SELECT * FROM created;
 -- name: ListOutfits :many
 SELECT * FROM outfits
 WHERE NOT is_draft
-  AND (sqlc.narg(tag)::text IS NULL
-    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text))
+  AND (sqlc.narg(tags)::text[] IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = ANY(sqlc.narg(tags)::text[])))
   AND (NOT sqlc.arg(favourite)::boolean OR favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
   AND (sqlc.narg(collection_id)::uuid IS NULL OR (
@@ -36,6 +36,20 @@ WHERE NOT is_draft
     )
   ))
 ORDER BY created_at DESC;
+
+-- name: ListOutfitCollections :many
+SELECT o.id AS outfit_id, c.id AS collection_id
+FROM outfits o
+JOIN collections c ON c.user_id = o.user_id
+WHERE NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+              WHERE oi.outfit_id = o.id AND i.category <> 'Accessories')
+  AND NOT EXISTS (
+      SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id AND i.category <> 'Accessories'
+        AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = c.id AND ci.item_id = i.id)
+  )
+ORDER BY o.id, c.id;
 
 -- name: ListSuggestionLooks :many
 SELECT o.name, ARRAY(

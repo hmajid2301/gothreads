@@ -476,18 +476,6 @@ func TestUnitOutfitService_Tags(t *testing.T) {
 		})
 	}
 
-	t.Run("list by tag passes the tag to the store", func(t *testing.T) {
-		t.Parallel()
-
-		svc, store, _, _, _ := newTestOutfitService(t)
-		tag := "work"
-		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Tag: &tag}).Return(nil, nil)
-		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
-		got, err := svc.FilterOutfits(t.Context(), service.OutfitFilter{Tag: tag})
-		require.NoError(t, err)
-		assert.Empty(t, got)
-	})
-
 	t.Run("tag counts come from the store", func(t *testing.T) {
 		t.Parallel()
 

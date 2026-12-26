@@ -162,6 +162,11 @@ func TestIntegrationCollectionOutfits(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{archived.ID, inside.ID}, outfitIDs(got))
 
+	browse, err := env.outfits.BrowseOutfits(env.ctx, service.OutfitFilter{Collection: &c.ID, Sort: service.SortNewest})
+	require.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{archived.ID, inside.ID}, outfitIDs(browse.Outfits))
+	assert.Equal(t, map[uuid.UUID]int{c.ID: 2}, browse.Counts.Collection)
+
 	suggested, err := env.outfits.SuggestSavedForDay(env.ctx, service.SuggestForDayInput{Day: time.Now(), Limit: 10, CollectionID: &c.ID})
 	require.NoError(t, err)
 	require.Len(t, suggested, 1, "archived outfits are never suggested")

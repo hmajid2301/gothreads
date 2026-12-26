@@ -129,14 +129,18 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	}
 
 	season := h.currentSeason(ctx)
+	tags := outfitTags(r.URL.Query()["tag"])
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	view := pages.OutfitsView{
 		Tab:    "season",
-		Tag:    strings.ToLower(strings.Join(strings.Fields(r.URL.Query().Get("tag")), " ")),
 		Season: season,
-		Sort:   parseOutfitSort(r.URL.Query().Get("sort")),
+		Sort:   parseOutfitSort(r.URL.Query().Get("sort"), q),
 		Today:  clock.Today(ctx),
 	}
-	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort, Ratings: true}
+	if len(tags) > 0 {
+		view.Tag = tags[0]
+	}
+	filter := service.OutfitFilter{Tags: tags, Q: q, Sort: view.Sort, Ratings: true}
 	if collection, ok := h.collection(ctx, r.URL.Query().Get("collection")); ok {
 		filter.Collection = &collection.ID
 		view.Collection = &collection
@@ -184,12 +188,30 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.Outfits(view)).ServeHTTP(w, r)
 }
 
-func parseOutfitSort(value string) service.OutfitSort {
+func outfitTags(values []string) []string {
+	var tags []string
+	for _, v := range values {
+		tag := strings.ToLower(strings.Join(strings.Fields(v), " "))
+		if tag != "" && !slices.Contains(tags, tag) {
+			tags = append(tags, tag)
+		}
+	}
+	return tags
+}
+
+func parseOutfitSort(value, q string) service.OutfitSort {
 	switch value {
+	case "match":
+		return service.SortBestMatch
 	case "worn":
 		return service.SortMostWorn
 	case "newest":
 		return service.SortNewest
+	case "":
+		if q != "" {
+			return service.SortBestMatch
+		}
+		return service.SortLongestWorn
 	default:
 		return service.SortLongestWorn
 	}

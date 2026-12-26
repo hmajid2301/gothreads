@@ -107,12 +107,18 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name: "stored AI feedback is the flavour text",
 			in:   components.OutfitCardInput{Outfit: rated},
-			want: []string{`italic">Earthy layers that work hard.</p>`},
+			want:    []string{`italic">Earthy layers that work hard.</p>`},
+			missing: []string{"Oxford cloth"},
 		},
 		{
-			name:    "no AI feedback leaves the flavour text out",
-			in:      components.OutfitCardInput{Outfit: priced},
-			missing: []string{"italic"},
+			name: "no AI feedback falls back to a clothing fact",
+			in:   components.OutfitCardInput{Outfit: priced},
+			want: []string{`italic">Oxford cloth is a basketweave cotton, the classic fabric of the button-down shirt.</p>`},
+		},
+		{
+			name: "blank AI feedback falls back to a clothing fact",
+			in:   components.OutfitCardInput{Outfit: withFeedback(priced, "   ")},
+			want: []string{`italic">Oxford cloth is a basketweave cotton`},
 		},
 		{
 			name: "favourites get the holo foil",
@@ -167,6 +173,7 @@ func TestUnitOutfitCard(t *testing.T) {
 			in:   components.OutfitCardInput{Outfit: rated, Public: true},
 			want: []string{
 				">Pieces</dt>", ">Colours</dt>", ">Brands</dt>", "Uniqlo", "[Normal Monster]", "bg-highlight text-ink",
+				`italic">Oxford cloth is a basketweave cotton`,
 			},
 			missing: []string{
 				"Worn", "Per wear", "£", "Weekend", "Autumn", "Casual", "10×",
@@ -327,3 +334,8 @@ func renderOutfitCard(t *testing.T, in components.OutfitCardInput) string {
 }
 
 func ptr(n int) *int { return &n }
+
+func withFeedback(o service.Outfit, feedback string) service.Outfit {
+	o.AIRatingFeedback = feedback
+	return o
+}

@@ -71,9 +71,7 @@ templ OutfitCard(in OutfitCardInput) {
 					<p class="text-muted-foreground text-xs font-semibold">{ fmt.Sprintf("+%d more", more) }</p>
 				}
 			}
-			if flavour := outfitCardFlavour(in); flavour != "" {
-				<p class="text-muted-foreground line-clamp-4 mt-1.5 text-sm leading-snug italic">{ flavour }</p>
-			}
+			<p class="text-muted-foreground line-clamp-4 mt-1.5 text-sm leading-snug italic">{ outfitCardFlavour(in) }</p>
 			<dl class="border-border mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t-2 pt-1.5 font-mono text-sm font-bold uppercase">
 				if in.Public {
 					<div class="flex flex-wrap gap-x-3">

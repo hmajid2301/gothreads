@@ -148,10 +148,10 @@ func outfitCardScore(score *int) string {
 }
 
 func outfitCardFlavour(in OutfitCardInput) string {
-	if in.Public {
-		return ""
+	if feedback := strings.TrimSpace(in.Outfit.AIRatingFeedback); feedback != "" && !in.Public {
+		return feedback
 	}
-	return strings.TrimSpace(in.Outfit.AIRatingFeedback)
+	return outfitCardFact(in.Outfit.ID)
 }
 
 func outfitCardFoil(in OutfitCardInput) bool {

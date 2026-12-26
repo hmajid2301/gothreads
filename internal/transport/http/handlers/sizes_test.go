@@ -30,20 +30,57 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 		Rows:         []service.SizeRow{{Key: "shoes", Label: "Shoes", Noun: "pairs of shoes", Category: "Shoes", System: service.SizeUK, Saved: &uk9}},
 	}
 
+	saved := page
+	saved.MySizes = []service.MySize{{Category: "Shoes", Size: uk9}}
+
 	tests := []struct {
 		name       string
+		target     string
 		page       service.SizesPage
 		err        error
 		wantStatus int
 		wantInBody []string
+		wantNot    []string
 	}{
 		{
 			name:       "renders sizes first then measurements",
-			page:       page,
+			target:     "/sizes",
+			page:       saved,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"What you usually take", "UK 9 ≈ EU 43 ≈ US 10", "Body measurements"},
+			wantNot:    []string{`id="sizes-setup"`},
 		},
-		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
+		{
+			name:       "no saved sizes starts the setup",
+			target:     "/sizes",
+			page:       page,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="sizes-setup"`, "1 of 6 · Sizes"},
+			wantNot:    []string{"What you usually take"},
+		},
+		{
+			name:       "step in the url opens that step even with saved sizes",
+			target:     "/sizes?step=4",
+			page:       saved,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"4 of 6 · Sizes", "What shoe size do you take?"},
+		},
+		{
+			name:       "done shows the summary without saved sizes",
+			target:     "/sizes?step=done",
+			page:       page,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"What you usually take"},
+			wantNot:    []string{`id="sizes-setup"`},
+		},
+		{
+			name:       "out of range step falls back to the first step",
+			target:     "/sizes?step=9",
+			page:       page,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"1 of 6 · Sizes"},
+		},
+		{name: "service error", target: "/sizes", err: assert.AnError, wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {
@@ -54,11 +91,14 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 			svc.EXPECT().Page(mock.Anything).Return(tt.page, tt.err)
 
 			w := httptest.NewRecorder()
-			handler.Show(w, authedRequest(t, http.MethodGet, "/sizes", nil, uuid.Must(uuid.NewV7())))
+			handler.Show(w, authedRequest(t, http.MethodGet, tt.target, nil, uuid.Must(uuid.NewV7())))
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNot {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}
@@ -250,6 +290,7 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 		wantInBody   []string
 		wantNot      []string
 		wantRetarget string
+		wantPushURL  string
 	}{
 		{
 			name: "saves and re-renders only its row",
@@ -288,6 +329,26 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 			wantInBody: []string{"Size system Letter isn&#39;t used for Shoes"},
 		},
 		{
+			name: "setup step saves and swaps in the next step",
+			body: `{"step":"3","category":"Bottoms","system":"waist_leg","value":"32/34"}`,
+			setup: func(s *mocks.MockSizesService) {
+				w3234 := service.Size{System: service.SizeWaistLeg, Value: "32/34"}
+				s.EXPECT().SaveMySize(mock.Anything, userID, service.MySize{Category: "Bottoms", Size: w3234}).Return(service.MySize{}, nil)
+				rows, _ := service.SizeRows(nil, []service.MySize{{Category: "Bottoms", Size: w3234}})
+				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{Rows: rows}, nil)
+			},
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{`id="sizes-setup"`, "4 of 6 · Sizes", "Jeans &amp; trousers 32/34"},
+			wantNot:     []string{`id="size-row-bottoms"`},
+			wantPushURL: "/sizes?step=4",
+		},
+		{
+			name:       "setup step out of range",
+			body:       `{"step":"6","category":"Shoes","system":"uk","value":"9"}`,
+			setup:      func(*mocks.MockSizesService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "unknown category",
 			body:       `{"category":"Hats","system":"uk","value":"9"}`,
 			setup:      func(*mocks.MockSizesService) {},
@@ -321,6 +382,7 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Equal(t, tt.wantRetarget, w.Header().Get("HX-Retarget"))
+			assert.Equal(t, tt.wantPushURL, w.Header().Get("HX-Push-Url"))
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}

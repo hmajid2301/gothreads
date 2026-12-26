@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -60,6 +61,7 @@ type setMeasurementRequest struct {
 }
 
 type saveMySizeRequest struct {
+	Step     string `json:"step" validate:"omitempty,oneof=1 2 3 4 5"`
 	Category string `json:"category" validate:"oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	System   string `json:"system" validate:"required,max=20"`
 	Value    string `json:"value" validate:"required,max=20"`
@@ -73,7 +75,21 @@ func (h *SizesHandler) Show(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+	if step, ok := setupStep(r.URL.Query().Get("step"), page); ok {
+		templ.Handler(pages.SizesSetup(page, step)).ServeHTTP(w, r)
+		return
+	}
 	templ.Handler(pages.Sizes(page)).ServeHTTP(w, r)
+}
+
+func setupStep(param string, page service.SizesPage) (int, bool) {
+	if param == "done" {
+		return 0, false
+	}
+	if step, err := strconv.Atoi(param); err == nil && step >= 1 && step <= pages.SizesSetupSteps {
+		return step, true
+	}
+	return 1, len(page.MySizes) == 0
 }
 
 func (h *SizesHandler) SetUnits(w http.ResponseWriter, r *http.Request) {
@@ -147,6 +163,13 @@ func (h *SizesHandler) SaveMySize(w http.ResponseWriter, r *http.Request) {
 		}
 		h.logger.ErrorContext(ctx, "failed to save my size", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save size")
+		return
+	}
+	if step, err := strconv.Atoi(req.Step); err == nil {
+		h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+			w.Header().Set("HX-Push-Url", fmt.Sprintf("/sizes?step=%d", step+1))
+			return pages.SizesSetupStep(page, step+1)
+		})
 		return
 	}
 	saved := service.SizeRowQuery{Category: req.Category, System: service.SizeSystem(req.System)}

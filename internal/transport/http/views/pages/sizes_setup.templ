@@ -1,0 +1,388 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+const SizesSetupSteps = 6
+
+type setupStep struct {
+	rowKey   string
+	short    string
+	question string
+}
+
+var setupSteps = [SizesSetupSteps]setupStep{
+	{rowKey: "tops", short: "tops", question: "What size top do you usually buy?"},
+	{rowKey: "shirts", short: "shirts", question: "What chest size are your shirts?"},
+	{rowKey: "bottoms", short: "jeans", question: "What jeans size do you usually buy?"},
+	{rowKey: "shoes", short: "shoes", question: "What shoe size do you take?"},
+	{rowKey: "jackets", short: "jackets", question: "What size jacket or suit do you wear?"},
+	{short: "measurements", question: "Add a few measurements?"},
+}
+
+var setupMeasurements = []service.MeasurementKind{
+	service.MeasureChest, service.MeasureWaist, service.MeasureInsideLeg, service.MeasureHeight,
+}
+
+templ SizesSetup(page service.SizesPage, step int) {
+	@layouts.Base("Sizes", "sizes") {
+		<div id="sizes-page" class="max-w-3xl">
+			@components.PageHeader(components.PageHeaderInput{Eyebrow: "You", Title: "Sizes", Subtitle: "Six quick questions, then you're set."}) {
+				<a id="setup-skip-all" href={ templ.SafeURL(setupDoneURL) } class="text-muted-foreground hover:text-foreground text-sm font-semibold underline-offset-4 hover:underline">Skip setup</a>
+			}
+			@SizesSetupStep(page, step)
+		</div>
+	}
+}
+
+templ SizesSetupStep(page service.SizesPage, step int) {
+	{{ step = clampSetupStep(step) }}
+	{{ def := setupSteps[step-1] }}
+	<div id="sizes-setup">
+		<section aria-labelledby="setup-question" class="rounded-card border-border bg-card shadow-card border-3 p-5 sm:p-8">
+			<div class="flex gap-1" aria-hidden="true">
+				for i := range SizesSetupSteps {
+					<span class={ setupProgressClass(i < step) }></span>
+				}
+			</div>
+			<p id="setup-progress" class="text-muted-foreground mt-2 text-xs">{ fmt.Sprintf("%d of %d · Sizes", step, SizesSetupSteps) }</p>
+			<h2 id="setup-question" class="text-foreground mt-5 text-2xl leading-tight font-bold sm:text-3xl">{ def.question }</h2>
+			if row, ok := setupRow(page, def); ok {
+				@setupSizeStep(row, step)
+			} else {
+				@setupMeasurementsStep(page)
+			}
+		</section>
+		@setupSoFar(page, step)
+	</div>
+}
+
+templ setupSizeStep(row service.SizeRow, step int) {
+	<form
+		hx-post="/sizes/mine"
+		hx-target="#sizes-setup"
+		hx-swap="outerHTML"
+		hx-sync="this:replace"
+		x-data={ setupData(row) }
+	>
+		<input type="hidden" name="step" value={ fmt.Sprint(step) }/>
+		<input type="hidden" name="category" value={ row.Category }/>
+		<input type="hidden" name="system" value={ string(row.System) }/>
+		<input type="hidden" name="value" value={ setupDefault(row) } :value={ setupValueExpr(row) }/>
+		<div class="mt-6">
+			switch row.System {
+				case service.SizeWaistLeg:
+					@setupWaistLeg(row)
+				case service.SizeUKTailored:
+					<div class="flex flex-col gap-3">
+						@setupChips(row, setupChipsInput{Legend: "Chest size", Model: "chest", Choices: setupTailoredChests(row)})
+						@setupChips(row, setupChipsInput{Legend: "Length", Model: "cut", Choices: setupTailoredCuts(row)})
+					</div>
+				default:
+					@setupChips(row, setupChipsInput{Legend: fmt.Sprintf("%s size", row.Label), Model: "value", Choices: setupPlainChoices(row)})
+			}
+		</div>
+		if tip := setupTip(row); tip != "" {
+			<p class="border-border bg-primary-light text-ink mt-5 flex items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-3 text-sm"><span aria-hidden="true">💡</span><span>{ tip }</span></p>
+		}
+		<div class="mt-7 flex flex-wrap items-center gap-2">
+			@setupBack(step)
+			<div class="ml-auto flex items-center gap-2">
+				<a id="setup-skip" href={ templ.SafeURL(setupStepURL(step + 1)) } class="text-foreground hover:bg-surface rounded-btn px-4 py-2.5 text-sm font-semibold">Skip</a>
+				@components.ButtonPrimary(fmt.Sprintf("Next: %s →", setupSteps[step].short), templ.Attributes{"type": "submit", "id": "setup-next"})
+			</div>
+		</div>
+	</form>
+}
+
+templ setupMeasurementsStep(page service.SizesPage) {
+	<p class="text-muted-foreground mt-2 text-sm">Optional. They help when a shop only lists body sizes. 🔒 never sent to AI.</p>
+	<div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+		for _, kind := range setupMeasurements {
+			@measurementField(page, kind)
+		}
+	</div>
+	<div class="mt-7 flex flex-wrap items-center gap-2">
+		@setupBack(SizesSetupSteps)
+		<a id="setup-finish" href={ templ.SafeURL(setupDoneURL) } class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover ml-auto inline-flex items-center border-3 px-6 py-2.5 text-sm font-semibold">Finish →</a>
+	</div>
+}
+
+templ setupBack(step int) {
+	if step > 1 {
+		<a id="setup-back" href={ templ.SafeURL(setupStepURL(step - 1)) } class="text-foreground hover:bg-surface rounded-btn px-4 py-2.5 text-sm font-semibold">← Back</a>
+	}
+}
+
+type setupChipsInput struct {
+	Legend  string
+	Model   string
+	Choices []setupChoice
+}
+
+type setupChoice struct {
+	ID      string
+	Value   string
+	Label   string
+	Checked bool
+}
+
+templ setupChips(row service.SizeRow, in setupChipsInput) {
+	<fieldset>
+		<legend class="sr-only">{ in.Legend }</legend>
+		<div class="flex flex-wrap items-center gap-2">
+			for _, c := range in.Choices {
+				<label class={ setupChipClass() }>
+					<input
+						type="radio"
+						id={ c.ID }
+						name={ fmt.Sprintf("setup-%s%s", row.Key, setupModelSuffix(in.Model)) }
+						value={ c.Value }
+						checked?={ c.Checked }
+						x-model={ in.Model }
+						class="sr-only"
+					/>
+					{ c.Label }
+				</label>
+			}
+			if in.Model != "cut" {
+				@setupMore(row, in.Model)
+			}
+		</div>
+	</fieldset>
+}
+
+templ setupMore(row service.SizeRow, model string) {
+	if more := moreSizeChoices(row); len(more) > 0 {
+		<label for={ fmt.Sprintf("setup-%s-more", row.Key) } class="sr-only">{ fmt.Sprintf("More %s sizes", strings.ToLower(row.Label)) }</label>
+		<select
+			id={ fmt.Sprintf("setup-%s-more", row.Key) }
+			:value={ fmt.Sprintf("shown.includes(%s) ? '' : %s", model, model) }
+			@change={ fmt.Sprintf("%s = $event.target.value", model) }
+			class="border-border bg-card text-foreground hover:bg-surface focus:ring-primary h-12 cursor-pointer rounded-2xl border-3 border-dashed px-3 text-sm font-semibold focus:ring-3 focus:outline-none"
+		>
+			<option value="" selected disabled>More sizes</option>
+			for _, c := range more {
+				<option value={ setupMoreValue(row, c.Value) }>{ c.Label }</option>
+			}
+		</select>
+	}
+}
+
+templ setupWaistLeg(row service.SizeRow) {
+	<div class="flex flex-wrap gap-4">
+		@setupStepper(row, setupStepperInput{Name: "waist", Label: "WAIST", Min: 24, Max: 48})
+		@setupStepper(row, setupStepperInput{Name: "leg", Label: "LEG", Min: 26, Max: 38})
+	</div>
+}
+
+type setupStepperInput struct {
+	Name  string
+	Label string
+	Min   int
+	Max   int
+}
+
+templ setupStepper(row service.SizeRow, in setupStepperInput) {
+	<div role="group" aria-label={ fmt.Sprintf("%s size", in.Name) } class="flex flex-col items-center gap-1.5">
+		<span class="text-muted-foreground text-xs font-bold tracking-widest" aria-hidden="true">{ in.Label }</span>
+		<div class="border-border flex items-center overflow-hidden rounded-2xl border-3 shadow-sm">
+			<button
+				type="button"
+				id={ fmt.Sprintf("setup-%s-%s-down", row.Key, in.Name) }
+				aria-label={ fmt.Sprintf("%s down", in.Name) }
+				@click={ fmt.Sprintf("%s--", in.Name) }
+				:disabled={ fmt.Sprintf("%s <= %d", in.Name, in.Min) }
+				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center text-xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
+			>−</button>
+			<b id={ fmt.Sprintf("setup-%s-%s", row.Key, in.Name) } x-text={ in.Name } aria-live="polite" class="text-foreground w-16 text-center text-3xl tabular-nums">{ setupStepperValue(row, in.Name) }</b>
+			<button
+				type="button"
+				id={ fmt.Sprintf("setup-%s-%s-up", row.Key, in.Name) }
+				aria-label={ fmt.Sprintf("%s up", in.Name) }
+				@click={ fmt.Sprintf("%s++", in.Name) }
+				:disabled={ fmt.Sprintf("%s >= %d", in.Name, in.Max) }
+				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center text-xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
+			>＋</button>
+		</div>
+	</div>
+}
+
+templ setupSoFar(page service.SizesPage, step int) {
+	{{ saved := setupSavedLabels(page) }}
+	if len(saved) > 0 || step < SizesSetupSteps {
+		<div class="mt-5 flex flex-wrap items-center gap-2">
+			if len(saved) > 0 {
+				<span class="text-muted-foreground text-xs">So far:</span>
+				for _, label := range saved {
+					<span class="border-border bg-secondary text-ink rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">{ label }</span>
+				}
+			}
+			if step < SizesSetupSteps {
+				<span class="border-border text-muted-foreground rounded-full border-2 border-dashed px-2.5 py-0.5 text-xs font-semibold">＋ measurements (optional, last)</span>
+			}
+		</div>
+	}
+}
+
+const setupDoneURL = "/sizes?step=done"
+
+func setupStepURL(step int) string {
+	if step > SizesSetupSteps {
+		return setupDoneURL
+	}
+	return fmt.Sprintf("/sizes?step=%d", step)
+}
+
+func clampSetupStep(step int) int {
+	return min(max(step, 1), SizesSetupSteps)
+}
+
+func setupRow(page service.SizesPage, def setupStep) (service.SizeRow, bool) {
+	if def.rowKey == "" {
+		return service.SizeRow{}, false
+	}
+	for _, row := range page.Rows {
+		if row.Key == def.rowKey {
+			return row, true
+		}
+	}
+	return service.SizeRow{}, false
+}
+
+func setupDefault(row service.SizeRow) string {
+	return row.Anchor().Value
+}
+
+func setupValueExpr(row service.SizeRow) string {
+	switch row.System {
+	case service.SizeWaistLeg:
+		return "waist + '/' + leg"
+	case service.SizeUKTailored:
+		return "chest + cut"
+	}
+	return "value"
+}
+
+func setupData(row service.SizeRow) string {
+	anchor := setupDefault(row)
+	switch row.System {
+	case service.SizeWaistLeg:
+		waist, leg, _ := service.SplitWaistLeg(anchor)
+		return fmt.Sprintf("{ waist: %d, leg: %d }", waist, leg)
+	case service.SizeUKTailored:
+		chest, cut := service.SplitTailored(anchor)
+		return fmt.Sprintf("{ chest: %s, cut: %s, shown: %s }", jsonAttr(chest), jsonAttr(cut), jsonAttr(row.Choices()))
+	}
+	return fmt.Sprintf("{ value: %s, shown: %s }", jsonAttr(anchor), jsonAttr(row.Choices()))
+}
+
+func setupModelSuffix(model string) string {
+	if model == "value" {
+		return ""
+	}
+	return fmt.Sprintf("-%s", model)
+}
+
+func setupMoreValue(row service.SizeRow, value string) string {
+	if row.System == service.SizeUKTailored {
+		chest, _ := service.SplitTailored(value)
+		return chest
+	}
+	return value
+}
+
+func setupPlainChoices(row service.SizeRow) []setupChoice {
+	anchor := setupDefault(row)
+	choices := row.Choices()
+	out := make([]setupChoice, 0, len(choices))
+	for _, v := range choices {
+		out = append(out, setupChoice{
+			ID:      fmt.Sprintf("setup-%s-%s", row.Key, sizeIDPart("", v)),
+			Value:   v,
+			Label:   sizeValueLabel(service.Size{System: row.System, Value: v}),
+			Checked: v == anchor,
+		})
+	}
+	return out
+}
+
+func setupTailoredChests(row service.SizeRow) []setupChoice {
+	anchor, _ := service.SplitTailored(setupDefault(row))
+	choices := row.Choices()
+	out := make([]setupChoice, 0, len(choices))
+	for _, chest := range choices {
+		out = append(out, setupChoice{
+			ID:      fmt.Sprintf("setup-%s-%s", row.Key, chest),
+			Value:   chest,
+			Label:   chest,
+			Checked: chest == anchor,
+		})
+	}
+	return out
+}
+
+func setupTailoredCuts(row service.SizeRow) []setupChoice {
+	_, anchor := service.SplitTailored(setupDefault(row))
+	labels := map[string]string{"S": "Short", "R": "Regular", "L": "Long"}
+	out := make([]setupChoice, 0, len(service.TailoredCuts))
+	for _, cut := range service.TailoredCuts {
+		out = append(out, setupChoice{
+			ID:      fmt.Sprintf("setup-%s-cut-%s", row.Key, strings.ToLower(cut)),
+			Value:   cut,
+			Label:   labels[cut],
+			Checked: cut == anchor,
+		})
+	}
+	return out
+}
+
+func setupTip(row service.SizeRow) string {
+	if row.Saved != nil {
+		return fmt.Sprintf("Saved: %s", sizeValueLabel(*row.Saved))
+	}
+	s := row.Suggestion
+	if s == nil {
+		return ""
+	}
+	verb := "are"
+	if s.Count == 1 {
+		verb = "is"
+	}
+	return fmt.Sprintf("You own %s; %d %s %s. We started you there.", row.CountNoun(s.Total), s.Count, verb, sizeValueLabel(s.Size))
+}
+
+func setupSavedLabels(page service.SizesPage) []string {
+	var out []string
+	for _, row := range page.Rows {
+		if row.Saved != nil {
+			out = append(out, fmt.Sprintf("%s %s", row.Label, sizeValueLabel(*row.Saved)))
+		}
+	}
+	return out
+}
+
+func setupStepperValue(row service.SizeRow, name string) string {
+	waist, leg, _ := service.SplitWaistLeg(setupDefault(row))
+	if name == "leg" {
+		return fmt.Sprint(leg)
+	}
+	return fmt.Sprint(waist)
+}
+
+func setupChipClass() string {
+	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary inline-flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-2xl border-3 px-3 text-lg font-bold has-focus-visible:ring-3"
+}
+
+func setupProgressClass(on bool) string {
+	if on {
+		return "border-border bg-primary h-1.5 flex-1 rounded-full border"
+	}
+	return "bg-border-soft h-1.5 flex-1 rounded-full"
+}

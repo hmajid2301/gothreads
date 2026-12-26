@@ -602,8 +602,7 @@ func TestUnitItemDock(t *testing.T) {
 	start := strings.Index(html, `<div id="item-dock" role="group" aria-label="Actions"`)
 	require.GreaterOrEqual(t, start, 0)
 	dock := html[start : start+strings.Index(html[start:], `id="laundry-status"`)]
-	assert.Contains(t, dock, "fixed inset-x-0 bottom-0")
-	assert.Contains(t, dock, "pb-safe")
+	assert.Contains(t, dock, "dock-above-tabs fixed inset-x-0")
 	assert.Contains(t, dock, "md:static")
 	assert.Regexp(t, `bg-primary text-ink shadow-btn[^"]*"[^>]*>Wear today</button>`, dock)
 	assert.Contains(t, dock, `id="item-wash"`)

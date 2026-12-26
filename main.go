@@ -536,6 +536,10 @@ func mainLogic() error {
 			Validate:  httptransport.NewRequestValidator(),
 		}),
 		Sharing:        handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
+		Nav: handlers.NewNavHandler(handlers.NewNavHandlerInput{
+			Logger: logger, Items: itemService, Repairs: repairService, Trips: tripService,
+			Wants: wishlistStore, Insights: insightsService, Shares: shareService,
+		}),
 		Occasion:       handlers.NewOccasionHandler(logger, occasionService, httptransport.NewRequestValidator()),
 		ColourOverride: handlers.NewColourOverrideHandler(logger, colourOverrideService, httptransport.NewRequestValidator()),
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{

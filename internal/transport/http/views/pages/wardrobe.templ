@@ -374,9 +374,6 @@ templ Wardrobe(view WardrobeView) {
 				</div>
 			</div>
 			@CollectionCreateModal()
-			<a href="/items/new" aria-label="Add item" x-show="!selecting" x-cloak class="bg-primary text-ink border-border shadow-fab hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active fixed right-5 bottom-6 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-3 text-2xl font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:hidden">
-				+
-			</a>
 		</div>
 	}
 }
@@ -579,7 +576,7 @@ templ bulkBar(view WardrobeView) {
 			hx-post="/items/bulk"
 			hx-swap="none"
 			@submit.prevent
-			class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-40 border-t-3 p-4"
+			class="border-border bg-card shadow-raised max-md:dock-above-tabs fixed inset-x-0 bottom-0 z-40 border-t-3 p-4"
 			aria-label="Bulk edit selected items"
 		>
 			<div class="mx-auto flex max-w-6xl flex-col gap-3">

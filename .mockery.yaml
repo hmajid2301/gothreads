@@ -159,6 +159,10 @@ packages:
       HomeSentencePrefs:
       ShareService:
       ShareResolver:
+      NavItems:
+      NavWants:
+      NavShares:
+      NavInsights:
       SharedCollectionReader:
       CollectionService:
       CollectionItemSearcher:

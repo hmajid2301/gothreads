@@ -400,7 +400,7 @@ func uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActi
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" x-data=\"{ minimized: false, dismissedAt: Number(localStorage.getItem('uploadsDismissedAt') || 0) }\" x-show=\"Number($el.dataset.latest) > dismissedAt\" x-cloak class=\"border-border bg-card shadow-card fixed right-4 bottom-6 left-4 z-40 flex flex-col overflow-hidden rounded-2xl border-3 sm:right-6 sm:left-auto sm:w-80\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-foreground min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" x-data=\"{ minimized: false, dismissedAt: Number(localStorage.getItem('uploadsDismissedAt') || 0) }\" x-show=\"Number($el.dataset.latest) > dismissedAt\" x-cloak class=\"border-border bg-card shadow-card max-md:dock-above-tabs-3 fixed right-4 bottom-6 left-4 z-40 flex flex-col overflow-hidden rounded-2xl border-3 sm:right-6 sm:left-auto sm:w-80\"><div class=\"border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3\"><p class=\"text-foreground min-w-0 flex-1 truncate text-sm font-semibold\" aria-live=\"polite\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

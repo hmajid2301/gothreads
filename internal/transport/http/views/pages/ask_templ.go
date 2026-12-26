@@ -625,7 +625,7 @@ func AskPage(in AskPageInput) templ.Component {
 					}
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</div><div x-ref=\"end\" class=\"h-48\"></div></div></div><div class=\"pointer-events-none fixed inset-x-0 bottom-0 z-30\"><div class=\"mx-auto max-w-6xl px-4 lg:flex lg:gap-6\"><div class=\"hidden lg:block lg:w-72 lg:shrink-0\"></div><div class=\"bg-background pointer-events-auto min-w-0 flex-1 pt-3 pb-4\"><div class=\"mx-auto flex max-w-3xl flex-col gap-3\"><div class=\"flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</div><div x-ref=\"end\" class=\"h-48\"></div></div></div><div class=\"max-md:dock-above-tabs pointer-events-none fixed inset-x-0 bottom-0 z-30\"><div class=\"mx-auto max-w-6xl px-4 lg:flex lg:gap-6\"><div class=\"hidden lg:block lg:w-72 lg:shrink-0\"></div><div class=\"bg-background pointer-events-auto min-w-0 flex-1 pt-3 pb-6 md:pb-4\"><div class=\"mx-auto flex max-w-3xl flex-col gap-3\"><div class=\"flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

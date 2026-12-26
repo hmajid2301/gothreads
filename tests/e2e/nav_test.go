@@ -27,7 +27,7 @@ func TestE2EDesktopHeaderFits(t *testing.T) {
 			result, err := page.Evaluate(`async () => {
 				await document.fonts.ready;
 				const header = document.querySelector('header');
-				const more = header.querySelector('[aria-controls="more-links"]');
+				const more = header.querySelector('[aria-controls="more-panel"]');
 				const home = header.querySelector('nav a[href="/"]');
 				return {
 					fits: header.scrollWidth <= header.clientWidth,

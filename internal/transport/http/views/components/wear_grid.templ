@@ -1,0 +1,176 @@
+package components
+
+import "fmt"
+
+templ WearGrid(in WearGridInput) {
+	{{ v := NewWearGrid(in) }}
+	<div id="wear-grid" class="@container flex flex-col gap-3">
+		<input type="hidden" id="wear-grid-month" name="month" value={ v.Month }/>
+		if v.Caption != "" {
+			<p class="text-foreground text-sm font-semibold">{ v.Caption }</p>
+		}
+		<div class="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
+			<div x-data={ wearGridData(v.Focus) } class="flex min-w-0 flex-col gap-2">
+				<div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
+					<h3 id="wear-grid-title" class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+						if v.Recent {
+							<span class="md:hidden">Last 8 weeks</span>
+							<span class="hidden md:inline">Last 12 weeks</span>
+						} else {
+							{ v.Title }
+						}
+					</h3>
+					if !v.Recent {
+						<button
+							type="button"
+							hx-get={ fmt.Sprintf("/items/%s/wears?focus=grid", v.ItemID) }
+							hx-select="#wear-grid"
+							hx-target="#wear-grid"
+							hx-swap="outerHTML"
+							hx-push-url={ fmt.Sprintf("/items/%s?tab=history", v.ItemID) }
+							class="text-foreground cursor-pointer text-xs font-semibold underline"
+						>Back to recent weeks</button>
+					}
+				</div>
+				<div
+					role="grid"
+					aria-labelledby="wear-grid-title"
+					@keydown.arrow-right.prevent="go(focus + 7)"
+					@keydown.arrow-left.prevent="go(focus - 7)"
+					@keydown.arrow-up.prevent="focus % 7 > 0 && go(focus - 1)"
+					@keydown.arrow-down.prevent="focus % 7 < 6 && go(focus + 1)"
+					class="flex flex-col gap-1"
+				>
+					<div class="flex gap-1" aria-hidden="true">
+						<span class="w-9 shrink-0"></span>
+						for w, week := range v.Weeks {
+							{{ head := wearGridHead(v, w) }}
+							<span class={ "text-2xs text-muted-foreground h-4 w-8 shrink-0 leading-none whitespace-nowrap", templ.KV("hidden md:block", week[0].Older) }>
+								if head.MobileOnly {
+									<span class="md:hidden">{ head.Label }</span>
+								} else {
+									{ head.Label }
+								}
+							</span>
+						}
+					</div>
+					for d, name := range wearGridWeekdays {
+						<div role="row" class="flex items-center gap-1">
+							<span role="rowheader" class="text-muted-foreground w-9 shrink-0 text-xs font-semibold">{ name }</span>
+							for _, week := range v.Weeks {
+								@wearGridCell(v, week[d])
+							}
+						</div>
+					}
+				</div>
+				<ul aria-label="Legend" class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+					for _, l := range wearGridLegend {
+						<li class="flex items-center gap-1">
+							<span aria-hidden="true" class={ "size-3.5 rounded", l.Swatch }></span>
+							{ l.Label }
+						</li>
+					}
+				</ul>
+				@wearGridDetail(v)
+			</div>
+			@wearGridMonths(v)
+		</div>
+	</div>
+}
+
+templ wearGridCell(v WearGridView, c WearGridCell) {
+	if c.Outside {
+		<span role="gridcell" class="size-8 shrink-0"></span>
+	} else {
+		<div
+			role="gridcell"
+			aria-selected="false"
+			:aria-selected={ fmt.Sprintf("(day === '%s').toString()", c.Day.Format("2006-01-02")) }
+			class={ wearGridCellWrapClass(c) }
+		>
+			<button
+				type="button"
+				x-ref={ fmt.Sprintf("c%d", c.Index) }
+				aria-label={ wearGridCellLabel(c, v.Today) }
+				if c.Today {
+					aria-current="date"
+				}
+				tabindex={ wearGridTabIndex(c.Index == v.Focus) }
+				:tabindex={ fmt.Sprintf("focus === %d ? 0 : -1", c.Index) }
+				if v.Autofocus && c.Index == v.Focus {
+					autofocus
+				}
+				@focus={ fmt.Sprintf("focus = %d", c.Index) }
+				@click={ wearGridPick(c, v.Today) }
+				class={ wearGridCellClass(c) }
+			></button>
+		</div>
+	}
+}
+
+templ wearGridDetail(v WearGridView) {
+	<div aria-live="polite" class="min-h-16">
+		<p x-show="day === ''" x-cloak class="text-muted-foreground text-sm">Tap a day to see what you wore.</p>
+		for _, week := range v.Weeks {
+			for _, c := range week {
+				if c.Count > 0 && !c.Outside {
+					{{ d := newWearDayDetail(c, v.Today) }}
+					<div x-show={ fmt.Sprintf("day === '%s'", c.Day.Format("2006-01-02")) } x-cloak class={ wearGridDetailCard }>
+						<div class="min-w-0 flex-1">
+							<p class="text-foreground text-sm font-semibold break-words">{ d.Headline }</p>
+							if len(d.WornWith) > 0 {
+								<p class="text-muted-foreground text-xs break-words">
+									with
+									for i, ref := range d.WornWith {
+										if i > 0 {
+											{ ", " }
+										}
+										<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", ref.ID)) } class="text-foreground font-semibold underline-offset-2 hover:underline">{ ref.Name }</a>
+									}
+								</p>
+							}
+						</div>
+						<a href={ templ.SafeURL(fmt.Sprintf("/calendar?date=%s", c.Day.Format("2006-01-02"))) } class={ wearGridOpenDay }>Open day →</a>
+					</div>
+				}
+			}
+		}
+		<div x-show="day !== '' && !worn" x-cloak class={ wearGridDetailCard }>
+			<p x-text="label" class="text-foreground min-w-0 flex-1 text-sm font-semibold break-words"></p>
+			<a :href="`/calendar?date=${day}`" class={ wearGridOpenDay }>Open day →</a>
+		</div>
+	</div>
+}
+
+templ wearGridMonths(v WearGridView) {
+	{{ peak := wearGridPeak(v.Months) }}
+	<section aria-labelledby="wear-months-title" class="flex flex-col gap-2 @3xl:w-52 @3xl:shrink-0">
+		<h3 id="wear-months-title" class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ fmt.Sprintf("%d by month", v.Year) }</h3>
+		<div class="grid grid-cols-2 gap-x-3 gap-y-1 @md:grid-cols-3 @3xl:grid-cols-1">
+			for _, m := range v.Months {
+				{{ key := m.Month.Format("2006-01") }}
+				<button
+					type="button"
+					id={ fmt.Sprintf("wear-month-%s", key) }
+					hx-get={ fmt.Sprintf("/items/%s/wears?month=%s", v.ItemID, key) }
+					hx-select="#wear-grid"
+					hx-target="#wear-grid"
+					hx-swap="outerHTML"
+					hx-push-url={ fmt.Sprintf("/items/%s?tab=history&month=%s", v.ItemID, key) }
+					aria-pressed={ fmt.Sprint(m.Current) }
+					aria-label={ wearGridMonthLabel(m) }
+					class="text-foreground hover:bg-surface aria-pressed:bg-surface aria-pressed:outline-border flex min-h-7 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-0.5 text-xs font-semibold disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent aria-pressed:outline-2"
+					disabled?={ m.Future }
+				>
+					<span class="w-8 shrink-0 text-left">{ m.Month.Format("Jan") }</span>
+					<span class="h-2.5 min-w-0 flex-1">
+						if m.Count > 0 {
+							<span class={ "border-border bg-info block h-full rounded-full border-2", wearGridBarWidth(m.Count, peak) }></span>
+						}
+					</span>
+					<span class="w-7 shrink-0 text-right tabular-nums">{ fmt.Sprint(m.Count) }</span>
+				</button>
+			}
+		</div>
+	</section>
+}

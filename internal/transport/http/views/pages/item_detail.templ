@@ -24,6 +24,7 @@ type ItemDetailInput struct {
 	Outfits      []service.Outfit
 	Copies       []service.Item
 	Tab          string
+	Month        string
 	Wears        []service.WearEvent
 	OpenRepair   *service.Repair
 	LastFitCheck *service.FitCheck
@@ -194,7 +195,11 @@ templ ItemTabPanel(in ItemDetailInput) {
 		<div
 			hx-get={ fmt.Sprintf("/items/%s/wears", in.Item.ID) }
 			hx-trigger="load, wear-changed from:body"
-		></div>
+			hx-include="#wear-grid-month"
+			hx-disinherit="hx-include"
+		>
+			<input type="hidden" id="wear-grid-month" name="month" value={ in.Month }/>
+		</div>
 	} else {
 		@itemOverview(in)
 	}
@@ -505,9 +510,11 @@ templ itemCopyRow(copy service.Item, number int, current bool) {
 }
 
 type WearHistoryInput struct {
-	ItemID uuid.UUID
-	Events []service.WearEvent
-	Today  time.Time
+	ItemID    uuid.UUID
+	Events    []service.WearEvent
+	Today     time.Time
+	Month     time.Time
+	Autofocus bool
 }
 
 templ WearHistory(in WearHistoryInput) {
@@ -526,7 +533,7 @@ templ WearHistory(in WearHistoryInput) {
 			</div>
 		} else {
 			<p class="text-foreground text-sm">{ wearSummary(in) }</p>
-			@components.WearCalendar(components.WearCalendarInput{Dates: wearDates(in.Events), Today: in.Today, Weeks: 52})
+			@components.WearGrid(components.WearGridInput{ItemID: in.ItemID, Wears: in.Events, Today: in.Today, Month: in.Month, Autofocus: in.Autofocus})
 			@components.OccasionTally(service.TallyOccasions(in.Events))
 		}
 	</section>
@@ -693,14 +700,6 @@ func outfitWornLine(outfit service.Outfit) string {
 	return fmt.Sprintf("Worn %d× · %s", outfit.WornCount, last)
 }
 
-func wearDates(events []service.WearEvent) []time.Time {
-	dates := make([]time.Time, len(events))
-	for i, event := range events {
-		dates[i] = event.WornOn
-	}
-	return dates
-}
-
 func wearSummary(in WearHistoryInput) string {
 	latest := in.Events[0]
 	for _, event := range in.Events[1:] {
@@ -720,30 +719,7 @@ func wearSummary(in WearHistoryInput) string {
 	if latest.OutfitName != "" {
 		summary = fmt.Sprintf("%s with %s", summary, latest.OutfitName)
 	}
-	if day, ok := favouriteWearDay(in.Events); ok {
-		summary = fmt.Sprintf("%s · most often on %ss", summary, day)
-	}
 	return summary
-}
-
-func favouriteWearDay(events []service.WearEvent) (time.Weekday, bool) {
-	if len(events) < 3 {
-		return 0, false
-	}
-	var counts [7]int
-	for _, event := range events {
-		counts[event.WornOn.Weekday()]++
-	}
-	best, tied := time.Sunday, false
-	for day := time.Monday; day <= time.Saturday; day++ {
-		switch {
-		case counts[day] > counts[best]:
-			best, tied = day, false
-		case counts[day] == counts[best]:
-			tied = true
-		}
-	}
-	return best, !tied
 }
 
 var itemTabNames = [][2]string{{"overview", "Overview"}, {"history", "History"}}

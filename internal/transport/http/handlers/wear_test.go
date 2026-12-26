@@ -192,10 +192,13 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	wearID := uuid.Must(uuid.NewV7())
 	wornOn := time.Now()
+	today := clock.Today(t.Context())
+	firstOfMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name          string
 		itemID        string
+		query         string
 		setupMock     func(*mocks.MockWearService)
 		wantStatus    int
 		wantInBody    []string
@@ -212,7 +215,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			},
 			wantStatus:    http.StatusOK,
 			wantInBody: []string{
-				"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", "bg-primary/50 ring-1 ring-ink", `Washes <span class="tabular-nums opacity-70">1</span>`, "after 3 wears",
+				"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", `role="grid"`, "worn with Saturday Market Run, today", `Washes <span class="tabular-nums opacity-70">1</span>`, "after 3 wears",
 				fmt.Sprintf(`hx-delete="/items/%s/wears/%s"`, itemID, wearID), "Remove wear on " + wornOn.Format("2 Jan"),
 			},
 			wantNotInBody: []string{"Calendar"},
@@ -243,6 +246,46 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to load history"},
 		},
+		{
+			name:   "loads a month into the grid",
+			itemID: itemID.String(),
+			query:  fmt.Sprintf("?month=%s", firstOfMonth.Format("2006-01")),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{
+					Wears: []service.WearEvent{{ID: wearID, ItemID: itemID, WornOn: firstOfMonth}},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{firstOfMonth.Format("January 2006"), fmt.Sprintf(`value="%s"`, firstOfMonth.Format("2006-01")), firstOfMonth.Format("Mon 2 Jan")},
+		},
+		{
+			name:   "back to recent weeks focuses the grid",
+			itemID: itemID.String(),
+			query:  "?focus=grid",
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ItemHistory(mock.Anything, itemID).Return(service.ItemHistory{
+					Wears: []service.WearEvent{{ID: wearID, ItemID: itemID, WornOn: firstOfMonth}},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"autofocus"},
+		},
+		{
+			name:          "rejects a month outside this year",
+			itemID:        itemID.String(),
+			query:         "?month=2020-01",
+			wantStatus:    http.StatusBadRequest,
+			wantInBody:    []string{"Invalid month"},
+			wantNotInBody: []string{`role="grid"`},
+		},
+		{
+			name:          "rejects a malformed month",
+			itemID:        itemID.String(),
+			query:         "?month=March",
+			wantStatus:    http.StatusBadRequest,
+			wantInBody:    []string{"Invalid month"},
+			wantNotInBody: []string{`role="grid"`},
+		},
 		{name: "invalid item id", itemID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
 	}
 
@@ -256,7 +299,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			}
 			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
 
-			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/items/%s/wears", tt.itemID), nil, uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/items/%s/wears%s", tt.itemID, tt.query), nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.itemID)
 			w := httptest.NewRecorder()
 

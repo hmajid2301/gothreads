@@ -650,6 +650,32 @@ func TestUnitItemDetailTabs(t *testing.T) {
 	}
 }
 
+func TestUnitItemHistoryPanelKeepsMonth(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name  string
+		month string
+	}{
+		{name: "recent weeks"},
+		{name: "a month from the url", month: "2026-03"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemTabPanel(pages.ItemDetailInput{Item: service.Item{ID: itemID}, Tab: "history", Month: tt.month}))
+
+			assert.Contains(t, html, fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID))
+			assert.Contains(t, html, `hx-include="#wear-grid-month" hx-disinherit="hx-include"`)
+			assert.Contains(t, html, fmt.Sprintf(`id="wear-grid-month" name="month" value="%s"`, tt.month))
+		})
+	}
+}
+
 func TestUnitWearHistory(t *testing.T) {
 	t.Parallel()
 
@@ -660,24 +686,33 @@ func TestUnitWearHistory(t *testing.T) {
 	tests := []struct {
 		name    string
 		events  []service.WearEvent
+		month   time.Time
 		want    []string
 		missing []string
 	}{
 		{
 			name:    "never worn shows only an empty state with a wear action",
 			want:    []string{"Wear history", "Not worn yet", "Mark as worn today", fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID)},
-			missing: []string{"bg-border-soft", "Less", "Worn once", "hx-delete"},
+			missing: []string{`role="grid"`, "by month", "Worn once", "hx-delete"},
 		},
 		{
-			name:   "calendar wear names the outfit and fills its day",
+			name:   "calendar wear names the outfit and fills its day in the grid",
 			events: []service.WearEvent{{WornOn: today, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"}},
 			want: []string{
 				"Worn once · last on 16 Dec with Saturday Market Run",
+				`role="grid"`,
+				`aria-label="Wed 16 Dec, worn with Saturday Market Run, today"`,
 				`href="/calendar?date=2026-12-16"`,
-				`aria-label="Worn on 16 Dec 2026"`,
-				"Less", "More",
+				"2026 by month",
+				`id="wear-grid-month" name="month" value=""`,
 			},
 			missing: []string{"Not worn yet", "Mark as worn", "most often", "hx-delete"},
+		},
+		{
+			name:   "a month loads that month into the grid",
+			events: []service.WearEvent{{WornOn: day(time.March, 3)}},
+			month:  day(time.March, 1),
+			want:   []string{"March 2026", `value="2026-03"`, `aria-label="Tue 3 Mar, worn"`, "Back to recent weeks"},
 		},
 		{
 			name:    "a wear from an earlier year shows the year",
@@ -686,31 +721,13 @@ func TestUnitWearHistory(t *testing.T) {
 			missing: []string{"with "},
 		},
 		{
-			name: "names the most common weekday",
+			name: "the weekday pattern moves into the caption above the grid",
 			events: []service.WearEvent{
-				{WornOn: day(time.December, 4)},
-				{WornOn: day(time.December, 14), OutfitName: "Work"},
-				{WornOn: day(time.December, 11)},
-				{WornOn: day(time.November, 27)},
+				{WornOn: day(time.December, 4)}, {WornOn: day(time.November, 27)}, {WornOn: day(time.November, 20)}, {WornOn: day(time.November, 13)},
+				{WornOn: day(time.November, 6)}, {WornOn: day(time.October, 30)}, {WornOn: day(time.December, 14), OutfitName: "Work"}, {WornOn: day(time.October, 13)},
 			},
-			want: []string{"Worn 4 times · last on 14 Dec with Work · most often on Fridays"},
-		},
-		{
-			name: "no weekday when there is a tie",
-			events: []service.WearEvent{
-				{WornOn: day(time.December, 11)},
-				{WornOn: day(time.December, 4)},
-				{WornOn: day(time.December, 14)},
-				{WornOn: day(time.December, 7)},
-			},
-			want:    []string{"Worn 4 times · last on 14 Dec"},
-			missing: []string{"most often"},
-		},
-		{
-			name:    "no weekday with fewer than three wears",
-			events:  []service.WearEvent{{WornOn: day(time.December, 11)}, {WornOn: day(time.December, 4)}},
-			want:    []string{"Worn 2 times · last on 11 Dec"},
-			missing: []string{"most often"},
+			want:    []string{"Worn 8 times · last on 14 Dec with Work", "Mostly Fridays"},
+			missing: []string{"most often", "streak"},
 		},
 		{
 			name: "tallies occasions across wears, most first",
@@ -732,7 +749,7 @@ func TestUnitWearHistory(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: tt.events, Today: today}))
+			html := render(t, pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: tt.events, Today: today, Month: tt.month}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

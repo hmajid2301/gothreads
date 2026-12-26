@@ -147,6 +147,16 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	today := clock.Today(ctx)
+	var month time.Time
+	if m := r.URL.Query().Get("month"); m != "" {
+		var ok bool
+		if month, ok = parseWearMonth(m, today); !ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid month")
+			return
+		}
+	}
+
 	history, err := h.service.ItemHistory(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -159,7 +169,18 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.ItemHistoryTab(pages.ItemHistoryInput{ItemID: itemID, History: history, Today: clock.Today(ctx)})).ServeHTTP(w, r)
+	templ.Handler(pages.ItemHistoryTab(pages.ItemHistoryInput{
+		ItemID: itemID, History: history, Today: today, Month: month, Autofocus: r.URL.Query().Get("focus") == "grid",
+	})).ServeHTTP(w, r)
+}
+
+// Only months of the current year up to this one, matching the grid's month buttons.
+func parseWearMonth(s string, today time.Time) (time.Time, bool) {
+	m, err := time.Parse("2006-01", s)
+	if err != nil || m.Year() != today.Year() || m.Month() > today.Month() {
+		return time.Time{}, false
+	}
+	return m, true
 }
 
 func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {

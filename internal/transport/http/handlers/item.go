@@ -350,7 +350,12 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		copies = []service.Item{item}
 	}
 
-	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: clock.Today(ctx).Format(time.DateOnly)}
+	today := clock.Today(ctx)
+	month := r.URL.Query().Get("month")
+	if _, ok := parseWearMonth(month, today); !ok {
+		month = ""
+	}
+	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Month: month, Today: today.Format(time.DateOnly)}
 	if h.wears != nil {
 		in.Wears, err = h.wears.ListItemWear(ctx, itemID)
 		if err != nil {

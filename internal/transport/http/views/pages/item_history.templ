@@ -14,16 +14,18 @@ import (
 )
 
 type ItemHistoryInput struct {
-	ItemID  uuid.UUID
-	History service.ItemHistory
-	Today   time.Time
+	ItemID    uuid.UUID
+	History   service.ItemHistory
+	Today     time.Time
+	Month     time.Time
+	Autofocus bool
 }
 
 templ ItemHistoryTab(in ItemHistoryInput) {
 	{{ h := in.History }}
 	{{ aside := len(h.OftenWornWith) > 0 }}
 	<div class="flex flex-col gap-5">
-		@WearHistory(WearHistoryInput{ItemID: in.ItemID, Events: h.Wears, Today: in.Today})
+		@WearHistory(WearHistoryInput{ItemID: in.ItemID, Events: h.Wears, Today: in.Today, Month: in.Month, Autofocus: in.Autofocus})
 		<div class={ "grid gap-5", templ.KV("lg:grid-cols-5", aside) }>
 			if aside {
 				@oftenWornWith(h.OftenWornWith)

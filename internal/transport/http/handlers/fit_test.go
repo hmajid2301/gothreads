@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	httptransport "gothreads/internal/transport/http"
@@ -303,6 +304,15 @@ func TestUnitItemTabs(t *testing.T) {
 			name: "history panel only", target: "/items/x?tab=history", htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
 			wantInBody: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID), `id="item-tabs" hx-swap-oob="true"`},
 			notInBody:  []string{"<!doctype html>", `id="fit"`},
+		},
+		{
+			name: "history keeps a month of this year", target: fmt.Sprintf("/items/x?tab=history&month=%s", clock.Today(t.Context()).Format("2006-01")),
+			htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
+			wantInBody: []string{fmt.Sprintf(`name="month" value="%s"`, clock.Today(t.Context()).Format("2006-01"))},
+		},
+		{
+			name: "history drops a month outside this year", target: "/items/x?tab=history&month=2020-01", htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
+			wantInBody: []string{`name="month" value=""`},
 		},
 	}
 

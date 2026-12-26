@@ -285,3 +285,39 @@ func datePtrFromPg(d pgtype.Date) *time.Time {
 	}
 	return toPtr(d.Time)
 }
+
+func (s *RepairStore) SumRepairCostByMonth(ctx context.Context, in service.RepairSpendRange) ([]service.RepairMonthCost, error) {
+	rows, err := s.queries.SumRepairCostByMonth(ctx, db.SumRepairCostByMonthParams{FromOn: pgDate(&in.From), UntilOn: pgDate(&in.Until)})
+	if err != nil {
+		return nil, fmt.Errorf("failed to sum repair costs by month: %w", err)
+	}
+	out := make([]service.RepairMonthCost, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, service.RepairMonthCost{Month: int(row.Month), Cost: service.Money{Minor: row.TotalMinor, Currency: row.Currency}, Jobs: int(row.Jobs)})
+	}
+	return out, nil
+}
+
+func (s *RepairStore) SumRepairCostByShop(ctx context.Context, in service.RepairSpendRange) ([]service.RepairShopCost, error) {
+	rows, err := s.queries.SumRepairCostByShop(ctx, db.SumRepairCostByShopParams{FromOn: pgDate(&in.From), UntilOn: pgDate(&in.Until)})
+	if err != nil {
+		return nil, fmt.Errorf("failed to sum repair costs by shop: %w", err)
+	}
+	out := make([]service.RepairShopCost, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, service.RepairShopCost{Shop: row.Shop, Cost: service.Money{Minor: row.TotalMinor, Currency: row.Currency}, Jobs: int(row.Jobs)})
+	}
+	return out, nil
+}
+
+func (s *RepairStore) ListRepairCareRows(ctx context.Context) ([]service.RepairCareRow, error) {
+	rows, err := s.queries.ListRepairCareRows(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list repair care rows: %w", err)
+	}
+	out := make([]service.RepairCareRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, service.RepairCareRow{ItemID: row.ItemID, Wears: int(row.Wears), LastRepairOn: datePtrFromPg(row.LastDoneOn)})
+	}
+	return out, nil
+}

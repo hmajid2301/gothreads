@@ -108,6 +108,14 @@ func TestE2ERepairsLedger(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Collected"))
 	require.NoError(t, expect.Locator(page.GetByText("Everything's home")).ToBeVisible())
 
+	gotoAndWait(t, page, webappURL+"/repairs")
+	require.NoError(t, expect.Locator(page.Locator("[data-page-header]")).ToContainText("Nothing away · £45 spent this year"))
+	spend := page.Locator("[data-repair-spend]")
+	require.NoError(t, expect.Locator(spend).ToContainText(fmt.Sprintf("%d so far", today.Year())))
+	require.NoError(t, expect.Locator(spend).ToContainText("on 1 job"))
+	require.NoError(t, expect.Locator(spend.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Spend by shop"})).ToContainText("Tailor Joe"))
+	require.NoError(t, expect.Locator(spend.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Spend by shop"})).ToContainText("£45 · 1"))
+
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "See 1 done"}).Click())
 	require.NoError(t, page.WaitForURL("**/repairs?show=done"))
 	done := page.Locator("[data-repair-row]")

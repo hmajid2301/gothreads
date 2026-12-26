@@ -144,9 +144,14 @@ type RepairsPageInput struct {
 	Ledger    service.RepairLedger
 	Conflicts map[uuid.UUID][]service.RepairConflict
 	Today     time.Time
+	Spend     service.RepairYearSpend
+	Care      []service.CareItem
 }
 
-func repairsCountLine(c service.RepairLedgerCounts) string {
+func repairsCountLine(c service.RepairLedgerCounts, spend service.RepairYearSpend) string {
+	if c.Away == 0 && spend.Jobs > 0 {
+		return fmt.Sprintf("Nothing away · %s spent this year", components.MoneyTotal(spend.Total))
+	}
 	if c.Away == 0 {
 		return "Nothing away"
 	}
@@ -248,24 +253,27 @@ templ RepairsPage(in RepairsPageInput) {
 		@components.PageHeader(components.PageHeaderInput{
 			Eyebrow:  "Care",
 			Title:    "Repairs",
-			Subtitle: repairsCountLine(in.Ledger.Counts),
+			Subtitle: repairsCountLine(in.Ledger.Counts, in.Spend),
 			Tabs:     components.SegmentedTabs(components.SegmentedTabsInput{Label: "Repair status", Variant: components.TabsPill, Tabs: repairStatusTabList(in.Ledger)}),
 		}) {
 			@logRepairButton("header")
 		}
-		<div class="flex max-w-3xl flex-col gap-6">
-			if in.Ledger.Empty() {
-				@repairsEmpty(in.Ledger)
-			}
-			@repairSection(repairSectionInput{ID: "repairs-overdue", Title: "Overdue", Repairs: in.Ledger.Overdue, Conflicts: in.Conflicts, Today: in.Today})
-			@repairSection(repairSectionInput{ID: "repairs-away", Title: "At the shop", Repairs: in.Ledger.Away, Conflicts: in.Conflicts, Today: in.Today})
-			if in.Ledger.Show == service.RepairShowAll {
-				@repairSection(repairSectionInput{ID: "repairs-done", Title: "Done", Repairs: in.Ledger.Done, Today: in.Today})
-			} else {
-				@repairSection(repairSectionInput{ID: "repairs-done", Repairs: in.Ledger.Done, Today: in.Today})
-			}
-			@components.RepairModal()
+		<div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+			<div class="flex max-w-3xl min-w-0 flex-1 flex-col gap-6">
+				if in.Ledger.Empty() {
+					@repairsEmpty(in.Ledger)
+				}
+				@repairSection(repairSectionInput{ID: "repairs-overdue", Title: "Overdue", Repairs: in.Ledger.Overdue, Conflicts: in.Conflicts, Today: in.Today})
+				@repairSection(repairSectionInput{ID: "repairs-away", Title: "At the shop", Repairs: in.Ledger.Away, Conflicts: in.Conflicts, Today: in.Today})
+				if in.Ledger.Show == service.RepairShowAll {
+					@repairSection(repairSectionInput{ID: "repairs-done", Title: "Done", Repairs: in.Ledger.Done, Today: in.Today})
+				} else {
+					@repairSection(repairSectionInput{ID: "repairs-done", Repairs: in.Ledger.Done, Today: in.Today})
+				}
+			</div>
+			@repairsAside(in)
 		</div>
+		@components.RepairModal()
 	}
 }
 

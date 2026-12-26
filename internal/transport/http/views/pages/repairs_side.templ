@@ -1,0 +1,153 @@
+package pages
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+const maxSpendShops = 4
+
+var spendMonthLetters = [12]string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}
+
+var spendBarHeights = []string{"h-3", "h-4", "h-5", "h-6", "h-7", "h-8", "h-9", "h-10", "h-11", "h-12", "h-13", "h-14"}
+
+func spendBarClass(minor, peak int64) string {
+	if minor <= 0 || peak <= 0 {
+		return "bg-border-soft block h-0.5 w-full rounded-sm"
+	}
+	step := int((minor*int64(len(spendBarHeights)) + peak - 1) / peak)
+	step = min(max(step, 1), len(spendBarHeights))
+	return fmt.Sprintf("border-border bg-info block w-full rounded-t-md border-2 %s", spendBarHeights[step-1])
+}
+
+func spendPeak(s service.RepairYearSpend) int64 {
+	return slices.Max(s.Months[:])
+}
+
+func spendMonthLabel(s service.RepairYearSpend, month int) string {
+	name := time.Month(month + 1).String()[:3]
+	if s.Months[month] == 0 {
+		return fmt.Sprintf("%s: nothing", name)
+	}
+	return fmt.Sprintf("%s: %s", name, components.MoneyTotal(service.Money{Minor: s.Months[month], Currency: s.Currency}))
+}
+
+func spendJobs(n int) string {
+	return fmt.Sprintf("on %s", plural(n, "job"))
+}
+
+func spendPending(s service.RepairYearSpend) string {
+	return fmt.Sprintf("+%s when you collect %s", components.MoneyTotal(s.Pending), plural(s.PendingJobs, "job"))
+}
+
+func spendShopName(name string) string {
+	if name == "" {
+		return "No shop given"
+	}
+	return name
+}
+
+func spendShopLine(shop service.RepairShopSpend) string {
+	return fmt.Sprintf("%s · %d", components.MoneyTotal(shop.Total), shop.Jobs)
+}
+
+func spendShops(s service.RepairYearSpend) []service.RepairShopSpend {
+	if len(s.Shops) > maxSpendShops {
+		return s.Shops[:maxSpendShops]
+	}
+	return s.Shops
+}
+
+func spendFootnote(s service.RepairYearSpend) string {
+	return fmt.Sprintf("Also spent in %s; totals show %s only.", strings.Join(s.OtherCurrencies, ", "), s.Currency)
+}
+
+templ repairsAside(in RepairsPageInput) {
+	if !in.Spend.Empty() || len(in.Care) > 0 {
+		<aside aria-label="Spend and care" class="flex flex-col gap-4 lg:w-80 lg:shrink-0">
+			if !in.Spend.Empty() {
+				@repairSpendCard(in.Spend)
+			}
+			if len(in.Care) > 0 {
+				@mightNeedCareCard(in.Care)
+			}
+		</aside>
+	}
+}
+
+templ repairSpendCard(s service.RepairYearSpend) {
+	<section data-repair-spend aria-labelledby="repair-spend-title" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 id="repair-spend-title" class="text-muted-foreground text-xs font-bold tracking-wider uppercase">{ fmt.Sprintf("%d so far", s.Year) }</h2>
+		if s.Jobs > 0 {
+			<p class="text-foreground mt-1 text-3xl font-bold">
+				{ components.MoneyTotal(s.Total) }
+				<span class="text-muted-foreground text-sm font-semibold">{ spendJobs(s.Jobs) }</span>
+			</p>
+		} else {
+			<p class="text-foreground mt-1 text-lg font-bold">Nothing paid yet</p>
+		}
+		if s.PendingJobs > 0 {
+			<p class="text-muted-foreground text-sm">{ spendPending(s) }</p>
+		}
+		if s.Jobs > 0 {
+			<ol aria-label="Spend per month" class="mt-3 grid h-14 grid-cols-12 items-end gap-1">
+				for m := range 12 {
+					<li class="flex h-full flex-col justify-end" title={ spendMonthLabel(s, m) }>
+						<span class={ spendBarClass(s.Months[m], spendPeak(s)) } aria-hidden="true"></span>
+						<span class="sr-only">{ spendMonthLabel(s, m) }</span>
+					</li>
+				}
+			</ol>
+			<div aria-hidden="true" class="text-muted-foreground mt-1 grid grid-cols-12 gap-1 text-center text-xs">
+				for _, letter := range spendMonthLetters {
+					<span>{ letter }</span>
+				}
+			</div>
+		}
+		if len(s.Shops) > 0 {
+			<ul aria-label="Spend by shop" class="mt-3">
+				for _, shop := range spendShops(s) {
+					<li class="border-border-soft flex justify-between gap-3 border-t-2 py-1.5 text-sm">
+						<span class="text-foreground min-w-0 truncate">{ spendShopName(shop.Name) }</span>
+						<b class="text-foreground shrink-0 tabular-nums">{ spendShopLine(shop) }</b>
+					</li>
+				}
+			</ul>
+		}
+		if len(s.OtherCurrencies) > 0 {
+			<p class="text-muted-foreground mt-2 text-xs">{ spendFootnote(s) }</p>
+		}
+	</section>
+}
+
+templ mightNeedCareCard(care []service.CareItem) {
+	<section data-might-need-care aria-labelledby="might-need-care-title" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 id="might-need-care-title" class="text-muted-foreground text-xs font-bold tracking-wider uppercase">Might need care</h2>
+		<ul class="mt-3 flex flex-col gap-3">
+			for _, c := range care {
+				<li data-care-item={ c.Item.ID.String() } class="flex items-center gap-3">
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", c.Item.ID)) } class="border-border bg-surface h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2" aria-hidden="true" tabindex="-1">
+						if c.Item.ImageURL != "" {
+							<img src={ components.Thumb(c.Item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
+						}
+					</a>
+					<div class="flex min-w-0 flex-1 flex-col">
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", c.Item.ID)) } class="text-foreground truncate text-sm font-bold underline-offset-4 hover:underline">{ c.Item.Name }</a>
+						<p class="text-muted-foreground text-xs">{ components.CareNote(c) }</p>
+					</div>
+					<button
+						type="button"
+						{ components.RepairModalAttrs(fmt.Sprintf("/repairs/new?item=%s", c.Item.ID))... }
+						aria-label={ fmt.Sprintf("Log a repair for %s", c.Item.Name) }
+						class="rounded-btn border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm"
+					>Log</button>
+				</li>
+			}
+		</ul>
+	</section>
+}

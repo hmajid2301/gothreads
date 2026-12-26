@@ -13,6 +13,7 @@ const MaxRepairPickerOptions = 8
 type RepairPickerInput struct {
 	Items []Item
 	Open  []Repair
+	Care  []CareItem
 	Query string
 	Limit int
 }
@@ -21,9 +22,10 @@ type RepairPickerOption struct {
 	Item Item
 	Away bool
 	Shop string
+	Care *CareItem
 }
 
-// Without a query the most worn items come first: they are the likeliest to need care.
+// Without a query the might-need-care items lead, in their own order.
 func RepairPickerOptions(in RepairPickerInput) []RepairPickerOption {
 	shops := make(map[uuid.UUID]string, len(in.Open))
 	away := make(map[uuid.UUID]bool, len(in.Open))
@@ -43,20 +45,31 @@ func RepairPickerOptions(in RepairPickerInput) []RepairPickerOption {
 		}
 		items = append(items, item)
 	}
-	slices.SortStableFunc(items, func(a, b Item) int {
-		if query == "" {
-			if c := cmp.Compare(b.WearCount, a.WearCount); c != 0 {
-				return c
-			}
+	care := map[uuid.UUID]int{}
+	if query == "" {
+		for i, c := range in.Care {
+			care[c.Item.ID] = i + 1
 		}
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	}
+	rank := func(item Item) int {
+		if r, ok := care[item.ID]; ok {
+			return r
+		}
+		return len(care) + 1
+	}
+	slices.SortStableFunc(items, func(a, b Item) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)))
 	})
 	if in.Limit > 0 && len(items) > in.Limit {
 		items = items[:in.Limit]
 	}
 	out := make([]RepairPickerOption, 0, len(items))
 	for _, item := range items {
-		out = append(out, RepairPickerOption{Item: item, Away: item.AtRepair || away[item.ID], Shop: shops[item.ID]})
+		option := RepairPickerOption{Item: item, Away: item.AtRepair || away[item.ID], Shop: shops[item.ID]}
+		if r, ok := care[item.ID]; ok {
+			option.Care = &in.Care[r-1]
+		}
+		out = append(out, option)
 	}
 	return out
 }

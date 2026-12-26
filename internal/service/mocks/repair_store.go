@@ -496,6 +496,68 @@ func (_c *MockRepairStore_ListRepairCalendarConflicts_Call) RunAndReturn(run fun
 	return _c
 }
 
+// ListRepairCareRows provides a mock function for the type MockRepairStore
+func (_mock *MockRepairStore) ListRepairCareRows(ctx context.Context) ([]service.RepairCareRow, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRepairCareRows")
+	}
+
+	var r0 []service.RepairCareRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.RepairCareRow, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.RepairCareRow); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RepairCareRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairStore_ListRepairCareRows_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRepairCareRows'
+type MockRepairStore_ListRepairCareRows_Call struct {
+	*mock.Call
+}
+
+// ListRepairCareRows is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockRepairStore_Expecter) ListRepairCareRows(ctx any) *MockRepairStore_ListRepairCareRows_Call {
+	return &MockRepairStore_ListRepairCareRows_Call{Call: _e.mock.On("ListRepairCareRows", ctx)}
+}
+
+func (_c *MockRepairStore_ListRepairCareRows_Call) Run(run func(ctx context.Context)) *MockRepairStore_ListRepairCareRows_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairCareRows_Call) Return(repairCareRows []service.RepairCareRow, err error) *MockRepairStore_ListRepairCareRows_Call {
+	_c.Call.Return(repairCareRows, err)
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairCareRows_Call) RunAndReturn(run func(ctx context.Context) ([]service.RepairCareRow, error)) *MockRepairStore_ListRepairCareRows_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRepairConflicts provides a mock function for the type MockRepairStore
 func (_mock *MockRepairStore) ListRepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflictRow, error) {
 	ret := _mock.Called(ctx, in)
@@ -753,6 +815,142 @@ func (_c *MockRepairStore_RecordReplacementImage_Call) Return(err error) *MockRe
 }
 
 func (_c *MockRepairStore_RecordReplacementImage_Call) RunAndReturn(run func(ctx context.Context, key string) error) *MockRepairStore_RecordReplacementImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SumRepairCostByMonth provides a mock function for the type MockRepairStore
+func (_mock *MockRepairStore) SumRepairCostByMonth(ctx context.Context, in service.RepairSpendRange) ([]service.RepairMonthCost, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SumRepairCostByMonth")
+	}
+
+	var r0 []service.RepairMonthCost
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairSpendRange) ([]service.RepairMonthCost, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairSpendRange) []service.RepairMonthCost); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RepairMonthCost)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.RepairSpendRange) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairStore_SumRepairCostByMonth_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SumRepairCostByMonth'
+type MockRepairStore_SumRepairCostByMonth_Call struct {
+	*mock.Call
+}
+
+// SumRepairCostByMonth is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.RepairSpendRange
+func (_e *MockRepairStore_Expecter) SumRepairCostByMonth(ctx any, in any) *MockRepairStore_SumRepairCostByMonth_Call {
+	return &MockRepairStore_SumRepairCostByMonth_Call{Call: _e.mock.On("SumRepairCostByMonth", ctx, in)}
+}
+
+func (_c *MockRepairStore_SumRepairCostByMonth_Call) Run(run func(ctx context.Context, in service.RepairSpendRange)) *MockRepairStore_SumRepairCostByMonth_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.RepairSpendRange
+		if args[1] != nil {
+			arg1 = args[1].(service.RepairSpendRange)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairStore_SumRepairCostByMonth_Call) Return(repairMonthCosts []service.RepairMonthCost, err error) *MockRepairStore_SumRepairCostByMonth_Call {
+	_c.Call.Return(repairMonthCosts, err)
+	return _c
+}
+
+func (_c *MockRepairStore_SumRepairCostByMonth_Call) RunAndReturn(run func(ctx context.Context, in service.RepairSpendRange) ([]service.RepairMonthCost, error)) *MockRepairStore_SumRepairCostByMonth_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SumRepairCostByShop provides a mock function for the type MockRepairStore
+func (_mock *MockRepairStore) SumRepairCostByShop(ctx context.Context, in service.RepairSpendRange) ([]service.RepairShopCost, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SumRepairCostByShop")
+	}
+
+	var r0 []service.RepairShopCost
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairSpendRange) ([]service.RepairShopCost, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairSpendRange) []service.RepairShopCost); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RepairShopCost)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.RepairSpendRange) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairStore_SumRepairCostByShop_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SumRepairCostByShop'
+type MockRepairStore_SumRepairCostByShop_Call struct {
+	*mock.Call
+}
+
+// SumRepairCostByShop is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.RepairSpendRange
+func (_e *MockRepairStore_Expecter) SumRepairCostByShop(ctx any, in any) *MockRepairStore_SumRepairCostByShop_Call {
+	return &MockRepairStore_SumRepairCostByShop_Call{Call: _e.mock.On("SumRepairCostByShop", ctx, in)}
+}
+
+func (_c *MockRepairStore_SumRepairCostByShop_Call) Run(run func(ctx context.Context, in service.RepairSpendRange)) *MockRepairStore_SumRepairCostByShop_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.RepairSpendRange
+		if args[1] != nil {
+			arg1 = args[1].(service.RepairSpendRange)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairStore_SumRepairCostByShop_Call) Return(repairShopCosts []service.RepairShopCost, err error) *MockRepairStore_SumRepairCostByShop_Call {
+	_c.Call.Return(repairShopCosts, err)
+	return _c
+}
+
+func (_c *MockRepairStore_SumRepairCostByShop_Call) RunAndReturn(run func(ctx context.Context, in service.RepairSpendRange) ([]service.RepairShopCost, error)) *MockRepairStore_SumRepairCostByShop_Call {
 	_c.Call.Return(run)
 	return _c
 }

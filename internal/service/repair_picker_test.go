@@ -23,6 +23,7 @@ func TestUnitRepairPickerOptions(t *testing.T) {
 		{ItemID: boots.ID, DoneBy: "Older shop"},
 		{ItemID: shirt.ID},
 	}
+	care := []service.CareItem{{Item: chinos, Wears: 12}}
 
 	tests := []struct {
 		name  string
@@ -30,13 +31,27 @@ func TestUnitRepairPickerOptions(t *testing.T) {
 		want  []service.RepairPickerOption
 	}{
 		{
-			name: "no query lists the most worn active items",
-			in:   service.RepairPickerInput{Items: items, Open: open, Limit: 3},
+			name: "no query puts might-need-care items first, then the rest by name",
+			in:   service.RepairPickerInput{Items: items, Open: open, Care: care, Limit: 4},
+			want: []service.RepairPickerOption{
+				{Item: chinos, Care: &care[0]},
+				{Item: boots, Away: true, Shop: "Cobbler & Co"},
+				{Item: blazer},
+				{Item: shirt, Away: true},
+			},
+		},
+		{
+			name: "no query without care items lists by name",
+			in:   service.RepairPickerInput{Items: items, Open: open, Limit: 2},
 			want: []service.RepairPickerOption{
 				{Item: boots, Away: true, Shop: "Cobbler & Co"},
-				{Item: shirt, Away: true},
-				{Item: chinos},
+				{Item: blazer},
 			},
+		},
+		{
+			name: "a query ignores care items",
+			in:   service.RepairPickerInput{Items: items, Care: care, Query: "chinos", Limit: 8},
+			want: []service.RepairPickerOption{{Item: chinos}},
 		},
 		{
 			name: "query matches name or brand without case, sorted by name",

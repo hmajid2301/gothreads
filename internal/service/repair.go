@@ -164,6 +164,9 @@ type RepairStore interface {
 	ListRepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflictRow, error)
 	ListRepairCalendarConflicts(ctx context.Context, in RepairCalendarConflictsInput) ([]RepairCalendarConflictRow, error)
 	ListRepairShops(ctx context.Context, limit int) ([]RepairShopRow, error)
+	SumRepairCostByMonth(ctx context.Context, in RepairSpendRange) ([]RepairMonthCost, error)
+	SumRepairCostByShop(ctx context.Context, in RepairSpendRange) ([]RepairShopCost, error)
+	ListRepairCareRows(ctx context.Context) ([]RepairCareRow, error)
 }
 
 type RepairService struct {

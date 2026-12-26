@@ -299,6 +299,43 @@ func (q *Queries) ListRepairCalendarConflictsForItems(ctx context.Context, arg L
 	return items, nil
 }
 
+const listRepairCareRows = `-- name: ListRepairCareRows :many
+SELECT i.id AS item_id, last.done_on::date AS last_done_on,
+       (CASE WHEN last.done_on IS NULL THEN i.wear_count
+             ELSE (SELECT count(*) FROM wear_history w WHERE w.item_id = i.id AND w.worn_on > last.done_on) END)::int AS wears
+FROM items i
+LEFT JOIN LATERAL (SELECT max(r.done_on) AS done_on FROM item_repairs r WHERE r.item_id = i.id) last ON true
+WHERE i.archived_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM item_repairs o WHERE o.item_id = i.id AND o.done_on IS NULL)
+ORDER BY i.id
+`
+
+type ListRepairCareRowsRow struct {
+	ItemID     uuid.UUID   `json:"item_id"`
+	LastDoneOn pgtype.Date `json:"last_done_on"`
+	Wears      int32       `json:"wears"`
+}
+
+func (q *Queries) ListRepairCareRows(ctx context.Context) ([]ListRepairCareRowsRow, error) {
+	rows, err := q.db.Query(ctx, listRepairCareRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRepairCareRowsRow
+	for rows.Next() {
+		var i ListRepairCareRowsRow
+		if err := rows.Scan(&i.ItemID, &i.LastDoneOn, &i.Wears); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRepairPhotos = `-- name: ListRepairPhotos :many
 SELECT id, repair_id, stage, image_url, created_at
 FROM item_repair_photos
@@ -554,6 +591,98 @@ func (q *Queries) LockRepair(ctx context.Context, id uuid.UUID) (ItemRepair, err
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const sumRepairCostByMonth = `-- name: SumRepairCostByMonth :many
+SELECT extract(month FROM done_on)::int AS month, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS jobs
+FROM item_repairs
+WHERE done_on >= $1::date AND done_on < $2::date
+  AND cost_minor IS NOT NULL AND currency IS NOT NULL
+GROUP BY 1, 2
+ORDER BY 1, 2
+`
+
+type SumRepairCostByMonthParams struct {
+	FromOn  pgtype.Date `json:"from_on"`
+	UntilOn pgtype.Date `json:"until_on"`
+}
+
+type SumRepairCostByMonthRow struct {
+	Month      int32  `json:"month"`
+	Currency   string `json:"currency"`
+	TotalMinor int64  `json:"total_minor"`
+	Jobs       int32  `json:"jobs"`
+}
+
+func (q *Queries) SumRepairCostByMonth(ctx context.Context, arg SumRepairCostByMonthParams) ([]SumRepairCostByMonthRow, error) {
+	rows, err := q.db.Query(ctx, sumRepairCostByMonth, arg.FromOn, arg.UntilOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumRepairCostByMonthRow
+	for rows.Next() {
+		var i SumRepairCostByMonthRow
+		if err := rows.Scan(
+			&i.Month,
+			&i.Currency,
+			&i.TotalMinor,
+			&i.Jobs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumRepairCostByShop = `-- name: SumRepairCostByShop :many
+SELECT coalesce(btrim(done_by), '')::text AS shop, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS jobs
+FROM item_repairs
+WHERE done_on >= $1::date AND done_on < $2::date
+  AND cost_minor IS NOT NULL AND currency IS NOT NULL
+GROUP BY 1, 2
+ORDER BY 3 DESC, 1, 2
+`
+
+type SumRepairCostByShopParams struct {
+	FromOn  pgtype.Date `json:"from_on"`
+	UntilOn pgtype.Date `json:"until_on"`
+}
+
+type SumRepairCostByShopRow struct {
+	Shop       string `json:"shop"`
+	Currency   string `json:"currency"`
+	TotalMinor int64  `json:"total_minor"`
+	Jobs       int32  `json:"jobs"`
+}
+
+func (q *Queries) SumRepairCostByShop(ctx context.Context, arg SumRepairCostByShopParams) ([]SumRepairCostByShopRow, error) {
+	rows, err := q.db.Query(ctx, sumRepairCostByShop, arg.FromOn, arg.UntilOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumRepairCostByShopRow
+	for rows.Next() {
+		var i SumRepairCostByShopRow
+		if err := rows.Scan(
+			&i.Shop,
+			&i.Currency,
+			&i.TotalMinor,
+			&i.Jobs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sumRepairCostsByItem = `-- name: SumRepairCostsByItem :many

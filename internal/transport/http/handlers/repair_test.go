@@ -46,9 +46,12 @@ func TestUnitRepairHandler(t *testing.T) {
 	suitAway := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: suit.ID, Kind: "alteration", Description: "Take in", DoneBy: "Tailor Joe", DroppedOn: &today}
 	shops := []service.RepairShop{{Name: "Cobbler & Co", TurnaroundDays: 4}}
 	openOnly := true
+	resoled := time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC)
+	care := []service.CareItem{{Item: item, Wears: 10}, {Item: suit, Wears: 14, LastRepairOn: &resoled}}
 	pickerItems := func(m repairMocks, items []service.Item) {
 		m.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
 		m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{Open: &openOnly, WithoutPhotos: true}).Return([]service.Repair{suitAway}, nil).Maybe()
+		m.repairs.EXPECT().MightNeedCare(mock.Anything, items).Return(care[:1], nil).Maybe()
 	}
 
 	panel := func(m repairMocks, it service.Item, repairs ...service.Repair) {
@@ -182,7 +185,7 @@ func TestUnitRepairHandler(t *testing.T) {
 			},
 			wantIn: []string{
 				"Log a repair", "Which item?", `hx-get="/repairs/items"`, `hx-post="/repairs"`, `name="item_id"`, `name="from" value="repairs"`,
-				`hx-get="/repairs/conflicts"`, `hx-target="#repair-form-errors"`, "Most worn",
+				`hx-get="/repairs/conflicts"`, `hx-target="#repair-form-errors"`, "Might need care", "10 wears, never repaired", "All items",
 				fmt.Sprintf(`data-repair-item-option="%s"`, itemID), "Already at Tailor Joe",
 				`data-shop="Cobbler &amp; Co" data-due="2026-12-16"`, `name="due_on" value="2026-12-19"`, "It's away now", "Already done",
 			},
@@ -221,7 +224,17 @@ func TestUnitRepairHandler(t *testing.T) {
 			call:    func(h *handlers.RepairHandler) http.HandlerFunc { return h.ItemOptions },
 			setup:   func(m repairMocks) { pickerItems(m, []service.Item{item, suit}) },
 			wantIn:  []string{"Navy Suit", "Already at Tailor Joe", "disabled"},
-			wantNot: []string{"Blazer", "Most worn"},
+			wantNot: []string{"Blazer", "Might need care"},
+		},
+		{
+			name: "item options without a query lead with might need care", method: http.MethodGet, path: "/repairs/items?q=",
+			call: func(h *handlers.RepairHandler) http.HandlerFunc { return h.ItemOptions },
+			setup: func(m repairMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{item, suit}, nil)
+				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{Open: &openOnly, WithoutPhotos: true}).Return(nil, nil)
+				m.repairs.EXPECT().MightNeedCare(mock.Anything, []service.Item{item, suit}).Return(care[1:], nil)
+			},
+			wantIn: []string{"Might need care", "14 wears since a repair in Mar 2026", "All items", "Blazer"},
 		},
 		{
 			name: "item options say when nothing matches", method: http.MethodGet, path: "/repairs/items?q=parka",
@@ -566,19 +579,29 @@ func TestUnitRepairHandler_List(t *testing.T) {
 	done := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Heel tips", DoneOn: &today}
 	planned := today.AddDate(0, 0, 3)
 	conflicts := map[uuid.UUID][]service.RepairConflict{away.ID: {{Date: &planned, Kind: service.RepairConflictCalendar, Label: "Tue 15 Dec · Office", URL: "/calendar?view=week&date=2026-12-15"}}}
+	gbp := func(minor int64) service.Money { return service.Money{Minor: minor, Currency: "GBP"} }
+	spend := service.RepairYearSpend{
+		Year: 2026, Currency: "GBP", Total: gbp(15700), Jobs: 5, Months: [12]int64{0: 3500, 5: 12200},
+		Shops:   []service.RepairShopSpend{{Name: "Tailor Joe", Total: gbp(7900), Jobs: 3}, {Name: "", Total: gbp(7800), Jobs: 2}},
+		Pending: gbp(13000), PendingJobs: 2, OtherCurrencies: []string{"EUR"},
+	}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Selvedge Jeans"}
+	care := []service.CareItem{{Item: jeans, Wears: 48}}
 
 	tests := []struct {
 		name      string
 		query     string
 		repairs   []service.Repair
+		spend     service.RepairYearSpend
+		care      []service.CareItem
 		conflicts bool
 		wantIn    []string
 		wantNot   []string
 	}{
 		{
 			name: "defaults to away with overdue split out", repairs: []service.Repair{away, overdue, done}, conflicts: true,
-			wantIn: []string{"2 away · 1 overdue", `Away <span class="tabular-nums opacity-70">2</span>`, "Overdue", "At the shop", "Navy Check Suit", "2 days late", "back in 6 days", "Planned for Tue 15 Dec on your calendar", "Collected"},
-			wantNot: []string{"Old boots"},
+			wantIn:  []string{"2 away · 1 overdue", `Away <span class="tabular-nums opacity-70">2</span>`, "Overdue", "At the shop", "Navy Check Suit", "2 days late", "back in 6 days", "Planned for Tue 15 Dec on your calendar", "Collected"},
+			wantNot: []string{"Old boots", "data-repair-spend", "data-might-need-care"},
 		},
 		{
 			name: "done lists collected jobs and skips conflicts", query: "?show=done", repairs: []service.Repair{away, done},
@@ -589,18 +612,35 @@ func TestUnitRepairHandler_List(t *testing.T) {
 			name: "empty away links to done repairs", repairs: []service.Repair{done}, conflicts: true,
 			wantIn: []string{"Nothing away", "Everything&#39;s home", "See 1 done", `href="/repairs?show=done"`},
 		},
+		{
+			name: "side card shows the year's spend and items that might need care", repairs: []service.Repair{away, overdue}, conflicts: true, spend: spend, care: care,
+			wantIn: []string{
+				"data-repair-spend", "2026 so far", "£157", "on 5 jobs", "+£130 when you collect 2 jobs",
+				`aria-label="Spend per month"`, "Jan: £35", "Jun: £122", "Tailor Joe", "£79 · 3", "No shop given", "Also spent in EUR",
+				"data-might-need-care", "Selvedge Jeans", "48 wears, never repaired", fmt.Sprintf(`hx-get="/repairs/new?item=%s"`, jeans.ID),
+			},
+			wantNot: []string{"spent this year"},
+		},
+		{
+			name: "nothing away puts the year's spend in the header", repairs: []service.Repair{done}, conflicts: true, spend: service.RepairYearSpend{Year: 2026, Currency: "GBP", Total: gbp(15700), Jobs: 5},
+			wantIn: []string{"Nothing away · £157 spent this year"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			repairs := mocks.NewMockRepairService(t)
+			items := mocks.NewMockRepairItems(t)
 			repairs.EXPECT().Today(mock.Anything).Return(today)
 			repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{IncludeArchived: true, WithoutPhotos: true}).Return(tt.repairs, nil)
 			if tt.conflicts {
 				repairs.EXPECT().CalendarConflicts(mock.Anything, mock.Anything).Return(conflicts, nil)
 			}
+			repairs.EXPECT().YearSpend(mock.Anything, 2026).Return(tt.spend, nil)
+			items.EXPECT().ListItems(mock.Anything).Return([]service.Item{jeans}, nil)
+			repairs.EXPECT().MightNeedCare(mock.Anything, []service.Item{jeans}).Return(tt.care, nil)
 			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: repairs, Items: mocks.NewMockRepairItems(t), Validate: httptransport.NewRequestValidator(),
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: repairs, Items: items, Validate: httptransport.NewRequestValidator(),
 			})
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/repairs"+tt.query, nil)

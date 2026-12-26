@@ -881,6 +881,35 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"item_name":"Blazer"`, `"overdue":true`, fmt.Sprintf(`"item_id":%q`, itemID)},
 		},
 		{
+			name: "repair spend defaults to this year",
+			tool: "repair_spend", args: `{}`,
+			setup: func(env *testEnv) {
+				env.repairs.EXPECT().YearSpend(mock.Anything, 2026).Return(service.RepairYearSpend{
+					Year: 2026, Currency: "GBP", Total: service.Money{Minor: 15700, Currency: "GBP"}, Jobs: 5, Months: [12]int64{5: 15700},
+					Shops:   []service.RepairShopSpend{{Name: "Tailor Joe", Total: service.Money{Minor: 15700, Currency: "GBP"}, Jobs: 5}},
+					Pending: service.Money{Minor: 13000, Currency: "GBP"}, PendingJobs: 2, OtherCurrencies: []string{"EUR"},
+				}, nil)
+			},
+			wantJSON: []string{
+				`"spent":"157.00"`, `"months":[{"month":"June","spent":"157.00"}]`, `"shops":[{"jobs":5,"shop":"Tailor Joe","spent":"157.00"}]`,
+				`"pending":"130.00"`, `"pending_jobs":2`, `"other_currencies":["EUR"]`,
+			},
+		},
+		{
+			name: "repair spend with nothing logged",
+			tool: "repair_spend", args: `{"year":2025}`,
+			setup: func(env *testEnv) {
+				env.repairs.EXPECT().YearSpend(mock.Anything, 2025).Return(service.RepairYearSpend{Year: 2025}, nil)
+			},
+			wantJSON: []string{`"year":2025`, `"jobs":0`},
+			wantNot:  []string{`"spent"`},
+		},
+		{
+			name: "repair spend rejects a bad year",
+			tool: "repair_spend", args: `{"year":20}`,
+			wantError: "year must be between",
+		},
+		{
 			name: "get item includes repairs and at repair",
 			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
 			setup: func(env *testEnv) {

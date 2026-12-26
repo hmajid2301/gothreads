@@ -137,3 +137,29 @@ WHERE done_by IS NOT NULL AND btrim(done_by) <> '' AND lower(btrim(done_by)) <> 
 GROUP BY btrim(done_by)
 ORDER BY max(created_at) DESC, btrim(done_by)
 LIMIT sqlc.arg(max_shops)::int;
+
+-- name: SumRepairCostByMonth :many
+SELECT extract(month FROM done_on)::int AS month, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS jobs
+FROM item_repairs
+WHERE done_on >= sqlc.arg(from_on)::date AND done_on < sqlc.arg(until_on)::date
+  AND cost_minor IS NOT NULL AND currency IS NOT NULL
+GROUP BY 1, 2
+ORDER BY 1, 2;
+
+-- name: SumRepairCostByShop :many
+SELECT coalesce(btrim(done_by), '')::text AS shop, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS jobs
+FROM item_repairs
+WHERE done_on >= sqlc.arg(from_on)::date AND done_on < sqlc.arg(until_on)::date
+  AND cost_minor IS NOT NULL AND currency IS NOT NULL
+GROUP BY 1, 2
+ORDER BY 3 DESC, 1, 2;
+
+-- name: ListRepairCareRows :many
+SELECT i.id AS item_id, last.done_on::date AS last_done_on,
+       (CASE WHEN last.done_on IS NULL THEN i.wear_count
+             ELSE (SELECT count(*) FROM wear_history w WHERE w.item_id = i.id AND w.worn_on > last.done_on) END)::int AS wears
+FROM items i
+LEFT JOIN LATERAL (SELECT max(r.done_on) AS done_on FROM item_repairs r WHERE r.item_id = i.id) last ON true
+WHERE i.archived_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM item_repairs o WHERE o.item_id = i.id AND o.done_on IS NULL)
+ORDER BY i.id;

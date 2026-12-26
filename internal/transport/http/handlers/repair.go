@@ -38,6 +38,8 @@ type RepairService interface {
 	AddRepairPhoto(ctx context.Context, in service.AddRepairPhotoInput) (service.Repair, error)
 	DeleteRepairPhoto(ctx context.Context, in service.DeleteRepairPhotoInput) (service.Repair, error)
 	RepairShops(ctx context.Context) ([]service.RepairShop, error)
+	MightNeedCare(ctx context.Context, items []service.Item) ([]service.CareItem, error)
+	YearSpend(ctx context.Context, year int) (service.RepairYearSpend, error)
 }
 
 type RepairItems interface {
@@ -418,7 +420,17 @@ func (h *RepairHandler) List(w http.ResponseWriter, r *http.Request) {
 			h.logger.ErrorContext(ctx, "failed to list repair calendar conflicts", slog.Any("error", err))
 		}
 	}
-	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{Ledger: ledger, Conflicts: conflicts, Today: today})).ServeHTTP(w, r)
+	spend, err := h.repairs.YearSpend(ctx, today.Year())
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to sum repair spend", slog.Any("error", err))
+	}
+	items, err := h.items.ListItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
+	}
+	templ.Handler(pages.RepairsPage(pages.RepairsPageInput{
+		Ledger: ledger, Conflicts: conflicts, Today: today, Spend: spend, Care: h.care(ctx, items),
+	})).ServeHTTP(w, r)
 }
 
 func (h *RepairHandler) NewRepairForm(w http.ResponseWriter, r *http.Request) {
@@ -451,7 +463,7 @@ func (h *RepairHandler) NewRepairForm(w http.ResponseWriter, r *http.Request) {
 	}
 	in := components.RepairFormInput{
 		Item: item, Mode: service.RepairModeAway, Today: h.repairs.Today(ctx), From: components.RepairFromRepairs, Shops: h.shops(ctx),
-		Picker: service.RepairPickerOptions(service.RepairPickerInput{Items: items, Open: open, Limit: service.MaxRepairPickerOptions}),
+		Picker: service.RepairPickerOptions(service.RepairPickerInput{Items: items, Open: open, Care: h.care(ctx, items), Limit: service.MaxRepairPickerOptions}),
 	}
 	templ.Handler(components.RepairForm(in)).ServeHTTP(w, r)
 }
@@ -462,7 +474,11 @@ func (h *RepairHandler) ItemOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query().Get("q")
-	options := service.RepairPickerOptions(service.RepairPickerInput{Items: items, Open: open, Query: query, Limit: service.MaxRepairPickerOptions})
+	in := service.RepairPickerInput{Items: items, Open: open, Query: query, Limit: service.MaxRepairPickerOptions}
+	if strings.TrimSpace(query) == "" {
+		in.Care = h.care(r.Context(), items)
+	}
+	options := service.RepairPickerOptions(in)
 	templ.Handler(components.RepairItemOptions(options, query)).ServeHTTP(w, r)
 }
 
@@ -483,6 +499,17 @@ func (h *RepairHandler) pickerData(w http.ResponseWriter, r *http.Request) ([]se
 		h.logger.ErrorContext(ctx, "failed to list open repairs", slog.Any("error", err))
 	}
 	return items, open, true
+}
+
+func (h *RepairHandler) care(ctx context.Context, items []service.Item) []service.CareItem {
+	if len(items) == 0 {
+		return nil
+	}
+	care, err := h.repairs.MightNeedCare(ctx, items)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to rank items that might need care", slog.Any("error", err))
+	}
+	return care
 }
 
 func (h *RepairHandler) shops(ctx context.Context) []service.RepairShop {

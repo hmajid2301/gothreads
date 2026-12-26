@@ -356,6 +356,8 @@ templ repairItemCombobox(in RepairFormInput) {
 
 func repairOptionNote(o service.RepairPickerOption) string {
 	switch {
+	case o.Care != nil:
+		return CareNote(*o.Care)
 	case o.Away && o.Shop != "":
 		return fmt.Sprintf("Already at %s", o.Shop)
 	case o.Away:
@@ -365,12 +367,25 @@ func repairOptionNote(o service.RepairPickerOption) string {
 	}
 }
 
+func repairOptionGroup(options []service.RepairPickerOption, i int) string {
+	if options[0].Care == nil {
+		return ""
+	}
+	switch {
+	case i == 0:
+		return "Might need care"
+	case options[i].Care == nil && options[i-1].Care != nil:
+		return "All items"
+	}
+	return ""
+}
+
 templ RepairItemOptions(options []service.RepairPickerOption, query string) {
 	<ul aria-label="Items" class="flex max-h-60 flex-col gap-1 overflow-y-auto">
-		if query == "" && len(options) > 0 {
-			<li class="text-muted-foreground px-2 pt-1 text-xs font-bold tracking-wider uppercase">Most worn</li>
-		}
-		for _, o := range options {
+		for i, o := range options {
+			if label := repairOptionGroup(options, i); label != "" {
+				<li class="text-muted-foreground px-2 pt-1 text-xs font-bold tracking-wider uppercase">{ label }</li>
+			}
 			<li>
 				<button
 					type="button"

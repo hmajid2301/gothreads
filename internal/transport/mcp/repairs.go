@@ -72,6 +72,33 @@ type openRepairsOutput struct {
 	Repairs []openRepair `json:"repairs"`
 }
 
+type repairSpendInput struct {
+	Year int `json:"year,omitempty" jsonschema:"calendar year like 2026; defaults to this year"`
+}
+
+type monthSpend struct {
+	Month string `json:"month"`
+	Spent string `json:"spent"`
+}
+
+type shopSpend struct {
+	Shop  string `json:"shop"`
+	Spent string `json:"spent"`
+	Jobs  int    `json:"jobs"`
+}
+
+type repairSpendOutput struct {
+	Year            int          `json:"year"`
+	Currency        string       `json:"currency,omitempty"`
+	Spent           string       `json:"spent,omitempty"`
+	Jobs            int          `json:"jobs"`
+	Months          []monthSpend `json:"months,omitempty"`
+	Shops           []shopSpend  `json:"shops,omitempty"`
+	Pending         string       `json:"pending,omitempty"`
+	PendingJobs     int          `json:"pending_jobs"`
+	OtherCurrencies []string     `json:"other_currencies,omitempty"`
+}
+
 func (t *tools) registerRepairs(srv *mcp.Server, readOnly *mcp.ToolAnnotations, write func(string, bool) *mcp.ToolAnnotations) {
 	if t.repairs == nil {
 		return
@@ -89,6 +116,39 @@ func (t *tools) registerRepairs(srv *mcp.Server, readOnly *mcp.ToolAnnotations, 
 		Name: "complete_repair", Annotations: write("Complete repair", false),
 		Description: "Mark an open repair as collected, optionally recording the final cost and who did it. Requires write access.",
 	}, t.completeRepair)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "repair_spend", Annotations: readOnly,
+		Description: "Sum what was paid for collected repairs in a year, per month and per shop, in the main repair currency. " +
+			"pending is the cost of jobs still away. Amounts in other currencies are left out and listed in other_currencies (there's no FX).",
+	}, t.repairSpend)
+}
+
+func (t *tools) repairSpend(ctx context.Context, _ *mcp.CallToolRequest, in repairSpendInput) (*mcp.CallToolResult, repairSpendOutput, error) {
+	year := in.Year
+	if year == 0 {
+		year = t.today(ctx).Year()
+	}
+	if year < 1900 || year > 9999 {
+		return nil, repairSpendOutput{}, fmt.Errorf("%w: year must be between 1900 and 9999", errInvalidInput)
+	}
+	spend, err := t.repairs.YearSpend(ctx, year)
+	if err != nil {
+		return nil, repairSpendOutput{}, t.toolError(ctx, "repair_spend", err)
+	}
+	out := repairSpendOutput{Year: spend.Year, Currency: spend.Currency, Jobs: spend.Jobs, PendingJobs: spend.PendingJobs, OtherCurrencies: spend.OtherCurrencies}
+	if spend.Currency == "" {
+		return nil, out, nil
+	}
+	out.Spent, out.Pending = spend.Total.Decimal(), spend.Pending.Decimal()
+	for m, minor := range spend.Months {
+		if minor > 0 {
+			out.Months = append(out.Months, monthSpend{Month: time.Month(m + 1).String(), Spent: service.Money{Minor: minor, Currency: spend.Currency}.Decimal()})
+		}
+	}
+	for _, shop := range spend.Shops {
+		out.Shops = append(out.Shops, shopSpend{Shop: shop.Name, Spent: shop.Total.Decimal(), Jobs: shop.Jobs})
+	}
+	return nil, out, nil
 }
 
 func (t *tools) listOpenRepairs(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, openRepairsOutput, error) {

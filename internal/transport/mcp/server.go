@@ -58,6 +58,7 @@ type RepairService interface {
 	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
 	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]service.Repair, error)
 	RepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflict, error)
+	YearSpend(ctx context.Context, year int) (service.RepairYearSpend, error)
 }
 
 type ColourOverrideService interface {

@@ -57,21 +57,29 @@ const (
 	SortLongestWorn OutfitSort = "longest"
 	SortMostWorn    OutfitSort = "worn"
 	SortNewest      OutfitSort = "newest"
+	SortBestMatch   OutfitSort = "match"
 )
 
 type OutfitFilter struct {
-	Tag        string
-	Favourite  bool
-	Season     string
-	SeasonNow  string
-	Sort       OutfitSort
-	Ratings    bool
-	Archived   *bool
-	Collection *uuid.UUID
+	Tags          []string
+	Q             string
+	Favourite     bool
+	Season        string
+	SeasonNow     string
+	Swatch        string
+	Formality     string
+	NotWornLately bool
+	NeverWorn     bool
+	HasPhoto      bool
+	Sort          OutfitSort
+	Ratings       bool
+	Archived      *bool
+	Collection    *uuid.UUID
 }
 
 func (f OutfitFilter) Active() bool {
-	return f.Collection != nil || f.Tag != "" || f.Favourite || f.Season != "" || f.SeasonNow != ""
+	return f.Collection != nil || len(f.Tags) > 0 || f.Q != "" || f.Favourite || f.Season != "" || f.SeasonNow != "" ||
+		f.Swatch != "" || f.Formality != "" || f.NotWornLately || f.NeverWorn || f.HasPhoto
 }
 
 type ItemLister interface {
@@ -194,6 +202,7 @@ type Outfit struct {
 	LastWorn         time.Time
 	WornDates        []time.Time
 	Occasions        []OccasionCount
+	MatchedItemIDs   []uuid.UUID
 }
 
 type OutfitPhoto struct {
@@ -440,8 +449,12 @@ func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
 }
 
 func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error) {
+	var tags []string
+	if len(filter.Tags) > 0 {
+		tags = filter.Tags
+	}
 	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{
-		Tag: optionalStringParam(filter.Tag), Favourite: filter.Favourite, Season: optionalStringParam(filter.Season),
+		Tags: tags, Favourite: filter.Favourite, Season: optionalStringParam(filter.Season),
 		CollectionID: nullableUUID(filter.Collection),
 	})
 	if err != nil {
@@ -451,15 +464,17 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfits: %w", err)
 	}
-
-	if filter.Archived != nil {
-		result = slices.DeleteFunc(result, func(o Outfit) bool { return o.Archived != *filter.Archived })
+	if err := s.attachOutfitWearStats(ctx, result); err != nil {
+		return nil, err
 	}
 
-	if filter.SeasonNow != "" {
-		result = slices.DeleteFunc(result, func(o Outfit) bool {
-			return len(o.Seasons) > 0 && !MatchesSeason(o.Seasons, filter.SeasonNow)
-		})
+	// The store has already applied the tag, favourite, season and collection filters.
+	rest := filter
+	rest.Tags, rest.Favourite, rest.Season, rest.Collection = nil, false, "", nil
+	m := s.newOutfitMatcher(ctx, rest, nil)
+	result = slices.DeleteFunc(result, func(o Outfit) bool { return !m.matches(o) })
+	for i := range result {
+		_, result[i].MatchedItemIDs = m.query(result[i])
 	}
 
 	if filter.Ratings {
@@ -468,26 +483,29 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 		}
 	}
 
+	sortOutfitsFor(result, filter)
+
+	return result, nil
+}
+
+func (s *OutfitService) attachOutfitWearStats(ctx context.Context, outfits []Outfit) error {
 	stats, err := s.queries.ListOutfitWearStats(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list outfit wear stats: %w", err)
+		return fmt.Errorf("failed to list outfit wear stats: %w", err)
 	}
 	byID := make(map[uuid.UUID]db.ListOutfitWearStatsRow, len(stats))
 	for _, row := range stats {
 		byID[row.OutfitID] = row
 	}
-	for i := range result {
-		if row, ok := byID[result[i].ID]; ok {
-			result[i].WornCount = int(row.WornCount)
+	for i := range outfits {
+		if row, ok := byID[outfits[i].ID]; ok {
+			outfits[i].WornCount = int(row.WornCount)
 			if row.LastWorn.Valid {
-				result[i].LastWorn = row.LastWorn.Time
+				outfits[i].LastWorn = row.LastWorn.Time
 			}
 		}
 	}
-
-	sortOutfits(result, filter.Sort)
-
-	return result, nil
+	return nil
 }
 
 func (s *OutfitService) ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]Outfit, error) {

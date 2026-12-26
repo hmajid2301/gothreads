@@ -254,18 +254,18 @@ func TestIntegrationOutfitService_Tags(t *testing.T) {
 
 	tests := []struct {
 		name string
-		tag  string
+		tags []string
 		want []uuid.UUID
 	}{
-		{name: "no tag lists all", tag: "", want: []uuid.UUID{office.ID, gym.ID, plain.ID}},
-		{name: "filters by tag", tag: "rainy", want: []uuid.UUID{office.ID}},
-		{name: "shared tag", tag: "work", want: []uuid.UUID{office.ID, gym.ID}},
-		{name: "unknown tag", tag: "travel", want: nil},
+		{name: "no tag lists all", want: []uuid.UUID{office.ID, gym.ID, plain.ID}},
+		{name: "filters by tag", tags: []string{"rainy"}, want: []uuid.UUID{office.ID}},
+		{name: "shared tag", tags: []string{"work"}, want: []uuid.UUID{office.ID, gym.ID}},
+		{name: "unknown tag", tags: []string{"travel"}, want: nil},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := outfits.FilterOutfits(ctx, service.OutfitFilter{Tag: tt.tag})
+			got, err := outfits.FilterOutfits(ctx, service.OutfitFilter{Tags: tt.tags})
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tt.want, outfitIDs(got))
 			for _, o := range got {

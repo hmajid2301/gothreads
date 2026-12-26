@@ -361,6 +361,46 @@ func (q *Queries) ListDraftOutfits(ctx context.Context, rowLimit int32) ([]Outfi
 	return items, nil
 }
 
+const listOutfitCollections = `-- name: ListOutfitCollections :many
+SELECT o.id AS outfit_id, c.id AS collection_id
+FROM outfits o
+JOIN collections c ON c.user_id = o.user_id
+WHERE NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+              WHERE oi.outfit_id = o.id AND i.category <> 'Accessories')
+  AND NOT EXISTS (
+      SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id AND i.category <> 'Accessories'
+        AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = c.id AND ci.item_id = i.id)
+  )
+ORDER BY o.id, c.id
+`
+
+type ListOutfitCollectionsRow struct {
+	OutfitID     uuid.UUID `json:"outfit_id"`
+	CollectionID uuid.UUID `json:"collection_id"`
+}
+
+func (q *Queries) ListOutfitCollections(ctx context.Context) ([]ListOutfitCollectionsRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitCollections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitCollectionsRow
+	for rows.Next() {
+		var i ListOutfitCollectionsRow
+		if err := rows.Scan(&i.OutfitID, &i.CollectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitItemsByOutfit = `-- name: ListOutfitItemsByOutfit :many
 SELECT oi.outfit_id, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
@@ -550,8 +590,8 @@ func (q *Queries) ListOutfitWornDates(ctx context.Context, outfitID uuid.UUID) (
 const listOutfits = `-- name: ListOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits
 WHERE NOT is_draft
-  AND ($1::text IS NULL
-    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = $1::text))
+  AND ($1::text[] IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = ANY($1::text[])))
   AND (NOT $2::boolean OR favourite)
   AND ($3::text IS NULL OR $3::text = ANY(seasons))
   AND ($4::uuid IS NULL OR (
@@ -567,7 +607,7 @@ ORDER BY created_at DESC
 `
 
 type ListOutfitsParams struct {
-	Tag          *string       `json:"tag"`
+	Tags         []string      `json:"tags"`
 	Favourite    bool          `json:"favourite"`
 	Season       *string       `json:"season"`
 	CollectionID uuid.NullUUID `json:"collection_id"`
@@ -575,7 +615,7 @@ type ListOutfitsParams struct {
 
 func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Outfit, error) {
 	rows, err := q.db.Query(ctx, listOutfits,
-		arg.Tag,
+		arg.Tags,
 		arg.Favourite,
 		arg.Season,
 		arg.CollectionID,

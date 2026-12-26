@@ -100,7 +100,7 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits/")
 
-	outfits, err := outfitSvc.FilterOutfits(ctx, service.OutfitFilter{Tag: "weekend"})
+	outfits, err := outfitSvc.FilterOutfits(ctx, service.OutfitFilter{Tags: []string{"weekend"}})
 	require.NoError(t, err)
 	require.Len(t, outfits, 1)
 	assert.Equal(t, []string{"rainy", "weekend"}, outfits[0].Tags)

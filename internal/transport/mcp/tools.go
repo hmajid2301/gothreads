@@ -225,7 +225,11 @@ func (t *tools) listOutfits(ctx context.Context, _ *mcp.CallToolRequest, in list
 	if err != nil {
 		return nil, outfitsOutput{}, err
 	}
-	found, err := t.outfits.FilterOutfits(ctx, service.OutfitFilter{Tag: in.Tag, Season: season, Favourite: in.Favourite})
+	filter := service.OutfitFilter{Season: season, Favourite: in.Favourite}
+	if in.Tag != "" {
+		filter.Tags = []string{in.Tag}
+	}
+	found, err := t.outfits.FilterOutfits(ctx, filter)
 	if err != nil {
 		return nil, outfitsOutput{}, t.toolError(ctx, "list_outfits", err)
 	}

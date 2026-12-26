@@ -15,6 +15,7 @@ import (
 type OutfitQueries interface {
 	CreateOutfit(context.Context, db.CreateOutfitParams) (db.CreateOutfitRow, error)
 	ListOutfits(context.Context, db.ListOutfitsParams) ([]db.Outfit, error)
+	ListOutfitCollections(context.Context) ([]db.ListOutfitCollectionsRow, error)
 	ListSuggestionLooks(context.Context, db.ListSuggestionLooksParams) ([]db.ListSuggestionLooksRow, error)
 	HasOutfits(context.Context) (bool, error)
 	ListOutfitsForItem(context.Context, uuid.UUID) ([]db.Outfit, error)
@@ -192,4 +193,14 @@ func outfitArchived(items []Item) bool {
 		}
 	}
 	return false
+}
+
+func OutfitFormality(items []Item) string {
+	best, bestRank := "", -1
+	for _, item := range items {
+		if rank, ok := FormalityRank(item.Formality); ok && rank > bestRank {
+			best, bestRank = item.Formality, rank
+		}
+	}
+	return best
 }

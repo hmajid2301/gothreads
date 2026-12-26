@@ -154,8 +154,9 @@ func TestIntegrationOutfitService_FavouritesAndSeasons(t *testing.T) {
 		{name: "no filter lists all", want: []uuid.UUID{beach.ID, ski.ID, office.ID}},
 		{name: "favourites", filter: service.OutfitFilter{Favourite: true}, want: []uuid.UUID{beach.ID, office.ID}},
 		{name: "season", filter: service.OutfitFilter{Season: "autumn"}, want: []uuid.UUID{ski.ID}},
-		{name: "tag combines with favourites", filter: service.OutfitFilter{Tag: "holiday", Favourite: true}, want: []uuid.UUID{beach.ID}},
-		{name: "tag combines with season", filter: service.OutfitFilter{Tag: "holiday", Season: "winter"}, want: []uuid.UUID{ski.ID}},
+		{name: "tag combines with favourites", filter: service.OutfitFilter{Tags: []string{"holiday"}, Favourite: true}, want: []uuid.UUID{beach.ID}},
+		{name: "any selected tag matches", filter: service.OutfitFilter{Tags: []string{"holiday", "work"}}, want: []uuid.UUID{beach.ID, ski.ID}},
+		{name: "tag combines with season", filter: service.OutfitFilter{Tags: []string{"holiday"}, Season: "winter"}, want: []uuid.UUID{ski.ID}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

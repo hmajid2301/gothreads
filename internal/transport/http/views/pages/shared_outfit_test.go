@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 	"gothreads/internal/transport/http/views/pages"
 )
@@ -462,6 +463,7 @@ func TestUnitSharedOutfitDetailOGTags(t *testing.T) {
 	four := []service.Item{smart("Navy Blazer", "Outerwear"), smart("Oxford Shirt", "Tops"), smart("Chinos", "Bottoms"), {Name: "Loafers", Category: "Shoes", Formality: "casual"}}
 	photos := []service.OutfitPhoto{{ImageURL: "/images/outfits/u/p1.jpg"}, {ImageURL: "/images/outfits/u/p2.jpg"}}
 	view := layouts.ShareView{Token: "tok", OwnerName: "Haseeb", BaseURL: "https://threads.example", URL: "https://threads.example/s/tok"}
+	office := service.Outfit{Name: "Office Friday", Items: four, Cover: "/images/outfits/u/cover.jpg", Photos: photos}
 
 	tests := []struct {
 		name      string
@@ -473,28 +475,31 @@ func TestUnitSharedOutfitDetailOGTags(t *testing.T) {
 		{
 			name:   "cover photo, owner and formality",
 			view:   view,
-			outfit: service.Outfit{Name: "Office Friday", Items: four, Cover: "/images/outfits/u/cover.jpg", Photos: photos},
+			outfit: office,
 			want: []string{
 				`<meta property="og:title" content="Office Friday">`,
 				`<meta property="og:description" content="4 pieces · Smart casual · by Haseeb">`,
-				`<meta property="og:image" content="https://threads.example/images/outfits/u/cover.jpg">`,
+				fmt.Sprintf(`<meta property="og:image" content="https://threads.example/s/tok/og.png?v=%s">`, ogVersion(office, "Haseeb")),
+				`<meta property="og:image:width" content="1200">`,
+				`<meta property="og:image:height" content="630">`,
+				`<meta property="og:image:type" content="image/png">`,
+				`<meta property="og:image:alt" content="Outfit card for Office Friday">`,
+				`<meta name="twitter:image:alt" content="Outfit card for Office Friday">`,
 				`<meta property="og:url" content="https://threads.example/s/tok">`,
 				`<meta property="og:type" content="website">`,
 				`<meta name="twitter:card" content="summary_large_image">`,
 			},
+			wantNotIn: []string{`/images/outfits/u/cover.jpg">`},
 		},
 		{
-			name:   "first photo when there is no cover",
+			name:   "no photos still gets the card image",
 			view:   view,
-			outfit: service.Outfit{Name: "Office Friday", Items: four, Photos: photos},
-			want:   []string{`<meta property="og:image" content="https://threads.example/images/outfits/u/p1.jpg">`},
-		},
-		{
-			name:      "no photos means no image and a small card",
-			view:      view,
-			outfit:    service.Outfit{Name: "Office Friday", Items: four[:1]},
-			want:      []string{`<meta property="og:description" content="1 piece · Smart casual · by Haseeb">`, `<meta name="twitter:card" content="summary">`},
-			wantNotIn: []string{`og:image`, `summary_large_image`},
+			outfit: service.Outfit{Name: "Office Friday", Items: four[:1]},
+			want: []string{
+				`<meta property="og:description" content="1 piece · Smart casual · by Haseeb">`,
+				fmt.Sprintf(`<meta property="og:image" content="https://threads.example/s/tok/og.png?v=%s">`, ogVersion(service.Outfit{Name: "Office Friday", Items: four[:1]}, "Haseeb")),
+				`<meta name="twitter:card" content="summary_large_image">`,
+			},
 		},
 		{
 			name:      "email owner and no formality are left out",
@@ -553,3 +558,7 @@ func sharedFlatLayHTML(t *testing.T, body string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func ogVersion(outfit service.Outfit, owner string) string {
+	return components.OutfitOGCard(components.OutfitOGCardInput{Outfit: outfit, Owner: owner}).Version()
+}

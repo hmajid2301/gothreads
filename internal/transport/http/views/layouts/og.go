@@ -4,6 +4,10 @@ type OG struct {
 	Title       string
 	Description string
 	Image       string
+	ImageType   string
+	ImageAlt    string
+	ImageWidth  int
+	ImageHeight int
 	URL         string
 }
 

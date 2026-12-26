@@ -443,7 +443,7 @@ func TestUnitSharedHandler_ShowOutfitOGURLs(t *testing.T) {
 
 			require.Equal(t, http.StatusOK, w.Code)
 			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:url" content="%s/s/tok">`, tt.wantBase))
-			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:image" content="%s/images/outfits/u/cover.jpg">`, tt.wantBase))
+			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:image" content="%s/s/tok/og.png?v=`, tt.wantBase))
 		})
 	}
 }

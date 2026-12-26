@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ogcard"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
@@ -204,11 +205,17 @@ func sharedMetaLine(itemCount, photoCount int) string {
 }
 
 func sharedOutfitOG(view layouts.ShareView, outfit service.Outfit) layouts.OG {
-	og := layouts.OG{Title: outfit.Name, Description: sharedOutfitOGDescription(view, outfit), URL: view.URL}
-	if hero := components.OutfitCardHero(outfit); hero != "" {
-		og.Image = fmt.Sprintf("%s%s", view.BaseURL, hero)
+	card := components.OutfitOGCard(components.OutfitOGCardInput{Outfit: outfit, Owner: layouts.OwnerLabel(view.OwnerName)})
+	return layouts.OG{
+		Title:       outfit.Name,
+		Description: sharedOutfitOGDescription(view, outfit),
+		Image:       fmt.Sprintf("%s/s/%s/og.png?v=%s", view.BaseURL, view.Token, card.Version()),
+		ImageType:   "image/png",
+		ImageAlt:    fmt.Sprintf("Outfit card for %s", outfit.Name),
+		ImageWidth:  ogcard.Width,
+		ImageHeight: ogcard.Height,
+		URL:         view.URL,
 	}
-	return og
 }
 
 func sharedOutfitOGDescription(view layouts.ShareView, outfit service.Outfit) string {

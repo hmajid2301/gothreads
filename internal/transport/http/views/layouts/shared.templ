@@ -1,5 +1,7 @@
 package layouts
 
+import "strconv"
+
 templ Shared(title string, view ShareView, og OG) {
 	<!DOCTYPE html>
 	<html
@@ -68,7 +70,20 @@ templ ogMeta(og OG) {
 		}
 		if og.Image != "" {
 			<meta property="og:image" content={ og.Image }/>
+			if og.ImageType != "" {
+				<meta property="og:image:type" content={ og.ImageType }/>
+			}
+			if og.ImageWidth > 0 && og.ImageHeight > 0 {
+				<meta property="og:image:width" content={ strconv.Itoa(og.ImageWidth) }/>
+				<meta property="og:image:height" content={ strconv.Itoa(og.ImageHeight) }/>
+			}
+			if og.ImageAlt != "" {
+				<meta property="og:image:alt" content={ og.ImageAlt }/>
+			}
 		}
 		<meta name="twitter:card" content={ og.twitterCard() }/>
+		if og.Image != "" && og.ImageAlt != "" {
+			<meta name="twitter:image:alt" content={ og.ImageAlt }/>
+		}
 	}
 }

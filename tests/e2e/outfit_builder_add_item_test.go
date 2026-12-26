@@ -33,16 +33,16 @@ func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
 	addMissingFromLink(t, page, "Tops", smockerURL("/products/oxford-shirt"))
 
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2, playwright.LocatorAssertionsToHaveCountOptions{Timeout: playwright.Float(20000)}))
-	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change Oxford Shirt"})).ToHaveCount(1))
-	picked := page.Locator("[data-row] ul[data-picked]")
-	require.NoError(t, expect.Locator(picked.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Oxford Shirt"})).ToBeVisible())
-	require.NoError(t, expect.Locator(picked.Locator("span.bg-secondary:visible", playwright.LocatorLocatorOptions{HasText: "Just added"})).ToBeVisible())
+	tops := builderSlot(page, "Tops")
+	require.NoError(t, expect.Locator(tops.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change Oxford Shirt"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(tops.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Oxford Shirt"})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#builder-notes span.bg-secondary:visible", playwright.PageLocatorOptions{HasText: "Just added"})).ToBeVisible())
 
 	_, err := page.Reload()
 	require.NoError(t, err)
 	waitForAlpine(t, page)
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
-	require.NoError(t, expect.Locator(page.Locator("[data-picker] button[data-name='Oxford Shirt']")).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops")).ToContainText("Oxford Shirt"))
 }
 
 func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
@@ -59,16 +59,16 @@ func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
 	gotoAndWait(t, page, page.URL()+"/edit")
 	waitForAlpine(t, page)
 
-	shoes := builderRow(page, "Shoes")
-	require.NoError(t, shoes.Locator("button[aria-expanded]").Click())
-	require.NoError(t, shoes.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "New from link or photo"}).Click())
+	openBuilderSlot(t, page, "Shoes")
+	require.NoError(t, builderPicker(page, "Shoes").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "New from link or photo"}).Click())
 	modal := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Add a missing item"})
 	require.NoError(t, expect.Locator(modal.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Shoes", Exact: playwright.Bool(true)})).ToHaveAttribute("aria-pressed", "true"))
 	require.NoError(t, modal.GetByLabel("Product link").Fill(smockerURL("/products/oxford-shirt")))
 	require.NoError(t, modal.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add to outfit"}).First().Click())
 
 	require.NoError(t, expect.Locator(modal).ToBeHidden())
-	review := shoes.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review details"})
+	require.NoError(t, expect.Locator(builderSlot(page, "Shoes")).ToContainText("Oxford Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(20000)}))
+	review := page.Locator("#builder-notes").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review details"})
 	require.NoError(t, expect.Locator(review).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
 
 	require.NoError(t, review.Click())
@@ -121,8 +121,7 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
 	waitForAlpine(t, page)
 	pickBuilderItem(t, page, "Tops", teeName)
 
-	shoes := builderRow(page, "Shoes")
-	require.NoError(t, shoes.Locator("button[aria-expanded]").Click())
+	openBuilderSlot(t, page, "Shoes")
 	bootsID, err := builderPickerItem(page, "Shoes", bootsName).GetAttribute("data-id")
 	require.NoError(t, err)
 	require.NoError(t, page.GetByLabel("What are you dressing for? (optional)").Fill("Pick practical boots for rain"))
@@ -142,18 +141,18 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
       {"id":"chatcmpl-one","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"name\":\"Easy\",\"description\":\"\",\"reasoning\":\"\",\"items\":[{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"Shoes\",\"reason\":\"Grounds the tee\"}]}"},"finish_reason":"stop"}]}
 `, bootsID, bootsName))
 
-	require.NoError(t, shoes.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Suggest one"}).Click())
+	require.NoError(t, builderPicker(page, "Shoes").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Suggest one"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Thinking…")).ToBeVisible())
 
-	picked := shoes.Locator("ul[data-picked]")
-	require.NoError(t, expect.Locator(picked.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
-	require.NoError(t, expect.Locator(picked.GetByText("✨ AI pick")).ToBeVisible())
-	require.NoError(t, expect.Locator(builderRow(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
+	shoes := builderSlot(page, "Shoes")
+	require.NoError(t, expect.Locator(shoes.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
+	require.NoError(t, expect.Locator(page.Locator("#builder-notes").GetByText("✨ AI pick")).ToBeVisible())
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByText("AI added 1 item")).ToBeVisible())
 
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(picked.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToHaveCount(0))
-	require.NoError(t, expect.Locator(builderRow(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
+	require.NoError(t, expect.Locator(shoes.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
 }
 
 func addMissingFromLink(t *testing.T, page playwright.Page, category, link string) {

@@ -254,12 +254,13 @@ func TestShowOutfitBuilder(t *testing.T) {
 	t.Run("renders builder page", func(t *testing.T) {
 		t.Parallel()
 
-		handler, svc, _ := setupOutfitMockTest(t)
+		handler, svc, weather := setupOutfitMockTest(t)
 
 		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 		svc.EXPECT().ListTagCounts(mock.Anything).Return([]service.TagCount{{Tag: "work", N: 3}, {Tag: "casual", N: 1}}, nil)
+		weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/outfits/new", nil, uuid.Must(uuid.NewV7()))
 		w := httptest.NewRecorder()
@@ -268,10 +269,10 @@ func TestShowOutfitBuilder(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		body := w.Body.String()
-		assert.Contains(t, body, "Shirt")
 		for _, want := range []string{
-			`aria-pressed="false"`,
-			`role="group" aria-label="Tops items"`,
+			`data-slot="Tops"`,
+			`hx-get="/outfits/new/picker"`,
+			"outdoorOpen: false,",
 			`for="outfit-name"`,
 			`for="outfit-description"`,
 			`for="outfit-tags"`,
@@ -287,11 +288,12 @@ func TestShowOutfitBuilder(t *testing.T) {
 	t.Run("preselects items passed in the query", func(t *testing.T) {
 		t.Parallel()
 
-		handler, svc, _ := setupOutfitMockTest(t)
+		handler, svc, weather := setupOutfitMockTest(t)
 		shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"}
 		jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"}
 		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{shirt, jeans}, nil)
 		svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+		weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 
 		url := fmt.Sprintf("/outfits/new?items=%s,not-a-uuid,%s", shirt.ID, uuid.Must(uuid.NewV7()))
 		w := httptest.NewRecorder()
@@ -303,6 +305,39 @@ func TestShowOutfitBuilder(t *testing.T) {
 		assert.Contains(t, body, fmt.Sprintf("&#34;id&#34;:&#34;%s&#34;", shirt.ID))
 		assert.Contains(t, body, "setSelectedItems(JSON.parse($el.dataset.selected))")
 		assert.Equal(t, 1, strings.Count(body, "&#34;name&#34;:&#34;"))
+	})
+
+	t.Run("cold or wet days open the outdoor slots", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name    string
+			weather *service.Weather
+			err     error
+			want    string
+		}{
+			{name: "cold", weather: &service.Weather{Code: 1, TempMin: 2, TempMax: 7}, want: "outdoorOpen: true,"},
+			{name: "wet", weather: &service.Weather{Code: 61, TempMin: 14, TempMax: 18}, want: "outdoorOpen: true,"},
+			{name: "mild", weather: &service.Weather{Code: 1, TempMin: 15, TempMax: 22}, want: "outdoorOpen: false,"},
+			{name: "no forecast", want: "outdoorOpen: false,"},
+			{name: "weather error", err: assert.AnError, want: "outdoorOpen: false,"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				handler, svc, weather := setupOutfitMockTest(t)
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
+				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Weather: tt.weather}, tt.err)
+				w := httptest.NewRecorder()
+
+				handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, "/outfits/new", nil, uuid.Must(uuid.NewV7())))
+
+				assert.Equal(t, http.StatusOK, w.Code)
+				assert.Contains(t, w.Body.String(), tt.want)
+			})
+		}
 	})
 
 	t.Run("returns 500 on service error", func(t *testing.T) {
@@ -631,8 +666,9 @@ func TestUnitShowEditOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc, _ := setupOutfitMockTest(t)
+			handler, svc, weather := setupOutfitMockTest(t)
 			tt.setupMock(svc)
+			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/outfits/"+tt.pathID+"/edit", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.pathID)
@@ -1373,98 +1409,6 @@ func TestUnitOutfitHandler_ManualRating(t *testing.T) {
 			for _, s := range tt.want {
 				assert.Contains(t, w.Body.String(), s)
 			}
-		})
-	}
-}
-
-func TestUnitShowOutfitBuilderNotWorn(t *testing.T) {
-	t.Parallel()
-
-	today := todayUTC()
-	london := &service.Location{Name: "London", Latitude: 51.5}
-	inSeason := service.SeasonWinter
-	if service.CurrentSeason(today, london.Latitude) == service.SeasonWinter {
-		inSeason = service.SeasonSummer
-	}
-	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Coat", Category: "Outerwear"}
-	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Red Scarf", Category: "Accessories"}
-	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Fresh Tee", Category: "Tops"}
-	offSeason := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Off Season Shorts", Category: "Bottoms", Seasons: []string{inSeason}}
-	items := []service.Item{coat, scarf, tee, offSeason}
-	lastWorn := map[uuid.UUID]time.Time{coat.ID: today.AddDate(0, 0, -40), tee.ID: today.AddDate(0, 0, -2)}
-	outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Office", Items: []service.Item{coat}}
-
-	tests := []struct {
-		name      string
-		path      string
-		edit      bool
-		lastWorn  map[uuid.UUID]time.Time
-		lastErr   error
-		wantTiles []string
-		notTiles  []string
-	}{
-		{
-			name:      "new builder lists stale in-season items",
-			path:      "/outfits/new",
-			lastWorn:  lastWorn,
-			wantTiles: []string{"Add Red Scarf (never worn)", "Add Wool Coat (40 days)"},
-			notTiles:  []string{"Fresh Tee", "Off Season Shorts"},
-		},
-		{
-			name:      "new builder skips preselected items",
-			path:      fmt.Sprintf("/outfits/new?items=%s", scarf.ID),
-			lastWorn:  lastWorn,
-			wantTiles: []string{"Add Wool Coat (40 days)"},
-			notTiles:  []string{"Red Scarf"},
-		},
-		{
-			name:      "edit skips items already in the outfit",
-			edit:      true,
-			lastWorn:  lastWorn,
-			wantTiles: []string{"Add Red Scarf (never worn)"},
-			notTiles:  []string{"Wool Coat"},
-		},
-		{
-			name:     "lister error hides the row",
-			path:     "/outfits/new",
-			lastErr:  assert.AnError,
-			notTiles: []string{"Red Scarf", "Wool Coat"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, svc, weather := setupOutfitMockTest(t)
-			lister := mocks.NewMockLastWornLister(t)
-			handler.WithLastWorn(lister)
-			svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(items, nil)
-			svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
-			lister.EXPECT().ListLastWornDates(mock.Anything).Return(tt.lastWorn, tt.lastErr)
-			if tt.lastErr == nil {
-				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Location: london}, nil)
-			}
-			w := httptest.NewRecorder()
-
-			if tt.edit {
-				svc.EXPECT().GetOutfit(mock.Anything, outfit.ID).Return(outfit, nil)
-				req := authedRequest(t, http.MethodGet, fmt.Sprintf("/outfits/%s/edit", outfit.ID), nil, uuid.Must(uuid.NewV7()))
-				req.SetPathValue("id", outfit.ID.String())
-				handler.ShowEditOutfit(w, req)
-			} else {
-				handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7())))
-			}
-
-			assert.Equal(t, http.StatusOK, w.Code)
-			body := w.Body.String()
-			for _, s := range tt.wantTiles {
-				assert.Contains(t, body, fmt.Sprintf(`aria-label="%s"`, s))
-			}
-			for _, s := range tt.notTiles {
-				assert.NotContains(t, body, fmt.Sprintf(`aria-label="Add %s`, s))
-			}
-			assert.Equal(t, len(tt.wantTiles) > 0, strings.Contains(body, "data-not-worn"))
 		})
 	}
 }

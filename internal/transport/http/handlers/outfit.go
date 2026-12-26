@@ -91,8 +91,6 @@ type OutfitHandler struct {
 	validate    *validator.Validate
 }
 
-const builderNotWornLimit = 8
-
 func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler {
 	return &OutfitHandler{
 		logger:   logger,
@@ -267,26 +265,27 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	preselected := preselectedItems(items, r.URL.Query().Get("items"))
+	plan := h.builderPlan(ctx, r.URL.Query().Get("date"))
 	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
-		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselected,
-		Plan: h.builderPlan(ctx, r.URL.Query().Get("date")), Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
-		NotWorn: h.builderNotWorn(ctx, items, preselected),
+		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
+		Plan: plan, Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
+		OutdoorOpen: h.builderOutdoorOpen(ctx, plan),
 	})).ServeHTTP(w, r)
 }
 
-func (h *OutfitHandler) builderNotWorn(ctx context.Context, items, exclude []service.Item) []service.NotWornItem {
-	if h.lastWorn == nil {
-		return nil
+func (h *OutfitHandler) builderOutdoorOpen(ctx context.Context, plan *pages.BuilderPlan) bool {
+	if plan != nil {
+		return plan.Weather != nil && plan.Weather.NeedsOutdoorLayer()
 	}
-	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+	if h.weather == nil {
+		return false
+	}
+	report, err := h.weather.Today(ctx)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
-		return nil
+		h.logger.WarnContext(ctx, "failed to get weather for builder outdoor slots", slog.Any("error", err))
+		return false
 	}
-	return service.NotWornItems(service.NotWornItemsInput{
-		Items: items, LastWorn: lastWorn, Season: h.currentSeason(ctx), Today: clock.Today(ctx), Exclude: exclude, Limit: builderNotWornLimit,
-	})
+	return report.Weather != nil && report.Weather.NeedsOutdoorLayer()
 }
 
 func (h *OutfitHandler) collection(ctx context.Context, raw string) (service.Collection, bool) {
@@ -366,11 +365,11 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 
 	in := pages.OutfitBuilderInput{
 		Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx),
-		NotWorn: h.builderNotWorn(ctx, items, outfit.Items),
 	}
 	if outfit.IsDraft {
 		in.Plan = h.builderPlan(ctx, r.URL.Query().Get("date"))
 	}
+	in.OutdoorOpen = h.builderOutdoorOpen(ctx, in.Plan)
 	templ.Handler(pages.OutfitBuilder(in)).ServeHTTP(w, r)
 }
 

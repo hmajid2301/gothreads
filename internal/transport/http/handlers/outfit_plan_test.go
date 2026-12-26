@@ -88,9 +88,10 @@ func TestUnitOutfitBuilderPlan(t *testing.T) {
 func TestUnitOutfitBuilderPlanIgnoresBadDates(t *testing.T) {
 	t.Parallel()
 
-	handler, svc, _, _ := setupOutfitPlanTest(t)
+	handler, svc, weather, _ := setupOutfitPlanTest(t)
 	svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
 	svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+	weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 	req := authedRequest(t, http.MethodGet, "/outfits/new?date=tomorrow", nil, uuid.Must(uuid.NewV7()))
 	w := httptest.NewRecorder()
 

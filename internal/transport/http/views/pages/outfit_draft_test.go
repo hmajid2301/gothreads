@@ -200,8 +200,6 @@ func TestUnitOutfitBuilderAddMissingItem(t *testing.T) {
 		"🔗 Shop link",
 		"📷 Photo",
 		`x-show="addOpen"`,
-		`@click="startAdd(&#39;Shoes&#39;)"`,
-		"New from link or photo",
 		`id="builder-row-shoes-picked"`,
 	}
 	tests := []struct {

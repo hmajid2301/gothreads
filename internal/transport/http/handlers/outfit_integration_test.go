@@ -344,6 +344,15 @@ func TestIntegrationOutfitHandler_ShowOutfitBuilder(t *testing.T) {
 	handler.ShowOutfitBuilder(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `data-slot="Tops"`)
+
+	req = httptest.NewRequest(http.MethodGet, "/outfits/new/picker?slot=Tops", nil)
+	req = req.WithContext(ctx)
+	w = httptest.NewRecorder()
+
+	handler.ShowBuilderPicker(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "T-Shirt")
 }
 

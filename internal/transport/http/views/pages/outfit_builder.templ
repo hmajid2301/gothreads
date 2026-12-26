@@ -13,9 +13,10 @@ import (
 )
 
 templ OutfitBuilder(input OutfitBuilderInput) {
-	{{ items, outfit, suggestions := input.Items, input.Outfit, input.Suggestions }}
+	{{ items, outfit := input.Items, input.Outfit }}
 	@layouts.Base(builderTitle(input.mode()), builderActivePage(input)) {
 		<form id="outfit-suggestion-context"></form>
+		<form id="builder-picker-query"></form>
 		if input.Trip != nil {
 			@builderTripPills(*input.Trip)
 		}
@@ -97,7 +98,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							if input.Collection != nil {
 								<span x-show="onlyCollection" x-cloak data-only-collection class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">
 									{ fmt.Sprintf("Only: %s", input.Collection.Name) }
-									<button type="button" @click="onlyCollection = false" aria-label="Show all items" class="cursor-pointer font-bold">✕</button>
+									<button type="button" @click={ builderShowAllClick(input) } aria-label="Show all items" class="cursor-pointer font-bold">✕</button>
 								</span>
 							}
 						</div>
@@ -135,120 +136,332 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						}
 					</div>
 				</div>
-				<div class="grid gap-6 lg:grid-cols-2">
-					<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-						<section id="selected-items" aria-label="Your outfit" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-6">
-							@builderPreview()
-							if input.Trip != nil {
-								@builderTripImpact(input)
-							}
-							<div>
-								<label for="outfit-suggestion-brief" class="text-muted-foreground mb-1.5 block text-xs font-medium">What are you dressing for? <span>(optional)</span></label>
-								<textarea id="outfit-suggestion-brief" name="brief" maxlength="300" form="outfit-suggestion-context" rows="2" placeholder="Rainy work dinner; keep it smart casual" @input.stop="$refs.outfitSuggestionErrors.replaceChildren()" @change.stop class="border-border bg-surface text-foreground placeholder:text-muted-foreground focus:border-primary w-full rounded-xl border-2 px-3 py-2 text-sm" aria-describedby="outfit-suggestion-errors"></textarea>
-								<div id="outfit-suggestion-errors" x-ref="outfitSuggestionErrors" aria-live="polite"></div>
-							</div>
-							<div class="flex flex-wrap items-center gap-2">
-								<button
-									@click="startSuggest()"
-									@htmx:after-request={ builderSuggestRecover }
-									hx-post={ builderSuggestURL(input.Trip) }
-									hx-swap="none"
-									hx-include={ builderSuggestFields(input.Trip) }
-									:disabled="aiLoading"
-									:aria-busy="aiLoading.toString()"
-									type="button"
-									title="Uses your preferences, tags and selected pieces."
-									class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
-								>
-									if input.Trip != nil {
-										<span x-show="!aiLoading" x-cloak x-text="bagOnly ? '✨ Finish from bag' : (selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI')">✨ Dress with AI</span>
-									} else {
-										<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
-									}
-									<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
-										@aiSpinner()
-										Thinking…
-									</span>
-								</button>
-								<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted-foreground basis-full text-xs">
-									AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
-								</p>
-								@builderAIStatus(len(items))
-							</div>
-							@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(input.outfitID()), Builder: true}, false)
-							<p role="status" class="text-muted-foreground text-xs" x-show="ratedKey !== '' && ratedKey !== selectedItems.map(item => item.id).sort().join()" x-cloak>Rated before your latest changes.</p>
-							<div>
-								<label for="outfit-description" class="text-muted-foreground mb-1.5 block text-xs font-medium">Description</label>
-								@OutfitDescriptionInput(builderDescription(outfit), false)
-							</div>
-							@outfitTagsInput(suggestions)
-							@components.SeasonFields(input.seasons())
-						</section>
-					</div>
-					<div class="min-w-0">
-						<div class="flex flex-col gap-3">
-							if input.Trip != nil {
-								@builderTripBagToggle()
-							}
-							if input.Trip == nil && len(input.NotWorn) > 0 {
-								@builderNotWornRow(input.NotWorn)
-							}
-							@BuilderAddMissing(input.outfitID())
-							for _, row := range builderRows(items, outfit) {
-								@builderRowCard(row, input.mode() == builderModeEdit, input.Trip, input.collectionMembers())
-							}
-						</div>
-					</div>
-				</div>
+				if input.Trip != nil {
+					@builderRowsLayout(input)
+				} else {
+					@builderCanvasLayout(input)
+				}
 				if input.mode() == builderModeEdit && input.Trip != nil {
 					@builderTripLeaveGuard(*input.Trip)
 				} else if input.mode() == builderModeEdit {
 					@builderLeaveGuard(input.outfitID())
 				}
-				<div class="border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden">
-					if input.Trip != nil {
+				if input.Trip != nil {
+					<div class="border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden">
 						@builderTripSubmit(*input.Trip, true)
-					} else {
+					</div>
+				} else {
+					<div data-hide-tabbar class="border-border bg-card pb-safe fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 lg:hidden">
 						@BuilderSubmit(input.mode(), input.outfitID(), true, false)
-					}
-				</div>
+					</div>
+				}
 			</form>
 		</div>
 	}
 }
 
-templ builderNotWornRow(items []service.NotWornItem) {
-	<section data-not-worn x-show={ builderNotWornShow(items) } x-cloak aria-labelledby="builder-not-worn-label" class="rounded-card border-border bg-card border-3 p-3 shadow-sm">
-		<div class="mb-2 flex items-baseline justify-between gap-2">
-			<h2 id="builder-not-worn-label" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Not worn lately</h2>
-			<p class="text-muted-foreground text-xs">Tap to add</p>
+templ builderRowsLayout(input OutfitBuilderInput) {
+	<div class="grid gap-6 lg:grid-cols-2">
+		<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+			<section id="selected-items" aria-label="Your outfit" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-6">
+				@builderPreview()
+				@builderTripImpact(input)
+				@builderAISection(input)
+			</section>
 		</div>
-		<ul class="flex gap-2 overflow-x-auto p-0.5 pb-1">
-			for _, nw := range items {
-				<li x-show={ fmt.Sprintf("!isSelected('%s')", nw.Item.ID) } x-cloak class="w-20 shrink-0">
-					<button
-						type="button"
-						{ builderItemData(nw.Item)... }
-						@click="toggleItem($el.dataset)"
-						aria-label={ fmt.Sprintf("Add %s (%s)", nw.Item.Name, builderNotWornLabel(nw)) }
-						title={ nw.Item.Name }
-						class="group flex w-full cursor-pointer flex-col items-center gap-1 text-center"
-					>
-						<span class="border-border bg-surface group-hover:shadow-card-hover relative block aspect-square w-full overflow-hidden rounded-xl border-2 shadow-sm transition-all duration-150 ease-out">
-							if nw.Item.ImageURL != "" {
-								<img src={ components.Thumb(nw.Item.ImageURL) } alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
-							} else {
-								<span aria-hidden="true" class="flex h-full w-full items-center justify-center text-2xl">{ components.CategoryEmoji(nw.Item.Category) }</span>
-							}
-							<span aria-hidden="true" class="bg-primary text-ink border-border absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold">+</span>
-						</span>
-						<span class="text-foreground text-2xs w-full truncate font-semibold">{ nw.Item.Name }</span>
-						<span class="border-border bg-highlight text-ink text-3xs rounded-full border px-1.5 font-bold whitespace-nowrap">{ builderNotWornLabel(nw) }</span>
-					</button>
-				</li>
+		<div class="min-w-0">
+			<div class="flex flex-col gap-3">
+				@builderTripBagToggle()
+				@BuilderAddMissing(input.outfitID())
+				for _, row := range builderRows(input.Items, input.Outfit) {
+					@builderRowCard(row, input.mode() == builderModeEdit, input.Trip, input.collectionMembers())
+				}
+			</div>
+		</div>
+	</div>
+}
+
+templ builderCanvasLayout(input OutfitBuilderInput) {
+	<div class="grid gap-6 lg:grid-cols-5">
+		<div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
+			<section id="selected-items" aria-label="Your outfit" class="bg-surface rounded-card grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4">
+				for _, slot := range builderSlotDefs {
+					if slot.Wide {
+						@builderWideSlot(slot)
+					} else {
+						@builderTileSlot(slot)
+					}
+				}
+			</section>
+			<div class="flex flex-wrap items-center gap-2" aria-label="Optional outdoor slots">
+				for _, slot := range builderSlotDefs {
+					if slot.outdoor() {
+						<button
+							type="button"
+							data-open-slot={ slot.Key }
+							x-ref={ slot.ref("chip") }
+							x-show={ fmt.Sprintf("!%s", slot.call("showSlot")) }
+							x-cloak
+							@click={ slot.open() }
+							aria-controls="builder-picker"
+							class="border-border-soft bg-card text-muted-foreground hover:text-foreground hover:border-border cursor-pointer rounded-full border-2 border-dashed px-3 py-1 text-xs font-semibold"
+						>{ slot.Chip }</button>
+					}
+				}
+			</div>
+			@builderNotes(input.mode() == builderModeEdit)
+			<div class="flex flex-col gap-1.5">
+				for _, c := range builderRowOrder {
+					<ul data-pending id={ builderPickedListID(c) } class="flex flex-col gap-1.5 empty:hidden" aria-live="polite"></ul>
+				}
+			</div>
+			@BuilderAddMissing(input.outfitID())
+			<section aria-label="Details" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5">
+				@builderAISection(input)
+			</section>
+		</div>
+		<div class="min-w-0 lg:col-span-3">
+			@builderPicker()
+		</div>
+	</div>
+}
+
+templ builderAISection(input OutfitBuilderInput) {
+	<div>
+		<label for="outfit-suggestion-brief" class="text-muted-foreground mb-1.5 block text-xs font-medium">What are you dressing for? <span>(optional)</span></label>
+		<textarea id="outfit-suggestion-brief" name="brief" maxlength="300" form="outfit-suggestion-context" rows="2" placeholder="Rainy work dinner; keep it smart casual" @input.stop="$refs.outfitSuggestionErrors.replaceChildren()" @change.stop class="border-border bg-surface text-foreground placeholder:text-muted-foreground focus:border-primary w-full rounded-xl border-2 px-3 py-2 text-sm" aria-describedby="outfit-suggestion-errors"></textarea>
+		<div id="outfit-suggestion-errors" x-ref="outfitSuggestionErrors" aria-live="polite"></div>
+	</div>
+	<div class="flex flex-wrap items-center gap-2">
+		<button
+			@click="startSuggest()"
+			@htmx:after-request={ builderSuggestRecover }
+			hx-post={ builderSuggestURL(input.Trip) }
+			hx-swap="none"
+			hx-include={ builderSuggestFields(input.Trip) }
+			:disabled="aiLoading"
+			:aria-busy="aiLoading.toString()"
+			type="button"
+			title="Uses your preferences, tags and selected pieces."
+			class="text-foreground bg-card border-border rounded-btn hover:bg-surface inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-wait disabled:opacity-70"
+		>
+			if input.Trip != nil {
+				<span x-show="!aiLoading" x-cloak x-text="bagOnly ? '✨ Finish from bag' : (selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI')">✨ Dress with AI</span>
+			} else {
+				<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
 			}
-		</ul>
+			<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
+				@aiSpinner()
+				Thinking…
+			</span>
+		</button>
+		<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted-foreground basis-full text-xs">
+			AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
+		</p>
+		@builderAIStatus(len(input.Items))
+	</div>
+	@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(input.outfitID()), Builder: true}, false)
+	<p role="status" class="text-muted-foreground text-xs" x-show="ratedKey !== '' && ratedKey !== selectedItems.map(item => item.id).sort().join()" x-cloak>Rated before your latest changes.</p>
+	<div>
+		<label for="outfit-description" class="text-muted-foreground mb-1.5 block text-xs font-medium">Description</label>
+		@OutfitDescriptionInput(builderDescription(input.Outfit), false)
+	</div>
+	@outfitTagsInput(input.Suggestions)
+	@components.SeasonFields(input.seasons())
+}
+
+templ builderSlotPhoto(expr string, class string) {
+	<template x-if={ fmt.Sprintf("%s?.imageUrl", expr) }>
+		<img :src={ fmt.Sprintf("%s.imageUrl", expr) } alt="" class={ "bg-card dark:bg-photo object-cover dark:brightness-90", class }/>
+	</template>
+	<template x-if={ fmt.Sprintf("%s && !%s.imageUrl", expr, expr) }>
+		<span aria-hidden="true" class={ "bg-card flex items-center justify-center text-3xl", class }>🛍️</span>
+	</template>
+}
+
+templ builderSlotEmpty(slot builderSlot) {
+	<button
+		type="button"
+		data-open-slot={ slot.Key }
+		x-ref={ slot.ref("empty") }
+		x-show={ slot.empty() }
+		x-cloak
+		@click={ slot.open() }
+		aria-controls="builder-picker"
+		:aria-expanded={ slot.expanded() }
+		aria-expanded="false"
+		class={ "border-border bg-card text-foreground aria-expanded:border-primary aria-expanded:bg-primary-light aria-expanded:text-ink flex w-full cursor-pointer items-center justify-center rounded-2xl border-3 border-dashed text-sm font-semibold", builderSlotEmptyShape(slot) }
+	>
+		<span>{ slot.emptyLabel() }</span>
+		<small class="text-xs font-medium opacity-70">
+			<span x-show={ fmt.Sprintf("!(%s)", slot.choosing()) } x-cloak>
+				if slot.Optional {
+					optional
+				} else {
+					tap to choose
+				}
+			</span>
+			<span x-show={ slot.choosing() } x-cloak>Choosing…</span>
+		</small>
+	</button>
+}
+
+templ builderSlotPending(slot builderSlot) {
+	<div x-show={ slot.call("slotPending") } x-cloak aria-hidden="true" class="bg-card/80 text-muted-foreground absolute inset-0 flex animate-pulse items-center justify-center rounded-2xl text-xs font-semibold">Adding…</div>
+}
+
+templ builderSlotLayer(slot builderSlot) {
+	<button
+		type="button"
+		x-show={ slot.filled() }
+		x-cloak
+		@click={ slot.layer() }
+		aria-label={ slot.layerLabel() }
+		aria-controls="builder-picker"
+		class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer self-start rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold"
+	>＋ Layer</button>
+}
+
+templ builderSlotRemove(slot builderSlot) {
+	<button
+		type="button"
+		x-show={ slot.filled() }
+		x-cloak
+		@click={ slot.remove() }
+		:aria-label={ slot.removeLabel() }
+		class="border-border bg-card text-foreground hover:bg-surface flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold"
+	>✕</button>
+}
+
+templ builderTileSlot(slot builderSlot) {
+	<section data-slot={ slot.Key } aria-label={ slot.Label } class={ builderSlotClass(slot) }>
+		<div class="relative aspect-square">
+			@builderSlotEmpty(slot)
+			<button
+				type="button"
+				data-open-slot={ slot.Key }
+				x-ref={ slot.ref("change") }
+				x-show={ slot.filled() }
+				x-cloak
+				@click={ slot.open() }
+				:aria-label={ slot.changeLabel() }
+				aria-controls="builder-picker"
+				:aria-expanded={ slot.expanded() }
+				aria-expanded="false"
+				:data-stacked={ slot.stacked() }
+				class="group border-border bg-card relative block h-full w-full cursor-pointer overflow-hidden rounded-2xl border-3"
+			>
+				@builderSlotPhoto(slot.secondItem(), "absolute top-1 right-1 size-3/4 rounded-xl border-2 border-border")
+				@builderSlotPhoto(slot.firstItem(), "absolute inset-0 h-full w-full group-data-stacked:inset-auto group-data-stacked:bottom-1 group-data-stacked:left-1 group-data-stacked:size-3/4 group-data-stacked:rounded-xl group-data-stacked:border-2 group-data-stacked:border-border")
+				<span x-show={ slot.stacked() } x-cloak class="bg-highlight text-ink border-border absolute top-1.5 left-1.5 rounded-full border-2 px-1.5 text-xs font-bold" x-text={ slot.extra() }></span>
+				<span class="border-border bg-card text-foreground text-2xs absolute inset-x-1.5 bottom-1.5 truncate rounded-lg border-2 px-1.5 text-left font-semibold" x-text={ slot.frontName() }></span>
+			</button>
+			<div class="absolute top-1.5 right-1.5">
+				@builderSlotRemove(slot)
+			</div>
+			@builderSlotPending(slot)
+		</div>
+		@builderSlotLayer(slot)
 	</section>
+}
+
+templ builderWideSlot(slot builderSlot) {
+	<section
+		data-slot={ slot.Key }
+		aria-label={ slot.Label }
+		class={ builderSlotClass(slot) }
+		if slot.outdoor() {
+			x-show={ slot.call("showSlot") }
+			x-cloak
+		}
+	>
+		<div class="relative">
+			@builderSlotEmpty(slot)
+			<div x-show={ slot.filled() } x-cloak class="border-border bg-card flex h-18 items-center gap-2 rounded-2xl border-3 p-1.5">
+				<button
+					type="button"
+					data-open-slot={ slot.Key }
+					x-ref={ slot.ref("change") }
+					@click={ slot.open() }
+					:aria-label={ slot.changeLabel() }
+					aria-controls="builder-picker"
+					:aria-expanded={ slot.expanded() }
+					aria-expanded="false"
+					class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+				>
+					<span class="flex shrink-0 -space-x-6">
+						@builderSlotPhoto(slot.firstItem(), "relative size-14 rounded-xl border-2 border-border")
+						@builderSlotPhoto(slot.secondItem(), "relative size-14 rounded-xl border-2 border-border")
+					</span>
+					<span class="min-w-0 flex-1">
+						<span class="text-muted-foreground block text-xs font-semibold">{ slot.Label }</span>
+						<span class="text-foreground block truncate text-sm font-semibold" x-text={ slot.frontName() }></span>
+					</span>
+					<span x-show={ slot.stacked() } x-cloak class="bg-highlight text-ink border-border shrink-0 rounded-full border-2 px-1.5 text-xs font-bold" x-text={ slot.extra() }></span>
+				</button>
+				@builderSlotLayer(slot)
+				@builderSlotRemove(slot)
+			</div>
+			@builderSlotPending(slot)
+		</div>
+	</section>
+}
+
+templ builderNotes(edit bool) {
+	<ul id="builder-notes" class="flex flex-col gap-1.5" aria-live="polite">
+		<template x-for={ builderNoteFilter } :key="'note-' + item.id">
+			<li class="border-border-soft bg-card text-muted-foreground rounded-xl border-2 px-3 py-1.5 text-xs">
+				<span class="text-foreground font-semibold" x-text="item.name"></span>
+				<span x-show="item.ai" x-cloak class="border-border bg-accent text-ink ml-1 rounded-full border px-1.5 font-semibold">✨ AI pick</span>
+				<span x-show="item.reason" x-cloak x-text="item.reason"></span>
+				<span x-show="justAdded.includes(item.id)" x-cloak>
+					<span class="border-border bg-secondary text-ink ml-1 rounded-full border px-1.5 font-semibold">Just added</span>
+					Saved to your wardrobe ·
+					<a
+						:href="reviewUrls[item.id]"
+						if edit {
+							@click.prevent="dirty ? (leaveTo = $el.getAttribute('href')) : (location.href = $el.href)"
+						}
+						class="text-foreground cursor-pointer font-semibold underline"
+					>Review details</a>
+				</span>
+			</li>
+		</template>
+	</ul>
+}
+
+templ builderPicker() {
+	<div x-show="picker.slot" x-cloak @click="closePicker()" class="fixed inset-0 z-50 bg-black/50 lg:hidden"></div>
+	<div
+		id="builder-picker-loader"
+		hx-get="/outfits/new/picker"
+		:hx-vals="pickerVals()"
+		hx-trigger="builder-picker from:body"
+		hx-target="#builder-picker-body"
+		hx-swap="innerHTML"
+		hx-sync="this:replace"
+		class="hidden"
+	></div>
+	<aside
+		id="builder-picker"
+		x-ref="picker"
+		tabindex="-1"
+		aria-labelledby="builder-picker-hint"
+		:aria-labelledby="picker.slot ? 'builder-picker-title' : 'builder-picker-hint'"
+		:role="desktop ? null : 'dialog'"
+		:aria-modal="desktop ? null : 'true'"
+		:data-open="picker.slot !== ''"
+		@keydown.escape.stop="closePicker()"
+		@keydown.tab="wrapTab($event)"
+		class="border-border bg-card max-lg:shadow-raised lg:rounded-card lg:shadow-card max-lg:pb-safe flex-col gap-3 overflow-y-auto p-4 focus:outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:hidden max-lg:max-h-11/12 max-lg:rounded-t-card max-lg:border-t-3 max-lg:data-open:flex lg:sticky lg:top-24 lg:flex lg:max-h-rail lg:border-3 lg:p-5"
+	>
+		<div aria-hidden="true" class="bg-border-soft mx-auto h-1.5 w-10 shrink-0 rounded-full lg:hidden"></div>
+		<div x-show="!picker.slot" x-cloak class="text-muted-foreground flex flex-col items-center gap-2 py-10 text-center text-sm">
+			<h2 id="builder-picker-hint" class="text-foreground text-lg font-bold">Pick a slot</h2>
+			<p>Tap a slot on the left to choose a piece for it.</p>
+		</div>
+		<div id="builder-picker-body" x-ref="pickerBody" x-show="picker.slot" x-cloak class="flex min-h-0 flex-col gap-3"></div>
+	</aside>
 }
 
 templ builderPreview() {
@@ -425,7 +638,7 @@ templ builderItemCard(item service.Item, trip *BuilderTrip, member bool) {
 		data-category={ item.Category }
 		data-image-url={ components.Thumb(item.ImageURL) }
 		data-layer={ fmt.Sprintf("%d", service.FlatLayLayer(item)) }
-		data-search={ builderSearchText(item) }
+		data-search={ service.ItemSearchText(item) }
 		data-outdoor={ fmt.Sprintf("%t", service.IsOutdoorLayer(item)) }
 		if trip != nil {
 			data-in-bag={ fmt.Sprintf("%t", trip.inBag(item.ID)) }

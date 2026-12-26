@@ -218,7 +218,7 @@ func tabBar(activePage string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<nav aria-label=\"Main\" class=\"border-border bg-card pb-safe-area fixed inset-x-0 bottom-0 z-40 border-t-3\"><ul class=\"grid h-tab-bar grid-cols-5 items-end px-2 pb-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<nav aria-label=\"Main\" class=\"border-border bg-card pb-safe-area fixed inset-x-0 bottom-0 z-40 border-t-3 tabbar-hidden:hidden\"><ul class=\"grid h-tab-bar grid-cols-5 items-end px-2 pb-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

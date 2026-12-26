@@ -78,8 +78,7 @@ func TestE2EItemNewOutfitPreselects(t *testing.T) {
 	require.NoError(t, dock.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "+ New outfit with this"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/new\?items=[0-9a-f-]+$`)))
 	waitForAlpine(t, page)
-	picked := page.Locator(fmt.Sprintf("button[aria-label=%q]", name))
-	require.NoError(t, expect.Locator(picked).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(builderSlot(page, "Bottoms")).ToContainText(name))
 }
 
 func TestE2EItemMobileDockClearsDetails(t *testing.T) {

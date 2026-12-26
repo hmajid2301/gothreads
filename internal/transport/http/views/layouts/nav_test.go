@@ -55,7 +55,7 @@ func TestUnitBaseTabBar(t *testing.T) {
 		html := render(t, t.Context(), "home")
 
 		assert.Regexp(t, `<div id="mobile-nav" x-data="\{ moreOpen: false \}" class="md:hidden">`, html)
-		assert.Regexp(t, `<nav aria-label="Main" class="[^"]*\bfixed inset-x-0 bottom-0 z-40\b`, html)
+		assert.Regexp(t, `<nav aria-label="Main" class="[^"]*\bfixed inset-x-0 bottom-0 z-40\b[^"]*\btabbar-hidden:hidden"`, html)
 		assert.Regexp(t, `<a href="/items/new" aria-keyshortcuts="n i"[^>]*>\s*<span class="[^"]*\bbg-primary text-ink -mt-6\b`, html)
 		assert.NotContains(t, html, `aria-label="Open menu"`)
 	})
@@ -166,7 +166,7 @@ func TestUnitBaseClearsTabBar(t *testing.T) {
 	html := render(t, t.Context(), "home")
 
 	assert.Contains(t, html, `content="width=device-width, initial-scale=1.0, viewport-fit=cover"`)
-	assert.Regexp(t, `<main id="main"[^>]*class="[^"]*\bpb-clear-tabs md:pt-24 md:pb-8\b`, html)
+	assert.Regexp(t, `<main id="main"[^>]*class="[^"]*\bpb-clear-tabs max-md:tabbar-hidden:pb-4 md:pt-24 md:pb-8\b`, html)
 	for _, m := range regexp.MustCompile(`<[^>]*x-show=[^>]*>`).FindAllString(html, -1) {
 		assert.Contains(t, m, "x-cloak")
 		assert.NotRegexp(t, `\sid=`, m, "htmx settle copies attributes between same-id elements and would undo x-show after a boosted swap")

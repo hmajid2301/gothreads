@@ -39,7 +39,7 @@ func TestUnitOutfitBuilderWashBadge(t *testing.T) {
 	fresh := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Clean Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 3}}
 	inWash := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Washing Tee", Category: "Tops", InWash: true, Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
 
-	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{due, fresh, inWash}}))
+	html := render(t, pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: []service.Item{due, fresh, inWash}})))
 
 	assert.Equal(t, 2, strings.Count(html, "wash me!"))
 	assert.Contains(t, html, "fresh")
@@ -278,7 +278,7 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(tt.input))
+			html := render(t, pages.OutfitBuilder(inTrip(tt.input)))
 			var all, visible []string
 			for _, m := range rowTag.FindAllStringSubmatch(html, -1) {
 				all = append(all, m[1])
@@ -310,7 +310,7 @@ func TestUnitOutfitBuilderOutdoorItemsOnlyInOutdoorRow(t *testing.T) {
 	parka := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
 	jacket := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Jacket", Category: "Outerwear"}
 
-	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{parka, jacket}}))
+	html := render(t, pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: []service.Item{parka, jacket}})))
 	_, outerwear, _ := strings.Cut(html, `<section data-row="Outerwear"`)
 	outerwear, outdoor, _ := strings.Cut(outerwear, `<section data-row="__outdoor"`)
 	assert.Contains(t, outerwear, jacket.ID.String())
@@ -337,7 +337,7 @@ func TestUnitOutfitBuilderOutdoorAccessoryPicker(t *testing.T) {
 		wardrobe = append(wardrobe, service.Item{Name: item.name, Category: "Accessories", AccessoryType: item.kind, OutdoorLayer: item.override})
 	}
 
-	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: wardrobe}))
+	html := render(t, pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: wardrobe})))
 
 	for _, item := range items {
 		t.Run(item.name, func(t *testing.T) {
@@ -352,7 +352,7 @@ func TestUnitOutfitBuilderOutdoorAccessoryPicker(t *testing.T) {
 func TestUnitOutfitBuilderMobileBar(t *testing.T) {
 	t.Parallel()
 
-	bar := regexp.MustCompile(`<div class="[^"]*\bfixed\b[^"]*\bbottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
+	bar := regexp.MustCompile(`<div data-hide-tabbar class="[^"]*\bfixed\b[^"]*\bbottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
 	inline := regexp.MustCompile(`<button type="submit" class="[^"]*\bhidden\b[^"]*\blg:inline-flex\b[^"]*"[^>]*>\s*(Create Outfit|Save Changes)`)
 
 	tests := []struct {
@@ -400,9 +400,14 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 			notWant: []string{`reason`},
 		},
 		{
-			name: "builder shows each reason in its row",
-			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
+			name: "trip builder shows each reason in its row",
+			page: pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: builderItems("Tops")})),
 			want: []string{`<span x-show="item.reason && !item.ai" x-cloak class="text-muted-foreground block text-xs" x-text="item.reason"></span>`, "✨ AI pick", `x-show="item.ai"`},
+		},
+		{
+			name: "slot canvas lists reasons under the slots",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
+			want: []string{`id="builder-notes"`, "item in selectedItems.filter(i =&gt; i.ai || i.reason || justAdded.includes(i.id))", `x-text="item.reason"`, "✨ AI pick", `x-show="item.ai"`},
 		},
 	}
 
@@ -526,8 +531,8 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 			},
 		},
 		{
-			name:  "each picker can suggest one item for its row",
-			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			name:  "each trip row can suggest one item",
+			input: inTrip(pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")}),
 			want: []string{
 				"✨ Suggest one",
 				`hx-vals="{&#34;category&#34;:&#34;Shoes&#34;}"`,
@@ -592,45 +597,93 @@ func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
 	assert.NotContains(t, html, "setSelectedItems(")
 }
 
-func TestUnitOutfitBuilderNotWornRow(t *testing.T) {
+func TestUnitOutfitBuilderSlotCanvas(t *testing.T) {
 	t.Parallel()
 
-	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Coat", Category: "Outerwear", ImageURL: "/images/coat.png"}
-	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Red Scarf", Category: "Accessories"}
-	notWorn := []service.NotWornItem{{Item: coat, Days: 42}, {Item: scarf, Never: true}}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
+	collection := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name      string
-		in        pages.OutfitBuilderInput
-		want      []string
-		notWant   []string
-		wantTiles int
+		name    string
+		input   pages.OutfitBuilderInput
+		want    []string
+		notWant []string
 	}{
 		{
-			name: "shows tiles that add through the builder's toggleItem",
-			in:   pages.OutfitBuilderInput{Items: []service.Item{coat, scarf}, NotWorn: notWorn},
+			name:  "slots run head to toe with optional ones last",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
 			want: []string{
-				"Not worn lately",
-				"42 days",
-				"never worn",
-				`aria-label="Add Wool Coat (42 days)"`,
-				`@click="toggleItem($el.dataset)"`,
-				fmt.Sprintf(`data-id="%s"`, coat.ID),
-				`data-category="Outerwear"`,
-				`data-outdoor="false"`,
-				fmt.Sprintf(`x-show="!isSelected(&#39;%s&#39;)"`, scarf.ID),
+				`<section id="selected-items" aria-label="Your outfit"`,
+				"＋ Top", "＋ Shoes", "＋ Accessory", "optional", "tap to choose", "Choosing…",
+				"＋ Layer", `aria-label="Add a layer to top"`,
+				`:data-stacked="slotItems(&#34;Tops&#34;).length &gt; 1"`,
+				`x-text="&#39;+&#39; + (slotItems(&#34;Tops&#34;).length - 1)"`,
+				`:aria-label="&#39;Remove &#39; + slotItems(&#34;Tops&#34;)[0]?.name"`,
 			},
-			wantTiles: 2,
+			notWant: []string{"<section data-row=", `id="flatlay"`, "Not worn lately", "data-not-worn", "+ Choose tops"},
 		},
 		{
-			name:    "hidden when nothing is stale",
-			in:      pages.OutfitBuilderInput{Items: []service.Item{coat}},
-			notWant: []string{"Not worn lately", "data-not-worn"},
+			name:  "outdoor slots collapse to chips unless the weather calls for them",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want: []string{
+				"＋ Coat", "＋ Scarf &amp; gloves",
+				`x-show="showSlot(&#34;__outdoor&#34;)" x-cloak`,
+				`x-show="!showSlot(&#34;__outdoor_accessories&#34;)" x-cloak`,
+				"outdoorOpen: false,",
+			},
 		},
 		{
-			name:    "hidden in the trip builder",
-			in:      pages.OutfitBuilderInput{Items: []service.Item{coat}, NotWorn: notWorn, Trip: &pages.BuilderTrip{TripID: uuid.Must(uuid.NewV7()), Destination: "Lisbon"}},
-			notWant: []string{"Not worn lately", "data-not-worn"},
+			name:  "cold or wet weather opens the outdoor slots",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}, OutdoorOpen: true},
+			want:  []string{"outdoorOpen: true,"},
+		},
+		{
+			name:  "picker loads the tapped slot's fragment",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}, Collection: &pages.BuilderCollection{ID: collection, Name: "Office"}},
+			want: []string{
+				`id="builder-picker"`,
+				`hx-get="/outfits/new/picker"`,
+				`:hx-vals="pickerVals()"`,
+				`hx-trigger="builder-picker from:body"`,
+				`hx-target="#builder-picker-body"`,
+				`max-lg:data-open:flex`,
+				`@click="openSlot(&#34;Tops&#34;)"`,
+				`data-open-slot="Tops"`,
+				fmt.Sprintf(`pickerCollection: &#34;%s&#34;`, collection),
+				"only: this.onlyCollection ? &#39;1&#39; : &#39;&#39;",
+				`@click="onlyCollection = false; if (picker.slot) openSlot(picker.slot, picker.layer)"`,
+				`<form id="builder-picker-query"></form>`,
+			},
+		},
+		{
+			name:  "picker keeps focus and selection in step with the slots",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want: []string{
+				`x-ref="slot-empty-Tops"`, `x-ref="slot-change-Tops"`, `x-ref="slot-chip-__outdoor"`,
+				`:aria-expanded="(picker.slot === &#34;Tops&#34;).toString()"`,
+				`@keydown.escape.stop="closePicker()"`, `@keydown.tab="wrapTab($event)"`, `x-ref="pickerBody"`,
+				"this.$watch(&#39;itemsKey()&#39;", "builder-picker-refresh",
+				"this.slotItems(this.picker.slot).forEach",
+				"addEventListener(&#39;change&#39;, e =&gt; { this.desktop = e.matches",
+			},
+			notWant: []string{"@keydown.escape.window=\"closePicker()\""},
+		},
+		{
+			name:    "mobile dock hides the tab bar and save is the only primary",
+			input:   pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want:    []string{`<div data-hide-tabbar class=`, `id="builder-submit-mobile"`},
+			notWant: []string{"max-md:dock-above-tabs", `class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1`},
+		},
+		{
+			name:  "preselected items still seed the slots",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}, Preselected: []service.Item{tee}},
+			want:  []string{"data-selected=", "setSelectedItems(JSON.parse($el.dataset.selected))"},
+		},
+		{
+			name:    "trip builder keeps its rows",
+			input:   inTrip(pages.OutfitBuilderInput{Items: []service.Item{tee}}),
+			want:    []string{`<section data-row="Tops"`, `id="flatlay"`, "max-md:dock-above-tabs"},
+			notWant: []string{`data-slot="Tops"`, `id="builder-picker"`, "data-hide-tabbar", "pickFromPicker"},
 		},
 	}
 
@@ -638,7 +691,7 @@ func TestUnitOutfitBuilderNotWornRow(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(tt.in))
+			html := render(t, pages.OutfitBuilder(tt.input))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
@@ -646,9 +699,21 @@ func TestUnitOutfitBuilderNotWornRow(t *testing.T) {
 			for _, s := range tt.notWant {
 				assert.NotContains(t, html, s)
 			}
-			assert.Equal(t, tt.wantTiles, strings.Count(html, `@click="toggleItem($el.dataset)"`))
 		})
 	}
+}
+
+func TestUnitOutfitBuilderSlotOrder(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{}))
+
+	var slots []string
+	for _, m := range regexp.MustCompile(`<section data-slot="([^"]*)"`).FindAllStringSubmatch(html, -1) {
+		slots = append(slots, m[1])
+	}
+	assert.Equal(t, service.BuilderSlots, slots)
+	assert.Contains(t, html, `slotRows: {&#34;&#34;:&#34;Accessories&#34;,&#34;Dresses&#34;:&#34;Tops&#34;}`, "dresses share the top slot and uncategorised pieces the accessory slot")
 }
 
 func builderItems(categories ...string) []service.Item {
@@ -657,4 +722,9 @@ func builderItems(categories ...string) []service.Item {
 		items[i] = service.Item{Name: c + " item", Category: c}
 	}
 	return items
+}
+
+func inTrip(in pages.OutfitBuilderInput) pages.OutfitBuilderInput {
+	in.Trip = &pages.BuilderTrip{TripID: uuid.Must(uuid.NewV7()), Destination: "Lisbon"}
+	return in
 }

@@ -464,8 +464,7 @@ func TestUnitOutfitHandler_Collections(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, body, "Only: Capsule")
 		assert.Contains(t, body, "onlyCollection: true")
-		assert.Equal(t, 1, strings.Count(body, `data-collection-member="true"`))
-		assert.Contains(t, body, "$el.dataset.collectionMember")
+		assert.Contains(t, body, fmt.Sprintf("pickerCollection: &#34;%s&#34;", collectionID))
 	})
 
 	t.Run("builder picker keeps to the collection only when asked", func(t *testing.T) {

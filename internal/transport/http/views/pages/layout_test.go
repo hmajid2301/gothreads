@@ -35,11 +35,19 @@ func TestUnitMobileLayoutDoesNotOverflow(t *testing.T) {
 			missing: []*regexp.Regexp{regexp.MustCompile(`<label class="flex-shrink-0 cursor-pointer">`)},
 		},
 		{
-			name: "outfit builder columns can shrink",
-			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items}),
+			name: "trip builder columns can shrink",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Trip: &pages.BuilderTrip{Destination: "Lisbon"}}),
 			want: []*regexp.Regexp{
 				regexp.MustCompile(`<div class="[^"]*\bmin-w-0\b[^"]*\blg:sticky\b`),
 				regexp.MustCompile(`<div class="min-w-0"><div class="[^"]*\bflex-col\b`),
+			},
+		},
+		{
+			name: "slot canvas columns can shrink",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items}),
+			want: []*regexp.Regexp{
+				regexp.MustCompile(`<div class="[^"]*\bmin-w-0\b[^"]*\blg:col-span-2\b`),
+				regexp.MustCompile(`<div class="min-w-0 lg:col-span-3">`),
 			},
 		},
 	}

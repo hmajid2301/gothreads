@@ -235,21 +235,30 @@ func trackAlpineInit(t *testing.T, ctx playwright.BrowserContext) {
 	}))
 }
 
-func builderRow(page playwright.Page, row string) playwright.Locator {
-	return page.Locator(fmt.Sprintf("section[data-row='%s']", row))
+func builderSlot(page playwright.Page, slot string) playwright.Locator {
+	return page.Locator(fmt.Sprintf("section[data-slot='%s']", slot))
 }
 
-func builderPickerItem(page playwright.Page, row, name string) playwright.Locator {
-	return builderRow(page, row).Locator(fmt.Sprintf("[data-picker] button[data-name=%q]", name))
+func builderPicker(page playwright.Page, slot string) playwright.Locator {
+	return page.Locator(fmt.Sprintf("#builder-picker [data-picker-slot='%s']", slot))
 }
 
-func pickBuilderItem(t *testing.T, page playwright.Page, row, name string) {
+func builderPickerItem(page playwright.Page, slot, name string) playwright.Locator {
+	return builderPicker(page, slot).Locator(fmt.Sprintf("button[data-name=%q]", name))
+}
+
+func openBuilderSlot(t *testing.T, page playwright.Page, slot string) {
 	t.Helper()
-	section := builderRow(page, row)
-	if visible, err := section.Locator("[data-picker]").IsVisible(); err != nil || !visible {
-		require.NoError(t, section.Locator("button[aria-expanded]").Click())
+	require.NoError(t, page.Locator(fmt.Sprintf("button[data-open-slot='%s']:visible", slot)).First().Click())
+	require.NoError(t, expect.Locator(builderPicker(page, slot)).ToBeVisible())
+}
+
+func pickBuilderItem(t *testing.T, page playwright.Page, slot, name string) {
+	t.Helper()
+	if visible, err := builderPicker(page, slot).IsVisible(); err != nil || !visible {
+		openBuilderSlot(t, page, slot)
 	}
-	require.NoError(t, builderPickerItem(page, row, name).First().Click())
+	require.NoError(t, builderPickerItem(page, slot, name).First().Click())
 }
 
 func uniqueEmail(base string) string {

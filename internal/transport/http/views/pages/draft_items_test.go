@@ -38,7 +38,7 @@ func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: tt.items}))
+			html := render(t, pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: tt.items})))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -46,7 +46,7 @@ func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
 		})
 	}
 
-	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{{Name: "Tee", Category: "Tops"}}}))
+	html := render(t, pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: []service.Item{{Name: "Tee", Category: "Tops"}}})))
 	_, other, _ := strings.Cut(html, `<section data-row=""`)
 	other, _, _ = strings.Cut(other, ">")
 	assert.Contains(t, other, `x-show="rowItems(&#39;&#39;).length || open === &#39;&#39; || rowHasPending(&#39;&#39;)" x-cloak`)
@@ -73,21 +73,21 @@ func TestUnitDraftItemPages(t *testing.T) {
 		{
 			name: "builder draft",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{i}})
+				return pages.BuilderPicker(pages.BuilderPickerView{Slot: service.BuilderSlot(i), Items: []service.Item{i}})
 			},
 			item: draft, want: []string{">Draft<"},
 		},
 		{
 			name: "builder done",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{i}})
+				return pages.BuilderPicker(pages.BuilderPickerView{Slot: service.BuilderSlot(i), Items: []service.Item{i}})
 			},
 			item: done, missing: []string{">Draft<"},
 		},
 		{
 			name: "builder without category",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{i}})
+				return pages.BuilderPicker(pages.BuilderPickerView{Slot: service.BuilderSlot(i), Items: []service.Item{i}})
 			},
 			item: noCategory, want: []string{"Imported Tee"},
 		},

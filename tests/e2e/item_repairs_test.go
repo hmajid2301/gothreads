@@ -58,12 +58,12 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+"/outfits/new")
 	waitForAlpine(t, page)
-	require.NoError(t, builderRow(page, "Outerwear").Locator("button[aria-expanded]").Click())
+	openBuilderSlot(t, page, "Outerwear")
 	picker := builderPickerItem(page, "Outerwear", suit)
 	require.NoError(t, expect.Locator(picker.Locator("[data-builder-at-repair]")).ToHaveText("At repair"))
 	require.NoError(t, expect.Locator(picker.Locator("img.opacity-50")).ToHaveCount(1))
 	require.NoError(t, picker.Click())
-	require.NoError(t, expect.Locator(picker).ToHaveClass(regexp.MustCompile(`border-primary`)))
+	require.NoError(t, expect.Locator(builderSlot(page, "Outerwear")).ToContainText(suit))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, today.Format("2006-01")))
 	_, err = page.ExpectResponse("**/calendar/fill", func() error {

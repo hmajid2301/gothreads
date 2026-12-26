@@ -34,7 +34,7 @@ func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 	_, err := page.Reload()
 	require.NoError(t, err)
 	waitForAlpine(t, page)
-	require.NoError(t, expect.Locator(builderPickerItem(page, "Tops", teeName)).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops")).ToContainText(teeName))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=drafts", webappURL))
 	draftLink := page.Locator(fmt.Sprintf("a[href='%s']", draftPath))
@@ -85,7 +85,8 @@ func TestE2EOutfitDrafts_FinishedOutfitDoesNotAutosave(t *testing.T) {
 	require.NoError(t, err)
 	waitForAlpine(t, page)
 
-	require.NoError(t, expect.Locator(builderPickerItem(page, "Bottoms", jeansName)).ToHaveAttribute("aria-pressed", "false"))
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops")).ToContainText(teeName))
+	require.NoError(t, expect.Locator(builderSlot(page, "Bottoms")).Not().ToContainText(jeansName))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=drafts", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("No drafts"))

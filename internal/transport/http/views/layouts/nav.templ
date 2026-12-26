@@ -58,7 +58,7 @@ templ avatar() {
 }
 
 templ tabBar(activePage string) {
-	<nav aria-label="Main" class="border-border bg-card pb-safe-area fixed inset-x-0 bottom-0 z-40 border-t-3">
+	<nav aria-label="Main" class="border-border bg-card pb-safe-area fixed inset-x-0 bottom-0 z-40 border-t-3 tabbar-hidden:hidden">
 		<ul class="grid h-tab-bar grid-cols-5 items-end px-2 pb-1">
 			for _, tab := range tabBarStart {
 				@tabLink(tab, activePage == tab.page)

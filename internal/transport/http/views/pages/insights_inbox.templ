@@ -352,15 +352,15 @@ func insightRulesPresent(cards []service.Insight) []insightRuleCount {
 
 func insightFill(rule string) components.IconTileFill {
 	switch rule {
-	case service.RuleStuckWash, "cold_snap":
+	case service.RuleStuckWash, service.RuleColdSnap:
 		return components.IconTileInfo
 	case service.RuleNeverWorn:
 		return components.IconTileAccent
 	case service.RuleHighCPW:
 		return components.IconTilePrimary
-	case "repair_due":
+	case service.RuleRepairDue:
 		return components.IconTilePrimaryLight
-	case "spend_spike":
+	case service.RuleSpendSpike:
 		return components.IconTileHighlight
 	default:
 		return ""

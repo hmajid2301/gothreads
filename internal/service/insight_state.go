@@ -20,7 +20,7 @@ const (
 	insightSnoozeFor = 7
 )
 
-var InsightRules = []string{"cold_snap", "stuck_wash", "repair_due", "high_cpw", "never_worn", "spend_spike"}
+var InsightRules = []string{RuleColdSnap, RuleStuckWash, RuleRepairDue, RuleHighCPW, RuleNeverWorn, RuleSpendSpike}
 
 var (
 	ErrInvalidInsightKey   = errors.New("invalid insight key")

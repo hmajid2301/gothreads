@@ -20,6 +20,9 @@ type BuildInboxInput struct {
 	ItemWears       []ItemWear
 	OutfitWears     []OutfitWear
 	Planned         []OutfitDay
+	Archived        []Item
+	Repairs         []Repair
+	Forecast        map[string]Weather
 	Suppressed      map[string]bool
 	Cleared         []InsightState
 	ClearedLastWeek int
@@ -75,7 +78,10 @@ func FindInsight(in BuildInboxInput, key string) (Insight, bool) {
 }
 
 func (in BuildInboxInput) ruleInput(items []Item) RuleInput {
-	return RuleInput{Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned}
+	return RuleInput{
+		Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned,
+		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast,
+	}
 }
 
 func inboxStrip(in BuildInboxInput, items []Item) InboxStrip {
@@ -197,6 +203,8 @@ func clearedLabel(st InsightState, subject clearedSubject) string {
 		return fmt.Sprintf("Styled the %s", name)
 	case st.Action == "planned" && name != "":
 		return fmt.Sprintf("Planned the %s", name)
+	case st.Action == "logged_repair" && name != "":
+		return fmt.Sprintf("Logged a repair on the %s", name)
 	case headline != "":
 		return headline
 	case name != "":

@@ -78,6 +78,8 @@ func TestUnitInboxCleared(t *testing.T) {
 		{Key: fmt.Sprintf("never_worn:%s", knit.ID), Rule: "never_worn", State: "cleared"},
 		{Key: fmt.Sprintf("high_cpw:%s:2026-11", suit.ID), Rule: "high_cpw", State: "cleared"},
 		{Key: fmt.Sprintf("never_worn:%s", unknown), Rule: "never_worn", State: "cleared"},
+		{Key: fmt.Sprintf("repair_due:%s:%s", suit.ID, unknown), Rule: "repair_due", State: "cleared", Action: "logged_repair"},
+		{Key: "spend_spike:2026-11", Rule: "spend_spike", State: "cleared", Action: "seen"},
 	}
 
 	view := service.BuildInbox(service.BuildInboxInput{Today: inboxToday, Items: []service.Item{knit, suit}, Cleared: states, ClearedLastWeek: 4})
@@ -93,6 +95,8 @@ func TestUnitInboxCleared(t *testing.T) {
 		"Cable Knit hasn't been worn yet",
 		"Cost per wear: Navy Suit",
 		"Never worn",
+		"Logged a repair on the Navy Suit",
+		"Spending",
 	}, labels)
 	assert.Equal(t, 4, view.ClearedLastWeek)
 	assert.Equal(t, inboxToday, view.Today)

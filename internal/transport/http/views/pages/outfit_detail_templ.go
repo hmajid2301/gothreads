@@ -605,7 +605,7 @@ func outfitFlatLay(outfit service.Outfit) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<div class=\"border-border bg-card shadow-card rounded-card border-3 p-2\"><div class=\"bg-surface flex h-64 items-center justify-center rounded-xl text-5xl\" aria-hidden=\"true\">🧺</div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<div class=\"border-border bg-card shadow-card rounded-card border-3 p-2\"><p class=\"bg-surface text-muted-foreground flex h-64 items-center justify-center rounded-xl text-sm font-semibold\">No pieces yet</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

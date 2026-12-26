@@ -97,7 +97,7 @@ func outfitStack(outfit service.Outfit) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"flex h-64 items-center justify-center text-5xl\" aria-hidden=\"true\">🧺</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"text-muted-foreground flex h-64 items-center justify-center text-sm font-semibold\">No pieces yet</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

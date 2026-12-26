@@ -287,6 +287,56 @@ func TestUnitOutfitDetailViewTabs(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitDetailFlatLay(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	shoes := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Derbies", Category: "Shoes", ImageURL: "/images/derbies.png"}
+	trousers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Pleated Trousers", Category: "Bottoms", ColorSwatch: "Grey"}
+	jacket := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chore Jacket", Category: "Outerwear", ImageURL: "/images/chore.png"}
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name:  "pieces lie flat in an even grid, top layer first",
+			items: []service.Item{shoes, trousers, jacket},
+			want: []string{
+				`<ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">`,
+				`href="/items/` + jacket.ID.String() + `"`, `src="/images/chore.png?w=480"`, ">Chore Jacket</span>",
+				`href="/items/` + trousers.ID.String() + `"`, "bg-swatch-soft-grey", ">Pleated Trousers</span>",
+				`href="/items/` + shoes.ID.String() + `"`, `src="/images/derbies.png?w=480"`, ">Derbies</span>",
+			},
+		},
+		{
+			name:    "an empty outfit says so in both views",
+			want:    []string{">No pieces yet</p>", ">No pieces yet</p>"},
+			missing: []string{"🧺", `id="outfit-layout"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Workwear", Items: tt.items}, today, nil))
+
+			at := 0
+			for _, s := range tt.want {
+				i := strings.Index(html[at:], s)
+				require.GreaterOrEqual(t, i, 0, "missing or out of order: %s", s)
+				at += i + len(s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitOutfitDetailStack(t *testing.T) {
 	t.Parallel()
 

@@ -1,51 +1,19 @@
 package components
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 )
 
-type outfitLayoutGroup struct {
-	main       []service.Item
-	bottoms    []service.Item
-	shoes      []service.Item
-	side       []service.Item
-	outdoor    []service.Item
-	outdoorAcc []service.Item
-}
-
-func groupOutfitLayout(items []service.Item) outfitLayoutGroup {
-	g := outfitLayoutGroup{}
-	for _, item := range items {
-		switch service.OutfitItemRow(item) {
-		case "Outerwear", "Tops", "Dresses":
-			g.main = append(g.main, item)
-		case "Bottoms":
-			g.bottoms = append(g.bottoms, item)
-		case "Shoes":
-			g.shoes = append(g.shoes, item)
-		case ai.OutdoorCategory:
-			g.outdoor = append(g.outdoor, item)
-		case ai.OutdoorAccessoriesCategory:
-			g.outdoorAcc = append(g.outdoorAcc, item)
-		default:
-			g.side = append(g.side, item)
-		}
-	}
-	return g
-}
-
-func outfitLayoutTileSize(item service.Item) (string, string) {
-	switch item.Category {
-	case "Outerwear":
-		return "size-tile-xl", "w-tile-xl"
-	case "Tops", "Dresses", "Bottoms":
-		return "size-tile-lg", "w-tile-lg"
-	default:
-		return "size-tile-md", "w-tile-md"
-	}
+func outfitLayoutItems(items []service.Item) []service.Item {
+	sorted := slices.Clone(items)
+	slices.SortStableFunc(sorted, func(a, b service.Item) int {
+		return cmp.Compare(service.FlatLayLayer(a), service.FlatLayLayer(b))
+	})
+	return sorted
 }
 
 func outfitLayoutWashDue(item service.Item) bool {
@@ -53,70 +21,27 @@ func outfitLayoutWashDue(item service.Item) bool {
 }
 
 templ OutfitLayout(items []service.Item) {
-	{{ g := groupOutfitLayout(items) }}
 	<div id="outfit-layout" class="border-border bg-card shadow-card rounded-card border-3 p-2">
-		<div class="bg-surface flex min-h-96 items-start justify-center gap-6 rounded-xl p-6">
-			<div class="flex flex-col items-center gap-3">
-				if len(g.main) > 0 {
-					<div class="flex flex-wrap items-center justify-center gap-3">
-						for _, item := range g.main {
-							@outfitLayoutTile(item)
-						}
-					</div>
-				}
-				if len(g.bottoms) > 0 {
-					<div class="flex flex-wrap items-center justify-center gap-3">
-						for _, item := range g.bottoms {
-							@outfitLayoutTile(item)
-						}
-					</div>
-				}
-				if len(g.shoes) > 0 {
-					<div class="flex flex-wrap items-center justify-center gap-3">
-						for _, item := range g.shoes {
-							@outfitLayoutTile(item)
-						}
-					</div>
-				}
-			</div>
-			if len(g.side) > 0 {
-				<div class="flex flex-col items-center gap-3 pt-2">
-					for _, item := range g.side {
+		<div class="bg-surface rounded-xl p-4 sm:p-6">
+			<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Flat lay</p>
+			<ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+				for _, item := range outfitLayoutItems(items) {
+					<li>
 						@outfitLayoutTile(item)
-					}
-				</div>
-			}
+					</li>
+				}
+			</ul>
 		</div>
-		if len(g.outdoor) > 0 {
-			<div class="border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
-				<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Outdoor layer</p>
-				for _, item := range g.outdoor {
-					@outfitLayoutTile(item)
-				}
-			</div>
-		}
-		if len(g.outdoorAcc) > 0 {
-			<div class="border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
-				<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Outdoor accessories</p>
-				for _, item := range g.outdoorAcc {
-					@outfitLayoutTile(item)
-				}
-			</div>
-		}
 	</div>
 }
 
 templ outfitLayoutTile(item service.Item) {
-	{{ size, width := outfitLayoutTileSize(item) }}
-	<a
-		href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) }
-		class={ "group flex shrink-0 flex-col items-center gap-1", width }
-	>
-		<span class={ "border-border bg-card group-hover:shadow-card relative block overflow-hidden rounded-2xl border-3 shadow-sm transition-shadow", size }>
+	<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class="group flex flex-col items-center gap-2">
+		<span class={ "border-border group-hover:shadow-card relative block aspect-square w-full overflow-hidden rounded-xl border-3 p-3 shadow-sm transition-shadow", ItemBackdrop(item) }>
 			if item.ImageURL != "" {
-				<img src={ Thumb(item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
+				<img src={ Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
 			} else {
-				<span class="flex h-full w-full items-center justify-center text-3xl" aria-hidden="true">{ CategoryEmoji(item.Category) }</span>
+				<span class="flex h-full w-full items-center justify-center text-4xl" aria-hidden="true">{ CategoryEmoji(item.Category) }</span>
 			}
 			if outfitLayoutWashDue(item) {
 				<span class="text-ink bg-accent border-border text-2xs absolute top-1.5 right-1.5 -rotate-6 rounded-full border-2 px-1.5 font-bold shadow-sm">wash me</span>

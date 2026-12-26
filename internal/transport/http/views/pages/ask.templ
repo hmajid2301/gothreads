@@ -14,6 +14,7 @@ import (
 type askSuggestion struct {
 	Label string
 	Class string
+	Wrap  bool
 }
 
 var askSuggestions = []askSuggestion{
@@ -26,11 +27,13 @@ var askSuggestions = []askSuggestion{
 templ AskCard(today time.Time, next *service.UpcomingOccasion) {
 	<section x-data="{ message: '' }" aria-labelledby="ask-card-heading" class="border-border bg-card rounded-card shadow-card border-3 p-5">
 		<h2 id="ask-card-heading" class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Ask threads</h2>
-		if next != nil {
-			<div class="mb-3 flex flex-wrap gap-2">
-				@askChip(askSuggestion{Label: askOccasionPrompt(today, *next), Class: askSuggestions[0].Class})
-			</div>
-		}
+		<div class="mb-3 flex flex-wrap gap-2">
+			if next != nil {
+				@askChip(askSuggestion{Label: askOccasionPrompt(today, *next), Class: askSuggestions[0].Class, Wrap: true})
+			} else {
+				@askChip(askSuggestions[0])
+			}
+		</div>
 		<form x-ref="composer" hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea
 				name="message"
@@ -65,12 +68,19 @@ func askOccasionPrompt(today time.Time, next service.UpcomingOccasion) string {
 	}
 }
 
+func askChipClass(wrap bool) string {
+	if wrap {
+		return "shadow-sm max-w-full cursor-pointer rounded-2xl border-3 px-3 py-1 text-left text-sm font-semibold transition-all duration-150 ease-out"
+	}
+	return "shadow-sm shrink-0 cursor-pointer rounded-full border-3 px-3 py-1 text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out"
+}
+
 templ askChip(s askSuggestion) {
 	<button
 		type="button"
 		data-prompt={ s.Label }
 		@click="message = $el.dataset.prompt; $nextTick(() => $refs.composer.requestSubmit())"
-		class={ "shadow-sm shrink-0 cursor-pointer rounded-full border-3 px-3 py-1 text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out", s.Class }
+		class={ askChipClass(s.Wrap), s.Class }
 	>{ s.Label }</button>
 }
 

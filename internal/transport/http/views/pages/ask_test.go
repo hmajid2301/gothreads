@@ -24,8 +24,9 @@ func TestUnitAskCardRenders(t *testing.T) {
 		missing []string
 	}{
 		{
-			name:    "no upcoming occasion shows no suggestion",
-			missing: []string{"data-prompt="},
+			name:    "no upcoming occasion falls back to today",
+			want:    []string{`data-prompt="What should I wear today?"`},
+			missing: []string{"tomorrow?"},
 		},
 		{
 			name: "tomorrow",

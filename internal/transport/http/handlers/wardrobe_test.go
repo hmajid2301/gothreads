@@ -417,9 +417,9 @@ func TestUnitWardrobeHandler_ShowHomeAskSuggestion(t *testing.T) {
 			want:    []string{`data-prompt="What should I wear for Work tomorrow?"`, `placeholder="What should I wear to…"`},
 		},
 		{
-			name:    "no upcoming occasion shows no suggestion",
-			want:    []string{`placeholder="What should I wear to…"`},
-			missing: []string{"data-prompt="},
+			name:    "no upcoming occasion falls back to today",
+			want:    []string{`data-prompt="What should I wear today?"`, `placeholder="What should I wear to…"`},
+			missing: []string{"tomorrow?"},
 		},
 	}
 

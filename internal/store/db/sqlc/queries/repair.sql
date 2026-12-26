@@ -85,6 +85,24 @@ WHERE d.status = 'planned'
   )
 ORDER BY d.worn_on, d.id;
 
+-- name: ListRepairCalendarConflictsForItems :many
+SELECT m.item_id, d.worn_on, o.name AS outfit_name
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+CROSS JOIN LATERAL (
+    SELECT di.item_id
+    FROM outfit_day_items di
+    WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = ANY(sqlc.arg(item_ids)::uuid[])
+    UNION
+    SELECT oi.item_id
+    FROM outfit_items oi
+    WHERE oi.outfit_id = d.outfit_id AND oi.item_id = ANY(sqlc.arg(item_ids)::uuid[])
+      AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
+) m
+WHERE d.status = 'planned'
+  AND d.worn_on >= sqlc.arg(from_on)::date
+ORDER BY m.item_id, d.worn_on, d.id;
+
 -- name: ListRepairTripDayConflicts :many
 SELECT DISTINCT t.id AS trip_id, t.destination, days.day::date AS day
 FROM trips t

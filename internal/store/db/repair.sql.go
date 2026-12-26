@@ -249,6 +249,56 @@ func (q *Queries) ListRepairCalendarConflicts(ctx context.Context, arg ListRepai
 	return items, nil
 }
 
+const listRepairCalendarConflictsForItems = `-- name: ListRepairCalendarConflictsForItems :many
+SELECT m.item_id, d.worn_on, o.name AS outfit_name
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+CROSS JOIN LATERAL (
+    SELECT di.item_id
+    FROM outfit_day_items di
+    WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = ANY($1::uuid[])
+    UNION
+    SELECT oi.item_id
+    FROM outfit_items oi
+    WHERE oi.outfit_id = d.outfit_id AND oi.item_id = ANY($1::uuid[])
+      AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
+) m
+WHERE d.status = 'planned'
+  AND d.worn_on >= $2::date
+ORDER BY m.item_id, d.worn_on, d.id
+`
+
+type ListRepairCalendarConflictsForItemsParams struct {
+	ItemIds []uuid.UUID `json:"item_ids"`
+	FromOn  pgtype.Date `json:"from_on"`
+}
+
+type ListRepairCalendarConflictsForItemsRow struct {
+	ItemID     uuid.UUID   `json:"item_id"`
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitName string      `json:"outfit_name"`
+}
+
+func (q *Queries) ListRepairCalendarConflictsForItems(ctx context.Context, arg ListRepairCalendarConflictsForItemsParams) ([]ListRepairCalendarConflictsForItemsRow, error) {
+	rows, err := q.db.Query(ctx, listRepairCalendarConflictsForItems, arg.ItemIds, arg.FromOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRepairCalendarConflictsForItemsRow
+	for rows.Next() {
+		var i ListRepairCalendarConflictsForItemsRow
+		if err := rows.Scan(&i.ItemID, &i.WornOn, &i.OutfitName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRepairPhotos = `-- name: ListRepairPhotos :many
 SELECT id, repair_id, stage, image_url, created_at
 FROM item_repair_photos

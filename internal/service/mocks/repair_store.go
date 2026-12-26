@@ -428,6 +428,74 @@ func (_c *MockRepairStore_ListItemRepairs_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ListRepairCalendarConflicts provides a mock function for the type MockRepairStore
+func (_mock *MockRepairStore) ListRepairCalendarConflicts(ctx context.Context, in service.RepairCalendarConflictsInput) ([]service.RepairCalendarConflictRow, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRepairCalendarConflicts")
+	}
+
+	var r0 []service.RepairCalendarConflictRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairCalendarConflictsInput) ([]service.RepairCalendarConflictRow, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RepairCalendarConflictsInput) []service.RepairCalendarConflictRow); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RepairCalendarConflictRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.RepairCalendarConflictsInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepairStore_ListRepairCalendarConflicts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRepairCalendarConflicts'
+type MockRepairStore_ListRepairCalendarConflicts_Call struct {
+	*mock.Call
+}
+
+// ListRepairCalendarConflicts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.RepairCalendarConflictsInput
+func (_e *MockRepairStore_Expecter) ListRepairCalendarConflicts(ctx any, in any) *MockRepairStore_ListRepairCalendarConflicts_Call {
+	return &MockRepairStore_ListRepairCalendarConflicts_Call{Call: _e.mock.On("ListRepairCalendarConflicts", ctx, in)}
+}
+
+func (_c *MockRepairStore_ListRepairCalendarConflicts_Call) Run(run func(ctx context.Context, in service.RepairCalendarConflictsInput)) *MockRepairStore_ListRepairCalendarConflicts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.RepairCalendarConflictsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.RepairCalendarConflictsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairCalendarConflicts_Call) Return(repairCalendarConflictRows []service.RepairCalendarConflictRow, err error) *MockRepairStore_ListRepairCalendarConflicts_Call {
+	_c.Call.Return(repairCalendarConflictRows, err)
+	return _c
+}
+
+func (_c *MockRepairStore_ListRepairCalendarConflicts_Call) RunAndReturn(run func(ctx context.Context, in service.RepairCalendarConflictsInput) ([]service.RepairCalendarConflictRow, error)) *MockRepairStore_ListRepairCalendarConflicts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRepairConflicts provides a mock function for the type MockRepairStore
 func (_mock *MockRepairStore) ListRepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflictRow, error) {
 	ret := _mock.Called(ctx, in)

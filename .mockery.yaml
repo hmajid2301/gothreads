@@ -127,6 +127,8 @@ packages:
       OutfitSuggestService:
       TripSuggestService:
       TastePruneService:
+      TasteProfileRefresher:
+      TasteRefreshJobService:
   gothreads/internal/service/visual:
     interfaces:
       Store:

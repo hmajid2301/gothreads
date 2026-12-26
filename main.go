@@ -408,7 +408,17 @@ func mainLogic() error {
 	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
 	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
-	tasteService := service.NewTasteService(store.NewTasteStore(pool), logger)
+	tasteStore := store.NewTasteStore(pool)
+	tasteService := service.NewTasteService(tasteStore, logger)
+	tasteProfileService := service.NewTasteProfileService(service.TasteProfileServiceInput{
+		Store: tasteStore, Summarizer: aiClient, Jobs: itemUploadStore, Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(jobprocessors.TasteProfileRefreshUserKind, &jobprocessors.TasteProfileRefresh{Svc: tasteProfileService, Logger: logger})
+	handler.Register(service.TasteProfileRefreshJobKind, &jobprocessors.TasteRefreshNow{Svc: tasteProfileService})
+	var tasteRefresh jobs.JobProcessor = &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger}
+	if conf.AI.Enabled() {
+		tasteRefresh = jobprocessors.NewTasteProfileFanOut(jobprocessors.TasteProfileFanOutInput{Users: userStore, Queue: queueStore, Logger: logger})
+	}
 
 	workerConfig := jobs.WorkerConfig{
 		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
@@ -417,7 +427,7 @@ func mainLogic() error {
 			{
 				Name:      jobprocessors.TasteProfileRefreshKind,
 				Schedule:  jobs.Daily(3, 30),
-				Processor: &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger},
+				Processor: tasteRefresh,
 			},
 			{
 				Name:      jobprocessors.TasteSignalPruneKind,

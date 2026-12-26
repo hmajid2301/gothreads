@@ -23,10 +23,11 @@ type UserJobEnqueuer interface {
 }
 
 type UserFanOut struct {
-	Kind   string
-	Users  ActiveUserLister
-	Queue  UserJobEnqueuer
-	Logger *slog.Logger
+	Kind    string
+	Users   ActiveUserLister
+	Queue   UserJobEnqueuer
+	Options storequeue.EnqueueOptions
+	Logger  *slog.Logger
 }
 
 func (p *UserFanOut) Process(ctx context.Context, _ json.RawMessage) error {
@@ -35,12 +36,16 @@ func (p *UserFanOut) Process(ctx context.Context, _ json.RawMessage) error {
 		return fmt.Errorf("failed to list active users for %q: %w", p.Kind, err)
 	}
 
+	opts := p.Options
+	if opts.UniquePeriod == 0 {
+		opts.UniquePeriod = 24 * time.Hour
+	}
 	for _, userID := range userIDs {
 		_, err := p.Queue.Enqueue(ctx, storequeue.EnqueueInput{
 			Kind:     p.Kind,
 			UserID:   userID.String(),
 			DedupKey: fmt.Sprintf("%s:%s", p.Kind, userID),
-			Options:  storequeue.EnqueueOptions{UniquePeriod: 24 * time.Hour},
+			Options:  opts,
 		})
 		if err != nil {
 			return fmt.Errorf("failed to enqueue %q for user %s: %w", p.Kind, userID, err)

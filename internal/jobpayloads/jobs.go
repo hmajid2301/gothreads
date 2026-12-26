@@ -147,6 +147,10 @@ type OutfitGapsRankJob struct {
 	JobID uuid.UUID `json:"job_id"`
 }
 
+type TasteRefreshJob struct {
+	JobID uuid.UUID `json:"job_id"`
+}
+
 type FormalityBackfillJob struct {
 	JobID uuid.UUID `json:"job_id"`
 }

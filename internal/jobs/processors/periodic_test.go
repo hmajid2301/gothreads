@@ -26,6 +26,7 @@ func TestUnitUserFanOut_Process(t *testing.T) {
 
 	tests := []struct {
 		name    string
+		options storequeue.EnqueueOptions
 		setup   func(users *mocks.MockActiveUserLister, queue *mocks.MockUserJobEnqueuer)
 		wantErr string
 	}{
@@ -36,6 +37,16 @@ func TestUnitUserFanOut_Process(t *testing.T) {
 				for _, id := range []uuid.UUID{first, second} {
 					queue.EXPECT().Enqueue(mock.Anything, fanOutInput(id)).Return(storequeue.EnqueueResult{}, nil)
 				}
+			},
+		},
+		{
+			name:    "passes queue and max attempts through with a daily dedup window",
+			options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
+			setup: func(users *mocks.MockActiveUserLister, queue *mocks.MockUserJobEnqueuer) {
+				users.EXPECT().ListActiveUserIDs(mock.Anything).Return([]uuid.UUID{first}, nil)
+				in := fanOutInput(first)
+				in.Options = storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1, UniquePeriod: 24 * time.Hour}
+				queue.EXPECT().Enqueue(mock.Anything, in).Return(storequeue.EnqueueResult{}, nil)
 			},
 		},
 		{
@@ -63,10 +74,11 @@ func TestUnitUserFanOut_Process(t *testing.T) {
 			queue := mocks.NewMockUserJobEnqueuer(t)
 			tt.setup(users, queue)
 			p := &processors.UserFanOut{
-				Kind:   processors.TasteProfileRefreshKind,
-				Users:  users,
-				Queue:  queue,
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Kind:    processors.TasteProfileRefreshKind,
+				Users:   users,
+				Queue:   queue,
+				Options: tt.options,
+				Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 			}
 
 			err := p.Process(t.Context(), nil)

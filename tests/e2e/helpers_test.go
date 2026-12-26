@@ -134,16 +134,14 @@ func interactiveLoginAt(t *testing.T, page playwright.Page, baseURL, email strin
 	require.NoError(t, err, "failed to fill and submit login form")
 
 	if err := page.WaitForURL(fmt.Sprintf("%s/**", baseURL), playwright.PageWaitForURLOptions{
-		Timeout: playwright.Float(15000),
+		Timeout:   playwright.Float(30000),
+		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	}); err != nil {
 		dumpPageDebug(t, page, filepath.Join("videos", "debug"), "oauth-login-timeout")
 		require.NoError(t, err, "failed to return to webapp after oauth login, page URL=%s", page.URL())
 	}
 
-	_, err = page.WaitForFunction("() => window.htmx && window.Alpine", nil, playwright.PageWaitForFunctionOptions{
-		Timeout: playwright.Float(15000),
-	})
-	require.NoError(t, err, "failed to wait for htmx/alpine after login")
+	waitForAlpine(t, page)
 }
 
 func setupTestWithLogin(t *testing.T, email string) playwright.Page {

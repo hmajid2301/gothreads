@@ -96,3 +96,76 @@ func TestUnitFilterChip(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitFilterChipToggle(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		in      components.FilterChipInput
+		tag     string
+		want    []string
+		missing []string
+	}{
+		{
+			name: "active link uses the kind fill",
+			in:   components.FilterChipInput{Mode: components.ChipToggle, Kind: components.FilterKindTag, Label: "work", Count: "4", Href: "/outfits?tag=work", Active: true},
+			tag:  "<a ",
+			want: []string{
+				`href="/outfits?tag=work"`, `aria-current="true"`, "bg-accent text-ink shadow-sm", "rounded-full", "border-2",
+				`<span class="tabular-nums opacity-70">4</span>`, "work",
+			},
+			missing: []string{"aria-pressed", "bg-card", "Remove filter"},
+		},
+		{
+			name:    "inactive link sits on the card",
+			in:      components.FilterChipInput{Mode: components.ChipToggle, Kind: components.FilterKindTag, Label: "work", Href: "/outfits?tag=work"},
+			tag:     "<a ",
+			want:    []string{"bg-card text-foreground"},
+			missing: []string{"aria-current", "bg-accent", "tabular-nums"},
+		},
+		{
+			name: "active button is pressed",
+			in: components.FilterChipInput{
+				Mode: components.ChipToggle, Kind: components.FilterKindIs, Label: "Washes", Count: "2", Active: true,
+				Attrs: templ.Attributes{"@click": "kind = 'wash'", ":aria-pressed": "(kind === 'wash').toString()"},
+			},
+			tag: "<button ",
+			want: []string{
+				`type="button"`, `aria-pressed="true"`, `@click="kind = &#39;wash&#39;"`, `:aria-pressed="(kind === &#39;wash&#39;).toString()"`,
+				"not-aria-pressed:hover:bg-surface bg-card text-foreground aria-pressed:bg-info aria-pressed:text-ink aria-pressed:shadow-sm",
+				`Washes <span class="tabular-nums opacity-70">2</span>`,
+			},
+			missing: []string{"href=", "aria-current"},
+		},
+		{
+			name: "inactive button keeps the same classes",
+			in:   components.FilterChipInput{Mode: components.ChipToggle, Kind: components.FilterKindCategory, Label: "Tops"},
+			tag:  "<button ",
+			want: []string{`aria-pressed="false"`, "bg-card text-foreground aria-pressed:bg-secondary aria-pressed:text-ink"},
+		},
+		{
+			name: "search kind still marks the pressed chip",
+			in:   components.FilterChipInput{Mode: components.ChipToggle, Kind: components.FilterKindSearch, Label: "linen"},
+			tag:  "<button ",
+			want: []string{"bg-card text-foreground aria-pressed:shadow-sm"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.FilterChip(tt.in).Render(t.Context(), &buf))
+			html := buf.String()
+
+			assert.Equal(t, 1, strings.Count(html, tt.tag))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range append(tt.missing, "✕", ":class") {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}

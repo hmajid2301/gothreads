@@ -186,29 +186,7 @@ templ ItemTabSwap(in ItemDetailInput) {
 }
 
 templ itemTabs(item service.Item, active string, oob bool) {
-	<nav
-		id="item-tabs"
-		if oob {
-			hx-swap-oob="true"
-		}
-		aria-label="Item sections"
-		class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold"
-	>
-		for _, tab := range itemTabNames {
-			<a
-				href={ templ.SafeURL(itemTabURL(item, tab[0])) }
-				hx-get={ itemTabURL(item, tab[0]) }
-				hx-target="#item-tab"
-				hx-push-url="true"
-				if tab[0] == active {
-					aria-current="page"
-				}
-				class={ "flex-1 rounded-full px-3 py-1 text-center", itemTabClass(tab[0] == active) }
-			>
-				{ tab[1] }
-			</a>
-		}
-	</nav>
+	@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Item sections", ID: "item-tabs", OOB: oob, Tabs: itemTabList(item, active)})
 }
 
 templ ItemTabPanel(in ItemDetailInput) {
@@ -777,11 +755,18 @@ func itemTab(tab string) string {
 	return "overview"
 }
 
-func itemTabClass(active bool) string {
-	if active {
-		return "bg-primary text-ink"
+func itemTabList(item service.Item, active string) []components.Tab {
+	tabs := make([]components.Tab, 0, len(itemTabNames))
+	for _, tab := range itemTabNames {
+		href := itemTabURL(item, tab[0])
+		tabs = append(tabs, components.Tab{
+			Label:  tab[1],
+			Href:   href,
+			Active: tab[0] == active,
+			Attrs:  templ.Attributes{"hx-get": href, "hx-target": "#item-tab", "hx-push-url": "true"},
+		})
 	}
-	return "text-muted-foreground hover:text-foreground"
+	return tabs
 }
 
 func itemTabURL(item service.Item, tab string) string {

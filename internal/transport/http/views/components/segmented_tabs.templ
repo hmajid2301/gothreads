@@ -1,0 +1,152 @@
+package components
+
+import "fmt"
+
+type TabsVariant int
+
+const (
+	TabsUnderline TabsVariant = iota
+	TabsPill
+)
+
+type SegmentedTabsInput struct {
+	Label   string
+	Variant TabsVariant
+	Tabs    []Tab
+	OOB     bool
+	ID      string
+	Model   string
+	Attrs   templ.Attributes
+}
+
+type Tab struct {
+	Label  string
+	Href   string
+	Count  string
+	Active bool
+	Key    string
+	Attrs  templ.Attributes
+}
+
+templ SegmentedTabs(in SegmentedTabsInput) {
+	if in.Model != "" {
+		<div
+			if in.ID != "" {
+				id={ in.ID }
+			}
+			role="tablist"
+			aria-label={ in.Label }
+			{ in.Attrs... }
+			class={ tabsListClass(in.Variant) }
+		>
+			for i, tab := range in.Tabs {
+				<button
+					type="button"
+					role="tab"
+					id={ fmt.Sprintf("%s-tab-%s", in.ID, tab.Key) }
+					x-ref={ fmt.Sprintf("tab_%s", tab.Key) }
+					aria-controls={ fmt.Sprintf("%s-panel-%s", in.ID, tab.Key) }
+					aria-selected={ fmt.Sprint(tab.Active) }
+					tabindex={ tabIndex(tab.Active) }
+					@click={ fmt.Sprintf("%s = '%s'", in.Model, tab.Key) }
+					:aria-selected={ fmt.Sprintf("(%s === '%s').toString()", in.Model, tab.Key) }
+					:tabindex={ fmt.Sprintf("%s === '%s' ? 0 : -1", in.Model, tab.Key) }
+					@keydown.right.prevent={ tabMove(in, (i+1)%len(in.Tabs)) }
+					@keydown.left.prevent={ tabMove(in, (i+len(in.Tabs)-1)%len(in.Tabs)) }
+					@keydown.home.prevent={ tabMove(in, 0) }
+					@keydown.end.prevent={ tabMove(in, len(in.Tabs)-1) }
+					:class={ fmt.Sprintf("%s === '%s' ? '%s' : '%s'", in.Model, tab.Key, tabStateClass(in.Variant, true), tabStateClass(in.Variant, false)) }
+					{ tab.Attrs... }
+					class={ tabBaseClass(in.Variant) }
+				>
+					@tabLabel(tab)
+				</button>
+			}
+		</div>
+	} else {
+		<nav
+			if in.ID != "" {
+				id={ in.ID }
+			}
+			if in.OOB {
+				hx-swap-oob="true"
+			}
+			aria-label={ in.Label }
+			{ in.Attrs... }
+			class={ tabsListClass(in.Variant) }
+		>
+			for _, tab := range in.Tabs {
+				<a
+					href={ templ.SafeURL(tab.Href) }
+					if tab.Active {
+						aria-current="page"
+					}
+					{ tab.Attrs... }
+					class={ tabClass(in.Variant, tab.Active) }
+				>
+					@tabLabel(tab)
+				</a>
+			}
+		</nav>
+	}
+}
+
+templ tabLabel(tab Tab) {
+	if tab.Count != "" {
+		{ tab.Label } <span class="tabular-nums opacity-70">{ tab.Count }</span>
+	} else {
+		{ tab.Label }
+	}
+}
+
+func tabsListClass(v TabsVariant) string {
+	if v == TabsPill {
+		return "border-border bg-card inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full border-2 p-1 text-sm font-semibold whitespace-nowrap"
+	}
+	return "border-border flex max-w-full gap-5 overflow-x-auto border-b-2 text-sm font-semibold whitespace-nowrap"
+}
+
+func tabStateClass(v TabsVariant, active bool) string {
+	switch {
+	case v == TabsPill && active:
+		return "bg-secondary text-ink"
+	case v == TabsPill:
+		return "text-muted-foreground hover:bg-surface hover:text-foreground"
+	case active:
+		return "border-primary text-foreground"
+	default:
+		return "text-muted-foreground hover:text-foreground border-transparent"
+	}
+}
+
+func tabClass(v TabsVariant, active bool) string {
+	switch {
+	case v == TabsPill && active:
+		return "bg-secondary text-ink shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
+	case v == TabsPill:
+		return "text-muted-foreground hover:bg-surface hover:text-foreground shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
+	case active:
+		return "border-primary text-foreground -mb-0.5 shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
+	default:
+		return "text-muted-foreground hover:text-foreground -mb-0.5 shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors"
+	}
+}
+
+func tabBaseClass(v TabsVariant) string {
+	if v == TabsPill {
+		return "shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
+	}
+	return "-mb-0.5 shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
+}
+
+func tabIndex(active bool) string {
+	if active {
+		return "0"
+	}
+	return "-1"
+}
+
+func tabMove(in SegmentedTabsInput, i int) string {
+	key := in.Tabs[i].Key
+	return fmt.Sprintf("%s = '%s'; $refs.tab_%s.focus()", in.Model, key, key)
+}

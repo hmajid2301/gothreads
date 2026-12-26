@@ -158,7 +158,11 @@ func ItemBackdrop(item service.Item) string {
 	if pattern != "" && pattern != "none" {
 		return patternBaseClass(item) + " " + patternSoftClass(pattern)
 	}
-	if class := SoftSwatchClass(ItemSwatch(item)); class != "" {
+	swatch := ItemSwatch(item)
+	if swatch == "White" {
+		return "bg-photo-tint"
+	}
+	if class := SoftSwatchClass(swatch); class != "" {
 		return class
 	}
 	return "bg-photo"

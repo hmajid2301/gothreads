@@ -102,7 +102,7 @@ func TestUnitCollectionHandler_Show(t *testing.T) {
 				`data-slot-group="Tops"`, "White tee", "Draft", "data-archived-strip", "Old jeans", "Office look", "Show all",
 				fmt.Sprintf("/outfits?collection=%s", id), fmt.Sprintf("/outfits/new?collection=%s", id), `name="collection_id"`,
 				fmt.Sprintf(`hx-delete="/collections/%s/items/%s"`, id, top.ID), "Delete collection?", fmt.Sprintf(`name="collection_id" value="%s"`, id),
-				"bg-swatch-soft-white", "object-contain",
+				"bg-photo-tint", "object-contain",
 			},
 			wantNotInBody: []string{"Formality</span>", "Pattern</span>", "card-tilt"},
 		},

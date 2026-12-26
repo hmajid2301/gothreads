@@ -26,7 +26,7 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 	page := service.SizesPage{
 		Units:        service.UnitsMetric,
 		Measurements: []service.Measurement{{Kind: service.MeasureHeight, Value: 1780, UpdatedAt: time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC)}},
-		Hints:        []service.SizeHint{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2, Text: "You own 2 Nike pairs of shoes in UK 9"}},
+		Rows:         []service.SizeRow{{Key: "shoes", Label: "Shoes", Noun: "pairs of shoes", Category: "Shoes", System: service.SizeUK, Saved: &uk9}},
 	}
 
 	tests := []struct {
@@ -37,12 +37,10 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 		wantInBody []string
 	}{
 		{
-			name:       "renders sections and hint",
+			name:       "renders sizes first then measurements",
 			page:       page,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{
-				"You own 2 Nike pairs of shoes in UK 9",
-			},
+			wantInBody: []string{"What you usually take", "UK 9 ≈ EU 43 ≈ US 10", "Body measurements"},
 		},
 		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
 	}
@@ -89,7 +87,7 @@ func TestUnitSizesHandler_SetUnits(t *testing.T) {
 				s.EXPECT().Page(mock.Anything).Return(page, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="sizes-measurements"`, `&#34;height&#34;:&#34;70&#34;`, "Units updated"},
+			wantInBody: []string{`id="sizes-measurements"`, `value="70"`, `id="sizes-units" hx-swap-oob="true"`, "Units updated"},
 		},
 		{
 			name:       "unknown units",
@@ -130,6 +128,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
+	saved := service.SizesPage{Measurements: []service.Measurement{{Kind: service.MeasureChest, Value: 1000}, {Kind: service.MeasureNeck, Value: 400}}}
 
 	tests := []struct {
 		name       string
@@ -137,20 +136,32 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 		setup      func(*mocks.MockSizesService)
 		wantStatus int
 		wantInBody []string
+		wantNot    []string
 	}{
 		{
-			name: "saves raw strings and re-renders",
-			body: `{"measurements":{"height":"70","waist":""}}`,
+			name: "saves one field and updates its group progress",
+			body: `{"kind":"chest","value":"100"}`,
 			setup: func(s *mocks.MockSizesService) {
-				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureHeight: "70", service.MeasureWaist: ""}).Return(nil)
-				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{}, nil)
+				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "100"}).Return(nil)
+				s.EXPECT().Page(mock.Anything).Return(saved, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="sizes-measurements"`, "Measurements saved"},
+			wantInBody: []string{"Saved", `id="measure-progress-upper" hx-swap-oob="true"`, "2 of 4"},
+			wantNot:    []string{`id="sizes-measurements"`, "toast-container"},
+		},
+		{
+			name: "empty value clears the field",
+			body: `{"kind":"waist","value":""}`,
+			setup: func(s *mocks.MockSizesService) {
+				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureWaist: ""}).Return(nil)
+				s.EXPECT().Page(mock.Anything).Return(saved, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Saved", `id="measure-progress-lower" hx-swap-oob="true"`, "0 of 3"},
 		},
 		{
 			name: "service names the invalid field",
-			body: `{"measurements":{"chest":"abc"}}`,
+			body: `{"kind":"chest","value":"abc"}`,
 			setup: func(s *mocks.MockSizesService) {
 				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "abc"}).
 					Return(service.MeasurementError{Kind: service.MeasureChest})
@@ -160,13 +171,14 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 		},
 		{
 			name:       "unknown kind",
-			body:       `{"measurements":{"bicep":"30"}}`,
+			body:       `{"kind":"bicep","value":"30"}`,
 			setup:      func(*mocks.MockSizesService) {},
 			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"kind must be one of"},
 		},
 		{
 			name:       "value too long",
-			body:       `{"measurements":{"chest":"12345678901"}}`,
+			body:       `{"kind":"chest","value":"12345678901"}`,
 			setup:      func(*mocks.MockSizesService) {},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -178,7 +190,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 		},
 		{
 			name: "store error",
-			body: `{"measurements":{"chest":"90"}}`,
+			body: `{"kind":"chest","value":"90"}`,
 			setup: func(s *mocks.MockSizesService) {
 				s.EXPECT().SetMeasurements(mock.Anything, userID, map[service.MeasurementKind]string{service.MeasureChest: "90"}).Return(assert.AnError)
 			},
@@ -200,6 +212,9 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
+			for _, s := range tt.wantNot {
+				assert.NotContains(t, w.Body.String(), s)
+			}
 		})
 	}
 }
@@ -216,16 +231,21 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 		setup      func(*mocks.MockSizesService)
 		wantStatus int
 		wantInBody []string
+		wantNot    []string
 	}{
 		{
 			name: "saves and lists",
 			body: `{"category":"Shoes","system":"uk","value":"9","brand":" Nike "}`,
 			setup: func(s *mocks.MockSizesService) {
 				s.EXPECT().SaveMySize(mock.Anything, userID, service.MySize{Category: "Shoes", Brand: "Nike", Size: uk9}).Return(service.MySize{}, nil)
-				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{MySizes: []service.MySize{{ID: uuid.Must(uuid.NewV7()), Category: "Shoes", Brand: "Nike", Size: uk9}}}, nil)
+				s.EXPECT().Page(mock.Anything).Return(service.SizesPage{Rows: []service.SizeRow{{
+					Key: "shoes", Label: "Shoes", Category: "Shoes", System: service.SizeUK,
+					Exceptions: []service.MySize{{ID: uuid.Must(uuid.NewV7()), Category: "Shoes", Brand: "Nike", Size: uk9}},
+				}}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Nike · Shoes · UK 9", "Size saved"},
+			wantInBody: []string{`id="sizes-mine"`, "Nike: 9", `id="size-row-shoes-saved"`},
+			wantNot:    []string{"toast-container"},
 		},
 		{
 			name: "system not allowed for category",
@@ -272,6 +292,9 @@ func TestUnitSizesHandler_SaveMySize(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNot {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}

@@ -10,47 +10,454 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-const sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const (
+	sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	sizesSync       = "#sizes-page:queue all"
+)
+
+type sizeChipState int
+
+const (
+	sizeChipOff sizeChipState = iota
+	sizeChipOn
+	sizeChipPrefill
+	sizeChipSuggest
+)
+
+type measureGroup struct {
+	key   string
+	label string
+	howTo string
+	kinds []service.MeasurementKind
+}
+
+var measureGroups = []measureGroup{
+	{key: "upper", label: "Upper body", howTo: "Chest: under the arms, round the fullest part, tape level.", kinds: []service.MeasurementKind{service.MeasureChest, service.MeasureShoulder, service.MeasureSleeve, service.MeasureNeck}},
+	{key: "lower", label: "Lower body", howTo: "Inside leg: from the crotch to the floor, no shoes on.", kinds: []service.MeasurementKind{service.MeasureWaist, service.MeasureHips, service.MeasureInsideLeg}},
+	{key: "feet", label: "Feet", howTo: "Stand on paper, mark your heel and longest toe, measure between.", kinds: []service.MeasurementKind{service.MeasureFootLength, service.MeasureFootWidth}},
+	{key: "body", label: "Height & weight", howTo: "Height: no shoes, back flat against a wall.", kinds: []service.MeasurementKind{service.MeasureHeight, service.MeasureWeight}},
+}
 
 templ Sizes(page service.SizesPage) {
 	@layouts.Base("Sizes", "sizes") {
-		<div class="max-w-3xl">
-			@components.PageHeader(components.PageHeaderInput{Title: "Sizes", Subtitle: "Your measurements and the sizes you usually buy."})
-			<div x-data="{ dirty: false }" @measurements-dirty="dirty = $event.detail">
-				<section aria-labelledby="units-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
-					<h2 id="units-heading" class="text-foreground mb-3 text-lg font-semibold">Units</h2>
-					<form
-						hx-put="/sizes/units"
-						hx-trigger="change"
-						hx-target="#sizes-measurements"
-						hx-swap="outerHTML"
-						role="radiogroup"
-						aria-label="Units"
-						class="flex flex-wrap gap-2"
-					>
-						for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
-							<label
-								class="text-foreground has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
-							>
-								<input type="radio" name="units" value={ string(u) } checked?={ u == page.Units } class="sr-only" :disabled="dirty"/>
-								{ unitsLabel(u) }
-							</label>
-						}
-					</form>
-					<p x-show="dirty" x-cloak class="text-muted-foreground mt-2 text-xs">Save your measurements before switching units</p>
-				</section>
-				@SizesMeasurements(page)
-			</div>
-			@SizesMine(page)
+		<div id="sizes-page" class="max-w-3xl">
+			@components.PageHeader(components.PageHeaderInput{Eyebrow: "You", Title: "Sizes", Subtitle: "What you usually buy, and the body numbers behind it."}) {
+				@SizesUnits(page.Units, false)
+			}
+			@SizesMine(page, service.SizeRowQuery{})
+			@SizesMeasurements(page)
 		</div>
 	}
 }
 
-func unitsLabel(u service.Units) string {
+templ SizesUnits(units service.Units, oob bool) {
+	@components.SegmentedTabs(components.SegmentedTabsInput{
+		Label:   "Units",
+		Variant: components.TabsPill,
+		ID:      "sizes-units",
+		OOB:     oob,
+		Tabs: []components.Tab{
+			unitsTab(service.UnitsMetric, units),
+			unitsTab(service.UnitsImperial, units),
+		},
+	})
+}
+
+func unitsTab(u, current service.Units) components.Tab {
+	label := "cm · kg"
 	if u == service.UnitsImperial {
-		return "Imperial (in, lb)"
+		label = "in · lb"
 	}
-	return "Metric (cm, kg)"
+	return components.Tab{
+		Label:  label,
+		Href:   "/sizes",
+		Active: u == current,
+		Attrs: templ.Attributes{
+			"hx-put":    "/sizes/units",
+			"hx-vals":   jsonAttr(map[string]string{"units": string(u)}),
+			"hx-target": "#sizes-measurements",
+			"hx-swap":   "outerHTML",
+			"hx-sync":   sizesSync,
+		},
+	}
+}
+
+func jsonAttr(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+templ SizesMine(page service.SizesPage, saved service.SizeRowQuery) {
+	<section id="sizes-mine" aria-labelledby="mine-heading" class="rounded-card border-border bg-card shadow-card border-3 px-5 pt-4 pb-2">
+		<h2 id="mine-heading" class="text-muted-foreground text-xs font-bold tracking-widest uppercase">What you usually take</h2>
+		<div>
+			for _, row := range page.Rows {
+				@sizeRow(row, saved.Category == row.Category && saved.System == row.System)
+			}
+		</div>
+		if len(page.Other) > 0 {
+			<div class="border-border-soft border-t-2 py-3.5">
+				<h3 class="text-foreground text-sm font-semibold">Other saved sizes</h3>
+				<ul class="mt-2 flex flex-wrap gap-1.5">
+					for _, m := range page.Other {
+						@savedSizeChip(m, fmt.Sprintf("%s · %s", otherSizeLabel(m), m.Size.String()))
+					}
+				</ul>
+			</div>
+		}
+	</section>
+}
+
+templ sizeRow(row service.SizeRow, justSaved bool) {
+	<div id={ fmt.Sprintf("size-row-%s", row.Key) } class="border-border-soft flex flex-col gap-2 border-t-2 py-3.5 first:border-t-0 sm:flex-row sm:items-start sm:gap-4">
+		<div class="sm:w-36 sm:shrink-0 sm:pt-1.5">
+			<h3 class="text-foreground text-base font-semibold">{ row.Label }</h3>
+			<p class="text-muted-foreground text-xs">
+				{ row.Detail }
+				if justSaved {
+					<span id={ fmt.Sprintf("size-row-%s-saved", row.Key) } role="status" class="text-success ml-1 font-semibold">Saved ✓</span>
+				}
+			</p>
+		</div>
+		<div class="min-w-0 flex-1">
+			switch row.System {
+				case service.SizeWaistLeg:
+					@waistLegSteppers(row)
+				case service.SizeUKTailored:
+					@tailoredChips(row)
+				default:
+					@sizeChipForm(row, sizeChipFormInput{Legend: fmt.Sprintf("%s size", row.Label), Choices: sizeChoices(row)})
+			}
+			if hint := sizeRowHint(row); hint != "" {
+				<p class="text-muted-foreground mt-1.5 text-xs">{ hint }</p>
+			}
+			@sizeExceptions(row)
+		</div>
+	</div>
+}
+
+type sizeChoice struct {
+	Value string
+	Label string
+	State sizeChipState
+}
+
+type sizeChipFormInput struct {
+	Legend  string
+	Choices []sizeChoice
+}
+
+templ sizeChipForm(row service.SizeRow, in sizeChipFormInput) {
+	<form hx-post="/sizes/mine" hx-trigger="change" hx-target="#sizes-mine" hx-swap="outerHTML" hx-sync={ sizesSync }>
+		<input type="hidden" name="category" value={ row.Category }/>
+		<input type="hidden" name="system" value={ string(row.System) }/>
+		<fieldset>
+			<legend class="sr-only">{ in.Legend }</legend>
+			<div class="flex flex-wrap items-center gap-1 sm:gap-1.5">
+				for _, c := range in.Choices {
+					<label data-state={ sizeChipStateName(c.State) } class={ sizeChipClass(c.State) }>
+						<input
+							type="radio"
+							id={ fmt.Sprintf("size-%s-%s", row.Key, sizeIDPart(in.Legend, c.Value)) }
+							name="value"
+							value={ c.Value }
+							checked?={ c.State == sizeChipOn }
+							class="sr-only"
+						/>
+						{ c.Label }
+						if c.State == sizeChipSuggest {
+							<span aria-hidden="true">?</span>
+						}
+						if c.State == sizeChipPrefill || c.State == sizeChipSuggest {
+							<span class="sr-only">(suggested)</span>
+						}
+					</label>
+				}
+			</div>
+		</fieldset>
+	</form>
+}
+
+templ tailoredChips(row service.SizeRow) {
+	<div class="flex flex-col gap-2">
+		@sizeChipForm(row, sizeChipFormInput{Legend: "Chest size", Choices: tailoredChestChoices(row)})
+		@sizeChipForm(row, sizeChipFormInput{Legend: "Length", Choices: tailoredCutChoices(row)})
+	</div>
+}
+
+templ waistLegSteppers(row service.SizeRow) {
+	{{ anchor := row.Anchor().Value }}
+	{{ waist, leg, _ := service.SplitWaistLeg(anchor) }}
+	<div class="flex flex-wrap items-center gap-3">
+		@sizeStepper(row, sizeStepperInput{Name: "waist", Short: "W", Value: waist, Down: service.WaistLegStep{Waist: -1}, Up: service.WaistLegStep{Waist: 1}})
+		@sizeStepper(row, sizeStepperInput{Name: "leg", Short: "L", Value: leg, Down: service.WaistLegStep{Leg: -1}, Up: service.WaistLegStep{Leg: 1}})
+		if row.Saved == nil {
+			<button
+				type="button"
+				id={ fmt.Sprintf("size-%s-keep", row.Key) }
+				hx-post="/sizes/mine"
+				hx-vals={ sizeVals(row, anchor) }
+				hx-target="#sizes-mine"
+				hx-swap="outerHTML"
+				hx-sync={ sizesSync }
+				class="border-border bg-primary text-ink cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+			>Keep { anchor }</button>
+		}
+	</div>
+}
+
+type sizeStepperInput struct {
+	Name  string
+	Short string
+	Value int
+	Down  service.WaistLegStep
+	Up    service.WaistLegStep
+}
+
+templ sizeStepper(row service.SizeRow, in sizeStepperInput) {
+	<div role="group" aria-label={ fmt.Sprintf("%s size", in.Name) } class={ sizeStepperClass(row.Saved != nil) }>
+		<span class="text-muted-foreground pr-1 pl-2.5 text-xs font-medium" aria-hidden="true">{ in.Short }</span>
+		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "down", Label: "−", Step: in.Down})
+		<b class="text-foreground min-w-10 text-center text-sm tabular-nums" aria-label={ fmt.Sprintf("%s %d", in.Name, in.Value) }>{ fmt.Sprint(in.Value) }</b>
+		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "up", Label: "＋", Step: in.Up})
+	</div>
+}
+
+type sizeStepButtonInput struct {
+	Name  string
+	Dir   string
+	Label string
+	Step  service.WaistLegStep
+}
+
+templ sizeStepButton(row service.SizeRow, in sizeStepButtonInput) {
+	{{ next, ok := service.StepWaistLeg(row.Anchor().Value, in.Step) }}
+	<button
+		type="button"
+		id={ fmt.Sprintf("size-%s-%s-%s", row.Key, in.Name, in.Dir) }
+		if ok {
+			hx-post="/sizes/mine"
+			hx-vals={ sizeVals(row, next) }
+			hx-target="#sizes-mine"
+			hx-swap="outerHTML"
+			hx-sync={ sizesSync }
+			aria-label={ fmt.Sprintf("%s %s, %s", strings.ToUpper(in.Name[:1])+in.Name[1:], in.Dir, next) }
+		} else {
+			disabled
+			aria-label={ fmt.Sprintf("%s %s", strings.ToUpper(in.Name[:1])+in.Name[1:], in.Dir) }
+		}
+		class="bg-surface text-foreground flex h-9 w-8 cursor-pointer items-center justify-center font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+	>{ in.Label }</button>
+}
+
+templ sizeExceptions(row service.SizeRow) {
+	<div class="mt-2 flex flex-wrap items-center gap-1.5">
+		for _, m := range row.Exceptions {
+			@savedSizeChip(m, fmt.Sprintf("%s: %s", m.Brand, sizeValueLabel(m.Size)))
+		}
+		<details class="group">
+			<summary class="border-border text-foreground hover:bg-surface cursor-pointer list-none rounded-full border-2 border-dashed px-2.5 py-0.5 text-xs font-semibold">＋ brand exception</summary>
+			<form
+				hx-post="/sizes/mine"
+				hx-target="#sizes-mine"
+				hx-swap="outerHTML"
+				class="mt-2 flex flex-wrap items-end gap-2"
+			>
+				<input type="hidden" name="category" value={ row.Category }/>
+				<input type="hidden" name="system" value={ string(row.System) }/>
+				<div class="min-w-36 flex-1">
+					<label for={ fmt.Sprintf("size-%s-brand", row.Key) } class="text-muted-foreground mb-1 block text-xs font-medium">Brand</label>
+					<input type="text" id={ fmt.Sprintf("size-%s-brand", row.Key) } name="brand" required maxlength="100" class={ sizesInputClass }/>
+				</div>
+				<div class="w-32">
+					<label for={ fmt.Sprintf("size-%s-brand-value", row.Key) } class="text-muted-foreground mb-1 block text-xs font-medium">Size</label>
+					if options := exceptionOptions(row); len(options) > 0 {
+						<select id={ fmt.Sprintf("size-%s-brand-value", row.Key) } name="value" required class={ sizesInputClass }>
+							for _, o := range options {
+								<option value={ o } selected?={ o == row.Anchor().Value }>{ sizeValueLabel(service.Size{System: row.System, Value: o}) }</option>
+							}
+						</select>
+					} else {
+						<input type="text" id={ fmt.Sprintf("size-%s-brand-value", row.Key) } name="value" required maxlength="20" placeholder="32/34" class={ sizesInputClass }/>
+					}
+				</div>
+				@components.ButtonPrimary("Add", templ.Attributes{"type": "submit"})
+			</form>
+		</details>
+	</div>
+}
+
+templ savedSizeChip(m service.MySize, label string) {
+	<span class="border-border bg-surface text-foreground inline-flex items-center gap-1 rounded-full border-2 py-0.5 pr-1 pl-2.5 text-xs font-semibold">
+		{ label }
+		<button
+			type="button"
+			hx-delete={ fmt.Sprintf("/sizes/mine/%s", m.ID) }
+			hx-target="#sizes-mine"
+			hx-swap="outerHTML"
+			hx-sync={ sizesSync }
+			aria-label={ fmt.Sprintf("Remove %s", label) }
+			class="text-muted-foreground hover:text-foreground cursor-pointer px-1"
+		>✕</button>
+	</span>
+}
+
+func sizeChoices(row service.SizeRow) []sizeChoice {
+	choices := row.Choices()
+	out := make([]sizeChoice, 0, len(choices))
+	for _, v := range choices {
+		out = append(out, sizeChoice{
+			Value: v,
+			Label: sizeValueLabel(service.Size{System: row.System, Value: v}),
+			State: sizeChipStateFor(row, func(s service.Size) bool { return s.Value == v }),
+		})
+	}
+	return out
+}
+
+func tailoredChestChoices(row service.SizeRow) []sizeChoice {
+	_, cut := service.SplitTailored(row.Anchor().Value)
+	choices := row.Choices()
+	out := make([]sizeChoice, 0, len(choices))
+	for _, chest := range choices {
+		out = append(out, sizeChoice{
+			Value: chest + cut,
+			Label: chest,
+			State: sizeChipStateFor(row, func(s service.Size) bool {
+				c, _ := service.SplitTailored(s.Value)
+				return c == chest
+			}),
+		})
+	}
+	return out
+}
+
+func tailoredCutChoices(row service.SizeRow) []sizeChoice {
+	chest, _ := service.SplitTailored(row.Anchor().Value)
+	labels := map[string]string{"S": "Short", "R": "Regular", "L": "Long"}
+	out := make([]sizeChoice, 0, len(service.TailoredCuts))
+	for _, cut := range service.TailoredCuts {
+		out = append(out, sizeChoice{
+			Value: chest + cut,
+			Label: labels[cut],
+			State: sizeChipStateFor(row, func(s service.Size) bool {
+				_, c := service.SplitTailored(s.Value)
+				return c == cut
+			}),
+		})
+	}
+	return out
+}
+
+func sizeChipStateFor(row service.SizeRow, match func(service.Size) bool) sizeChipState {
+	switch {
+	case row.Saved != nil && match(*row.Saved):
+		return sizeChipOn
+	case row.Saved != nil:
+		return sizeChipOff
+	case row.Suggestion != nil && match(row.Suggestion.Size) && row.Suggestion.Confident:
+		return sizeChipPrefill
+	case row.Suggestion != nil && match(row.Suggestion.Size):
+		return sizeChipSuggest
+	}
+	return sizeChipOff
+}
+
+func sizeChipStateName(s sizeChipState) string {
+	switch s {
+	case sizeChipOn:
+		return "on"
+	case sizeChipPrefill:
+		return "prefill"
+	case sizeChipSuggest:
+		return "suggest"
+	}
+	return "off"
+}
+
+func sizeChipClass(s sizeChipState) string {
+	switch s {
+	case sizeChipPrefill:
+		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+	case sizeChipSuggest:
+		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 border-dashed px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+	}
+	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+}
+
+func sizeStepperClass(saved bool) string {
+	if saved {
+		return "border-border inline-flex items-center overflow-hidden rounded-xl border-2"
+	}
+	return "border-border inline-flex items-center overflow-hidden rounded-xl border-2 border-dashed"
+}
+
+func sizeIDPart(legend, value string) string {
+	prefix := ""
+	if legend == "Length" {
+		prefix = "cut-"
+	}
+	return prefix + strings.NewReplacer(".", "-", "/", "-").Replace(strings.ToLower(value))
+}
+
+func sizeValueLabel(s service.Size) string {
+	switch s.System {
+	case service.SizeUK, service.SizeEU, service.SizeUS:
+		if whole, ok := strings.CutSuffix(s.Value, ".5"); ok {
+			return whole + "½"
+		}
+		return s.Value
+	case service.SizeChest, service.SizeLetter, service.SizeWaistLeg, service.SizeUKTailored:
+		return s.Value
+	}
+	return s.String()
+}
+
+func sizeVals(row service.SizeRow, value string) string {
+	return jsonAttr(map[string]string{"category": row.Category, "system": string(row.System), "value": value})
+}
+
+func exceptionOptions(row service.SizeRow) []string {
+	if row.System == service.SizeUKTailored {
+		return service.SizeOptions(row.Category, row.System)
+	}
+	return row.Options()
+}
+
+func otherSizeLabel(m service.MySize) string {
+	if m.Brand == "" {
+		return m.Category
+	}
+	return fmt.Sprintf("%s %s", m.Brand, strings.ToLower(m.Category))
+}
+
+func sizeRowHint(row service.SizeRow) string {
+	var parts []string
+	if s := row.Suggestion; s != nil {
+		switch {
+		case row.Saved == nil && !s.Confident:
+			parts = append(parts, fmt.Sprintf("Suggested from your %s · tap to confirm", row.CountNoun(s.Total)))
+		case row.Saved == nil:
+			parts = append(parts, fmt.Sprintf("%s · tap to keep", wardrobeShare(row, *s)))
+		default:
+			parts = append(parts, wardrobeShare(row, *s))
+		}
+	}
+	if row.System == service.SizeUK && (row.Saved != nil || row.Suggestion != nil) {
+		uk := row.Anchor().Value
+		if conv, ok := service.ShoeConversion(uk); ok {
+			parts = append(parts, fmt.Sprintf("UK %s ≈ EU %s ≈ US %s", uk, conv.EU, conv.US))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func wardrobeShare(row service.SizeRow, s service.SizeSuggestion) string {
+	verb := "are"
+	if s.Count == 1 {
+		verb = "is"
+	}
+	return fmt.Sprintf("%d of %s in your wardrobe %s %s", s.Count, row.CountNoun(s.Total), verb, s.Size.String())
 }
 
 func measurementInput(m *service.Measurement, units service.Units) string {
@@ -82,185 +489,92 @@ func measurementByKind(page service.SizesPage, kind service.MeasurementKind) *se
 	return nil
 }
 
-func measurementsXData(page service.SizesPage) string {
-	values := make(map[string]string, len(service.MeasurementKinds))
-	for _, kind := range service.MeasurementKinds {
-		values[string(kind)] = measurementInput(measurementByKind(page, kind), page.Units)
+func measureGroupFor(kind service.MeasurementKind) measureGroup {
+	for _, g := range measureGroups {
+		for _, k := range g.kinds {
+			if k == kind {
+				return g
+			}
+		}
 	}
-	b, _ := json.Marshal(map[string]any{"values": values, "initial": values})
-	return string(b)
+	return measureGroup{}
+}
+
+func measureProgress(page service.SizesPage, g measureGroup) string {
+	done := 0
+	for _, k := range g.kinds {
+		if measurementByKind(page, k) != nil {
+			done++
+		}
+	}
+	return fmt.Sprintf("%d of %d", done, len(g.kinds))
 }
 
 templ SizesMeasurements(page service.SizesPage) {
 	<section
 		id="sizes-measurements"
 		aria-labelledby="measurements-heading"
-		class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5"
+		class="rounded-card border-border bg-card shadow-card mt-6 border-3 px-5 pt-4 pb-4"
 	>
-		<h2 id="measurements-heading" class="text-foreground mb-1 text-lg font-semibold">Measurements</h2>
-		<p class="text-muted-foreground mb-4 text-sm">Private. Never shared and never sent to AI.</p>
-		<form
-			hx-put="/sizes/measurements"
-			hx-target="#sizes-measurements"
-			hx-swap="outerHTML"
-			x-data={ measurementsXData(page) }
-			x-init="$watch('values', v => $dispatch('measurements-dirty', JSON.stringify(v) !== JSON.stringify(initial))); $dispatch('measurements-dirty', false)"
-			:hx-vals="JSON.stringify({ measurements: Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== initial[k])) })"
-		>
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				for _, kind := range service.MeasurementKinds {
-					<div>
-						<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-foreground mb-1.5 block text-sm font-medium">{ kind.Label() }</label>
-						<div class="flex items-center gap-2">
-							<input
-								type="text"
-								id={ fmt.Sprintf("measurement-%s", kind) }
-								x-model={ fmt.Sprintf("values.%s", kind) }
-								inputmode="decimal"
-								maxlength="10"
-								class={ sizesInputClass }
-							/>
-							<span class="text-muted-foreground w-6 text-sm">{ measurementSuffix(kind, page.Units) }</span>
-						</div>
-						if m := measurementByKind(page, kind); m != nil {
-							<p class="text-muted-foreground mt-1 text-xs">updated { m.UpdatedAt.Format("2 Jan 2006") }</p>
-						}
-					</div>
-				}
-			</div>
-			<div class="mt-4">
-				@components.ButtonPrimary("Save measurements", templ.Attributes{"type": "submit"})
-			</div>
-		</form>
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3">
+			<h2 id="measurements-heading" class="text-muted-foreground text-xs font-bold tracking-widest uppercase">Body measurements</h2>
+			<span class="text-muted-foreground ml-auto text-xs">🔒 never sent to AI</span>
+		</div>
+		for i, g := range measureGroups {
+			<details class="group border-border-soft border-t-2" open?={ i == 0 }>
+				<summary class="flex cursor-pointer list-none items-center gap-3 py-3.5">
+					<span class="text-foreground font-semibold">{ g.label }</span>
+					<span id={ fmt.Sprintf("measure-progress-%s", g.key) } class="text-muted-foreground ml-auto text-xs font-medium">{ measureProgress(page, g) }</span>
+					@chevron()
+				</summary>
+				<div class="grid grid-cols-1 gap-3 pb-4 sm:grid-cols-2">
+					for _, kind := range g.kinds {
+						@measurementField(page, kind)
+					}
+					<p class="text-muted-foreground text-xs sm:col-span-2">{ g.howTo }</p>
+				</div>
+			</details>
+		}
+		<p class="text-muted-foreground border-border-soft border-t-2 pt-3 text-xs">Saves as you type.</p>
 	</section>
 }
 
-func groupMySizes(mine []service.MySize) map[string][]service.MySize {
-	grouped := map[string][]service.MySize{}
-	for _, m := range mine {
-		grouped[m.Category] = append(grouped[m.Category], m)
-	}
-	return grouped
-}
-
-func mySizeLabel(m service.MySize) string {
-	brand := m.Brand
-	if brand == "" {
-		brand = "Any brand"
-	}
-	return fmt.Sprintf("%s · %s · %s", brand, m.Category, m.Size)
-}
-
-func hintVals(h service.SizeHint) string {
-	b, _ := json.Marshal(map[string]string{
-		"category": h.Category,
-		"system":   string(h.Size.System),
-		"value":    h.Size.Value,
-		"brand":    h.Brand,
-	})
-	return string(b)
-}
-
-func addMySizeXData() string {
-	return fmt.Sprintf(`{
-catalog: %s,
-category: 'Shoes', system: '', value: '', brand: '',
-get systems() { return this.catalog[this.category] || [] },
-get options() { const s = this.systems.find(s => s.key === this.system); return s ? s.options : null }
-}`, components.SizeOptionsJSON())
-}
-
-templ SizesMine(page service.SizesPage) {
-	{{ grouped := groupMySizes(page.MySizes) }}
-	<section id="sizes-mine" aria-labelledby="mine-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-		<h2 id="mine-heading" class="text-foreground mb-1 text-lg font-semibold">My sizes</h2>
-		<p class="text-muted-foreground mb-4 text-sm">The size you usually take, per category and brand.</p>
-		if len(page.MySizes) == 0 {
-			<p class="text-muted-foreground mb-4 text-sm">No sizes saved yet.</p>
-		}
-		for _, category := range service.ItemCategories {
-			if len(grouped[category]) > 0 {
-				<h3 class="text-foreground mt-3 mb-1 text-sm font-semibold">{ category }</h3>
-				<ul class="mb-2 flex flex-col gap-2">
-					for _, m := range grouped[category] {
-						<li class="border-border bg-surface flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-2">
-							<span class="text-foreground text-sm font-medium">{ mySizeLabel(m) }</span>
-							<button
-								type="button"
-								hx-delete={ fmt.Sprintf("/sizes/mine/%s", m.ID) }
-								hx-target="#sizes-mine"
-								hx-swap="outerHTML"
-								aria-label={ fmt.Sprintf("Remove %s", mySizeLabel(m)) }
-								class="text-muted-foreground hover:text-foreground cursor-pointer text-sm"
-							>✕</button>
-						</li>
-					}
-				</ul>
+templ measurementField(page service.SizesPage, kind service.MeasurementKind) {
+	{{ m := measurementByKind(page, kind) }}
+	<div>
+		<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-foreground mb-1 block text-xs font-semibold">{ kind.Label() }</label>
+		<div class="flex items-center gap-2">
+			<input
+				type="text"
+				id={ fmt.Sprintf("measurement-%s", kind) }
+				name="value"
+				value={ measurementInput(m, page.Units) }
+				inputmode="decimal"
+				maxlength="10"
+				autocomplete="off"
+				hx-put="/sizes/measurements"
+				hx-trigger="change, input delay:600ms"
+				hx-vals={ jsonAttr(map[string]string{"kind": string(kind)}) }
+				hx-target={ fmt.Sprintf("#measurement-%s-status", kind) }
+				hx-swap="innerHTML"
+				hx-sync={ sizesSync }
+				aria-describedby={ fmt.Sprintf("measurement-%s-status", kind) }
+				class={ sizesInputClass }
+			/>
+			<span class="text-muted-foreground w-6 text-sm">{ measurementSuffix(kind, page.Units) }</span>
+		</div>
+		<p id={ fmt.Sprintf("measurement-%s-status", kind) } aria-live="polite" class="text-muted-foreground mt-1 min-h-4 text-xs">
+			if m != nil {
+				updated { m.UpdatedAt.Format("2 Jan 2006") }
 			}
-		}
-		<form
-			hx-post="/sizes/mine"
-			hx-target="#sizes-mine"
-			hx-swap="outerHTML"
-			x-data={ addMySizeXData() }
-			class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
-		>
-			<div>
-				<label for="mine-category" class="text-muted-foreground mb-1 block text-xs font-medium">Category</label>
-				<select id="mine-category" name="category" x-model="category" @change="system = ''; value = ''" class={ sizesInputClass }>
-					for _, c := range service.ItemCategories {
-						<option value={ c } selected?={ c == "Shoes" }>{ c }</option>
-					}
-				</select>
-			</div>
-			<div>
-				<label for="mine-brand" class="text-muted-foreground mb-1 block text-xs font-medium">Brand (optional)</label>
-				<input type="text" id="mine-brand" name="brand" x-model="brand" maxlength="100" class={ sizesInputClass }/>
-			</div>
-			<div>
-				<label for="mine-system" class="text-muted-foreground mb-1 block text-xs font-medium">System</label>
-				<select id="mine-system" name="system" x-model="system" @change="value = ''" class={ sizesInputClass }>
-					<option value="">Pick a system</option>
-					<template x-for="s in systems" :key="s.key">
-						<option :value="s.key" :selected="s.key === system" x-text="s.label"></option>
-					</template>
-				</select>
-			</div>
-			<div x-show="system" x-cloak>
-				<label for="mine-value" class="text-muted-foreground mb-1 block text-xs font-medium">Value</label>
-				<template x-if="options">
-					<select id="mine-value" name="value" x-model="value" class={ sizesInputClass }>
-						<option value="">Pick a size</option>
-						<template x-for="o in options" :key="o">
-							<option :value="o" :selected="o === value" x-text="o"></option>
-						</template>
-					</select>
-				</template>
-				<template x-if="!options">
-					<input type="text" id="mine-value" name="value" x-model="value" maxlength="20" :placeholder="system === 'waist_leg' ? '32/32' : ''" class={ sizesInputClass }/>
-				</template>
-			</div>
-			<div class="sm:col-span-2">
-				@components.ButtonPrimary("Add size", templ.Attributes{"type": "submit"})
-			</div>
-		</form>
-		if len(page.Hints) > 0 {
-			<h3 class="text-foreground mt-6 mb-2 text-sm font-semibold">Suggestions from your wardrobe</h3>
-			<ul class="flex flex-col gap-2">
-				for _, h := range page.Hints {
-					<li class="border-border bg-highlight flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 px-3 py-2">
-						<span class="text-ink text-sm">{ h.Text }</span>
-						<button
-							type="button"
-							hx-post="/sizes/mine"
-							hx-vals={ hintVals(h) }
-							hx-target="#sizes-mine"
-							hx-swap="outerHTML"
-							class="text-ink bg-primary border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold"
-						>Use { h.Size.String() }</button>
-					</li>
-				}
-			</ul>
-		}
-	</section>
+		</p>
+	</div>
+}
+
+templ MeasurementSaved(page service.SizesPage, kind service.MeasurementKind) {
+	{{ g := measureGroupFor(kind) }}
+	<span class="text-success font-semibold">Saved ✓</span>
+	if g.key != "" {
+		<span id={ fmt.Sprintf("measure-progress-%s", g.key) } hx-swap-oob="true" class="text-muted-foreground ml-auto text-xs font-medium">{ measureProgress(page, g) }</span>
+	}
 }

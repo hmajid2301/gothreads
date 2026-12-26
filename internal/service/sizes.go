@@ -40,6 +40,8 @@ type SizesPage struct {
 	Measurements []Measurement
 	MySizes      []MySize
 	Hints        []SizeHint
+	Rows         []SizeRow
+	Other        []MySize
 }
 
 type SizesStore interface {
@@ -82,11 +84,14 @@ func (s *SizesService) Page(ctx context.Context) (SizesPage, error) {
 	if err != nil {
 		return SizesPage{}, fmt.Errorf("failed to list owned sizes: %w", err)
 	}
+	rows, other := SizeRows(owned, mine)
 	return SizesPage{
 		Units:        settings.Units,
 		Measurements: measurements,
 		MySizes:      mine,
 		Hints:        SizeHints(owned, mine),
+		Rows:         rows,
+		Other:        other,
 	}, nil
 }
 

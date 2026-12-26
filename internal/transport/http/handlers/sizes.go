@@ -53,8 +53,9 @@ type setUnitsRequest struct {
 	Units string `json:"units" validate:"oneof=metric imperial"`
 }
 
-type setMeasurementsRequest struct {
-	Measurements map[string]string `json:"measurements" validate:"dive,keys,oneof=height chest waist hips inside_leg neck shoulder sleeve foot_length foot_width weight,endkeys,max=10"`
+type setMeasurementRequest struct {
+	Kind  string `json:"kind" validate:"oneof=height chest waist hips inside_leg neck shoulder sleeve foot_length foot_width weight"`
+	Value string `json:"value" validate:"max=10"`
 }
 
 type saveMySizeRequest struct {
@@ -87,22 +88,25 @@ func (h *SizesHandler) SetUnits(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save units")
 		return
 	}
-	h.renderPage(w, r, "Units updated", pages.SizesMeasurements)
+	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+		return templ.Join(
+			pages.SizesMeasurements(page),
+			pages.SizesUnits(page.Units, true),
+			components.Toast("Units updated", components.ToastSuccess),
+		)
+	})
 }
 
 func (h *SizesHandler) SetMeasurements(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	var req setMeasurementsRequest
+	var req setMeasurementRequest
 	if !h.decode(w, r, &req) {
 		return
 	}
-	inputs := make(map[service.MeasurementKind]string, len(req.Measurements))
-	for kind, value := range req.Measurements {
-		inputs[service.MeasurementKind(kind)] = value
-	}
-	if err := h.sizes.SetMeasurements(ctx, user.UserID, inputs); err != nil {
+	kind := service.MeasurementKind(req.Kind)
+	if err := h.sizes.SetMeasurements(ctx, user.UserID, map[service.MeasurementKind]string{kind: req.Value}); err != nil {
 		var measurementErr service.MeasurementError
 		if errors.As(err, &measurementErr) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Check %s: enter a number above 0", strings.ToLower(measurementErr.Kind.Label())))
@@ -112,7 +116,9 @@ func (h *SizesHandler) SetMeasurements(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save measurements")
 		return
 	}
-	h.renderPage(w, r, "Measurements saved", pages.SizesMeasurements)
+	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+		return pages.MeasurementSaved(page, kind)
+	})
 }
 
 func (h *SizesHandler) SaveMySize(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +143,10 @@ func (h *SizesHandler) SaveMySize(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save size")
 		return
 	}
-	h.renderPage(w, r, "Size saved", pages.SizesMine)
+	saved := service.SizeRowQuery{Category: req.Category, System: service.SizeSystem(req.System)}
+	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+		return pages.SizesMine(page, saved)
+	})
 }
 
 func (h *SizesHandler) DeleteMySize(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +166,9 @@ func (h *SizesHandler) DeleteMySize(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to delete size")
 		return
 	}
-	h.renderPage(w, r, "Size removed", pages.SizesMine)
+	h.renderPage(w, r, func(page service.SizesPage) templ.Component {
+		return templ.Join(pages.SizesMine(page, service.SizeRowQuery{}), components.Toast("Size removed", components.ToastSuccess))
+	})
 }
 
 func (h *SizesHandler) decode(w http.ResponseWriter, r *http.Request, req any) bool {
@@ -177,12 +188,12 @@ func (h *SizesHandler) decode(w http.ResponseWriter, r *http.Request, req any) b
 	return true
 }
 
-func (h *SizesHandler) renderPage(w http.ResponseWriter, r *http.Request, message string, fragment func(service.SizesPage) templ.Component) {
+func (h *SizesHandler) renderPage(w http.ResponseWriter, r *http.Request, fragment func(service.SizesPage) templ.Component) {
 	page, err := h.sizes.Page(r.Context())
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "failed to get sizes page", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load sizes")
 		return
 	}
-	templ.Handler(templ.Join(fragment(page), components.Toast(message, components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(fragment(page)).ServeHTTP(w, r)
 }

@@ -71,6 +71,29 @@ func TestUnitSizeHints(t *testing.T) {
 	}
 }
 
+func TestUnitSizesService_Page(t *testing.T) {
+	t.Parallel()
+
+	m := service.Size{System: service.SizeLetter, Value: "M"}
+	eu43 := service.Size{System: service.SizeEU, Value: "43"}
+	settings := mocks.NewMockSettingsStore(t)
+	settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsImperial}, nil)
+	store := mocks.NewMockSizesStore(t)
+	store.EXPECT().ListMeasurements(t.Context()).Return(nil, nil)
+	store.EXPECT().ListMySizes(t.Context()).Return([]service.MySize{{Category: "Shoes", Size: eu43}}, nil)
+	store.EXPECT().ListOwnedSizes(t.Context()).Return([]service.OwnedSize{{Category: "Tops", Size: m, Count: 3}}, nil)
+	svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: settings})
+
+	page, err := svc.Page(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, service.UnitsImperial, page.Units)
+	require.Len(t, page.Rows, 5)
+	assert.Equal(t, &service.SizeSuggestion{Size: m, Count: 3, Total: 3, Confident: true}, page.Rows[0].Suggestion)
+	assert.Equal(t, []service.MySize{{Category: "Shoes", Size: eu43}}, page.Other)
+	assert.NotEmpty(t, page.Hints)
+}
+
 func TestUnitSizesService_SaveMySize(t *testing.T) {
 	t.Parallel()
 

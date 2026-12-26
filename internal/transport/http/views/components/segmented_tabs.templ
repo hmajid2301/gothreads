@@ -55,9 +55,8 @@ templ SegmentedTabs(in SegmentedTabsInput) {
 					@keydown.left.prevent={ tabMove(in, (i+len(in.Tabs)-1)%len(in.Tabs)) }
 					@keydown.home.prevent={ tabMove(in, 0) }
 					@keydown.end.prevent={ tabMove(in, len(in.Tabs)-1) }
-					:class={ fmt.Sprintf("%s === '%s' ? '%s' : '%s'", in.Model, tab.Key, tabStateClass(in.Variant, true), tabStateClass(in.Variant, false)) }
 					{ tab.Attrs... }
-					class={ tabBaseClass(in.Variant) }
+					class={ tabSelectedClass(in.Variant) }
 				>
 					@tabLabel(tab)
 				</button>
@@ -106,17 +105,11 @@ func tabsListClass(v TabsVariant) string {
 	return "flex max-w-full gap-5 overflow-x-auto text-sm font-semibold whitespace-nowrap inset-shadow-tabs"
 }
 
-func tabStateClass(v TabsVariant, active bool) string {
-	switch {
-	case v == TabsPill && active:
-		return "bg-secondary text-ink"
-	case v == TabsPill:
-		return "text-muted-foreground hover:bg-surface hover:text-foreground"
-	case active:
-		return "border-primary text-foreground"
-	default:
-		return "text-muted-foreground hover:text-foreground border-transparent"
+func tabSelectedClass(v TabsVariant) string {
+	if v == TabsPill {
+		return "text-muted-foreground not-aria-selected:hover:bg-surface not-aria-selected:hover:text-foreground aria-selected:bg-secondary aria-selected:text-ink shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
 	}
+	return "text-muted-foreground not-aria-selected:hover:text-foreground aria-selected:border-primary aria-selected:text-foreground shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors"
 }
 
 func tabClass(v TabsVariant, active bool) string {
@@ -130,13 +123,6 @@ func tabClass(v TabsVariant, active bool) string {
 	default:
 		return "text-muted-foreground hover:text-foreground shrink-0 cursor-pointer border-b-3 border-transparent px-1 py-2 transition-colors"
 	}
-}
-
-func tabBaseClass(v TabsVariant) string {
-	if v == TabsPill {
-		return "shrink-0 cursor-pointer rounded-full px-4 py-2.5 transition-colors md:py-1.5"
-	}
-	return "shrink-0 cursor-pointer border-b-3 px-1 py-2 transition-colors"
 }
 
 func tabIndex(active bool) string {

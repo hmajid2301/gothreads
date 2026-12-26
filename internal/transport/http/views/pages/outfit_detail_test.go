@@ -313,7 +313,7 @@ func TestUnitOutfitDetailViewTabs(t *testing.T) {
 				`aria-controls="outfit-panel-` + tt.key + `"`,
 				`:aria-selected="(view === '` + tt.key + `').toString()"`,
 				`:tabindex="view === '` + tt.key + `' ? 0 : -1"`,
-				`:class="view === '` + tt.key + `' ? 'border-primary text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'"`,
+				"aria-selected:border-primary aria-selected:text-foreground",
 				`@keydown.right.prevent="view = '` + tt.next + `'; $refs.tab_` + tt.next + `.focus()"`,
 				`@keydown.left.prevent="view = '` + tt.prev + `'; $refs.tab_` + tt.prev + `.focus()"`,
 			} {

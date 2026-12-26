@@ -1,0 +1,71 @@
+package components
+
+type Action struct {
+	Label     string
+	AriaLabel string
+	Icon      string
+	Href      string
+	Attrs     templ.Attributes
+}
+
+func (a Action) name() string {
+	if a.AriaLabel != "" {
+		return a.AriaLabel
+	}
+	return a.Label
+}
+
+const (
+	actionCellClass = "border-border text-foreground hover:bg-surface flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 border-l-2 text-sm font-semibold first:border-l-0 md:px-4"
+	actionIconClass = "h-5 w-5 shrink-0"
+)
+
+templ ActionGroup(label string) {
+	<div role="group" aria-label={ label } class="border-border rounded-btn shadow-btn bg-card flex overflow-hidden border-3">
+		{ children... }
+	</div>
+}
+
+templ ActionCell(a Action) {
+	if a.Href != "" {
+		<a href={ templ.SafeURL(a.Href) } aria-label={ a.name() } class={ actionCellClass } { a.Attrs... }>
+			@actionCellBody(a.Icon, a.Label, actionIconClass)
+		</a>
+	} else {
+		<button type="button" aria-label={ a.name() } class={ actionCellClass } { a.Attrs... }>
+			@actionCellBody(a.Icon, a.Label, actionIconClass)
+		</button>
+	}
+}
+
+templ FavouriteAction(id, action string, favourite bool) {
+	<button
+		type="button"
+		id={ id }
+		if favourite {
+			hx-delete={ action }
+		} else {
+			hx-put={ action }
+		}
+		hx-target={ "#" + id }
+		hx-swap="outerHTML"
+		aria-pressed={ favouritePressed(favourite) }
+		aria-label="Favourite"
+		title={ favouriteTitle(favourite) }
+		class="group border-border text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-highlight aria-pressed:text-ink flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 border-l-2 text-sm font-semibold first:border-l-0 md:px-4"
+	>
+		@actionCellBody("star", favouriteLabel(favourite), "h-5 w-5 shrink-0 group-aria-pressed:fill-current")
+	</button>
+}
+
+templ actionCellBody(icon, label, iconClass string) {
+	@Icon(icon, iconClass)
+	<span class="hidden md:inline">{ label }</span>
+}
+
+func favouriteLabel(favourite bool) string {
+	if favourite {
+		return "Saved"
+	}
+	return "Favourite"
+}

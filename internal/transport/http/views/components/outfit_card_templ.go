@@ -339,7 +339,7 @@ func outfitCardFull(in OutfitCardInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if hero := outfitCardHero(in.Outfit); hero != "" {
+		if hero := OutfitCardHero(in.Outfit); hero != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -886,7 +886,7 @@ func outfitCardMini(in OutfitCardInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if hero := outfitCardHero(in.Outfit); hero != "" {
+		if hero := OutfitCardHero(in.Outfit); hero != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "<img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

@@ -11,7 +11,7 @@ templ Base(title string, activePage string) {
 		:data-theme="dark ? 'dark' : 'light'"
 		x-effect="localStorage.setItem('theme', theme)"
 	>
-		@head(title)
+		@head(title, OG{})
 		<body hx-boost="true" hx-ext="json-enc" class="bg-background text-foreground min-h-screen overflow-x-clip font-sans antialiased">
 			<div
 				x-data={ shortcutsState }
@@ -116,12 +116,13 @@ templ themeToggle() {
 	</button>
 }
 
-templ head(title string) {
+templ head(title string, og OG) {
 	<head>
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 		<title>{ title } - Go Threads</title>
 		@components.AppHead()
+		@ogMeta(og)
 		<meta
 			name="htmx-config"
 			content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'

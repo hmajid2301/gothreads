@@ -48,7 +48,7 @@ func outfitCardFormality(in OutfitCardInput) string {
 	if in.Public {
 		return ""
 	}
-	return dominantFormality(in.Outfit.Items)
+	return DominantFormality(in.Outfit.Items)
 }
 
 type OutfitCardKind int
@@ -215,7 +215,7 @@ func outfitCardPublicStats(o service.Outfit) []outfitCardStat {
 	}
 }
 
-func outfitCardHero(o service.Outfit) string {
+func OutfitCardHero(o service.Outfit) string {
 	if o.Cover != "" {
 		return o.Cover
 	}
@@ -278,7 +278,7 @@ func outfitCardType(in OutfitCardInput) string {
 	return fmt.Sprintf("[%s]", strings.Join(parts, " / "))
 }
 
-func dominantFormality(items []service.Item) string {
+func DominantFormality(items []service.Item) string {
 	counts := map[string]int{}
 	for _, item := range items {
 		if item.Formality != "" {

@@ -142,9 +142,13 @@ func shareLinkRows(links []service.ShareLink, r *http.Request) []pages.ShareLink
 }
 
 func shareURL(r *http.Request, token string) string {
+	return fmt.Sprintf("%s/s/%s", requestBaseURL(r), token)
+}
+
+func requestBaseURL(r *http.Request) string {
 	scheme := "https"
 	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
 		scheme = "http"
 	}
-	return fmt.Sprintf("%s://%s/s/%s", scheme, r.Host, token)
+	return fmt.Sprintf("%s://%s", scheme, r.Host)
 }

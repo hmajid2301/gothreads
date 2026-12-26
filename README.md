@@ -92,6 +92,7 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_SERVER_PORT` | Port to listen on (default `9090`) |
+| `GOTHREADS_PUBLIC_BASE_URL` | Public origin, e.g. `https://threads.example.com`, used for absolute URLs in share-link previews (Open Graph tags). Falls back to the request host when unset |
 | `GOTHREADS_DB_*` | Postgres host, port, user, password and name |
 | `GOTHREADS_OAUTH_*` | OIDC issuer URL, client ID, client secret and provider |
 | `GOTHREADS_S3_*` | S3 endpoint, keys, bucket and public URL for images |

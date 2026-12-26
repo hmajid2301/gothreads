@@ -1,6 +1,6 @@
 package layouts
 
-templ Shared(title string, view ShareView) {
+templ Shared(title string, view ShareView, og OG) {
 	<!DOCTYPE html>
 	<html
 		lang="en"
@@ -9,7 +9,7 @@ templ Shared(title string, view ShareView) {
 		:data-theme="dark ? 'dark' : 'light'"
 		x-effect="localStorage.setItem('theme', theme)"
 	>
-		@head(title)
+		@head(title, og)
 		<body hx-boost="true" class="bg-background text-foreground min-h-screen font-sans antialiased">
 			<header class="border-border bg-card border-b-3 px-4 py-3 md:px-6">
 				<div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3">
@@ -36,7 +36,7 @@ templ Shared(title string, view ShareView) {
 	</html>
 }
 
-templ Bare(title string) {
+templ Bare(title string, og OG) {
 	<!DOCTYPE html>
 	<html
 		lang="en"
@@ -45,7 +45,7 @@ templ Bare(title string) {
 		:data-theme="dark ? 'dark' : 'light'"
 		x-effect="localStorage.setItem('theme', theme)"
 	>
-		@head(title)
+		@head(title, og)
 		<body class="bg-background text-foreground min-h-screen font-sans antialiased">
 			<main class="mx-auto max-w-6xl px-4 py-6">
 				{ children... }
@@ -53,4 +53,22 @@ templ Bare(title string) {
 			@scripts()
 		</body>
 	</html>
+}
+
+templ ogMeta(og OG) {
+	if og.Title != "" {
+		<meta property="og:type" content="website"/>
+		<meta property="og:site_name" content="go threads"/>
+		<meta property="og:title" content={ og.Title }/>
+		if og.Description != "" {
+			<meta property="og:description" content={ og.Description }/>
+		}
+		if og.URL != "" {
+			<meta property="og:url" content={ og.URL }/>
+		}
+		if og.Image != "" {
+			<meta property="og:image" content={ og.Image }/>
+		}
+		<meta name="twitter:card" content={ og.twitterCard() }/>
+	}
 }

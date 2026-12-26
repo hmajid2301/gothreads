@@ -113,6 +113,8 @@ packages:
       Embedder:
   gothreads/internal/jobs/processors:
     interfaces:
+      ActiveUserLister:
+      UserJobEnqueuer:
       OutfitSuggestService:
       TripSuggestService:
   gothreads/internal/service/visual:

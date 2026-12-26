@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
@@ -44,4 +47,12 @@ func (s *UserStore) UpsertUser(ctx context.Context, email, name, oauthSubject st
 		return service.User{}, err
 	}
 	return toUser(user), nil
+}
+
+func (s *UserStore) ListActiveUserIDs(ctx context.Context) ([]uuid.UUID, error) {
+	ids, err := s.queries.ListActiveUserIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list active user IDs: %w", err)
+	}
+	return ids, nil
 }

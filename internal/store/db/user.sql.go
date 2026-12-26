@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	uuid "github.com/gofrs/uuid/v5"
 )
 
 const getUserByEmail = `-- name: GetUserByEmail :one
@@ -55,6 +57,33 @@ func (q *Queries) GetUserByOAuthSub(ctx context.Context, oauthSubject *string) (
 		&i.LaundryThreshold,
 	)
 	return i, err
+}
+
+const listActiveUserIDs = `-- name: ListActiveUserIDs :many
+SELECT id
+FROM users
+WHERE is_approved
+ORDER BY id
+`
+
+func (q *Queries) ListActiveUserIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveUserIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertUser = `-- name: UpsertUser :one

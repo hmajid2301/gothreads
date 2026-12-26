@@ -599,6 +599,90 @@ type wearStoreEnv struct {
 	wear  *store.WearStore
 }
 
+func TestIntegrationWearStore_ListItemCoWears(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	jeans := createItem(t, ctx, env.items, userID)
+	boots := createItem(t, ctx, env.items, userID)
+	groupID := uuid.Must(uuid.NewV7())
+	_, err := env.owner.Exec(t.Context(), `UPDATE items SET group_id = $1 WHERE id = $2`, groupID, boots.ID)
+	require.NoError(t, err)
+	strangerID := createUser(t, env.pool)
+	strangerCtx := authContext(t.Context(), strangerID)
+	strangers := createItem(t, strangerCtx, env.items, strangerID)
+
+	day1 := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	day2 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day3 := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	for _, wear := range []struct {
+		ctx context.Context
+		in  service.CreateWearEventInput
+	}{
+		{ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day1, Source: service.WearSourceManual}},
+		{ctx, service.CreateWearEventInput{ItemID: jeans.ID, WornOn: day1, Source: service.WearSourceManual}},
+		{ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day2, Source: service.WearSourceManual}},
+		{ctx, service.CreateWearEventInput{ItemID: boots.ID, WornOn: day2, Source: service.WearSourceManual}},
+		{ctx, service.CreateWearEventInput{ItemID: jeans.ID, WornOn: day3, Source: service.WearSourceManual}},
+		{strangerCtx, service.CreateWearEventInput{ItemID: strangers.ID, WornOn: day1, Source: service.WearSourceManual}},
+	} {
+		_, err := env.wear.CreateWearEvent(wear.ctx, wear.in)
+		require.NoError(t, err)
+	}
+
+	got, err := env.wear.ListItemCoWears(ctx, item.ID)
+	require.NoError(t, err)
+
+	require.Len(t, got, 2)
+	assert.True(t, day2.Equal(got[0].WornOn))
+	assert.Equal(t, boots.ID, got[0].Item.ID)
+	require.NotNil(t, got[0].Item.GroupID)
+	assert.Equal(t, groupID, *got[0].Item.GroupID)
+	assert.True(t, day1.Equal(got[1].WornOn))
+	assert.Equal(t, jeans.ID, got[1].Item.ID)
+	assert.Equal(t, jeans.Name, got[1].Item.Name)
+
+	got, err = env.wear.ListItemCoWears(strangerCtx, item.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+func TestIntegrationWearStore_ListItemWashEvents(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	other := createItem(t, ctx, env.items, userID)
+
+	older := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: older, Source: service.WearSourceManual})
+	require.NoError(t, err)
+	for _, in := range []service.MarkWashedInput{{ItemID: item.ID, WashedOn: older}, {ItemID: item.ID, WashedOn: newer}, {ItemID: other.ID, WashedOn: newer}} {
+		_, err := env.wear.MarkItemWashed(ctx, in)
+		require.NoError(t, err)
+	}
+
+	got, err := env.wear.ListItemWashEvents(ctx, item.ID)
+	require.NoError(t, err)
+
+	require.Len(t, got, 2)
+	assert.True(t, newer.Equal(got[0].WashedOn))
+	assert.Equal(t, 0, got[0].WearsBefore)
+	assert.True(t, older.Equal(got[1].WashedOn))
+	assert.Equal(t, 1, got[1].WearsBefore)
+	assert.NotEqual(t, uuid.Nil, got[1].ID)
+
+	got, err = env.wear.ListItemWashEvents(authContext(t.Context(), createUser(t, env.pool)), item.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
 func setupWearStore(t *testing.T) wearStoreEnv {
 	t.Helper()
 

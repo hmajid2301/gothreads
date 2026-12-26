@@ -40,11 +40,11 @@ func TestE2EInsightsInboxRowMenu(t *testing.T) {
 	require.NoError(t, menuButton(jeans, "Done").Click())
 	require.NoError(t, expect.Locator(jeans).ToHaveCount(0))
 	require.NoError(t, expect.Locator(toast).ToContainText("Marked done"))
-	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("4 things"))
+	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("6 things"))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(jeans).ToBeVisible())
-	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("5 things"))
+	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("7 things"))
 
 	openInsightRow(t, trainers)
 	require.NoError(t, menuButton(trainers, "Snooze a week").Click())

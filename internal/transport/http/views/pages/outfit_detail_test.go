@@ -233,7 +233,7 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 		{name: "head to toe", key: "stack", want: []string{`id="outfit-stack"`, ">top</span>"}},
 	}
 
-	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", Items: []service.Item{tee}}, today, nil))
+	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", WornCount: 1, Items: []service.Item{tee}}, today, nil))
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

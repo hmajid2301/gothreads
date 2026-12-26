@@ -60,8 +60,25 @@ func outfitCardStats(in OutfitCardInput) []outfitCardStat {
 	return append(stats,
 		outfitCardStat{Label: "Worn", Value: worn},
 		outfitCardStat{Label: "Last worn", Value: last},
-		outfitCardStat{Label: "Per wear", Value: OutfitPerWear(service.SummarizeOutfitCost(o.Items))},
+		outfitCardStat{Label: "Per wear", Value: outfitCardPerWear(o)},
 	)
+}
+
+func outfitCardPerWear(o service.Outfit) string {
+	if o.WornCount == 0 {
+		return outfitCardNone
+	}
+	return OutfitPerWear(service.SummarizeOutfitCost(o.Items))
+}
+
+func outfitCardHero(o service.Outfit) string {
+	if o.Cover != "" {
+		return o.Cover
+	}
+	if len(o.Photos) > 0 {
+		return o.Photos[0].ImageURL
+	}
+	return ""
 }
 
 func OutfitPerWear(cost service.OutfitCost) string {

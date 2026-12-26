@@ -23,7 +23,7 @@ func TestUnitWishlistOverviewSummary(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{want}}).Render(t.Context(), &buf))
 
-	for _, text := range []string{`href="/wishlist/new"`, fmt.Sprintf(`href="/wishlist/%s"`, id), "Chore jacket", "Outerwear", "1 listing"} {
+	for _, text := range []string{`href="/wishlist/new"`, fmt.Sprintf(`href="/wishlist/%s"`, id), "Chore jacket", "Outerwear · 1 link"} {
 		require.Contains(t, buf.String(), text)
 	}
 	for _, text := range []string{"Detail notes only", "Historic AI fit", "Listing details only", "Bought it"} {
@@ -56,6 +56,72 @@ func TestUnitWishlistCoverPhoto(t *testing.T) {
 			} else {
 				require.Contains(t, buf.String(), fmt.Sprintf(`src="%s"`, tt.path))
 			}
+		})
+	}
+}
+
+func TestUnitWishlistRowStatus(t *testing.T) {
+	photo := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+
+	for _, tt := range []struct {
+		name string
+		want service.Want
+		line string
+	}{
+		{"nothing yet", service.Want{Category: "Bottoms"}, "Bottoms · add a photo or link"},
+		{"photo only", service.Want{Category: "Shoes", PhotoIDs: []uuid.UUID{photo}}, "Shoes · add a shop link"},
+		{"no category", service.Want{}, "add a photo or link"},
+		{"one unpriced link", service.Want{Links: []service.WantLink{{}}}, "1 link"},
+		{"one priced link", service.Want{Links: []service.WantLink{{Price: gbp(3990)}}}, "1 link · £39.90"},
+		{
+			"cheapest of several",
+			service.Want{Category: "Outerwear", Links: []service.WantLink{{Price: gbp(9500)}, {}, {Price: gbp(3990)}}},
+			"Outerwear · 3 links · from £39.90",
+		},
+		{
+			"mixed currencies",
+			service.Want{Links: []service.WantLink{{Price: gbp(3990)}, {Price: &service.Money{Minor: 4500, Currency: "EUR"}}}},
+			"2 links",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.want.ID, tt.want.Kind, tt.want.Name = photo, service.WantStyle, "Navy chinos"
+			var buf bytes.Buffer
+
+			require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{tt.want}}).Render(t.Context(), &buf))
+
+			_, row, _ := strings.Cut(buf.String(), `id="wishlist-styles"`)
+			line := regexp.MustCompile(`(?s)<p data-want-status[^>]*>(.*?)</p>`).FindStringSubmatch(row)
+			require.Len(t, line, 2)
+			require.Equal(t, tt.line, strings.Join(strings.Fields(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(line[1], "")), " "))
+			require.NotContains(t, row, "listing")
+		})
+	}
+}
+
+func TestUnitWishlistRowTile(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+
+	for _, tt := range []struct {
+		name       string
+		want       service.Want
+		emoji, bg  string
+	}{
+		{"category on swatch", service.Want{Category: "Shoes", Swatch: "Brown"}, "👟", "bg-swatch-soft-brown"},
+		{"no swatch", service.Want{Category: "Bottoms"}, "👖", "bg-photo"},
+		{"nothing set", service.Want{}, "🧺", "bg-photo"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.want.ID, tt.want.Kind, tt.want.Name = id, service.WantStyle, "Suede loafers"
+			var buf bytes.Buffer
+
+			require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{tt.want}}).Render(t.Context(), &buf))
+
+			tile := regexp.MustCompile(`<span data-want-tile[^>]*class="([^"]*)"[^>]*>([^<]*)</span>`).FindStringSubmatch(buf.String())
+			require.Len(t, tile, 3)
+			require.Contains(t, strings.Fields(tile[1]), tt.bg)
+			require.Equal(t, tt.emoji, strings.TrimSpace(tile[2]))
 		})
 	}
 }

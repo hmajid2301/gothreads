@@ -95,15 +95,21 @@ templ wishlistRow(want service.Want) {
 			if cover := wishlistCover(want); cover != "" {
 				<img src={ cover } alt="" loading="lazy" class="bg-surface size-12 shrink-0 rounded-lg object-cover"/>
 			} else {
-				<span aria-hidden="true" class="bg-surface size-12 shrink-0 rounded-lg"></span>
+				<span data-want-tile aria-hidden="true" class={ "border-border flex size-12 shrink-0 items-center justify-center rounded-lg border-2 text-2xl", wishlistTileClass(want) }>{ components.CategoryEmoji(want.Category) }</span>
 			}
 			<div class="min-w-0 flex-1">
 				<h2 class="text-foreground font-bold wrap-anywhere">{ want.Name }</h2>
-				if want.Category != "" {
-					<p class="text-muted-foreground text-sm">{ want.Category }</p>
-				}
+				<p data-want-status class="text-muted-foreground text-sm">
+					if want.Category != "" {
+						{ want.Category } ·
+					}
+					if step := wishlistNextStep(want); step != "" {
+						<span class="text-foreground font-medium underline decoration-dotted underline-offset-2">{ step }</span>
+					} else {
+						{ wishlistLinkSummary(want.Links) }
+					}
+				</p>
 			</div>
-			<span class="text-muted-foreground shrink-0 text-sm">{ wishlistListingCount(len(want.Links)) }</span>
 			<span aria-hidden="true" class="text-muted-foreground">→</span>
 		</a>
 	</li>
@@ -261,11 +267,58 @@ func wishlistPhotoURL(base string, id uuid.UUID) string {
 	return fmt.Sprintf("%s/%s", base, id)
 }
 
-func wishlistListingCount(n int) string {
-	if n == 1 {
-		return "1 listing"
+func wishlistTileClass(want service.Want) string {
+	if class := components.SoftSwatchClass(want.Swatch); class != "" {
+		return class
 	}
-	return fmt.Sprintf("%d listings", n)
+	return "bg-photo"
+}
+
+func wishlistNextStep(want service.Want) string {
+	switch {
+	case len(want.Links) > 0:
+		return ""
+	case len(want.PhotoIDs) > 0:
+		return "add a shop link"
+	default:
+		return "add a photo or link"
+	}
+}
+
+func wishlistLinkSummary(links []service.WantLink) string {
+	count := "1 link"
+	if len(links) != 1 {
+		count = fmt.Sprintf("%d links", len(links))
+	}
+	lowest, ok := lowestPrice(links)
+	switch {
+	case !ok:
+		return count
+	case len(links) == 1:
+		return fmt.Sprintf("%s · %s", count, components.MoneyTotal(lowest))
+	default:
+		return fmt.Sprintf("%s · from %s", count, components.MoneyTotal(lowest))
+	}
+}
+
+// Prices in different currencies can't be compared, so mixed lists show no price.
+func lowestPrice(links []service.WantLink) (service.Money, bool) {
+	var lowest *service.Money
+	for _, link := range links {
+		switch {
+		case link.Price == nil:
+		case lowest == nil:
+			lowest = link.Price
+		case link.Price.Currency != lowest.Currency:
+			return service.Money{}, false
+		case link.Price.Minor < lowest.Minor:
+			lowest = link.Price
+		}
+	}
+	if lowest == nil {
+		return service.Money{}, false
+	}
+	return *lowest, true
 }
 
 func boughtItURL(want service.Want) string {

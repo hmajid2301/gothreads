@@ -332,7 +332,7 @@ type SentenceOutfit struct {
 	OutfitID uuid.UUID
 	Name     string
 	Pieces   []SentencePiece
-	More     int
+	Extra    []SentencePiece
 }
 
 type HomeSentence struct {
@@ -398,11 +398,13 @@ func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
 	if day.Status == OutfitDayWorn {
 		out.State = SentenceWorn
 	}
-	shown := day.Items[:min(len(day.Items), sentencePieceLimit)]
-	for _, item := range shown {
-		out.Pieces = append(out.Pieces, sentencePiece(item))
+	for i, item := range day.Items {
+		if i < sentencePieceLimit {
+			out.Pieces = append(out.Pieces, sentencePiece(item))
+		} else {
+			out.Extra = append(out.Extra, sentencePiece(item))
+		}
 	}
-	out.More = len(day.Items) - len(shown)
 	return out
 }
 

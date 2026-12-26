@@ -57,3 +57,28 @@ func TestE2EHomeSwapAPiece(t *testing.T) {
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(chip("Grey Everyday Tee")).ToBeVisible())
 }
+
+func TestE2EHomeSwapsPiecesPastTheFifth(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("home-swap-seven@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Seven Piece", "leather", "chambray", "white-tee", "dark-jeans", "boots", "briefcase", "cap")
+	planPastDay(t, email, "Seven Piece", utcDay(0))
+	require.NoError(t, page.SetViewportSize(390, 844))
+
+	gotoAndWait(t, page, webappURL+"/")
+	waitForAlpine(t, page)
+	card := page.Locator("#today-card")
+	more := card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "2 more", Exact: playwright.Bool(true)})
+	cap := card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Swap White Trucker Cap", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(more).ToHaveAttribute("aria-expanded", "false"))
+	require.NoError(t, expect.Locator(cap).ToBeHidden())
+
+	require.NoError(t, more.Click())
+	require.NoError(t, expect.Locator(more).ToHaveAttribute("aria-expanded", "true"))
+	require.NoError(t, expect.Locator(card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Swap Navy Leather Briefcase", Exact: playwright.Bool(true)})).ToBeVisible())
+
+	require.NoError(t, cap.Click())
+	require.NoError(t, expect.Locator(page.GetByRole("dialog").GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Swap your White Trucker Cap"})).ToBeVisible())
+}

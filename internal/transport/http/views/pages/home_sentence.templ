@@ -150,10 +150,36 @@ templ homeParts(parts []homePart) {
 				<span class={ sentenceWeatherChipClass() }>{ p.text }</span>
 			case homePartMark:
 				<span class="mark-highlight px-1">{ p.text }</span>
+			case homePartMore:
+				@sentenceMorePieces(p.extra, p.entry)
 			default:
 				{ p.text }
 		}
 	}
+}
+
+templ sentenceMorePieces(extra []service.SentencePiece, entry service.OutfitDay) {
+	<span x-data="{ more: false }">
+		@templ.Join(sentenceMoreToggle(len(extra)), sentenceMoreExtras(extra, entry))
+	</span>
+}
+
+templ sentenceMoreToggle(n int) {
+	<button
+		type="button"
+		id="sentence-more"
+		@click="more = !more"
+		aria-expanded="false"
+		:aria-expanded="more.toString()"
+		aria-controls="sentence-more-pieces"
+		class="border-border bg-card text-foreground hover:bg-surface aria-expanded:bg-surface inline-flex min-h-8 cursor-pointer items-center rounded-full border-2 px-3 align-middle text-base font-semibold shadow-sm transition-all duration-150 ease-out sm:text-lg"
+	>{ fmt.Sprintf("%d more", n) }</button>
+}
+
+templ sentenceMoreExtras(extra []service.SentencePiece, entry service.OutfitDay) {
+	<span id="sentence-more-pieces" x-show="more" x-cloak>
+		@homeParts(morePieceParts(extra, entry))
+	</span>
 }
 
 templ sentenceSwapChip(p service.SentencePiece, entry service.OutfitDay) {
@@ -191,6 +217,7 @@ const (
 	homePartLink
 	homePartWeather
 	homePartMark
+	homePartMore
 )
 
 type homePart struct {
@@ -198,6 +225,7 @@ type homePart struct {
 	text  string
 	href  string
 	piece service.SentencePiece
+	extra []service.SentencePiece
 	entry service.OutfitDay
 }
 
@@ -227,16 +255,24 @@ func leadParts(view HomeView) []homePart {
 	parts = append(parts, plainPart(" your "))
 	entry := service.OutfitDay{ID: o.EntryID, Day: s.Today}
 	n := len(o.Pieces)
-	if o.More > 0 {
+	if len(o.Extra) > 0 {
 		n++
 	}
 	for i, p := range o.Pieces {
 		parts = append(parts, homePart{kind: homePartSwap, piece: p, entry: entry}, plainPart(service.ListSep(i, n)))
 	}
-	if o.More > 0 {
-		parts = append(parts, plainPart(fmt.Sprintf("%d more", o.More)))
+	if len(o.Extra) > 0 {
+		parts = append(parts, homePart{kind: homePartMore, extra: o.Extra, entry: entry})
 	}
 	return append(parts, plainPart("."))
+}
+
+func morePieceParts(extra []service.SentencePiece, entry service.OutfitDay) []homePart {
+	parts := []homePart{plainPart(" (")}
+	for i, p := range extra {
+		parts = append(parts, homePart{kind: homePartSwap, piece: p, entry: entry}, plainPart(service.ListSep(i, len(extra))))
+	}
+	return append(parts, plainPart(")"))
 }
 
 type sentenceButton int

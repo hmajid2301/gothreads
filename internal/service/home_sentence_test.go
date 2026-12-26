@@ -121,14 +121,15 @@ func TestUnitBuildHomeSentence_Outfit(t *testing.T) {
 			},
 		},
 		{
-			name:       "more than five pieces lists five and counts the rest",
+			name:       "more than five pieces lists five and keeps the rest as extras",
 			hasOutfits: true,
 			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "Layers", Status: service.OutfitDayPlanned, Items: seven},
 			want: service.SentenceOutfit{
-				State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "Layers", More: 2,
+				State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "Layers",
 				Pieces: []service.SentencePiece{
 					{Item: seven[0], Label: "a"}, {Item: seven[1], Label: "b"}, {Item: seven[2], Label: "c"}, {Item: seven[3], Label: "d"}, {Item: seven[4], Label: "e"},
 				},
+				Extra: []service.SentencePiece{{Item: seven[5], Label: "f"}, {Item: seven[6], Label: "g"}},
 			},
 		},
 		{

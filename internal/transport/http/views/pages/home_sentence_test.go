@@ -23,6 +23,10 @@ func TestUnitTodayCardSentence(t *testing.T) {
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
 	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Chinos", Category: "Bottoms"}
+	seven := make([]service.Item, 7)
+	for i := range seven {
+		seven[i] = service.Item{ID: uuid.Must(uuid.NewV7()), Name: string(rune('A' + i)), Category: "Accessories"}
+	}
 	weather := service.WeatherReport{
 		Location: &service.Location{Name: "London, England", Latitude: 51.5},
 		Weather:  &service.Weather{Code: 3, TempMin: 11.6, TempMax: 14.2},
@@ -80,6 +84,16 @@ func TestUnitTodayCardSentence(t *testing.T) {
 			want: []string{
 				chip(chinos), "Reset to outfit", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), ">swapped<",
 			},
+		},
+		{
+			name: "pieces past the fifth stay swappable behind a more toggle",
+			view: view(day(service.OutfitDayPlanned, false, seven...), service.WeatherReport{}),
+			want: []string{
+				chip(seven[0]), chip(seven[4]), chip(seven[5]), chip(seven[6]),
+				"e</span></button> and ", `aria-expanded="false"`, `:aria-expanded="more.toString()"`, ">2 more</button>",
+				`</button><span id="sentence-more-pieces" x-show="more" x-cloak> (<button`, "f</span></button> and ", "g</span></button>)</span></span>.",
+			},
+			missing: []string{":class"},
 		},
 		{
 			name:    "an entry without pieces names the outfit",

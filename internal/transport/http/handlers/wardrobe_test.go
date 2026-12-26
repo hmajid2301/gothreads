@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/handlers"
@@ -400,7 +401,7 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 func TestUnitWardrobeHandler_ShowHomeAskSuggestion(t *testing.T) {
 	t.Parallel()
 
-	today := todayUTC()
+	today := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 	userID := uuid.Must(uuid.NewV7())
 	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
 
@@ -435,7 +436,8 @@ func TestUnitWardrobeHandler_ShowHomeAskSuggestion(t *testing.T) {
 			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 
 			w := httptest.NewRecorder()
-			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
+			req := authedRequest(t, http.MethodGet, "/", nil, userID)
+			handler.ShowHome(w, req.WithContext(clock.WithNow(req.Context(), today.Add(9*time.Hour))))
 
 			assert.Equal(t, http.StatusOK, w.Code)
 			for _, s := range tt.want {

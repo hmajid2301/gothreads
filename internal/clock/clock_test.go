@@ -74,6 +74,29 @@ func TestUnitLocationFromContext(t *testing.T) {
 	}
 }
 
+func TestUnitTodayWithNow(t *testing.T) {
+	now := time.Date(2026, 12, 24, 23, 30, 0, 0, time.UTC)
+
+	tests := []struct {
+		name string
+		zone *time.Location
+		want time.Time
+	}{
+		{name: "pinned now in UTC", want: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)},
+		{name: "pinned now in a zone ahead of UTC", zone: clock.Resolve("Europe/Berlin"), want: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := clock.WithNow(t.Context(), now)
+			if tt.zone != nil {
+				ctx = clock.WithLocation(ctx, tt.zone)
+			}
+
+			assert.Equal(t, tt.want, clock.Today(ctx))
+		})
+	}
+}
+
 func TestUnitWithResolver(t *testing.T) {
 	calls := 0
 	ctx := clock.WithResolver(t.Context(), func() *time.Location {

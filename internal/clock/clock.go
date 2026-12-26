@@ -10,7 +10,10 @@ import (
 
 const CookieName = "tz"
 
-type contextKey struct{}
+type (
+	contextKey struct{}
+	nowKey     struct{}
+)
 
 type zone struct {
 	once    sync.Once
@@ -53,8 +56,16 @@ func Valid(name string) bool {
 	return ok
 }
 
+func WithNow(ctx context.Context, now time.Time) context.Context {
+	return context.WithValue(ctx, nowKey{}, now)
+}
+
 func Today(ctx context.Context) time.Time {
-	return TodayAt(time.Now(), Location(ctx))
+	now, ok := ctx.Value(nowKey{}).(time.Time)
+	if !ok {
+		now = time.Now()
+	}
+	return TodayAt(now, Location(ctx))
 }
 
 // TodayAt returns the calendar day in loc as midnight UTC, the form DATE columns are compared in.

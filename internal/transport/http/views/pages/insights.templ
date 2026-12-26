@@ -19,15 +19,9 @@ templ Insights(view InsightsView) {
 	{{ in := view.Insights }}
 	@layouts.Base("Insights", "insights") {
 		<div id="insights">
-			<header class="mb-5 flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 class="text-foreground text-2xl font-bold md:text-3xl">Insights</h1>
-					if in.Previous != nil {
-						<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Compared with the previous %d days", in.RangeDays) }</p>
-					}
-				</div>
+			@components.PageHeader(components.PageHeaderInput{Title: "Insights", Subtitle: insightsCompared(in)}) {
 				@insightsRangeSwitch(in.Range)
-			</header>
+			}
 			@insightsHero(in)
 			<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
 				@daysDressedCard(in)

@@ -126,6 +126,7 @@ templ askItemThumb(item service.Item) {
 
 templ AskPage(in AskPageInput) {
 	@layouts.Base("Ask threads", "ask") {
+		@components.PageHeader(components.PageHeaderInput{Title: "Ask threads", Subtitle: "Ask what to wear and threads puts outfits together from your wardrobe."})
 		<div
 			x-data={ askPageData(in.Prefill) }
 			if len(in.Messages) > 0 {
@@ -228,13 +229,13 @@ templ AskHeadingOOB(active service.StylistConversation) {
 }
 
 templ askHeadingTitle(active service.StylistConversation, oob bool) {
-	<h1
+	<h2
 		id="ask-heading"
 		if oob {
 			hx-swap-oob="true"
 		}
 		class="text-foreground min-w-0 flex-1 truncate text-lg font-bold"
-	>{ askHeading(active) }</h1>
+	>{ askHeading(active) }</h2>
 }
 
 templ AskConversationField(id uuid.UUID, oob bool) {

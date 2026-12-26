@@ -50,7 +50,7 @@ func TestUnitInsightsYear(t *testing.T) {
 			name: "the current year reads so far, with every chapter",
 			in:   service.YearReview{Year: 2026, SoFar: true, Years: []int{2025, 2026}, Days: days, Uniform: uniform, Colour: colour},
 			want: []string{
-				"<span class=\"lg:block\">2026 </span><mark", ">so far</mark></h1>", "3 chapters", `href="/insights/2025"`, `aria-current="page"`, `href="/insights"`,
+				"md:text-4xl\">2026 <mark", ">so far</mark></h1>", "3 chapters", `href="/insights/2025"`, `aria-current="page"`, `href="/insights"`,
 				"01 · Days you got dressed", "02 · Your uniform", "03 · Your colour",
 				"312", "days logged.", "Your longest run was 41 days, from 2 Sep to 12 Oct.",
 				"Thu 1 Jan: logged", "Fri 2 Jan: not logged", "Sat 26 Dec: still to come",
@@ -72,7 +72,7 @@ func TestUnitInsightsYear(t *testing.T) {
 					Saturday: &service.ItemPair{A: shirt, B: boots, Days: 2},
 				},
 			},
-			want:    []string{"<span class=\"lg:block\">2025, </span><mark", ">threaded</mark>", "2 chapters", "1", "day logged.", "Rated 8+", "Travelling", "Chambray Shirt, Dark Jeans, Brown Boots. 3 days, average rating 8.4, and never lower than 7.", "Saturdays", "Chambray Shirt + Brown Boots"},
+			want:    []string{"md:text-4xl\">2025, <mark", ">threaded</mark></h1>", "2 chapters", "1", "day logged.", "Rated 8+", "Travelling", "Chambray Shirt, Dark Jeans, Brown Boots. 3 days, average rating 8.4, and never lower than 7.", "Saturdays", "Chambray Shirt + Brown Boots"},
 			notWant: []string{"so far", "Your longest run", "Your colour", `href="#colour"`, "together.", "Runner-up"},
 			rail:    2,
 		},

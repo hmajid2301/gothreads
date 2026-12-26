@@ -89,6 +89,48 @@ func TestUnitBaseNavProgress(t *testing.T) {
 	assert.NotContains(t, html, `'opacity-60': navLoading`, "htmx settles class back from the history snapshot on Back")
 }
 
+func TestUnitBasePageContainer(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		page    string
+		want    string
+		notWant string
+	}{
+		{page: "wishlist", want: "max-w-6xl", notWant: "max-w-7xl"},
+		{page: "repairs", want: "max-w-6xl", notWant: "max-w-calendar"},
+		{page: "insights", want: "max-w-6xl", notWant: "max-w-calendar"},
+		{page: "calendar", want: "max-w-calendar", notWant: "max-w-6xl"},
+	}
+
+	mainClass := regexp.MustCompile(`<main id="main"[^>]*class="([^"]*)"`)
+
+	for _, tt := range tests {
+		t.Run(tt.page, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, layouts.Base("Page", tt.page).Render(t.Context(), &buf))
+
+			m := mainClass.FindStringSubmatch(buf.String())
+			require.NotNil(t, m)
+			classes := strings.Fields(m[1])
+			assert.Contains(t, classes, tt.want)
+			assert.Contains(t, classes, "px-safe-4")
+			assert.NotContains(t, classes, tt.notWant)
+		})
+	}
+}
+
+func repoPath(t *testing.T, href string) string {
+	t.Helper()
+
+	_, file, _, ok := runtime.Caller(0)
+	require.True(t, ok)
+	root := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..")
+	return filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(href, "/")))
+}
+
 func TestUnitBaseUploadDock(t *testing.T) {
 	t.Parallel()
 
@@ -109,13 +151,4 @@ func TestUnitBaseUploadDock(t *testing.T) {
 			assert.Equal(t, tt.want, strings.Contains(buf.String(), `id="item-upload-queue-panel"`))
 		})
 	}
-}
-
-func repoPath(t *testing.T, href string) string {
-	t.Helper()
-
-	_, file, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	root := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..")
-	return filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(href, "/")))
 }

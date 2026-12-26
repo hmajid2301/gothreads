@@ -166,19 +166,8 @@ func repairsForPage(in RepairsPageInput) []service.Repair {
 
 templ RepairsPage(in RepairsPageInput) {
 	@layouts.Base("Repairs", "repairs") {
-		<div class="mx-auto flex max-w-3xl flex-col gap-5">
-			<h1 class="text-foreground text-3xl font-bold">Repairs</h1>
-			<nav aria-label="Repair status" class="border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold">
-				for _, tab := range repairStatusTabs {
-					<a
-						href={ templ.SafeURL(fmt.Sprintf("/repairs?status=%s", tab[0])) }
-						if tab[0] == in.Status {
-							aria-current="page"
-						}
-						class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != in.Status) }
-					>{ tab[1] }</a>
-				}
-			</nav>
+		@components.PageHeader(components.PageHeaderInput{Title: "Repairs", Tabs: repairStatusNav(in.Status)})
+		<div class="flex max-w-3xl flex-col gap-5">
 			if len(in.Repairs) == 0 {
 				@components.EmptyState(components.GopherTailor, "Nothing at repair", "Log a repair, alteration or care job from an item's Repairs & care tab.")
 			} else {
@@ -191,6 +180,20 @@ templ RepairsPage(in RepairsPageInput) {
 			@components.RepairModal()
 		</div>
 	}
+}
+
+templ repairStatusNav(status string) {
+	<nav aria-label="Repair status" class="border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold">
+		for _, tab := range repairStatusTabs {
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/repairs?status=%s", tab[0])) }
+				if tab[0] == status {
+					aria-current="page"
+				}
+				class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == status), templ.KV("text-muted-foreground hover:text-foreground", tab[0] != status) }
+			>{ tab[1] }</a>
+		}
+	</nav>
 }
 
 templ repairRow(r service.Repair, today time.Time) {

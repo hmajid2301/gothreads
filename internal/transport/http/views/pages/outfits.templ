@@ -12,7 +12,7 @@ import (
 templ Outfits(v OutfitsView) {
 	@layouts.Base("Outfits", "outfits") {
 		<div id="outfits-list">
-			@components.PageHeader("Outfits", v.subtitle()) {
+			@components.PageHeader(components.PageHeaderInput{Title: "Outfits", Subtitle: v.subtitle()}) {
 				if len(v.Outfits) > 0 || v.Tag != "" || v.Tab == "fav" {
 					@components.ButtonLink("+ New", "/outfits/new")
 				}

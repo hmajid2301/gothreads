@@ -133,7 +133,7 @@ func Base(title string, activePage string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 = []any{"mx-auto px-safe-4 pt-20 pb-clear-tabs md:pt-24 md:pb-8 transition-opacity duration-150 data-nav-loading:opacity-60", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar")}
+			var templ_7745c5c3_Var4 = []any{"mx-auto px-safe-4 pt-20 pb-clear-tabs md:pt-24 md:pb-8 transition-opacity duration-150 data-nav-loading:opacity-60", templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "calendar")}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var4...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

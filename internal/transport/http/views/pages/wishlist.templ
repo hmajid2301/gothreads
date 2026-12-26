@@ -37,13 +37,9 @@ templ WishlistRequestError(message string) {
 
 templ wishlistContent(view WishlistView) {
 	<div id="wishlist-content" hx-history="false" x-data @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
-		<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<h1 class="text-foreground text-4xl font-bold md:text-5xl">Wishlist</h1>
-				<p class="text-muted-foreground mt-1">Save what you’re looking for and compare listings before you buy.</p>
-			</div>
-			<a href="/wishlist/new" class={ wishlistPrimary }>+ Add to wishlist</a>
-		</div>
+		@components.PageHeader(components.PageHeaderInput{Title: "Wishlist", Subtitle: "Save what you’re looking for and compare listings before you buy."}) {
+			@components.ButtonLink("+ Add to wishlist", "/wishlist/new")
+		}
 		<details class="mb-5">
 			<summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-semibold">Check a shop link</summary>
 			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" class="border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2">

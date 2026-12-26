@@ -479,7 +479,7 @@ func OutfitDrafts(drafts []service.Outfit, season string) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = components.PageHeader("Outfits", fmt.Sprintf("%d drafts", len(drafts))).Render(templ.WithChildren(ctx, templ_7745c5c3_Var18), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.PageHeader(components.PageHeaderInput{Title: "Outfits", Subtitle: fmt.Sprintf("%d drafts", len(drafts))}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var18), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

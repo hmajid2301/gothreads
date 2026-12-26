@@ -62,11 +62,18 @@ func yearTitle(in service.YearReview) string {
 	return fmt.Sprintf("%d, threaded", in.Year)
 }
 
+func yearChaptersLabel(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return plural(n, "chapter")
+}
+
 func yearTitleHead(in service.YearReview) string {
 	if in.SoFar {
-		return fmt.Sprintf("%d ", in.Year)
+		return fmt.Sprint(in.Year)
 	}
-	return fmt.Sprintf("%d, ", in.Year)
+	return fmt.Sprintf("%d,", in.Year)
 }
 
 func yearTitleTail(in service.YearReview) string {

@@ -302,50 +302,47 @@ templ Wardrobe(view WardrobeView) {
 			@bulk-items-done.window="if ($el.hasAttribute('data-laundry')) selecting = false; selected = []; panel = null; refreshPending = true; $dispatch('refresh-wardrobe')"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
-			<div id="wardrobe-content">
-				if !view.Filter.Due {
-					@WardrobeTabs("items")
+			<div
+				id="wardrobe-content"
+				x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 64rem)').matches, closeSheet() { if (!this.sheetOpen) return; this.sheetOpen = false; this.$nextTick(() => this.$refs.openFilters?.focus()) } }"
+				x-init="matchMedia('(min-width: 64rem)').addEventListener('change', e => desktop = e.matches)"
+			>
+				@components.PageHeader(components.PageHeaderInput{Title: view.headingTitle(), Count: view.headingCount(), TitleID: "wardrobe-heading", Tabs: wardrobeViewTabs(view)}) {
+					if view.hasFacets() {
+						<button
+							type="button"
+							x-ref="openFilters"
+							aria-label="Open filters"
+							aria-controls="wardrobe-rail"
+							@click="sheetOpen = !sheetOpen; sheetOpen && $nextTick(() => $refs.sheet.focus())"
+							:aria-expanded="sheetOpen"
+							class="border-border bg-card text-foreground hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-1.5 text-sm font-semibold lg:hidden"
+						>
+							<span id="filters-count">{ view.filtersLabel() }</span>
+						</button>
+					}
+					@wardrobeSort(view)
+					<div id="wardrobe-select" class="empty:hidden">
+						if len(items) > 0 {
+							<button
+								type="button"
+								@click="selecting = !selecting; if (!selecting) { selected = []; panel = null }"
+								:aria-pressed="selecting"
+								:class="selecting ? 'bg-primary text-ink' : 'bg-card text-foreground hover:bg-surface'"
+								class="border-border rounded-btn cursor-pointer border-2 px-4 py-1.5 text-sm font-semibold shadow-sm"
+								x-text="selecting ? 'Done' : 'Select'"
+							>Select</button>
+						}
+					</div>
+					<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
+						+ Add Item
+					</a>
 				}
-				<div
-					x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 64rem)').matches, closeSheet() { if (!this.sheetOpen) return; this.sheetOpen = false; this.$nextTick(() => this.$refs.openFilters?.focus()) } }"
-					x-init="matchMedia('(min-width: 64rem)').addEventListener('change', e => desktop = e.matches)"
-					class="lg:flex lg:gap-6"
-				>
+				@wardrobeCount(view)
+				<div class="lg:flex lg:gap-6">
 					@wardrobeFilters(view)
 					<div class="min-w-0 flex-1">
-						<div class="mb-4 flex flex-wrap items-center gap-3">
-							@wardrobeHeading(view)
-							<div class="order-3 flex flex-wrap items-center gap-2 lg:order-2">
-								if view.hasFacets() {
-									<button
-										type="button"
-										x-ref="openFilters"
-										aria-label="Open filters"
-										aria-controls="wardrobe-rail"
-										@click="sheetOpen = !sheetOpen; sheetOpen && $nextTick(() => $refs.sheet.focus())"
-										:aria-expanded="sheetOpen"
-										class="border-border bg-card text-foreground hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-1.5 text-sm font-semibold lg:hidden"
-									>
-										<span id="filters-count">{ view.filtersLabel() }</span>
-									</button>
-								}
-								@wardrobeSort(view)
-								<div id="wardrobe-select" class="empty:hidden">
-									if len(items) > 0 {
-										<button
-											type="button"
-											@click="selecting = !selecting; if (!selecting) { selected = []; panel = null }"
-											:aria-pressed="selecting"
-											:class="selecting ? 'bg-primary text-ink' : 'bg-card text-foreground hover:bg-surface'"
-											class="border-border rounded-btn cursor-pointer border-2 px-4 py-1.5 text-sm font-semibold shadow-sm"
-											x-text="selecting ? 'Done' : 'Select'"
-										>Select</button>
-									}
-								</div>
-								<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
-									+ Add Item
-								</a>
-							</div>
+						<div class="mb-4">
 							@wardrobeSearch(view)
 						</div>
 						if view.showFormalityNudge() {
@@ -378,13 +375,15 @@ templ Wardrobe(view WardrobeView) {
 	}
 }
 
-templ wardrobeHeading(view WardrobeView) {
-	<div id="wardrobe-heading" class="mr-auto flex items-baseline gap-2">
-		<h1 class="text-foreground text-3xl font-bold md:text-4xl">{ view.headingTitle() }</h1>
-		<span class="text-muted-foreground text-xl font-bold tabular-nums md:text-2xl">{ view.headingCount() }</span>
-		<span hidden data-placeholder={ view.searchPlaceholder() } x-init="$dispatch('wardrobe-placeholder', $el.dataset.placeholder)"></span>
-	</div>
-	<p id="wardrobe-count" class="sr-only" aria-live="polite">{ plural(len(view.Items), "item") }</p>
+templ wardrobeCount(view WardrobeView) {
+	<p id="wardrobe-count" class="sr-only" aria-live="polite"><span hidden data-placeholder={ view.searchPlaceholder() } x-init="$dispatch('wardrobe-placeholder', $el.dataset.placeholder)"></span>{ plural(len(view.Items), "item") }</p>
+}
+
+func wardrobeViewTabs(view WardrobeView) templ.Component {
+	if view.Filter.Due {
+		return nil
+	}
+	return WardrobeTabs("items")
 }
 
 templ wardrobeSearch(view WardrobeView) {

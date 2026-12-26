@@ -164,8 +164,6 @@ func TestE2EShortcuts(t *testing.T) {
 			page := setupTestWithLogin(t, email)
 			seedUser(t, email)
 			gotoAndWait(t, page, fmt.Sprintf("%s%s", webappURL, tt.start))
-			_, err := page.WaitForFunction("() => window.Alpine !== undefined", nil)
-			require.NoError(t, err)
 			tt.run(t, page)
 		})
 	}

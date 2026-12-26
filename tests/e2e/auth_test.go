@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -33,10 +34,11 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 
 		require.NoError(t, expect.Locator(pageB.Locator("body")).Not().ToContainText(itemName))
 
-		_, _ = pageB.Goto(itemURL, playwright.PageGotoOptions{
+		resp, err := pageB.Goto(itemURL, playwright.PageGotoOptions{
 			WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 		})
-		waitForAlpine(t, pageB)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusNotFound, resp.Status())
 
 		require.NoError(t, expect.Locator(pageB.Locator("body")).Not().ToContainText(itemName))
 	})

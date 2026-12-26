@@ -1,10 +1,13 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -48,6 +51,21 @@ type CoWear struct {
 	Item   Item
 }
 
+type Purchase struct {
+	On       time.Time
+	Bought   bool
+	Price    *Money
+	Retailer string
+}
+
+type ItemHistory struct {
+	Wears         []WearEvent
+	Washes        []WashEvent
+	Repairs       []Repair
+	Purchase      Purchase
+	OftenWornWith []ItemCount
+}
+
 type Laundry struct {
 	WearsSinceWash int
 	Threshold      int
@@ -78,7 +96,10 @@ type WearTotals struct {
 	Net       *NetCost
 }
 
-var ErrWearNotFound = errors.New("wear event not found")
+var (
+	ErrWearNotFound          = errors.New("wear event not found")
+	ErrWearDependencyMissing = errors.New("wear service dependency not set")
+)
 
 type WearStore interface {
 	CreateWearEvent(ctx context.Context, input CreateWearEventInput) (WearEvent, error)
@@ -93,10 +114,15 @@ type WearItems interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
 }
 
+type WearRepairs interface {
+	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]Repair, error)
+}
+
 type WearService struct {
-	store WearStore
-	items WearItems
-	now   func() time.Time
+	store   WearStore
+	items   WearItems
+	repairs WearRepairs
+	now     func() time.Time
 }
 
 func NewWearService(store WearStore) *WearService {
@@ -110,6 +136,11 @@ func (s *WearService) WithNow(now func() time.Time) *WearService {
 
 func (s *WearService) WithItems(items WearItems) *WearService {
 	s.items = items
+	return s
+}
+
+func (s *WearService) WithRepairs(repairs WearRepairs) *WearService {
+	s.repairs = repairs
 	return s
 }
 
@@ -174,4 +205,107 @@ func (s *WearService) DeleteWear(ctx context.Context, input DeleteWearEventInput
 
 	totals.Item, totals.Net = s.itemCost(ctx, input.ItemID)
 	return totals, nil
+}
+
+const oftenWornWithLimit = 5
+
+func (s *WearService) ItemHistory(ctx context.Context, itemID uuid.UUID) (ItemHistory, error) {
+	if s.items == nil || s.repairs == nil {
+		return ItemHistory{}, fmt.Errorf("failed to load item history: %w", ErrWearDependencyMissing)
+	}
+	item, err := s.items.GetItem(ctx, itemID)
+	if err != nil {
+		return ItemHistory{}, fmt.Errorf("failed to get item for history: %w", err)
+	}
+	wears, err := s.store.ListItemWearEvents(ctx, itemID)
+	if err != nil {
+		return ItemHistory{}, fmt.Errorf("failed to list item wear: %w", err)
+	}
+	coWears, err := s.store.ListItemCoWears(ctx, itemID)
+	if err != nil {
+		return ItemHistory{}, fmt.Errorf("failed to list item co-wears: %w", err)
+	}
+	washes, err := s.store.ListItemWashEvents(ctx, itemID)
+	if err != nil {
+		return ItemHistory{}, fmt.Errorf("failed to list item washes: %w", err)
+	}
+	repairs, err := s.repairs.ListItemRepairs(ctx, itemID)
+	if err != nil {
+		return ItemHistory{}, fmt.Errorf("failed to list item repairs: %w", err)
+	}
+
+	byDay, often := wornWith(item, coWears)
+	for i := range wears {
+		wears[i].WornWith = byDay[wears[i].WornOn.Format(time.DateOnly)]
+	}
+	return ItemHistory{
+		Wears:         wears,
+		Washes:        washes,
+		Repairs:       repairs,
+		Purchase:      purchaseOf(ctx, item),
+		OftenWornWith: often,
+	}, nil
+}
+
+func purchaseOf(ctx context.Context, item Item) Purchase {
+	p := Purchase{Price: item.Price, Retailer: item.Retailer}
+	if item.AcquiredOn != nil {
+		p.On, p.Bought = *item.AcquiredOn, true
+		return p
+	}
+	p.On = clock.TodayAt(item.CreatedAt, clock.Location(ctx))
+	return p
+}
+
+func copyKey(item Item) uuid.UUID {
+	if item.GroupID != nil {
+		return *item.GroupID
+	}
+	return item.ID
+}
+
+// Copies of the item are skipped and copies of another item count as that one item.
+func wornWith(item Item, coWears []CoWear) (map[string][]ItemRef, []ItemCount) {
+	own := copyKey(item)
+	byDay := map[string][]ItemRef{}
+	seen := map[string]map[uuid.UUID]bool{}
+	counts := map[uuid.UUID]*ItemCount{}
+	var order []uuid.UUID
+	for _, co := range coWears {
+		key := copyKey(co.Item)
+		day := co.WornOn.Format(time.DateOnly)
+		if key == own || seen[day][key] {
+			continue
+		}
+		if seen[day] == nil {
+			seen[day] = map[uuid.UUID]bool{}
+		}
+		seen[day][key] = true
+		byDay[day] = append(byDay[day], ItemRef{ID: co.Item.ID, Name: co.Item.Name, Category: co.Item.Category, ImageURL: co.Item.ImageURL})
+		c, ok := counts[key]
+		if !ok {
+			c = &ItemCount{Item: co.Item, LastWorn: co.WornOn}
+			counts[key] = c
+			order = append(order, key)
+		}
+		c.Wears++
+		if co.WornOn.After(c.LastWorn) {
+			c.LastWorn = co.WornOn
+		}
+	}
+
+	often := make([]ItemCount, 0, len(order))
+	for _, key := range order {
+		often = append(often, *counts[key])
+	}
+	slices.SortStableFunc(often, func(a, b ItemCount) int {
+		return cmp.Or(cmp.Compare(b.Wears, a.Wears), b.LastWorn.Compare(a.LastWorn), cmp.Compare(strings.ToLower(a.Item.Name), strings.ToLower(b.Item.Name)))
+	})
+	if len(often) > oftenWornWithLimit {
+		often = often[:oftenWornWithLimit]
+	}
+	if len(often) == 0 {
+		return byDay, nil
+	}
+	return byDay, often
 }

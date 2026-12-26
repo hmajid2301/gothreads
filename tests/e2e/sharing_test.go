@@ -1,7 +1,10 @@
 package e2e
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -79,6 +82,38 @@ func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 404, resp.Status())
 	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
+}
+
+func TestE2ESharing_OutfitLinkUnfurlsWithCardImage(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, uniqueEmail("sharing-og@example.com"))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := fmt.Sprintf("OG Shirt %s", suffix), fmt.Sprintf("OG Friday %s", suffix)
+	createItemViaAPI(t, owner, itemName, "Tops")
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	shareURL := createOutfitShareLink(t, owner, outfitName)
+
+	viewer := newAnonymousPage(t)
+	gotoAndWait(t, viewer, shareURL)
+	content, err := viewer.Locator(`meta[property="og:image"]`).GetAttribute("content")
+	require.NoError(t, err)
+	imageURL, err := url.Parse(content)
+	require.NoError(t, err)
+	require.True(t, imageURL.IsAbs(), "og:image must be absolute: %s", content)
+	require.Regexp(t, `^/s/[A-Za-z0-9_-]+/og\.png$`, imageURL.Path)
+
+	resp, err := viewer.Request().Get(fmt.Sprintf("%s%s?%s", webappURL, imageURL.Path, imageURL.RawQuery))
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status())
+	require.Equal(t, "image/png", resp.Headers()["content-type"])
+	require.Equal(t, "public, max-age=86400", resp.Headers()["cache-control"])
+	require.NotEmpty(t, resp.Headers()["etag"])
+	body, err := resp.Body()
+	require.NoError(t, err)
+	cfg, err := png.DecodeConfig(bytes.NewReader(body))
+	require.NoError(t, err)
+	require.Equal(t, [2]int{1200, 630}, [2]int{cfg.Width, cfg.Height})
 }
 
 func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {

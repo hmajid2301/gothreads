@@ -349,6 +349,54 @@ func TestIntegrationRepairConflicts(t *testing.T) {
 	}
 }
 
+func TestIntegrationRepairCalendarConflictsForItems(t *testing.T) {
+	t.Parallel()
+
+	env := newRepairEnv(t)
+	ctx := env.ctx
+	q := db.New(env.pool)
+	other := createItem(t, ctx, env.items, env.owner)
+	unrelated := createItem(t, ctx, env.items, env.owner)
+	office := createOutfitWith(t, ctx, q, env.owner, "Office", env.item.ID, other.ID)
+	weekend := createOutfitWith(t, ctx, q, env.owner, "Weekend", unrelated.ID)
+	jan := func(day int) time.Time { return *toDate(2027, time.January, day) }
+
+	seedCalendarDay(t, env.pool, env.owner, office.ID, calendarDay{day: *toDate(2026, time.December, 31), status: service.OutfitDayPlanned})
+	seedCalendarDay(t, env.pool, env.owner, office.ID, calendarDay{day: jan(2), status: service.OutfitDayPlanned})
+	seedCalendarDay(t, env.pool, env.owner, office.ID, calendarDay{day: jan(3), status: service.OutfitDayWorn})
+	seedCalendarDay(t, env.pool, env.owner, office.ID, calendarDay{day: jan(4), status: service.OutfitDayPlanned, swapped: []uuid.UUID{other.ID}})
+	seedCalendarDay(t, env.pool, env.owner, weekend.ID, calendarDay{day: jan(5), status: service.OutfitDayPlanned, swapped: []uuid.UUID{env.item.ID}})
+	in := service.RepairCalendarConflictsInput{ItemIDs: []uuid.UUID{env.item.ID, other.ID}, From: jan(1)}
+	outsider := authContext(t.Context(), createUser(t, env.pool))
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want []service.RepairCalendarConflictRow
+	}{
+		{
+			name: "owner sees planned days for every item in one query",
+			ctx:  ctx,
+			want: []service.RepairCalendarConflictRow{
+				{ItemID: env.item.ID, Date: jan(2), Name: "Office"},
+				{ItemID: env.item.ID, Date: jan(5), Name: "Weekend"},
+				{ItemID: other.ID, Date: jan(2), Name: "Office"},
+				{ItemID: other.ID, Date: jan(4), Name: "Office"},
+			},
+		},
+		{name: "another user sees nothing", ctx: outsider},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := env.repairs.ListRepairCalendarConflicts(tt.ctx, in)
+
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tt.want, got)
+		})
+	}
+}
+
 func TestIntegrationSearchItems_AtRepair(t *testing.T) {
 	t.Parallel()
 

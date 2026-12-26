@@ -202,6 +202,21 @@ func (s *RepairStore) ListRepairConflicts(ctx context.Context, in service.Repair
 	return out, nil
 }
 
+func (s *RepairStore) ListRepairCalendarConflicts(ctx context.Context, in service.RepairCalendarConflictsInput) ([]service.RepairCalendarConflictRow, error) {
+	if len(in.ItemIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.queries.ListRepairCalendarConflictsForItems(ctx, db.ListRepairCalendarConflictsForItemsParams{ItemIds: in.ItemIDs, FromOn: pgDate(&in.From)})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list calendar conflicts: %w", err)
+	}
+	out := make([]service.RepairCalendarConflictRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, service.RepairCalendarConflictRow{ItemID: row.ItemID, Date: row.WornOn.Time, Name: row.OutfitName})
+	}
+	return out, nil
+}
+
 func (s *RepairStore) attachPhotos(ctx context.Context, repairs []service.Repair) error {
 	if len(repairs) == 0 {
 		return nil

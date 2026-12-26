@@ -344,7 +344,7 @@ func TestE2EOutfitPreview_HomeAndOutfitsShowEveryCoreItem(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/outfits")
 	card := page.Locator("a[data-nav-card]").Filter(playwright.LocatorFilterOptions{HasText: "Five Piece"})
 	for _, name := range core {
-		require.NoError(t, expect.Locator(card.Locator(fmt.Sprintf("img[alt=%q]", name))).ToBeVisible())
+		require.NoError(t, expect.Locator(card.Locator(fmt.Sprintf("img[alt=%q]", name)).First()).ToBeVisible())
 	}
 }
 

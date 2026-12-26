@@ -28,7 +28,7 @@ type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	HasOutfits(ctx context.Context) (bool, error)
-	FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)
+	BrowseOutfits(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 	ListTagCounts(ctx context.Context) ([]service.TagCount, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
@@ -64,6 +64,7 @@ type OutfitPlanner interface {
 }
 
 type OutfitCollections interface {
+	List(ctx context.Context, season string) ([]service.Collection, error)
 	Summary(ctx context.Context, id uuid.UUID) (service.Collection, error)
 	MemberIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	ActiveItemIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
@@ -129,54 +130,65 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	}
 
 	season := h.currentSeason(ctx)
-	tags := outfitTags(r.URL.Query()["tag"])
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	query := r.URL.Query()
+	q := strings.TrimSpace(query.Get("q"))
+	filter := service.OutfitFilter{
+		Tags:          outfitTags(query["tag"]),
+		Q:             q,
+		Favourite:     query.Get("fav") == "1",
+		Season:        outfitSeasonParam(query.Get("season")),
+		Swatch:        query.Get("swatch"),
+		Formality:     query.Get("formality"),
+		NotWornLately: query.Get("notworn") == "1",
+		NeverWorn:     query.Get("never") == "1",
+		HasPhoto:      query.Get("photo") == "1",
+		Sort:          parseOutfitSort(query.Get("sort"), q),
+		Ratings:       true,
+	}
 	view := pages.OutfitsView{
 		Tab:    "season",
 		Season: season,
-		Sort:   parseOutfitSort(r.URL.Query().Get("sort"), q),
+		Sort:   filter.Sort,
 		Today:  clock.Today(ctx),
 	}
-	if len(tags) > 0 {
-		view.Tag = tags[0]
-	}
-	filter := service.OutfitFilter{Tags: tags, Q: q, Sort: view.Sort, Ratings: true}
-	if collection, ok := h.collection(ctx, r.URL.Query().Get("collection")); ok {
+	if collection, ok := h.collection(ctx, query.Get("collection")); ok {
 		filter.Collection = &collection.ID
 		view.Collection = &collection
 	}
 	archived := false
 	switch {
-	case r.URL.Query().Get("archived") == "1":
+	case query.Get("archived") == "1":
 		view.Tab = "archived"
 		archived = true
-	case r.URL.Query().Get("tab") == "all":
+	case query.Get("tab") == "all":
 		view.Tab = "all"
-	case r.URL.Query().Get("fav") == "1":
+	case filter.Favourite:
 		view.Tab = "fav"
-		filter.Favourite = true
-	case view.Collection != nil:
+	case view.Collection != nil || filter.Season != "":
 		view.Tab = "all"
 	default:
 		filter.SeasonNow = season
 	}
 	filter.Archived = &archived
 
-	outfits, err := h.service.FilterOutfits(ctx, filter)
+	browse, err := h.service.BrowseOutfits(ctx, filter)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to browse outfits", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-
-	counts, err := h.service.ListTagCounts(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list tag counts", slog.Any("error", err))
-		counts = nil
+	view.Outfits = browse.Outfits
+	view.Counts = browse.Counts
+	view.Pieces = browse.Pieces
+	view.Filter = filter
+	if h.collections != nil {
+		collections, err := h.collections.List(ctx, "")
+		if err != nil {
+			h.logger.WarnContext(ctx, "failed to list collections", slog.Any("error", err))
+		}
+		view.Collections = collections
 	}
-	view.Outfits = outfits
-	view.Tags = counts
-	if len(outfits) == 0 && view.Tag == "" && view.Tab != "fav" {
+	if len(view.Outfits) == 0 && !view.Filtered() && view.Tab != "fav" {
 		items, err := h.service.ListItemsForBuilder(ctx)
 		if err != nil {
 			h.logger.WarnContext(ctx, "failed to check for outfit builder items", slog.Any("error", err))
@@ -186,6 +198,13 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Outfits(view)).ServeHTTP(w, r)
+}
+
+func outfitSeasonParam(value string) string {
+	if slices.Contains(service.Seasons, value) {
+		return value
+	}
+	return ""
 }
 
 func outfitTags(values []string) []string {

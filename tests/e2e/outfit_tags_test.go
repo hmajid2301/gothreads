@@ -42,13 +42,18 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	require.NoError(t, expect.Locator(list).ToContainText(dinner))
 	require.NoError(t, expect.Locator(list).ToContainText(lazy))
 
-	filters := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Filter by tag"})
-	dateNight := filters.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "#date night", Exact: playwright.Bool(true)})
-	require.NoError(t, dateNight.Click())
-	require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/outfits?tag=date+night", webappURL)))
+	rail := page.Locator("#outfits-rail")
+	dateNight := rail.GetByRole("checkbox", playwright.LocatorGetByRoleOptions{Name: "#date night"})
+	require.NoError(t, rail.Locator("label").Filter(playwright.LocatorFilterOptions{HasText: "#date night"}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/outfits\?tag=date(\+|%20)night$`)))
 	require.NoError(t, expect.Locator(list).ToContainText(dinner))
 	require.NoError(t, expect.Locator(list).Not().ToContainText(lazy))
-	require.NoError(t, expect.Locator(dateNight).ToHaveAttribute("aria-current", "page"))
+	require.NoError(t, expect.Locator(dateNight).ToBeChecked())
+	chip := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Remove filter: Tag: #date night"})
+	require.NoError(t, expect.Locator(chip).ToBeVisible())
+
+	require.NoError(t, chip.Click())
+	require.NoError(t, expect.Locator(list).ToContainText(lazy))
 
 	gotoAndWait(t, page, detailURL)
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit outfit", Exact: playwright.Bool(true)}).Click())
@@ -62,6 +67,56 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 
 	require.NoError(t, expect.Locator(body).ToContainText("#date night"))
 	require.NoError(t, expect.Locator(body).Not().ToContainText("#rainy"))
+}
+
+func TestE2EOutfits_LookbookSearchAndTagPicker(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("outfits-lookbook@example.com"))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	suffix := time.Now().Format("150405.000")
+	shirt := fmt.Sprintf("Lookbook Chambray %s", suffix)
+	outfit := fmt.Sprintf("Picnic %s", suffix)
+	errand := fmt.Sprintf("Errand %s", suffix)
+	createItemViaAPI(t, page, shirt, "Tops")
+
+	startOutfit(t, page, outfit, shirt)
+	tagInput := page.GetByLabel("Tags", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
+	for _, tag := range []string{"lb-a", "lb-b", "lb-c", "lb-d", "lb-e", "lb-f", "lb-g", "lb-h"} {
+		require.NoError(t, tagInput.Fill(tag))
+		require.NoError(t, tagInput.Press("Enter"))
+	}
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+
+	startOutfit(t, page, errand, shirt)
+	require.NoError(t, tagInput.Fill("lb-zed"))
+	require.NoError(t, tagInput.Press("Enter"))
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=all", webappURL))
+	waitForAlpine(t, page)
+	require.NoError(t, page.GetByRole("searchbox", playwright.PageGetByRoleOptions{Name: "Search outfits"}).Fill("chambray "+suffix))
+	pieces := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Matching pieces"})
+	require.NoError(t, expect.Locator(pieces).ToContainText(shirt))
+	require.NoError(t, expect.Locator(page.Locator("#outfits-results")).ToContainText("Has Lookbook Chambray"))
+	require.NoError(t, expect.Locator(page.Locator("#outfits-results mark").First()).ToHaveText("Chambray "+suffix))
+	require.NoError(t, expect.Locator(page.Locator("#outfit-sort")).ToHaveValue(""))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=all", webappURL))
+	waitForAlpine(t, page)
+	more := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "+ 1 more tag"})
+	require.NoError(t, more.Click())
+	picker := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Tags"})
+	require.NoError(t, picker.GetByRole("searchbox", playwright.LocatorGetByRoleOptions{Name: "Search tags"}).Fill("zed"))
+	require.NoError(t, picker.Locator("label").Filter(playwright.LocatorFilterOptions{HasText: "#lb-zed"}).Click())
+	require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Done"}).Click())
+
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`tag=lb-zed`)))
+	require.NoError(t, expect.Locator(page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Remove filter: Tag: #lb-zed"})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#outfits-results")).ToContainText(errand))
+	require.NoError(t, expect.Locator(page.Locator("#outfits-results")).Not().ToContainText(outfit))
 }
 
 func startOutfit(t *testing.T, page playwright.Page, name, itemName string) {

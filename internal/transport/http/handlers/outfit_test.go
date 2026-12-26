@@ -40,7 +40,6 @@ func boolPtr(b bool) *bool { return &b }
 func TestShowOutfits(t *testing.T) {
 	t.Parallel()
 
-	counts := []service.TagCount{{Tag: "work", N: 2}, {Tag: "date night", N: 1}}
 	season := service.CurrentSeason(todayUTC(), 51.5)
 	seasonLabel := service.SeasonLabel(season)
 
@@ -50,8 +49,6 @@ func TestShowOutfits(t *testing.T) {
 		withWeather bool
 		wantFilter  service.OutfitFilter
 		outfits     []service.Outfit
-		counts      []service.TagCount
-		countsErr   error
 		err         error
 		wantStatus  int
 		wantInBody  []string
@@ -65,43 +62,38 @@ func TestShowOutfits(t *testing.T) {
 			withWeather: true,
 			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Tags: []string{"work"}}},
-			counts:      counts,
 			wantStatus:  http.StatusOK,
-			wantInBody:  []string{"Office Fit", fmt.Sprintf("1 %s outfits", seasonLabel), seasonLabel},
+			wantInBody:  []string{"Office Fit", "· 1", seasonLabel},
 		},
 		{
 			name:       "all tab shows everything",
 			query:      "?tab=all",
 			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office Fit", "1 outfits saved"},
+			wantInBody: []string{"Office Fit", "· 1"},
 		},
 		{
 			name:       "favourites sets the filter",
 			query:      "?fav=1",
 			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office", "1 favourite outfits"},
+			wantInBody: []string{"Office", `name="fav" value="1" checked`},
 		},
 		{
 			name:       "archived tab shows only archived outfits",
 			query:      "?archived=1",
 			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true, Archived: boolPtr(true)},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Sold Fit", Archived: true}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Sold Fit", "1 archived outfits", "Archived"},
+			wantInBody: []string{"Sold Fit", `name="archived" value="1"`, "Archived"},
 		},
 		{
 			name:       "sort is parsed",
 			query:      "?tab=all&sort=worn",
 			wantFilter: service.OutfitFilter{Sort: service.SortMostWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Office"},
 		},
@@ -110,16 +102,14 @@ func TestShowOutfits(t *testing.T) {
 			query:      "?tab=all&tag=Work",
 			wantFilter: service.OutfitFilter{Tags: []string{"work"}, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Tags: []string{"work"}}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office", "1 #work outfits"},
+			wantInBody: []string{"Office", "#work"},
 		},
 		{
 			name:       "repeated tags select several",
 			query:      "?tab=all&tag=work&tag=Date%20Night&tag=work&tag=",
 			wantFilter: service.OutfitFilter{Tags: []string{"work", "date night"}, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Tags: []string{"work"}}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Office"},
 		},
@@ -128,7 +118,6 @@ func TestShowOutfits(t *testing.T) {
 			query:      "?tab=all&q=%20navy%20",
 			wantFilter: service.OutfitFilter{Q: "navy", Sort: service.SortBestMatch, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Office"},
 		},
@@ -137,18 +126,49 @@ func TestShowOutfits(t *testing.T) {
 			query:      "?tab=all&q=navy&sort=newest",
 			wantFilter: service.OutfitFilter{Q: "navy", Sort: service.SortNewest, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
-			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Office"},
 		},
 		{
-			name:        "tag counts failing still renders the list",
+			name:       "rail facets set the filter",
+			query:      "?tab=all&notworn=1&never=1&photo=1&swatch=Navy&formality=smart",
+			wantFilter: service.OutfitFilter{NotWornLately: true, NeverWorn: true, HasPhoto: true, Swatch: "Navy", Formality: "smart", Sort: service.SortLongestWorn, Ratings: true},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office"},
+		},
+		{
+			name:       "a season pick replaces the in-season view",
+			query:      "?season=summer",
+			wantFilter: service.OutfitFilter{Season: "summer", Sort: service.SortLongestWorn, Ratings: true},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office", `name="season" value="summer" checked`},
+		},
+		{
+			name:        "an unknown season is ignored",
+			query:       "?season=monsoon",
 			withWeather: true,
 			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn, Ratings: true},
-			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
-			countsErr:   assert.AnError,
+			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
 			wantStatus:  http.StatusOK,
-			wantInBody:  []string{"Office Fit"},
+			wantInBody:  []string{"Office"},
+		},
+		{
+			name:       "favourites tab keeps the other facets",
+			query:      "?fav=1&tag=work",
+			wantFilter: service.OutfitFilter{Favourite: true, Tags: []string{"work"}, Sort: service.SortLongestWorn, Ratings: true},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office"},
+		},
+		{
+			name:       "favourites with the all tab",
+			query:      "?tab=all&fav=1",
+			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn, Ratings: true},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office"},
 		},
 		{
 			name:       "empty wardrobe links to item creation instead of the builder",
@@ -181,7 +201,6 @@ func TestShowOutfits(t *testing.T) {
 			name:       "empty favourites explains itself",
 			query:      "?fav=1",
 			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn, Ratings: true},
-			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No matching outfits", "Show all outfits"},
 			notInBody:  []string{"Add an item", "Create an outfit"},
@@ -203,8 +222,7 @@ func TestShowOutfits(t *testing.T) {
 			if tt.wantFilter.Archived == nil {
 				tt.wantFilter.Archived = boolPtr(false)
 			}
-			svc.EXPECT().FilterOutfits(mock.Anything, tt.wantFilter).Return(tt.outfits, tt.err)
-			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
+			svc.EXPECT().BrowseOutfits(mock.Anything, tt.wantFilter).Return(service.OutfitBrowse{Outfits: tt.outfits}, tt.err)
 			if tt.checkItems {
 				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(tt.items, tt.itemsErr).Once()
 			}

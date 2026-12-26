@@ -77,6 +77,22 @@ func TestUnitOutfitCard(t *testing.T) {
 			notWant: []string{"/10<", "out of 10"},
 		},
 		{
+			name:    "cover fills a 3:4 hero above the piece thumbnails",
+			outfit:  service.Outfit{Name: "Walk", Cover: "/cover.jpg", Items: []service.Item{tee, jeans}},
+			want:    []string{"aspect-3/4", `src="/cover.jpg"`, `title="Tee"`, `title="Jeans"`},
+			notWant: []string{"aspect-100/56"},
+		},
+		{
+			name:   "long outfits overflow into a +N thumb",
+			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee, jeans, beanie, scarf, tee, jeans}},
+			want:   []string{">+2<", ">+3<"},
+		},
+		{
+			name:   "tags cap at three with a count of the rest",
+			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, Tags: []string{"a", "b", "c", "d", "e"}},
+			want:   []string{"#a #b #c +2"},
+		},
+		{
 			name:    "cards drop item count and category pills",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, beanie, scarf}},
 			notWant: []string{">3 items", "2× Accessories", "> Accessories <"},
@@ -188,12 +204,18 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 	}
 }
 
-func TestUnitOutfitsTagFilter(t *testing.T) {
+func TestUnitOutfitsLookbook(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
-	counts := []service.TagCount{{Tag: "work", N: 2}, {Tag: "r&b", N: 1}}
 	walk := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Walk", Tags: []string{"work"}}
+	var tags []service.TagCount
+	for i := range 10 {
+		tags = append(tags, service.TagCount{Tag: fmt.Sprintf("tag%d", i), N: 10 - i})
+	}
+	shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chambray Work Shirt", Brand: "Uniqlo", Category: "Tops", ImageURL: "/img/shirt.jpg"}
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes"}
+	lunch := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Client lunch", Items: []service.Item{boots, shirt}, MatchedItemIDs: []uuid.UUID{shirt.ID}}
 
 	tests := []struct {
 		name    string
@@ -202,37 +224,70 @@ func TestUnitOutfitsTagFilter(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name: "active tag is marked and others are links",
-			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tags: counts, Tab: "season", Tag: "work", Today: today},
+			name: "rail shows the top eight tags and puts the rest behind more",
+			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Counts: service.OutfitFacetCounts{Tags: tags}, Tab: "all", Today: today},
 			want: []string{
-				`aria-label="Filter by tag"`,
-				`href="/outfits?tag=work" hx-get="/outfits?tag=work" hx-select="#outfits-list" hx-target="#outfits-list" hx-swap="outerHTML" hx-push-url="true" aria-current="page"`,
-				`href="/outfits?tag=r%26b"`,
-				"#r&amp;b",
-				"1 #work outfits",
+				`name="tag" value="tag0"`,
+				`name="tag" value="tag7"`,
+				`:disabled="!desktop"`,
+				`:disabled="desktop"`,
+				"+ 2 more tags",
+				"+ 4 more tags",
+				`aria-label="Search tags"`,
+				"10 tags · most used first",
 			},
 		},
 		{
-			name:    "no tags hides the filter row",
-			view:    pages.OutfitsView{Outfits: []service.Outfit{walk}, Today: today},
-			notWant: []string{`aria-label="Filter by tag"`},
+			name:    "few tags need no more button",
+			view:    pages.OutfitsView{Outfits: []service.Outfit{walk}, Counts: service.OutfitFacetCounts{Tags: tags[:3]}, Tab: "all", Today: today},
+			want:    []string{`name="tag" value="tag2"`},
+			notWant: []string{"more tag", `aria-label="Search tags"`},
 		},
 		{
-			name:    "empty result for an active tag",
-			view:    pages.OutfitsView{Tags: counts, Tab: "season", Tag: "travel", Today: today},
-			want:    []string{"No #travel outfits", "Show all outfits"},
-			notWant: []string{"No outfits yet"},
+			name: "selected tags are pinned, checked and shown as removable chips",
+			view: pages.OutfitsView{
+				Outfits: []service.Outfit{walk}, Counts: service.OutfitFacetCounts{Tags: tags},
+				Filter: service.OutfitFilter{Tags: []string{"tag9", "gone"}}, Tab: "all", Today: today,
+			},
+			want: []string{
+				`name="tag" value="tag9" checked`,
+				`name="tag" value="gone" checked`,
+				`aria-label="Remove filter: Tag: #tag9"`,
+				`href="/outfits?tab=all&amp;tag=gone"`,
+				"Clear filters",
+			},
+		},
+		{
+			name: "season, show only and colour groups carry counts",
+			view: pages.OutfitsView{
+				Outfits: []service.Outfit{walk}, Season: "winter", Tab: "season", Today: today,
+				Counts: service.OutfitFacetCounts{Season: map[string]int{"winter": 3}, Favourites: 2, HasPhoto: 1, Swatch: map[string]int{"Navy": 4}},
+			},
+			want:    []string{"Any season", "Winter · now", `name="fav" value="1"`, "Has a photo", `name="swatch" value="Navy"`},
+			notWant: []string{`name="never"`},
+		},
+		{
+			name: "search shows matching pieces, rings their thumbs and marks the name",
+			view: pages.OutfitsView{
+				Outfits: []service.Outfit{lunch}, Pieces: []service.Item{shirt},
+				Filter: service.OutfitFilter{Q: "chambray"}, Sort: service.SortBestMatch, Tab: "all", Today: today,
+			},
+			want: []string{
+				`placeholder="Search outfits or the pieces in them"`,
+				`value="chambray"`,
+				`id="outfits-pieces"`,
+				`href="/items/` + shirt.ID.String(),
+				"in 1 outfit",
+				"ring-highlight",
+				`">Chambray</mark> Work Shirt`,
+				`value="" selected>Best match`,
+			},
 		},
 		{
 			name: "segmented control shows the five views",
 			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "season", Season: "winter", Today: today},
 			want: []string{
 				`aria-label="Filter outfits"`,
-				"Winter",
-				"All",
-				"★",
-				"Archived",
-				"Drafts",
 				`href="/outfits?tab=all"`,
 				`href="/outfits?fav=1"`,
 				`href="/outfits?archived=1"`,
@@ -240,30 +295,37 @@ func TestUnitOutfitsTagFilter(t *testing.T) {
 			},
 		},
 		{
-			name: "archived tab carries the filter and subtitle",
+			name: "tabs keep the other filters",
+			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "all", Filter: service.OutfitFilter{Tags: []string{"work"}}, Today: today},
+			want: []string{`href="/outfits?fav=1&amp;tag=work"`},
+		},
+		{
+			name: "archived tab carries the filter",
 			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "archived", Today: today},
-			want: []string{"1 archived outfits", `name="archived" value="1"`},
+			want: []string{`name="archived" value="1"`},
 		},
 		{
 			name:    "empty archived view explains itself",
 			view:    pages.OutfitsView{Tab: "archived", Today: today},
 			want:    []string{"No archived outfits", "Show all outfits"},
-			notWant: []string{"No outfits yet"},
+			notWant: []string{"No outfits match"},
 		},
 		{
-			name: "sort select carries the current view",
-			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "fav", Sort: service.SortMostWorn, Today: today},
-			want: []string{
-				`name="sort"`,
-				`name="fav" value="1"`,
-				`value="worn" selected`,
-			},
+			name: "sort select carries the current sort",
+			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "fav", Sort: service.SortMostWorn, Filter: service.OutfitFilter{Favourite: true}, Today: today},
+			want: []string{`name="sort"`, `form="outfit-filters"`, `value="worn" selected`},
+		},
+		{
+			name:    "filters with no results offer to clear them",
+			view:    pages.OutfitsView{Tab: "all", Filter: service.OutfitFilter{Tags: []string{"travel"}}, Today: today},
+			want:    []string{"No outfits match", `href="/outfits?tab=all"`},
+			notWant: []string{"No outfits to show"},
 		},
 		{
 			name:    "empty favourites view explains itself",
-			view:    pages.OutfitsView{Tab: "fav", Today: today},
+			view:    pages.OutfitsView{Tab: "fav", Filter: service.OutfitFilter{Favourite: true}, Today: today},
 			want:    []string{"No matching outfits", "Show all outfits"},
-			notWant: []string{"No outfits yet"},
+			notWant: []string{"No outfits match"},
 		},
 	}
 

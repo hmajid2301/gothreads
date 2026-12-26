@@ -409,11 +409,13 @@ func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
 		name         string
 		wears        int
 		washAfter    bool
+		washBetween  bool
 		wantCount    int
 		wantSinceWsh int
 	}{
 		{name: "decrements both counters", wears: 2, wantCount: 1, wantSinceWsh: 1},
 		{name: "wears since wash never goes below zero", wears: 1, washAfter: true, wantCount: 0, wantSinceWsh: 0},
+		{name: "wear before the last wash keeps the counter", wears: 2, washBetween: true, wantCount: 1, wantSinceWsh: 1},
 	}
 
 	for _, tt := range tests {
@@ -427,21 +429,32 @@ func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
 			_, err := env.owner.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
 			require.NoError(t, err)
 
-			var last service.WearEvent
-			for range tt.wears {
+			var first, last service.WearEvent
+			for i := range tt.wears {
+				if tt.washBetween && i == 1 {
+					_, err = env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)})
+					require.NoError(t, err)
+				}
 				last, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
 					ItemID: item.ID,
-					WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+					WornOn: time.Date(2026, 12, 1+2*i, 0, 0, 0, 0, time.UTC),
 					Source: service.WearSourceManual,
 				})
 				require.NoError(t, err)
+				if i == 0 {
+					first = last
+				}
+			}
+			target := last
+			if tt.washBetween {
+				target = first
 			}
 			if tt.washAfter {
 				_, err = env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 				require.NoError(t, err)
 			}
 
-			got, err := env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: item.ID, WearID: last.ID})
+			got, err := env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: item.ID, WearID: target.ID})
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantCount, got.WearCount)
 			assert.Equal(t, service.Laundry{WearsSinceWash: tt.wantSinceWsh, Threshold: 5}, got.Laundry)

@@ -45,20 +45,30 @@ FROM wash_events
 WHERE item_id = sqlc.arg(item_id)::uuid
 ORDER BY washed_on DESC, created_at DESC;
 
+-- name: GetWearEventDay :one
+SELECT worn_on FROM wear_history
+WHERE id = sqlc.arg(wear_id)::uuid AND item_id = sqlc.arg(item_id)::uuid;
+
 -- name: DeleteWearEvent :one
 WITH deleted AS (
     DELETE FROM wear_history
     WHERE id = sqlc.arg(wear_id)::uuid AND item_id = sqlc.arg(item_id)::uuid
-    RETURNING item_id
+    RETURNING item_id, worn_on, created_at, calendar_entry_id
+), washed_since AS (
+    SELECT EXISTS (
+        SELECT 1 FROM wash_events w, deleted d
+        WHERE w.item_id = d.item_id AND (w.washed_on, w.created_at) > (d.worn_on, d.created_at)
+    ) AS yes
 ), dropped AS (
     UPDATE items i
-    SET wear_count = GREATEST(i.wear_count - 1, 0), wears_since_wash = GREATEST(i.wears_since_wash - 1, 0)
-    FROM users u
+    SET wear_count = GREATEST(i.wear_count - 1, 0),
+        wears_since_wash = CASE WHEN washed_since.yes THEN i.wears_since_wash ELSE GREATEST(i.wears_since_wash - 1, 0) END
+    FROM users u, washed_since
     WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
     RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
 )
-SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
-FROM dropped;
+SELECT dropped.wear_count, dropped.wears_since_wash, dropped.laundry_threshold, dropped.price_minor, dropped.currency, deleted.calendar_entry_id
+FROM dropped, deleted;
 
 -- name: MarkItemWashed :one
 WITH prior AS (

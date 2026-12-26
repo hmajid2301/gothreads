@@ -3,9 +3,9 @@ package components
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
+
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 )
@@ -30,6 +30,12 @@ type RepairFormInput struct {
 	Today   time.Time
 	Insight string
 	From    string
+	Shops   []service.RepairShop
+	Picker  []service.RepairPickerOption
+}
+
+func (in RepairFormInput) picking() bool {
+	return in.Picker != nil
 }
 
 func (in RepairFormInput) from() string {
@@ -55,18 +61,57 @@ func (in RepairFormInput) value() service.Repair {
 }
 
 func (in RepairFormInput) id(name string) string {
-	return fmt.Sprintf("repair-%s-%s", in.Mode, name)
+	return fmt.Sprintf("repair-%s", name)
 }
 
 func (in RepairFormInput) title() string {
-	switch {
-	case in.Repair != nil:
+	if in.Repair != nil {
 		return "Edit repair"
-	case in.away():
-		return "It's away now"
-	default:
-		return "Already done"
 	}
+	return "Log a repair"
+}
+
+func (in RepairFormInput) showAway() bool {
+	return in.Repair == nil || in.away()
+}
+
+func (in RepairFormInput) showDone() bool {
+	return in.Repair == nil || !in.away()
+}
+
+func (in RepairFormInput) itemID() string {
+	if in.Item.ID == uuid.Nil {
+		return ""
+	}
+	return in.Item.ID.String()
+}
+
+func (in RepairFormInput) state() string {
+	state, _ := json.Marshal(map[string]string{
+		"mode": in.Mode, "due": in.dueOn(), "itemId": in.itemID(), "itemName": in.Item.Name, "itemImage": repairItemImage(in.Item),
+	})
+	return string(state)
+}
+
+func (in RepairFormInput) shopDue(shop service.RepairShop) string {
+	if in.Repair != nil {
+		return ""
+	}
+	return in.Today.AddDate(0, 0, shop.TurnaroundDays).Format(time.DateOnly)
+}
+
+func (in RepairFormInput) conflictsURL() string {
+	if in.picking() {
+		return "/repairs/conflicts"
+	}
+	return fmt.Sprintf("/items/%s/repairs/conflicts", in.Item.ID)
+}
+
+func repairItemImage(item service.Item) string {
+	if item.ImageURL == "" {
+		return ""
+	}
+	return Thumb(item.ImageURL)
 }
 
 func (in RepairFormInput) cost() string {
@@ -80,8 +125,15 @@ func (in RepairFormInput) droppedOn() string {
 	if d := in.value().DroppedOn; d != nil {
 		return d.Format(time.DateOnly)
 	}
-	if in.Repair == nil && in.away() {
+	if in.Repair == nil {
 		return in.Today.Format(time.DateOnly)
+	}
+	return ""
+}
+
+func (in RepairFormInput) doneDroppedOn() string {
+	if d := in.value().DroppedOn; d != nil {
+		return d.Format(time.DateOnly)
 	}
 	return ""
 }
@@ -96,6 +148,9 @@ func (in RepairFormInput) doneOn() string {
 func (in RepairFormInput) dueOn() string {
 	if d := in.value().DueOn; d != nil {
 		return d.Format(time.DateOnly)
+	}
+	if in.Repair == nil {
+		return in.Today.AddDate(0, 0, service.DefaultRepairTurnaroundDays).Format(time.DateOnly)
 	}
 	return ""
 }
@@ -112,6 +167,10 @@ func RepairCurrency(item service.Item, repair *service.Repair) string {
 		return item.Price.Currency
 	}
 	return Currencies[0]
+}
+
+func repairModePressed(pressed bool) string {
+	return fmt.Sprint(pressed)
 }
 
 func repairWhoData(who string) string {
@@ -153,6 +212,9 @@ func repairFormAction(in RepairFormInput) templ.Attributes {
 	if in.Repair != nil {
 		return templ.Attributes{"hx-put": fmt.Sprintf("/repairs/%s", in.Repair.ID)}
 	}
+	if in.picking() {
+		return templ.Attributes{"hx-post": "/repairs"}
+	}
 	return templ.Attributes{"hx-post": fmt.Sprintf("/items/%s/repairs", in.Item.ID)}
 }
 
@@ -161,22 +223,29 @@ templ RepairForm(in RepairFormInput) {
 		{ repairFormAction(in)... }
 		{ repairFormTarget(in.from())... }
 		@htmx:after-request.self="if ($event.detail.successful) $dispatch('close-repair-form')"
+		x-data={ in.state() }
 		class="flex flex-col gap-4 p-5"
-		data-repair-form={ in.Mode }
+		data-repair-form
 	>
 		<input type="hidden" name="from" value={ in.from() }/>
 		if in.Insight != "" {
 			<input type="hidden" name="insight" value={ in.Insight }/>
 		}
 		if in.Repair == nil {
-			<input type="hidden" name="mode" value={ in.Mode }/>
+			<input type="hidden" name="mode" value={ in.Mode } :value="mode"/>
 		}
 		<div>
 			<h2 class="text-foreground text-lg font-bold">{ in.title() }</h2>
-			if in.from() == RepairFromRepairs {
+			if in.Repair != nil && in.from() == RepairFromRepairs {
 				<p class="text-muted-foreground text-sm" data-repair-form-item>{ in.Item.Name }</p>
 			}
 		</div>
+		if in.picking() {
+			@repairItemCombobox(in)
+		}
+		if in.Repair == nil {
+			@repairModeToggle(in.away())
+		}
 		<fieldset class="flex flex-wrap gap-2">
 			<legend class="text-foreground mb-1.5 text-sm font-semibold">What kind?</legend>
 			for _, k := range service.RepairKinds {
@@ -190,6 +259,7 @@ templ RepairForm(in RepairFormInput) {
 			<span class="text-foreground text-sm font-semibold">What's being done?</span>
 			<input type="text" name="description" value={ in.value().Description } maxlength="200" required placeholder="Take up the hem 2cm" class={ repairInputClass }/>
 		</label>
+		@repairWhere(in)
 		<div class="flex flex-col gap-1.5">
 			<label for={ in.id("cost") } class="text-foreground text-sm font-semibold">Cost (optional)</label>
 			<div class="flex gap-2">
@@ -197,92 +267,176 @@ templ RepairForm(in RepairFormInput) {
 				@CurrencySelect(CurrencySelectInput{ID: in.id("currency"), Selected: RepairCurrency(in.Item, in.Repair)})
 			</div>
 		</div>
-		@repairWho(in.id("who"), in.value().DoneBy)
-		if in.away() {
-			<div class="grid grid-cols-2 gap-3">
-				<label class="flex flex-col gap-1.5">
-					<span class="text-foreground text-sm font-semibold">Dropped off</span>
-					<input type="date" name="dropped_on" value={ in.droppedOn() } max={ in.maxDate() } required class={ repairInputClass }/>
-				</label>
-				<label class="flex flex-col gap-1.5">
-					<span class="text-foreground text-sm font-semibold">Due back</span>
-					<input type="date" name="due_on" value={ in.dueOn() } class={ repairInputClass }/>
-				</label>
+		if in.showAway() {
+			<div x-show="mode === 'away'" x-cloak class="flex flex-col gap-3" data-repair-dates="away">
+				<div class="grid grid-cols-2 gap-3">
+					<label class="flex flex-col gap-1.5">
+						<span class="text-foreground text-sm font-semibold">Dropped off</span>
+						<input type="date" name="dropped_on" value={ in.droppedOn() } max={ in.maxDate() } required disabled?={ !in.away() } :disabled="mode !== 'away'" class={ repairInputClass }/>
+					</label>
+					<label class="flex flex-col gap-1.5">
+						<span class="text-foreground text-sm font-semibold">Due back</span>
+						<input type="date" name="due_on" value={ in.dueOn() } x-model="due" disabled?={ !in.away() } :disabled="mode !== 'away'" class={ repairInputClass }/>
+					</label>
+				</div>
+				<div
+					hx-get={ in.conflictsURL() }
+					hx-trigger="load, change from:closest form"
+					hx-include="closest form"
+					hx-target="this"
+					hx-swap="innerHTML"
+					aria-live="polite"
+				></div>
 			</div>
-			<div
-				hx-get={ fmt.Sprintf("/items/%s/repairs/conflicts", in.Item.ID) }
-				hx-trigger="load, change from:closest form"
-				hx-include="closest form"
-				hx-target="this"
-				hx-swap="innerHTML"
-				aria-live="polite"
-			></div>
-		} else {
-			<div class="grid grid-cols-2 gap-3">
+		}
+		if in.showDone() {
+			<div x-show="mode === 'done'" x-cloak class="grid grid-cols-2 gap-3" data-repair-dates="done">
 				<label class="flex flex-col gap-1.5">
 					<span class="text-foreground text-sm font-semibold">Done on</span>
-					<input type="date" name="done_on" value={ in.doneOn() } max={ in.maxDate() } required class={ repairInputClass }/>
+					<input type="date" name="done_on" value={ in.doneOn() } max={ in.maxDate() } required disabled?={ in.away() } :disabled="mode !== 'done'" class={ repairInputClass }/>
 				</label>
 				<label class="flex flex-col gap-1.5">
 					<span class="text-foreground text-sm font-semibold">Dropped off (optional)</span>
-					<input type="date" name="dropped_on" value={ in.droppedOn() } max={ in.maxDate() } class={ repairInputClass }/>
+					<input type="date" name="dropped_on" value={ in.doneDroppedOn() } max={ in.maxDate() } disabled?={ in.away() } :disabled="mode !== 'done'" class={ repairInputClass }/>
 				</label>
 			</div>
 		}
 		<div id={ RepairFormErrorsID } aria-live="polite"></div>
-		@repairFormButtons("Save")
+		if in.picking() {
+			@repairFormButtons(repairButtonsInput{Label: "Save", NeedsItem: true})
+		} else {
+			@repairFormButtons(repairButtonsInput{Label: "Save"})
+		}
 	</form>
 }
 
-func itemsByName(items []service.Item) []service.Item {
-	out := slices.Clone(items)
-	slices.SortStableFunc(out, func(a, b service.Item) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	return out
+templ repairModeToggle(away bool) {
+	<div role="group" aria-label="Where is it now?" class="grid grid-cols-2 gap-2" data-repair-mode>
+		<button type="button" @click="mode = 'away'" aria-pressed={ repairModePressed(away) } :aria-pressed="(mode === 'away').toString()" class={ repairModeClass }>It's away now</button>
+		<button type="button" @click="mode = 'done'" aria-pressed={ repairModePressed(!away) } :aria-pressed="(mode === 'done').toString()" class={ repairModeClass }>Already done</button>
+	</div>
 }
 
-func repairPickerOption(item service.Item) string {
-	if item.AtRepair {
-		return fmt.Sprintf("%s · already away", item.Name)
-	}
-	return item.Name
-}
+const repairModeClass = "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-secondary aria-pressed:text-ink aria-pressed:shadow-sm rounded-btn cursor-pointer border-2 px-3 py-2 text-sm font-semibold transition-all duration-150"
 
-templ RepairItemPicker(items []service.Item) {
-	if len(items) == 0 {
-		<div class="flex flex-col gap-4 p-5" data-repair-item-picker-empty>
-			<h2 class="text-foreground text-lg font-bold">Log a repair</h2>
-			<p class="text-muted-foreground text-sm">Add something to your wardrobe first, then log a repair for it.</p>
-			<div class="flex justify-end gap-2">
-				<button type="button" @click="$dispatch('close-repair-form')" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
-				<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">Add an item</a>
+templ repairItemCombobox(in RepairFormInput) {
+	<div class="flex flex-col gap-1.5" data-repair-item-combobox>
+		<div x-show="!itemId" x-cloak class="flex flex-col gap-1.5">
+			<label for="repair-item-search" class="text-foreground text-sm font-semibold">Which item?</label>
+			<input
+				id="repair-item-search"
+				type="search"
+				name="q"
+				x-ref="itemSearch"
+				autocomplete="off"
+				aria-controls="repair-item-options"
+				placeholder="Search your wardrobe"
+				hx-get="/repairs/items"
+				hx-trigger="input changed delay:200ms, search"
+				hx-target="#repair-item-options"
+				hx-swap="innerHTML"
+				hx-sync="this:replace"
+				@keydown.enter.prevent
+				class={ repairInputClass }
+			/>
+			<div id="repair-item-options">
+				@RepairItemOptions(in.Picker, "")
 			</div>
 		</div>
-	} else {
-		@repairItemPickerForm(items)
+		<div x-show="itemId" x-cloak class="border-border bg-surface flex items-center gap-3 rounded-2xl border-2 p-2" data-repair-item-picked>
+			<span class="border-border bg-card h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2">
+				<img x-show="itemImage" x-cloak :src="itemImage" alt="" class="dark:bg-photo h-full w-full object-cover"/>
+			</span>
+			<span class="text-foreground min-w-0 flex-1 truncate text-sm font-semibold" x-text="itemName"></span>
+			<button type="button" @click="itemId = ''; itemName = ''; itemImage = ''; $nextTick(() => $refs.itemSearch.focus())" class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold">Change</button>
+		</div>
+		<input type="hidden" name="item_id" :value="itemId" value={ in.itemID() }/>
+	</div>
+}
+
+func repairOptionNote(o service.RepairPickerOption) string {
+	switch {
+	case o.Away && o.Shop != "":
+		return fmt.Sprintf("Already at %s", o.Shop)
+	case o.Away:
+		return "Already away"
+	default:
+		return o.Item.Brand
 	}
 }
 
-templ repairItemPickerForm(items []service.Item) {
-	<form
-		hx-get="/repairs/new"
-		hx-target={ fmt.Sprintf("#%s", RepairModalID) }
-		hx-swap="innerHTML"
-		class="flex flex-col gap-4 p-5"
-		data-repair-item-picker
-	>
-		<h2 class="text-foreground text-lg font-bold">Log a repair</h2>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-foreground text-sm font-semibold">Which item?</span>
-			<select name="item" required class={ repairInputClass }>
-				<option value="">Choose an item</option>
-				for _, item := range itemsByName(items) {
-					<option value={ item.ID.String() } disabled?={ item.AtRepair }>{ repairPickerOption(item) }</option>
-				}
-			</select>
-		</label>
-		@repairFormButtons("Next")
-	</form>
+templ RepairItemOptions(options []service.RepairPickerOption, query string) {
+	<ul aria-label="Items" class="flex max-h-60 flex-col gap-1 overflow-y-auto">
+		if query == "" && len(options) > 0 {
+			<li class="text-muted-foreground px-2 pt-1 text-xs font-bold tracking-wider uppercase">Most worn</li>
+		}
+		for _, o := range options {
+			<li>
+				<button
+					type="button"
+					data-repair-item-option={ o.Item.ID.String() }
+					data-id={ o.Item.ID.String() }
+					data-name={ o.Item.Name }
+					data-image={ repairItemImage(o.Item) }
+					disabled?={ o.Away }
+					@click="itemId = $el.dataset.id; itemName = $el.dataset.name; itemImage = $el.dataset.image; $nextTick(() => $dispatch('change'))"
+					class="text-foreground hover:bg-surface flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+				>
+					<span class="border-border bg-surface h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2" aria-hidden="true">
+						if o.Item.ImageURL != "" {
+							<img src={ Thumb(o.Item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
+						}
+					</span>
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="truncate text-sm font-semibold">{ o.Item.Name }</span>
+						if note := repairOptionNote(o); note != "" {
+							<span class="text-muted-foreground truncate text-xs">{ note }</span>
+						}
+					</span>
+				</button>
+			</li>
+		}
+		if len(options) == 0 {
+			<li class="text-muted-foreground p-2 text-sm">{ fmt.Sprintf("Nothing in your wardrobe matches “%s”.", query) }</li>
+		}
+	</ul>
 }
+
+templ RepairNoItems() {
+	<div class="flex flex-col gap-4 p-5" data-repair-item-picker-empty>
+		<h2 class="text-foreground text-lg font-bold">Log a repair</h2>
+		<p class="text-muted-foreground text-sm">Add something to your wardrobe first, then log a repair for it.</p>
+		<div class="flex justify-end gap-2">
+			<button type="button" @click="$dispatch('close-repair-form')" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
+			<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">Add an item</a>
+		</div>
+	</div>
+}
+
+templ repairWhere(in RepairFormInput) {
+	<div class="flex flex-col gap-1.5" x-data={ repairWhoData(in.value().DoneBy) }>
+		<label for={ in.id("who") } class="text-foreground text-sm font-semibold">Where (optional)</label>
+		<input type="text" name="done_by" id={ in.id("who") } x-model="who" value={ in.value().DoneBy } maxlength="100" placeholder="Tailor Joe" class={ repairInputClass }/>
+		<div class="flex flex-wrap gap-2" role="group" aria-label="Past shops">
+			for _, shop := range in.Shops {
+				<button
+					type="button"
+					data-shop={ shop.Name }
+					if due := in.shopDue(shop); due != "" {
+						data-due={ due }
+					}
+					aria-pressed={ repairModePressed(shop.Name == in.value().DoneBy) }
+					:aria-pressed="(who === $el.dataset.shop).toString()"
+					@click="who = $el.dataset.shop; if ($el.dataset.due && mode === 'away') { due = $el.dataset.due; $nextTick(() => $dispatch('change')) }"
+					class={ repairShopChipClass }
+				>{ shop.Name }</button>
+			}
+			<button type="button" data-shop="Me" aria-pressed={ repairModePressed(in.value().DoneBy == "Me") } :aria-pressed="(who === 'Me').toString()" @click="who = 'Me'" class={ repairShopChipClass }>Me</button>
+		</div>
+	</div>
+}
+
+const repairShopChipClass = "border-border bg-card text-foreground not-aria-pressed:hover:bg-surface aria-pressed:bg-secondary aria-pressed:text-ink max-w-full cursor-pointer truncate rounded-full border-2 px-3 py-1 text-sm font-semibold"
 
 templ repairWho(id string, who string) {
 	<div class="flex flex-col gap-1.5" x-data={ repairWhoData(who) }>
@@ -294,10 +448,21 @@ templ repairWho(id string, who string) {
 	</div>
 }
 
-templ repairFormButtons(label string) {
+type repairButtonsInput struct {
+	Label     string
+	NeedsItem bool
+}
+
+templ repairFormButtons(in repairButtonsInput) {
 	<div class="flex justify-end gap-2">
 		<button type="button" @click="$dispatch('close-repair-form')" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
-		<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">{ label }</button>
+		<button
+			type="submit"
+			if in.NeedsItem {
+				:disabled="!itemId"
+			}
+			class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-60"
+		>{ in.Label }</button>
 	</div>
 }
 
@@ -332,7 +497,7 @@ templ RepairCollectForm(in RepairCollectInput) {
 		</div>
 		@repairWho("repair-collect-who", in.Repair.DoneBy)
 		<div id={ RepairFormErrorsID } aria-live="polite"></div>
-		@repairFormButtons("Save")
+		@repairFormButtons(repairButtonsInput{Label: "Save"})
 	</form>
 }
 

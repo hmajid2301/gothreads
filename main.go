@@ -319,7 +319,7 @@ func mainLogic() error {
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	insightsService := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
-		Trips: tripService, Calendar: wearStore, States: insightStateService,
+		Trips: tripService, Calendar: wearStore, States: insightStateService, Weather: weatherService,
 	})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,

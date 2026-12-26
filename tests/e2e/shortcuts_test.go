@@ -22,7 +22,7 @@ func TestE2EShortcuts(t *testing.T) {
 			name:  "GoToWardrobe",
 			start: "/",
 			run: func(t *testing.T, page playwright.Page) {
-				pressKeys(t, page, "g", "w")
+				typeKeys(t, page, "gw")
 				require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe", webappURL)))
 			},
 		},
@@ -30,7 +30,7 @@ func TestE2EShortcuts(t *testing.T) {
 			name:  "NewOutfit",
 			start: "/",
 			run: func(t *testing.T, page playwright.Page) {
-				pressKeys(t, page, "n", "o")
+				typeKeys(t, page, "no")
 				require.NoError(t, page.WaitForURL("**/outfits/new"))
 			},
 		},
@@ -38,7 +38,7 @@ func TestE2EShortcuts(t *testing.T) {
 			name:  "HelpListsShortcuts",
 			start: "/outfits",
 			run: func(t *testing.T, page playwright.Page) {
-				pressKeys(t, page, "g", "?")
+				typeKeys(t, page, "g?")
 				help := page.Locator("#shortcut-help")
 				require.NoError(t, expect.Locator(help).ToBeVisible())
 				require.NoError(t, expect.Locator(help).ToContainText("Go to calendar"))
@@ -174,4 +174,10 @@ func pressKeys(t *testing.T, page playwright.Page, keys ...string) {
 	for _, key := range keys {
 		require.NoError(t, page.Keyboard().Press(key))
 	}
+}
+
+// Prefix shortcuts expire after 1s, so a sequence goes to the browser in one call.
+func typeKeys(t *testing.T, page playwright.Page, keys string) {
+	t.Helper()
+	require.NoError(t, page.Keyboard().Type(keys))
 }

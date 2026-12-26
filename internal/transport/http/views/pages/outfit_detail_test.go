@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"html"
 	"strings"
 	"testing"
 	"time"
@@ -232,7 +233,7 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 		{name: "head to toe", key: "stack", want: []string{`id="outfit-stack"`, ">top</span>"}},
 	}
 
-	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", Items: []service.Item{tee}}, today, nil))
+	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", WornCount: 1, Items: []service.Item{tee}}, today, nil))
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -242,6 +243,95 @@ func TestUnitOutfitDetailViews(t *testing.T) {
 			assert.Contains(t, html, `x-show="view === '`+tt.key+`'"`)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailViewTabs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		key  string
+		next string
+		prev string
+	}{
+		{key: "lay", next: "card", prev: "stack"},
+		{key: "card", next: "receipt", prev: "lay"},
+		{key: "receipt", next: "stack", prev: "card"},
+		{key: "stack", next: "lay", prev: "receipt"},
+	}
+
+	page := html.UnescapeString(render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics"}, time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), nil)))
+
+	assert.Contains(t, page, `<div role="tablist" aria-label="Outfit views" class="bg-card border-border inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full border-3 p-1">`)
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			t.Parallel()
+
+			start := strings.Index(page, `id="outfit-tab-`+tt.key+`"`)
+			require.GreaterOrEqual(t, start, 0)
+			tab := page[start : start+strings.Index(page[start:], ">")]
+
+			for _, s := range []string{
+				`aria-controls="outfit-view-` + tt.key + `"`,
+				`:aria-selected="(view === '` + tt.key + `').toString()"`,
+				`:tabindex="view === '` + tt.key + `' ? 0 : -1"`,
+				`:class="view === '` + tt.key + `' ? 'bg-primary text-ink shadow-sm' : 'text-foreground hover:bg-surface'"`,
+				`@keydown.right.prevent="view = '` + tt.next + `'; $refs.tab_` + tt.next + `.focus()"`,
+				`@keydown.left.prevent="view = '` + tt.prev + `'; $refs.tab_` + tt.prev + `.focus()"`,
+			} {
+				assert.Contains(t, tab, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailFlatLay(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	shoes := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Derbies", Category: "Shoes", ImageURL: "/images/derbies.png"}
+	trousers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Pleated Trousers", Category: "Bottoms", ColorSwatch: "Grey"}
+	jacket := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chore Jacket", Category: "Outerwear", ImageURL: "/images/chore.png"}
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name:  "pieces lie flat in an even grid, top layer first",
+			items: []service.Item{shoes, trousers, jacket},
+			want: []string{
+				`<ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">`,
+				`href="/items/` + jacket.ID.String() + `"`, `src="/images/chore.png?w=480"`, ">Chore Jacket</span>",
+				`href="/items/` + trousers.ID.String() + `"`, "bg-swatch-soft-grey", ">Pleated Trousers</span>",
+				`href="/items/` + shoes.ID.String() + `"`, `src="/images/derbies.png?w=480"`, ">Derbies</span>",
+			},
+		},
+		{
+			name:    "an empty outfit says so in both views",
+			want:    []string{">No pieces yet</p>", ">No pieces yet</p>"},
+			missing: []string{"🧺", `id="outfit-layout"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Workwear", Items: tt.items}, today, nil))
+
+			at := 0
+			for _, s := range tt.want {
+				i := strings.Index(html[at:], s)
+				require.GreaterOrEqual(t, i, 0, "missing or out of order: %s", s)
+				at += i + len(s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

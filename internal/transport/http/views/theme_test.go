@@ -192,7 +192,7 @@ func TestUnitDarkModeIsQuiet(t *testing.T) {
 		{name: "dark photo backdrop is light", ok: strings.Contains(darkBlock[1], "--color-photo: #EDE6EF")},
 		{name: "item card cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_thumb.templ"], "bg-photo")},
 		{name: "item tile cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_tiles.templ"], "bg-photo")},
-		{name: "outfit layout cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/outfit_layout.templ"], "bg-photo")},
+		{name: "outfit layout cut-outs sit on the item backdrop", ok: strings.Contains(templates["components/outfit_layout.templ"], "ItemBackdrop(item)")},
 		{name: "shared outfit cut-outs sit on the photo backdrop", ok: strings.Count(templates["pages/shared_outfit.templ"], "bg-photo") >= 3},
 		{name: "item gallery cut-outs sit on the photo backdrop", ok: strings.Count(templates["pages/item_gallery.templ"], "bg-photo") >= 3},
 	}

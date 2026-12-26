@@ -446,6 +446,8 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.attachAIRating(ctx, &outfit)
+
 	var shareRows []pages.ShareLinkView
 	if !outfit.IsDraft && h.shares != nil {
 		links, err := h.shares.ListShareLinksForOutfit(ctx, outfit.ID)
@@ -460,6 +462,19 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(pages.OutfitDetail(outfit, clock.Today(ctx), shareRows)).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) attachAIRating(ctx context.Context, outfit *service.Outfit) {
+	state, err := h.service.OutfitRatingState(ctx, auth.MustGetFromContext(ctx).UserID, outfit.ID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to get outfit rating", slog.Any("error", err))
+		return
+	}
+	if state.Rating == nil {
+		return
+	}
+	outfit.AIRatingScore = &state.Rating.Score
+	outfit.AIRatingFeedback = state.Rating.Feedback
 }
 
 // SetFavourite stars (PUT) or unstars (DELETE) an outfit and returns the updated button.

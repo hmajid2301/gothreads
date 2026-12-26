@@ -175,24 +175,25 @@ func (s *OutfitService) WithPhotoStorage(photos ImageStorage) *OutfitService {
 }
 
 type Outfit struct {
-	ManualRating  *int
-	AIRatingScore *int
-	ID            uuid.UUID
-	Name          string
-	Description   string
-	Tags          []string
-	Favourite     bool
-	IsDraft       bool
-	Archived      bool
-	Seasons       []string
-	Cover         string
-	Items         []Item
-	Photos        []OutfitPhoto
-	CreatedAt     time.Time
-	WornCount     int
-	LastWorn      time.Time
-	WornDates     []time.Time
-	Occasions     []OccasionCount
+	ManualRating     *int
+	AIRatingScore    *int
+	AIRatingFeedback string
+	ID               uuid.UUID
+	Name             string
+	Description      string
+	Tags             []string
+	Favourite        bool
+	IsDraft          bool
+	Archived         bool
+	Seasons          []string
+	Cover            string
+	Items            []Item
+	Photos           []OutfitPhoto
+	CreatedAt        time.Time
+	WornCount        int
+	LastWorn         time.Time
+	WornDates        []time.Time
+	Occasions        []OccasionCount
 }
 
 type OutfitPhoto struct {

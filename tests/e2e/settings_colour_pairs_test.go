@@ -73,5 +73,10 @@ func addPair(t *testing.T, page playwright.Page, in addPairInput) {
 	_, err = pairs.GetByLabel("Second colour").SelectOption(playwright.SelectOptionValues{Values: &[]string{in.B}})
 	require.NoError(t, err)
 	require.NoError(t, pairs.Locator("label", playwright.LocatorLocatorOptions{HasText: in.Verdict}).Click())
-	require.NoError(t, pairs.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add"}).Click())
+	_, err = page.WaitForFunction(`() => !document.querySelector('#colour-pairs-settings .htmx-request, #colour-pairs-settings.htmx-request')`, nil)
+	require.NoError(t, err)
+	_, err = page.ExpectResponse("**/settings/colour-pairs", func() error {
+		return pairs.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add"}).Click()
+	})
+	require.NoError(t, err)
 }

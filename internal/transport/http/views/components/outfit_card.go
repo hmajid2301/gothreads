@@ -2,15 +2,20 @@ package components
 
 import (
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"strings"
+
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 )
 
 const (
 	outfitCardMaxMoves = 4
+	outfitCardMaxLevel = 10
 	outfitCardNone     = "—"
+	outfitCardUnknown  = "?"
 )
 
 type OutfitCardInput struct {
@@ -23,52 +28,153 @@ type outfitCardStat struct {
 	Value string
 }
 
-var outfitCardStatClasses = []string{
-	"bg-highlight text-ink border-border rounded-xl border-2 px-3 py-2",
-	"bg-secondary text-ink border-border rounded-xl border-2 px-3 py-2",
-	"bg-info text-ink border-border rounded-xl border-2 px-3 py-2",
-	"bg-accent text-ink border-border rounded-xl border-2 px-3 py-2",
+type outfitCardAttribute struct {
+	Glyph string
+	Label string
+	Class string
 }
 
-func outfitCardStatClass(i int) string {
-	return outfitCardStatClasses[i%len(outfitCardStatClasses)]
-}
-
-func outfitCardStatCols(in OutfitCardInput) string {
+func outfitCardFormality(in OutfitCardInput) string {
 	if in.Public {
-		return "grid-cols-3"
+		return ""
 	}
-	return "grid-cols-2"
+	return dominantFormality(in.Outfit.Items)
 }
 
-func outfitCardStats(in OutfitCardInput) []outfitCardStat {
-	o := in.Outfit
-	stats := []outfitCardStat{{Label: "Pieces", Value: fmt.Sprintf("%d", len(o.Items))}}
-	if in.Public {
-		return append(stats,
-			outfitCardStat{Label: "Colours", Value: countOrNone(distinct(o.Items, ItemSwatch))},
-			outfitCardStat{Label: "Brands", Value: countOrNone(distinct(o.Items, func(i service.Item) string { return strings.TrimSpace(i.Brand) }))},
-		)
+type OutfitCardKind int
+
+const (
+	OutfitCardNormal OutfitCardKind = iota
+	OutfitCardEffect
+	OutfitCardSpell
+	OutfitCardTrap
+	OutfitCardRitual
+	outfitCardKinds
+)
+
+func OutfitCardKindFor(id uuid.UUID) OutfitCardKind {
+	h := fnv.New32a()
+	_, _ = h.Write(id.Bytes())
+	return OutfitCardKind(h.Sum32() % uint32(outfitCardKinds))
+}
+
+func (k OutfitCardKind) Label() string {
+	switch k {
+	case OutfitCardEffect:
+		return "Effect Monster"
+	case OutfitCardSpell:
+		return "Spell Card"
+	case OutfitCardTrap:
+		return "Trap Card"
+	case OutfitCardRitual:
+		return "Ritual Monster"
+	default:
+		return "Normal Monster"
 	}
-	worn, last := outfitCardNone, outfitCardNone
-	if o.WornCount > 0 {
-		worn = fmt.Sprintf("%d×", o.WornCount)
+}
+
+func (k OutfitCardKind) FrameClass() string {
+	switch k {
+	case OutfitCardEffect:
+		return "bg-primary text-ink"
+	case OutfitCardSpell:
+		return "bg-secondary text-ink"
+	case OutfitCardTrap:
+		return "bg-accent text-ink"
+	case OutfitCardRitual:
+		return "bg-info text-ink"
+	default:
+		return "bg-highlight text-ink"
 	}
-	if !o.LastWorn.IsZero() {
-		last = o.LastWorn.Format("2 Jan 2006")
+}
+
+func outfitCardBadgeFill(formality string) string {
+	switch formality {
+	case "casual":
+		return "bg-highlight"
+	case "smart_casual":
+		return "bg-primary"
+	case "smart":
+		return "bg-secondary"
+	default:
+		return "bg-info"
 	}
-	return append(stats,
-		outfitCardStat{Label: "Worn", Value: worn},
-		outfitCardStat{Label: "Last worn", Value: last},
-		outfitCardStat{Label: "Per wear", Value: outfitCardPerWear(o)},
-	)
+}
+
+func outfitCardAttributeFor(formality string) (outfitCardAttribute, bool) {
+	const badge = "border-border text-ink grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-base shadow-sm"
+	glyphs := map[string]string{"casual": "👕", "smart_casual": "👔", "smart": "🧥", "formal": "🎩"}
+	glyph, ok := glyphs[formality]
+	if !ok {
+		return outfitCardAttribute{}, false
+	}
+	return outfitCardAttribute{
+		Glyph: glyph,
+		Label: fmt.Sprintf("%s attribute", service.FormalityLabel(formality)),
+		Class: fmt.Sprintf("%s %s", outfitCardBadgeFill(formality), badge),
+	}, true
+}
+
+func outfitCardStars(rating *int) []bool {
+	stars := make([]bool, outfitCardMaxLevel)
+	if rating == nil {
+		return stars
+	}
+	for i := range min(max(*rating, 0), outfitCardMaxLevel) {
+		stars[i] = true
+	}
+	return stars
+}
+
+func outfitCardStarClass(filled bool) string {
+	if filled {
+		return "bg-primary text-ink border-border grid h-5 w-5 place-items-center rounded-full border-2 text-2xs leading-none"
+	}
+	return "border-border block h-5 w-5 rounded-full border-2 border-dashed opacity-40"
+}
+
+func outfitCardLevelLabel(rating *int) string {
+	if rating == nil {
+		return "Not rated"
+	}
+	return fmt.Sprintf("Level %d of %d", *rating, outfitCardMaxLevel)
+}
+
+func outfitCardScore(score *int) string {
+	if score == nil {
+		return outfitCardUnknown
+	}
+	return fmt.Sprintf("%d", *score)
+}
+
+func outfitCardFlavour(in OutfitCardInput) string {
+	if feedback := strings.TrimSpace(in.Outfit.AIRatingFeedback); feedback != "" && !in.Public {
+		return feedback
+	}
+	return outfitCardFact(in.Outfit.ID)
+}
+
+func outfitCardFoil(in OutfitCardInput) bool {
+	return in.Outfit.Favourite && !in.Public
+}
+
+func outfitCardWorn(o service.Outfit) string {
+	return fmt.Sprintf("%d×", o.WornCount)
 }
 
 func outfitCardPerWear(o service.Outfit) string {
 	if o.WornCount == 0 {
-		return outfitCardNone
+		return fmt.Sprintf("%s/wear", outfitCardNone)
 	}
-	return OutfitPerWear(service.SummarizeOutfitCost(o.Items))
+	return fmt.Sprintf("%s/wear", OutfitPerWear(service.SummarizeOutfitCost(o.Items)))
+}
+
+func outfitCardPublicStats(o service.Outfit) []outfitCardStat {
+	return []outfitCardStat{
+		{Label: "Pieces", Value: fmt.Sprintf("%d", len(o.Items))},
+		{Label: "Colours", Value: countOrNone(distinct(o.Items, ItemSwatch))},
+		{Label: "Brands", Value: countOrNone(distinct(o.Items, func(i service.Item) string { return strings.TrimSpace(i.Brand) }))},
+	}
 }
 
 func outfitCardHero(o service.Outfit) string {
@@ -113,27 +219,25 @@ func distinct(items []service.Item, key func(service.Item) string) int {
 
 func outfitCardType(in OutfitCardInput) string {
 	var parts []string
+	formality := ""
+	if f := outfitCardFormality(in); f != "" {
+		formality = service.FormalityLabel(f)
+		parts = append(parts, formality)
+	}
+	parts = append(parts, OutfitCardKindFor(in.Outfit.ID).Label())
 	if !in.Public {
-		if f := dominantFormality(in.Outfit.Items); f != "" {
-			parts = append(parts, service.FormalityLabel(f))
-		}
 		if len(in.Outfit.Seasons) > 0 {
 			labels := make([]string, len(in.Outfit.Seasons))
 			for i, s := range in.Outfit.Seasons {
 				labels[i] = service.SeasonLabel(s)
 			}
-			parts = append(parts, strings.Join(labels, "/"))
+			parts = append(parts, strings.Join(labels, "·"))
 		}
-		if o := topOccasion(in.Outfit.Occasions); o != "" {
+		if o := topOccasion(in.Outfit.Occasions); o != "" && !strings.EqualFold(o, formality) {
 			parts = append(parts, o)
 		}
 	}
-	if len(parts) == 0 {
-		if swatch := dominant(in.Outfit.Items, ItemSwatch); swatch != "" {
-			parts = append(parts, fmt.Sprintf("%s type", swatch))
-		}
-	}
-	return strings.ToUpper(strings.Join(parts, " · "))
+	return fmt.Sprintf("[%s]", strings.Join(parts, " / "))
 }
 
 func dominantFormality(items []service.Item) string {
@@ -147,22 +251,6 @@ func dominantFormality(items []service.Item) string {
 	for _, f := range service.Formalities {
 		if counts[f.Value] > counts[best] {
 			best = f.Value
-		}
-	}
-	return best
-}
-
-func dominant(items []service.Item, key func(service.Item) string) string {
-	counts := map[string]int{}
-	best := ""
-	for _, item := range items {
-		k := key(item)
-		if k == "" {
-			continue
-		}
-		counts[k]++
-		if counts[k] > counts[best] {
-			best = k
 		}
 	}
 	return best

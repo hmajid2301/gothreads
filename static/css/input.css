@@ -2,6 +2,7 @@
 
 @source "../../internal/transport/http/views/**/*_templ.go";
 @source "../../internal/transport/http/views/components/icon.go";
+@source "../../internal/transport/http/views/components/outfit_card.go";
 @source "../offline.html";
 
 @font-face {
@@ -92,6 +93,7 @@
   --color-swatch-stripes: #5B8FA8;
 
   --color-shadow: #3A1F3D;
+  --color-foil: rgb(255 255 255 / 0.8);
   --shadow-sm: 2px 2px 0 var(--color-shadow);
   --shadow-card: 5px 5px 0 var(--color-shadow);
   --shadow-card-hover: 7px 7px 0 var(--color-shadow);
@@ -127,6 +129,7 @@
   --animate-step-out-again: step-out-again 450ms ease-out both;
   --animate-curtain-tug: curtain-tug 600ms ease-out both;
   --animate-curtain-tug-again: curtain-tug-again 600ms ease-out both;
+  --animate-foil: foil 5s ease-in-out infinite;
 
   @keyframes step-out {
     from {
@@ -148,6 +151,15 @@
   @keyframes curtain-tug-again {
     from {
       translate: -1.5rem 0;
+    }
+  }
+  @keyframes foil {
+    from {
+      translate: -150% 0;
+    }
+    60%,
+    to {
+      translate: 400% 0;
     }
   }
 }
@@ -198,6 +210,7 @@
   --color-mark: #8A6A1E;
 
   --color-shadow: #6E5876;
+  --color-foil: rgb(255 255 255 / 0.35);
 
   color-scheme: dark;
 }

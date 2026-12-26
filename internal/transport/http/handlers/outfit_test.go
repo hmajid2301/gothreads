@@ -625,6 +625,29 @@ func TestGetOutfit(t *testing.T) {
 					Items:     []service.Item{},
 					CreatedAt: time.Now(),
 				}, nil)
+				svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Date Night",
+		},
+		{
+			name:   "card shows the stored AI rating feedback",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Date Night"}, nil)
+				svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{
+					Rating: &service.OutfitRatingResult{Score: 7, Feedback: "Sharp tonal layers."},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Sharp tonal layers.",
+		},
+		{
+			name:   "rating lookup failure still renders the page",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Date Night"}, nil)
+				svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{}, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: "Date Night",
@@ -717,6 +740,7 @@ func TestUnitGetOutfitShareLinks(t *testing.T) {
 			shares := mocks.NewMockOutfitShareReader(t)
 			handler.WithShares(shares)
 			svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Date Night", IsDraft: tt.draft}, nil)
+			svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{}, nil)
 			tt.setupShares(shares)
 
 			req := authedRequest(t, http.MethodGet, "http://localhost:9090/outfits/"+outfitID.String(), nil, uuid.Must(uuid.NewV7()))

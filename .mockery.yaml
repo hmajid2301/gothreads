@@ -108,6 +108,9 @@ packages:
       ItemEmbedEnqueuer:
       LookAlikeFilter:
       ProductLookAlikes:
+  gothreads/internal/service/achievements:
+    interfaces:
+      Store:
   gothreads/internal/service/ai:
     interfaces:
       Embedder:

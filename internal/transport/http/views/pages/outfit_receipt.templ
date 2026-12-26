@@ -7,7 +7,7 @@ import (
 	"gothreads/internal/transport/http/views/components"
 )
 
-templ outfitReceipt(outfit service.Outfit) {
+templ outfitReceipt(outfit service.Outfit, shareURL string) {
 	{{ cost := service.SummarizeOutfitCost(outfit.Items) }}
 	<div id="outfit-receipt" class="relative mx-auto w-full max-w-sm pt-4">
 		<div class="bg-photo text-ink border-border shadow-card relative rounded-xl border-3 px-6 pt-6 pb-5">
@@ -49,6 +49,32 @@ templ outfitReceipt(outfit service.Outfit) {
 			</dl>
 			<p class="text-ink/70 mt-1 text-xs">{ fmt.Sprintf("%d of %d pieces priced", cost.Priced, len(cost.Lines)) }</p>
 			<p class="border-ink/30 mt-4 border-t-2 border-dashed pt-3 text-center text-sm font-medium">{ receiptFooter(outfit) }</p>
+			@receiptCodes(outfit, shareURL)
 		</div>
 	</div>
+}
+
+templ receiptCodes(outfit service.Outfit, shareURL string) {
+	{{ bar, hasBar := newReceiptBarcode(outfit.ID) }}
+	{{ code, hasQR := newReceiptQR(shareURL) }}
+	if hasBar {
+		<footer id="receipt-codes" class="mt-3 flex flex-col items-center gap-3">
+			<figure class="w-full">
+				<svg id="receipt-barcode" role="img" aria-label={ fmt.Sprintf("Barcode %s", bar.Text) } viewBox={ fmt.Sprintf("0 0 %d 40", bar.Width) } preserveAspectRatio="none" shape-rendering="crispEdges" class="fill-ink block h-14 w-full">
+					for _, b := range bar.Bars {
+						<rect x={ fmt.Sprint(b.X) } width={ fmt.Sprint(b.Width) } height="40"></rect>
+					}
+				</svg>
+				<figcaption class="mt-1 text-center font-mono text-xs tracking-widest">{ bar.Text }</figcaption>
+			</figure>
+			if hasQR {
+				<figure>
+					<svg id="receipt-qr" role="img" aria-label="QR code to the shared outfit" viewBox={ fmt.Sprintf("0 0 %d %d", code.Size, code.Size) } shape-rendering="crispEdges" class="fill-ink block h-28 w-28">
+						<path d={ code.Path }></path>
+					</svg>
+					<figcaption class="mt-1 text-center font-mono text-xs">scan me</figcaption>
+				</figure>
+			}
+		</footer>
+	}
 }

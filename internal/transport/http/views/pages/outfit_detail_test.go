@@ -129,6 +129,42 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitDetailReceiptCodes(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	past := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	future := time.Now().AddDate(1, 0, 0)
+	active := pages.ShareLinkView{Link: service.ShareLink{Token: "tok123", CreatedAt: today, ExpiresAt: &future}, URL: "https://threads.example/s/tok123"}
+	expired := pages.ShareLinkView{Link: service.ShareLink{Token: "old", CreatedAt: today, ExpiresAt: &past}, URL: "https://threads.example/s/old"}
+
+	tests := []struct {
+		name   string
+		rows   []pages.ShareLinkView
+		wantQR bool
+	}{
+		{name: "barcode only without a share link"},
+		{name: "qr with an active share link", rows: []pages.ShareLinkView{active}, wantQR: true},
+		{name: "no qr when every link has expired", rows: []pages.ShareLinkView{expired}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			outfit := service.Outfit{ID: uuid.Must(uuid.FromString("0198a3bf-7f3a-7c21-9d4e-1a2b7f3a9c21")), Name: "Weekend"}
+			html := render(t, pages.OutfitDetail(outfit, today, tt.rows))
+
+			receipt := html[strings.Index(html, `id="outfit-receipt"`):]
+			assert.Contains(t, receipt, `<svg id="receipt-barcode" role="img" aria-label="Barcode OUT-7F3A9C21"`)
+			assert.Contains(t, receipt, ">OUT-7F3A9C21</figcaption>")
+			assert.Equal(t, 46, strings.Count(receipt[:strings.Index(receipt, "</svg>")], "<rect "), "3 bars in each of 14 symbols plus 4 in the stop")
+			assert.Equal(t, tt.wantQR, strings.Contains(receipt, `<svg id="receipt-qr" role="img" aria-label="QR code to the shared outfit"`))
+			assert.Equal(t, tt.wantQR, strings.Contains(receipt, "scan me"))
+		})
+	}
+}
+
 func TestUnitOutfitDetailPhotoLightbox(t *testing.T) {
 	t.Parallel()
 

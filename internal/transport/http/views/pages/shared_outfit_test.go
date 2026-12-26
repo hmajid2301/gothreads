@@ -410,6 +410,49 @@ func TestUnitSharedOutfitDetailSentence(t *testing.T) {
 	}
 }
 
+func TestUnitSharedOutfitDetailReceipt(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{
+		ID:        uuid.Must(uuid.FromString("0198a3bf-7f3a-7c21-9d4e-1a2b7f3a9c21")),
+		Name:      "Weekend",
+		WornCount: 7,
+		Items: []service.Item{
+			{ID: uuid.Must(uuid.NewV7()), Name: "Bomber", Category: "Outerwear", WearCount: 13, Price: &service.Money{Minor: 9000, Currency: "GBP"}},
+			{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 21, Price: &service.Money{Minor: 1250, Currency: "GBP"}},
+		},
+	}
+
+	tests := []struct {
+		name   string
+		url    string
+		wantQR bool
+	}{
+		{name: "qr to the share url", url: "https://threads.example/s/tok", wantQR: true},
+		{name: "barcode only without a url"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok", URL: tt.url}, outfit))
+
+			start := strings.Index(html, `id="shared-receipt"`)
+			require.GreaterOrEqual(t, start, 0)
+			receipt := html[start:]
+			receipt = receipt[:strings.Index(receipt, "</section>")]
+			for _, s := range []string{"GO THREADS", "Weekend", "Bomber", "Outerwear", "Tee", "Tops", `aria-label="Barcode OUT-7F3A9C21"`, ">OUT-7F3A9C21</figcaption>"} {
+				assert.Contains(t, receipt, s)
+			}
+			for _, s := range []string{"£", "90.00", "12.50", "worn", "×", "COST", "PER WEAR", "priced"} {
+				assert.NotContains(t, receipt, s)
+			}
+			assert.Equal(t, tt.wantQR, strings.Contains(receipt, `aria-label="QR code to the shared outfit"`))
+		})
+	}
+}
+
 func sharedFlatLayHTML(t *testing.T, body string) string {
 	t.Helper()
 

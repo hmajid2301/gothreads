@@ -240,6 +240,46 @@ func TestE2ESharing_SharedItemGalleryFullSizeOnClick(t *testing.T) {
 	require.NoError(t, expect.Locator(detail).ToBeHidden())
 }
 
+func TestE2ESharing_ReceiptCodes(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("sharing-receipt@example.com"))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Receipt Shirt "+suffix, "Receipt Outfit "+suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+
+	openOutfit(t, page, outfitName)
+	outfitID := regexp.MustCompile(`[0-9a-f]{8}$`).FindString(page.URL())
+	code := fmt.Sprintf("OUT-%s", strings.ToUpper(outfitID))
+	barcode := playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Barcode %s", code)}
+	qr := playwright.LocatorGetByRoleOptions{Name: "QR code to the shared outfit"}
+	tab := page.GetByRole("tab", playwright.PageGetByRoleOptions{Name: "Receipt"})
+	receipt := page.Locator("#outfit-receipt")
+	require.NoError(t, tab.Click())
+	require.NoError(t, expect.Locator(receipt.GetByRole("img", barcode)).ToBeVisible())
+	require.NoError(t, expect.Locator(receipt).ToContainText(code))
+	require.NoError(t, expect.Locator(receipt.GetByRole("img", qr)).ToHaveCount(0))
+
+	shareURL := createShareLinkOnOutfitPage(t, page)
+	_, err := page.Reload()
+	require.NoError(t, err)
+	waitForAlpine(t, page)
+	require.NoError(t, tab.Click())
+	require.NoError(t, expect.Locator(receipt.GetByRole("img", qr)).ToBeVisible())
+	require.NoError(t, expect.Locator(receipt).ToContainText("scan me"))
+
+	viewer := newAnonymousPage(t)
+	gotoAndWait(t, viewer, shareURL)
+	public := viewer.Locator("#shared-receipt")
+	require.NoError(t, expect.Locator(public).ToContainText("GO THREADS"))
+	require.NoError(t, expect.Locator(public).ToContainText(itemName))
+	require.NoError(t, expect.Locator(public).ToContainText("Tops"))
+	require.NoError(t, expect.Locator(public).Not().ToContainText("COST PER WEAR"))
+	require.NoError(t, expect.Locator(public.GetByRole("img", barcode)).ToBeVisible())
+	require.NoError(t, expect.Locator(public.GetByRole("img", qr)).ToBeVisible())
+}
+
 func newAnonymousPage(t *testing.T) playwright.Page {
 	t.Helper()
 

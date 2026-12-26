@@ -72,7 +72,7 @@ func Sharing(rows []ShareLinkView) templ.Component {
 				ctx = templ.InitializeContext(ctx)
 				return nil
 			})
-			templ_7745c5c3_Err = components.PageHeader("Sharing", "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything.").Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.PageHeader(components.PageHeaderInput{Title: "Sharing", Subtitle: "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything."}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

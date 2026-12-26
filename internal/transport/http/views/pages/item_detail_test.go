@@ -640,9 +640,9 @@ func TestUnitItemDetailTabs(t *testing.T) {
 			require.GreaterOrEqual(t, start, 0)
 			nav := html[start : start+strings.Index(html[start:], "</nav>")]
 
-			assert.Equal(t, 1, strings.Count(nav, "bg-primary"))
+			assert.Equal(t, 1, strings.Count(nav, "border-primary"))
 			assert.Equal(t, 1, strings.Count(nav, `aria-current="page"`))
-			assert.Regexp(t, fmt.Sprintf(`aria-current="page"[^>]*class="[^"]*bg-primary text-ink[^"]*"[^>]*>\s*%s\s*</a>`, regexp.QuoteMeta(tt.active)), nav)
+			assert.Regexp(t, fmt.Sprintf(`aria-current="page"[^>]*class="[^"]*border-primary text-foreground[^"]*"[^>]*>\s*%s\s*</a>`, regexp.QuoteMeta(tt.active)), nav)
 			assert.NotContains(t, nav, ":class")
 			assert.NotContains(t, nav, "x-data")
 			assert.Equal(t, tt.oob, strings.Contains(html, `hx-swap-oob="true"`))

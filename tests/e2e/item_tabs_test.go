@@ -63,10 +63,10 @@ func itemTabLink(page playwright.Page, name string) playwright.Locator {
 func assertOneActiveTab(t *testing.T, page playwright.Page, name string) {
 	t.Helper()
 	nav := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Item sections"})
-	require.NoError(t, expect.Locator(nav.Locator("a.bg-primary")).ToHaveCount(1))
-	require.NoError(t, expect.Locator(nav.Locator("a.bg-primary")).ToHaveText(name))
-	require.NoError(t, expect.Locator(nav.Locator("a.bg-primary")).ToHaveClass(regexp.MustCompile(`\btext-ink\b`)))
-	require.NoError(t, expect.Locator(nav.Locator("a.bg-primary.text-muted-foreground")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(nav.Locator("a.border-primary")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(nav.Locator("a.border-primary")).ToHaveText(name))
+	require.NoError(t, expect.Locator(nav.Locator("a.border-primary")).ToHaveClass(regexp.MustCompile(`\btext-foreground\b`)))
+	require.NoError(t, expect.Locator(nav.Locator("a.border-primary.text-muted-foreground")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(nav.Locator("a[aria-current='page']")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(nav.Locator("a[aria-current='page']")).ToHaveText(name))
 }

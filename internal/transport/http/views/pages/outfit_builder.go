@@ -68,6 +68,7 @@ func builderNotWornShow(items []service.NotWornItem) string {
 }
 
 type BuilderCollection struct {
+	ID      uuid.UUID
 	Name    string
 	Members map[uuid.UUID]bool
 }

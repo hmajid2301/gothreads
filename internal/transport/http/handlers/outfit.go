@@ -18,6 +18,7 @@ import (
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/outfitformula"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -35,6 +36,7 @@ type OutfitService interface {
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
+	ColourHarmonies(ctx context.Context) outfitformula.Harmonies
 	CreateDraft(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SaveDraft(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	PublishDraft(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
@@ -316,7 +318,7 @@ func (h *OutfitHandler) builderCollection(ctx context.Context, raw string) *page
 	for _, id := range ids {
 		members[id] = true
 	}
-	return &pages.BuilderCollection{Name: collection.Name, Members: members}
+	return &pages.BuilderCollection{ID: collection.ID, Name: collection.Name, Members: members}
 }
 
 func preselectedItems(items []service.Item, raw string) []service.Item {

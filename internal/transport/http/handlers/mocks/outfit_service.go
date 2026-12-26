@@ -8,6 +8,7 @@ import (
 	"context"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/outfitformula"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -112,6 +113,59 @@ func (_c *MockOutfitService_BrowseOutfits_Call) Return(outfitBrowse service.Outf
 }
 
 func (_c *MockOutfitService_BrowseOutfits_Call) RunAndReturn(run func(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error)) *MockOutfitService_BrowseOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ColourHarmonies provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) ColourHarmonies(ctx context.Context) outfitformula.Harmonies {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ColourHarmonies")
+	}
+
+	var r0 outfitformula.Harmonies
+	if returnFunc, ok := ret.Get(0).(func(context.Context) outfitformula.Harmonies); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(outfitformula.Harmonies)
+		}
+	}
+	return r0
+}
+
+// MockOutfitService_ColourHarmonies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ColourHarmonies'
+type MockOutfitService_ColourHarmonies_Call struct {
+	*mock.Call
+}
+
+// ColourHarmonies is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockOutfitService_Expecter) ColourHarmonies(ctx any) *MockOutfitService_ColourHarmonies_Call {
+	return &MockOutfitService_ColourHarmonies_Call{Call: _e.mock.On("ColourHarmonies", ctx)}
+}
+
+func (_c *MockOutfitService_ColourHarmonies_Call) Run(run func(ctx context.Context)) *MockOutfitService_ColourHarmonies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_ColourHarmonies_Call) Return(harmonies outfitformula.Harmonies) *MockOutfitService_ColourHarmonies_Call {
+	_c.Call.Return(harmonies)
+	return _c
+}
+
+func (_c *MockOutfitService_ColourHarmonies_Call) RunAndReturn(run func(ctx context.Context) outfitformula.Harmonies) *MockOutfitService_ColourHarmonies_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,0 +1,150 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ BuilderPicker(v BuilderPickerView) {
+	<div data-picker-slot={ v.Slot } class="flex min-h-0 flex-col gap-3">
+		<div
+			hx-get={ v.searchURL() }
+			hx-trigger="builder-picker-refresh from:body"
+			hx-include="#builder-picker-q"
+			:hx-vals="pickerSelectedVals()"
+			hx-target="#builder-picker-body"
+			hx-swap="innerHTML"
+			hx-sync="#builder-picker-loader:replace"
+			class="hidden"
+		></div>
+		<div class="flex items-center gap-2">
+			<h2 id="builder-picker-title" class="text-foreground min-w-0 grow text-lg font-bold">{ v.title() }</h2>
+			<button
+				type="button"
+				@click="startSuggest(); closePicker()"
+				@htmx:after-request={ builderSuggestRecover }
+				hx-post={ builderSuggestURL(nil) }
+				hx-swap="none"
+				hx-include={ builderSuggestFields(nil) }
+				hx-vals={ v.suggestVals() }
+				:disabled="aiLoading"
+				class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-2.5 py-1 text-xs font-semibold shadow-sm disabled:cursor-wait disabled:opacity-70"
+			>✨ Suggest one</button>
+			<button type="button" @click="closePicker()" class="border-border bg-card text-foreground hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold lg:hidden">Done</button>
+		</div>
+		<input
+			type="search"
+			id="builder-picker-q"
+			name="q"
+			form="builder-picker-query"
+			value={ v.Query }
+			placeholder={ v.searchPlaceholder() }
+			aria-label={ v.searchLabel() }
+			autocomplete="off"
+			hx-get={ v.searchURL() }
+			:hx-vals="pickerSelectedVals()"
+			hx-sync="#builder-picker-loader:replace"
+			hx-trigger="input changed delay:300ms, search"
+			hx-target="#builder-picker-results"
+			hx-select="#builder-picker-results"
+			hx-swap="outerHTML"
+			@input.stop
+			@change.stop
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+		/>
+		if v.GoesWith != nil || v.showNotWornChip() || len(v.Formalities) > 0 {
+			<div role="group" aria-label="Filter pieces" class="flex flex-wrap gap-2">
+				if v.GoesWith != nil {
+					@builderPickerChip(v.goesChip()) {
+						<span class="truncate">{ v.goesLabel() }</span>
+					}
+				}
+				if v.showNotWornChip() {
+					@builderPickerChip(v.notWornChip()) {
+						Not worn lately
+					}
+				}
+				for _, f := range v.Formalities {
+					@builderPickerChip(v.formalityChip(f)) {
+						{ formalityLabel(f) }
+					}
+				}
+			</div>
+		}
+		<div id="builder-picker-results">
+			<p role="status" class="sr-only">{ v.status() }</p>
+			<div role="group" aria-label={ v.groupLabel() } class="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+				<button
+					type="button"
+					@click="startAdd(picker.slot); closePicker()"
+					class="border-border bg-highlight text-ink flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-1 text-center text-xs font-semibold"
+				><span aria-hidden="true" class="text-xl">+</span>New from link or photo</button>
+				for _, item := range v.Items {
+					@builderPickerCard(v, item)
+				}
+			</div>
+			if len(v.Items) == 0 {
+				<p class="text-muted-foreground mt-3 text-sm">{ v.emptyText() }</p>
+			}
+		</div>
+	</div>
+}
+
+templ builderPickerChip(chip pickerChip) {
+	<button
+		type="button"
+		id={ chip.ID }
+		hx-get={ chip.URL }
+		hx-include="#builder-picker-q"
+		:hx-vals="pickerSelectedVals()"
+		hx-sync="#builder-picker-loader:replace"
+		hx-target="#builder-picker-body"
+		hx-swap="innerHTML"
+		aria-pressed={ fmt.Sprintf("%t", chip.On) }
+		class={ pickerChipClass() }
+	>
+		{ children... }
+	</button>
+}
+
+templ builderPickerCard(v BuilderPickerView, item service.Item) {
+	<button
+		type="button"
+		id={ pickerCardID(item) }
+		{ builderItemData(item)... }
+		@click="pickFromPicker($el.dataset)"
+		aria-pressed={ v.pressed(item.ID) }
+		aria-label={ v.cardLabel(item) }
+		title={ item.Name }
+		class="group bg-card border-border hover:shadow-card-hover focus-visible:ring-primary aria-pressed:border-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none"
+	>
+		<div class="bg-surface relative aspect-square w-full">
+			if item.ImageURL != "" {
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "dark:bg-photo h-full w-full object-cover group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair) }/>
+			} else {
+				<div class={ "flex h-full w-full items-center justify-center text-2xl group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair) } aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+			}
+			if v.selected(item.ID) {
+				<span class="text-ink bg-primary border-border text-3xs absolute top-1 right-1 rounded-full border-2 px-1.5 font-bold">In outfit</span>
+			}
+			if item.AtRepair {
+				<span data-builder-at-repair class="bg-accent text-ink border-border text-3xs absolute bottom-1 left-1 rounded-full border px-1.5 font-bold">At repair</span>
+			} else if item.InWash {
+				<span class="bg-info text-ink border-border text-3xs absolute bottom-1 left-1 rounded-full border px-1.5 font-bold">In the wash</span>
+			} else if label := v.notWornLabel(item.ID); label != "" && v.NotWornOn {
+				<span class="bg-highlight text-ink border-border text-3xs absolute bottom-1 left-1 rounded-full border px-1.5 font-bold">{ label }</span>
+			}
+		</div>
+		<div class="flex items-center gap-1 px-1.5 py-1">
+			<p class="text-foreground min-w-0 flex-1 truncate text-xs font-semibold">{ item.Name }</p>
+			if item.IsDraft {
+				@components.DraftBadge()
+			}
+			if builderItemDueWash(item) {
+				<span class="text-2xs border-border bg-accent text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold">wash me!</span>
+			}
+		</div>
+	</button>
+}

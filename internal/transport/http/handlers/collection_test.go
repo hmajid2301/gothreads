@@ -468,6 +468,43 @@ func TestUnitOutfitHandler_Collections(t *testing.T) {
 		assert.Contains(t, body, "$el.dataset.collectionMember")
 	})
 
+	t.Run("builder picker keeps to the collection only when asked", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name    string
+			only    string
+			want    []string
+			notWant []string
+		}{
+			{name: "only members", only: "1", want: []string{member.Name, "only=1"}, notWant: []string{other.Name}},
+			{name: "everything", only: "", want: []string{member.Name, other.Name}, notWant: []string{"only=1"}},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				handler, svc, collections := setupOutfitCollectionTest(t)
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{member, other}, nil)
+				collections.EXPECT().Summary(mock.Anything, collectionID).Return(capsule, nil)
+				collections.EXPECT().MemberIDs(mock.Anything, collectionID).Return([]uuid.UUID{member.ID}, nil)
+				w := httptest.NewRecorder()
+
+				handler.ShowBuilderPicker(w, authedRequest(t, http.MethodGet, fmt.Sprintf("/outfits/new/picker?slot=Tops&collection=%s&only=%s", collectionID, tt.only), nil, uuid.Must(uuid.NewV7())))
+
+				body := w.Body.String()
+				assert.Equal(t, http.StatusOK, w.Code)
+				assert.Contains(t, body, fmt.Sprintf("collection=%s", collectionID))
+				for _, s := range tt.want {
+					assert.Contains(t, body, s)
+				}
+				for _, s := range tt.notWant {
+					assert.NotContains(t, body, s)
+				}
+			})
+		}
+	})
+
 	t.Run("builder ignores an unknown collection", func(t *testing.T) {
 		t.Parallel()
 

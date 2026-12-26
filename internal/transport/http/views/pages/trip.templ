@@ -235,13 +235,9 @@ templ TripList(v TripListView) {
 
 templ TripListContent(v TripListView) {
 	<div id="trip-list" hx-history="false" hx-ext="ignore:json-enc" class="space-y-5">
-		<header class="flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<h1 class="text-3xl font-bold">Trips</h1>
-				<p class="text-muted-foreground">Plan your outfits, then pack what you need.</p>
-			</div>
-			<a href="/trips/new" class={ tripPrimary, "inline-block" }>New trip</a>
-		</header>
+		@components.PageHeader(components.PageHeaderInput{Title: "Trips", Subtitle: "Plan your outfits, then pack what you need."}) {
+			@components.ButtonLink("+ New trip", "/trips/new")
+		}
 		if v.Notice != "" {
 			@components.FormError(v.Notice)
 		}

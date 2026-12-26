@@ -23,7 +23,7 @@ func TestE2ETripFillTheRest(t *testing.T) {
 		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
 	}
 	gotoAndWait(t, page, webappURL+"/trips")
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New trip", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, page.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, page.GetByLabel("Departure").Fill("2027-06-12"))
@@ -95,7 +95,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, button(owner.Locator("header"), "More").Click())
 	require.NoError(t, owner.Locator("header").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Trips", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips"))
-	require.NoError(t, owner.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, owner.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New trip", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, main.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, main.GetByLabel("Departure").Fill("2027-06-12"))
@@ -240,7 +240,7 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	}
 	createTrip := func(destination string, departure, ret time.Time) {
 		gotoAndWait(t, page, webappURL+"/trips")
-		require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+		require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New trip", Exact: playwright.Bool(true)}).Click())
 		require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 		require.NoError(t, page.GetByLabel("Destination").Fill(destination))
 		require.NoError(t, page.GetByLabel("Departure").Fill(departure.Format(time.DateOnly)))

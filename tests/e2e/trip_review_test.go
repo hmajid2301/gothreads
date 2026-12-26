@@ -142,7 +142,7 @@ func createReviewTrip(t *testing.T, email string) (playwright.Page, string) {
 	t.Helper()
 	page := setupTestWithLogin(t, uniqueEmail(email))
 	gotoAndWait(t, page, webappURL+"/trips")
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New trip", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, page.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, page.GetByLabel("Departure").Fill("2027-06-12"))

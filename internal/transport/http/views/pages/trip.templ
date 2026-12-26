@@ -244,7 +244,12 @@ templ TripListContent(v TripListView) {
 		if v.Notice != "" {
 			@components.FormError(v.Notice)
 		}
-		if v.Next == nil {
+		if v.Next == nil && len(v.Past) > 0 {
+			<section class={ tripPanel, "flex flex-wrap items-center justify-between gap-2" } aria-labelledby="trip-none-upcoming-title">
+				<h2 id="trip-none-upcoming-title" class="font-bold">No upcoming trip</h2>
+				<a href="/trips/new" class={ tripLink }>Plan one →</a>
+			</section>
+		} else if v.Next == nil {
 			<section class={ tripPanel, "flex flex-col items-center py-6 text-center" } aria-labelledby="trip-empty-title">
 				@components.Gopher(components.GopherBucketHat, "mb-3 h-24 w-auto")
 				<h2 id="trip-empty-title" class="text-xl font-bold">No trips yet</h2>

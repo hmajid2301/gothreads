@@ -40,14 +40,46 @@ func TestUnitTripListNextAndPast(t *testing.T) {
 	assert.Contains(t, html, `action="/trips/`+next.ID.String()+`/fill"`)
 }
 
-func TestUnitTripListEmpty(t *testing.T) {
+func TestUnitTripListWithoutNextTrip(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.TripList(pages.TripListView{Today: time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)}))
+	today := time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	past := service.Trip{
+		ID:       uuid.Must(uuid.NewV7()),
+		Settings: service.TripSettings{Destination: "Berlin", Depart: today.AddDate(0, 0, -20), Return: today.AddDate(0, 0, -18), Bag: service.TripBagChecked},
+	}
+	tests := []struct {
+		name    string
+		past    []service.Trip
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "no trips at all",
+			want:    []string{"No trips yet", "Plan your first trip", "New trip"},
+			notWant: []string{"Past trips", "No upcoming trip"},
+		},
+		{
+			name:    "only past trips",
+			past:    []service.Trip{past},
+			want:    []string{"No upcoming trip", "Plan one", "Past trips", "Berlin"},
+			notWant: []string{"No trips yet", "Plan your first trip"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Contains(t, html, "No trips yet")
-	assert.Contains(t, html, "New trip")
-	assert.NotContains(t, html, "Past trips")
+			html := render(t, pages.TripList(pages.TripListView{Past: tt.past, Today: today}))
+
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+			for _, notWant := range tt.notWant {
+				assert.NotContains(t, html, notWant)
+			}
+		})
+	}
 }
 
 func TestUnitTripNewPage(t *testing.T) {

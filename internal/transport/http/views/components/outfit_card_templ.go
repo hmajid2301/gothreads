@@ -51,7 +51,7 @@ func OutfitCard(in OutfitCardInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 = []any{"border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", outfitCardFrameClass(formality)}
+			var templ_7745c5c3_Var3 = []any{"border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", OutfitCardKindFor(in.Outfit.ID).FrameClass()}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var3...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

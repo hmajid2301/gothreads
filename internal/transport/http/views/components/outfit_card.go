@@ -2,9 +2,11 @@ package components
 
 import (
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"strings"
 
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 )
@@ -39,18 +41,63 @@ func outfitCardFormality(in OutfitCardInput) string {
 	return dominantFormality(in.Outfit.Items)
 }
 
-func outfitCardFrameClass(formality string) string {
-	switch formality {
-	case "casual":
-		return "bg-highlight text-ink"
-	case "smart_casual":
+type OutfitCardKind int
+
+const (
+	OutfitCardNormal OutfitCardKind = iota
+	OutfitCardEffect
+	OutfitCardSpell
+	OutfitCardTrap
+	OutfitCardRitual
+	outfitCardKinds
+)
+
+func OutfitCardKindFor(id uuid.UUID) OutfitCardKind {
+	h := fnv.New32a()
+	_, _ = h.Write(id.Bytes())
+	return OutfitCardKind(h.Sum32() % uint32(outfitCardKinds))
+}
+
+func (k OutfitCardKind) Label() string {
+	switch k {
+	case OutfitCardEffect:
+		return "Effect Monster"
+	case OutfitCardSpell:
+		return "Spell Card"
+	case OutfitCardTrap:
+		return "Trap Card"
+	case OutfitCardRitual:
+		return "Ritual Monster"
+	default:
+		return "Normal Monster"
+	}
+}
+
+func (k OutfitCardKind) FrameClass() string {
+	switch k {
+	case OutfitCardEffect:
 		return "bg-primary text-ink"
-	case "smart":
+	case OutfitCardSpell:
 		return "bg-secondary text-ink"
-	case "formal":
+	case OutfitCardTrap:
+		return "bg-accent text-ink"
+	case OutfitCardRitual:
 		return "bg-info text-ink"
 	default:
-		return "bg-surface text-foreground"
+		return "bg-highlight text-ink"
+	}
+}
+
+func outfitCardBadgeFill(formality string) string {
+	switch formality {
+	case "casual":
+		return "bg-highlight"
+	case "smart_casual":
+		return "bg-primary"
+	case "smart":
+		return "bg-secondary"
+	default:
+		return "bg-info"
 	}
 }
 
@@ -61,11 +108,10 @@ func outfitCardAttributeFor(formality string) (outfitCardAttribute, bool) {
 	if !ok {
 		return outfitCardAttribute{}, false
 	}
-	bg := strings.Fields(outfitCardFrameClass(formality))[0]
 	return outfitCardAttribute{
 		Glyph: glyph,
 		Label: fmt.Sprintf("%s attribute", service.FormalityLabel(formality)),
-		Class: fmt.Sprintf("%s %s", bg, badge),
+		Class: fmt.Sprintf("%s %s", outfitCardBadgeFill(formality), badge),
 	}, true
 }
 
@@ -178,6 +224,7 @@ func outfitCardType(in OutfitCardInput) string {
 		formality = service.FormalityLabel(f)
 		parts = append(parts, formality)
 	}
+	parts = append(parts, OutfitCardKindFor(in.Outfit.ID).Label())
 	if !in.Public {
 		if len(in.Outfit.Seasons) > 0 {
 			labels := make([]string, len(in.Outfit.Seasons))
@@ -189,14 +236,6 @@ func outfitCardType(in OutfitCardInput) string {
 		if o := topOccasion(in.Outfit.Occasions); o != "" && !strings.EqualFold(o, formality) {
 			parts = append(parts, o)
 		}
-	}
-	if len(parts) == 0 {
-		if swatch := dominant(in.Outfit.Items, ItemSwatch); swatch != "" {
-			parts = append(parts, fmt.Sprintf("%s type", swatch))
-		}
-	}
-	if len(parts) == 0 {
-		return ""
 	}
 	return fmt.Sprintf("[%s]", strings.Join(parts, " / "))
 }
@@ -212,22 +251,6 @@ func dominantFormality(items []service.Item) string {
 	for _, f := range service.Formalities {
 		if counts[f.Value] > counts[best] {
 			best = f.Value
-		}
-	}
-	return best
-}
-
-func dominant(items []service.Item, key func(service.Item) string) string {
-	counts := map[string]int{}
-	best := ""
-	for _, item := range items {
-		k := key(item)
-		if k == "" {
-			continue
-		}
-		counts[k]++
-		if counts[k] > counts[best] {
-			best = k
 		}
 	}
 	return best

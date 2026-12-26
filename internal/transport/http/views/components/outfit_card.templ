@@ -5,7 +5,7 @@ import "fmt"
 templ OutfitCard(in OutfitCardInput) {
 	{{ moves, more := outfitCardMoves(in.Outfit.Items) }}
 	{{ formality := outfitCardFormality(in) }}
-	<article id="outfit-card" aria-label={ fmt.Sprintf("%s trading card", in.Outfit.Name) } class={ "border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", outfitCardFrameClass(formality) }>
+	<article id="outfit-card" aria-label={ fmt.Sprintf("%s trading card", in.Outfit.Name) } class={ "border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", OutfitCardKindFor(in.Outfit.ID).FrameClass() }>
 		if outfitCardFoil(in) {
 			<span aria-hidden="true" class="from-accent/30 to-info/30 pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent mix-blend-overlay motion-reduce:hidden">
 				<span class="via-foil absolute inset-y-0 left-0 w-1/3 -skew-x-12 animate-foil bg-gradient-to-r from-transparent to-transparent"></span>

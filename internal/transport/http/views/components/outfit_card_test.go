@@ -2,6 +2,7 @@ package components_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestUnitOutfitCard(t *testing.T) {
 			in:   components.OutfitCardInput{Outfit: priced},
 			want: []string{
 				">Bomber &amp; Jeans</h3>",
-				"[Casual / Autumn·Winter / Weekend]",
+				"[Casual / Normal Monster / Autumn·Winter / Weekend]",
 				">OUT-7F3A9C21</p>",
 				">Worn</dt>", ">3×</dd>",
 				">Per wear</dt>", ">£9.50/wear</dd>",
@@ -152,20 +153,20 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:    "an occasion named like the formality is not repeated",
 			in:      components.OutfitCardInput{Outfit: service.Outfit{Name: "Cosy", Items: priced.Items[:2], Occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Casual"}, Count: 2}}}},
-			want:    []string{"[Casual]"},
+			want:    []string{"[Casual / Normal Monster]"},
 			missing: []string{"Casual / Casual"},
 		},
 		{
-			name:    "no formality falls back to the colour type on a neutral frame",
+			name:    "no formality leaves just the card type",
 			in:      components.OutfitCardInput{Outfit: unpriced},
-			want:    []string{"[Navy type]", "bg-surface text-foreground"},
+			want:    []string{"[Normal Monster]", "bg-highlight text-ink"},
 			missing: []string{"£", "attribute", ">OUT-"},
 		},
 		{
 			name: "public card keeps to what the shared page shows",
 			in:   components.OutfitCardInput{Outfit: rated, Public: true},
 			want: []string{
-				">Pieces</dt>", ">Colours</dt>", ">Brands</dt>", "Uniqlo", "[Orange type]", "bg-surface text-foreground",
+				">Pieces</dt>", ">Colours</dt>", ">Brands</dt>", "Uniqlo", "[Normal Monster]", "bg-highlight text-ink",
 			},
 			missing: []string{
 				"Worn", "Per wear", "£", "Weekend", "Autumn", "Casual", "10×",
@@ -194,24 +195,52 @@ func TestUnitOutfitCard(t *testing.T) {
 		})
 	}
 
-	t.Run("frame and attribute follow formality", func(t *testing.T) {
+	t.Run("attribute and type line follow formality", func(t *testing.T) {
+		t.Parallel()
+
+		attributes := []struct {
+			formality string
+			attribute string
+			typeLine  string
+		}{
+			{formality: "casual", attribute: `bg-highlight border-border text-ink`, typeLine: "[Casual / Normal Monster]"},
+			{formality: "smart_casual", attribute: `bg-primary border-border text-ink`, typeLine: "[Smart casual / Normal Monster]"},
+			{formality: "smart", attribute: `bg-secondary border-border text-ink`, typeLine: "[Smart / Normal Monster]"},
+			{formality: "formal", attribute: `bg-info border-border text-ink`, typeLine: "[Formal / Normal Monster]"},
+		}
+		for _, a := range attributes {
+			html := renderOutfitCard(t, components.OutfitCardInput{Outfit: withFormality(a.formality)})
+
+			assert.Contains(t, html, a.attribute, a.formality)
+			assert.Contains(t, html, a.typeLine, a.formality)
+			assert.Contains(t, html, `border-3 p-3 bg-highlight text-ink">`, a.formality)
+		}
+	})
+
+	t.Run("frame and type follow the outfit ID on both cards", func(t *testing.T) {
 		t.Parallel()
 
 		frames := []struct {
-			formality string
-			frame     string
-			attribute string
+			id    string
+			frame string
+			kind  string
 		}{
-			{formality: "casual", frame: "bg-highlight text-ink", attribute: `aria-label="Casual attribute"`},
-			{formality: "smart_casual", frame: "bg-primary text-ink", attribute: `aria-label="Smart casual attribute"`},
-			{formality: "smart", frame: "bg-secondary text-ink", attribute: `aria-label="Smart attribute"`},
-			{formality: "formal", frame: "bg-info text-ink", attribute: `aria-label="Formal attribute"`},
+			{id: "0193abcd-1234-7000-8000-000000000007", frame: "bg-highlight text-ink", kind: "Normal Monster"},
+			{id: "0193abcd-1234-7000-8000-000000000001", frame: "bg-primary text-ink", kind: "Effect Monster"},
+			{id: "0193abcd-1234-7000-8000-000000000005", frame: "bg-secondary text-ink", kind: "Spell Card"},
+			{id: "0193abcd-1234-7000-8000-000000000002", frame: "bg-accent text-ink", kind: "Trap Card"},
+			{id: "0193abcd-1234-7000-8000-000000000003", frame: "bg-info text-ink", kind: "Ritual Monster"},
 		}
 		for _, f := range frames {
-			html := renderOutfitCard(t, components.OutfitCardInput{Outfit: withFormality(f.formality)})
+			o := withFormality("smart")
+			o.ID = uuid.Must(uuid.FromString(f.id))
 
-			assert.Contains(t, html, f.frame, f.formality)
-			assert.Contains(t, html, f.attribute, f.formality)
+			for _, public := range []bool{false, true} {
+				html := renderOutfitCard(t, components.OutfitCardInput{Outfit: o, Public: public})
+
+				assert.Contains(t, html, fmt.Sprintf(`border-3 p-3 %s">`, f.frame), f.kind)
+				assert.Contains(t, html, f.kind, f.kind)
+			}
 		}
 	})
 
@@ -247,6 +276,46 @@ func TestUnitOutfitCard(t *testing.T) {
 			assert.Equal(t, l.filled, strings.Count(html, ">★</span>"))
 			assert.Equal(t, 10, strings.Count(html, "h-5 w-5"))
 		}
+	})
+}
+
+func TestUnitOutfitCardKindFor(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		id   string
+		want components.OutfitCardKind
+	}{
+		{id: "0193abcd-1234-7000-8000-000000000007", want: components.OutfitCardNormal},
+		{id: "0193abcd-1234-7000-8000-000000000001", want: components.OutfitCardEffect},
+		{id: "0193abcd-1234-7000-8000-000000000005", want: components.OutfitCardSpell},
+		{id: "0193abcd-1234-7000-8000-000000000002", want: components.OutfitCardTrap},
+		{id: "0193abcd-1234-7000-8000-000000000003", want: components.OutfitCardRitual},
+		{id: "00000000-0000-0000-0000-000000000000", want: components.OutfitCardNormal},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			t.Parallel()
+
+			id := uuid.Must(uuid.FromString(tt.id))
+
+			assert.Equal(t, tt.want, components.OutfitCardKindFor(id))
+			assert.Equal(t, components.OutfitCardKindFor(id), components.OutfitCardKindFor(uuid.Must(uuid.FromString(tt.id))))
+		})
+	}
+
+	t.Run("every type is reachable", func(t *testing.T) {
+		t.Parallel()
+
+		seen := map[components.OutfitCardKind]bool{}
+		for i := range 100 {
+			var id uuid.UUID
+			id[15] = byte(i)
+			seen[components.OutfitCardKindFor(id)] = true
+		}
+
+		assert.Len(t, seen, 5)
 	})
 }
 

@@ -1,0 +1,28 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+func aiPrivacyText(d service.AIDisclosure) string {
+	photos := "Photos aren't sent."
+	if d.MaxPhotos > 0 {
+		photos = fmt.Sprintf("Up to %d photos go to your AI provider.", d.MaxPhotos)
+	}
+	if d.Summary == "" {
+		return photos
+	}
+	return fmt.Sprintf("%s. %s", d.Summary, photos)
+}
+
+templ AIPrivacyLine(action service.AIAction) {
+	if disclosure, ok := service.AIActions[action]; ok {
+		<div class="text-muted-foreground flex items-center gap-2 text-xs">
+			<span aria-hidden="true">🔒</span>
+			<p class="min-w-0 flex-1">{ aiPrivacyText(disclosure) }</p>
+			@aiDisclosure("Ask threads", disclosure)
+		</div>
+	}
+}

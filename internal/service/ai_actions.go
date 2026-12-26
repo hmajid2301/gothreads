@@ -21,10 +21,12 @@ const (
 	AIOutfitGapsRank
 	AICalendarFill
 	AIHomeSurprise
+	AIStylistChat
 	aiActionEnd
 )
 
 type AIDisclosure struct {
+	Summary   string
 	Sends     []string
 	NotSent   []string
 	MaxPhotos int
@@ -40,4 +42,5 @@ var AIActions = map[AIAction]AIDisclosure{
 	AIOutfitGapsRank: outfitGapsDisclosure,
 	AICalendarFill:   localOutfitDisclosure,
 	AIHomeSurprise:   localOutfitDisclosure,
+	AIStylistChat:    stylistChatDisclosure,
 }

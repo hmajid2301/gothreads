@@ -36,17 +36,17 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div x-data="{ view: 'lay' }" class="flex flex-col gap-3">
-					@outfitViewTabs(outfitViews)
-					<div id="outfit-view-lay" role="tabpanel" aria-labelledby="outfit-tab-lay" x-show="view === 'lay'" x-cloak>
+					@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Outfit views", ID: "outfit", Model: "view", Tabs: outfitViews})
+					<div id="outfit-panel-lay" role="tabpanel" aria-labelledby="outfit-tab-lay" x-show="view === 'lay'" x-cloak>
 						@outfitFlatLay(outfit)
 					</div>
-					<div id="outfit-view-card" role="tabpanel" aria-labelledby="outfit-tab-card" x-show="view === 'card'" x-cloak>
+					<div id="outfit-panel-card" role="tabpanel" aria-labelledby="outfit-tab-card" x-show="view === 'card'" x-cloak>
 						@components.OutfitCard(components.OutfitCardInput{Outfit: outfit})
 					</div>
-					<div id="outfit-view-receipt" role="tabpanel" aria-labelledby="outfit-tab-receipt" x-show="view === 'receipt'" x-cloak>
+					<div id="outfit-panel-receipt" role="tabpanel" aria-labelledby="outfit-tab-receipt" x-show="view === 'receipt'" x-cloak>
 						@outfitReceipt(outfit, receiptShareURL(shareRows, time.Now()))
 					</div>
-					<div id="outfit-view-stack" role="tabpanel" aria-labelledby="outfit-tab-stack" x-show="view === 'stack'" x-cloak>
+					<div id="outfit-panel-stack" role="tabpanel" aria-labelledby="outfit-tab-stack" x-show="view === 'stack'" x-cloak>
 						@outfitStack(outfit)
 					</div>
 				</div>
@@ -306,38 +306,4 @@ templ outfitMoreMenu(outfit service.Outfit) {
 			>Delete</button>
 		</div>
 	</div>
-}
-
-templ outfitViewTabs(views []outfitView) {
-	<div role="tablist" aria-label="Outfit views" class="bg-card border-border inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full border-3 p-1">
-		for i, v := range views {
-			<button
-				type="button"
-				role="tab"
-				id={ fmt.Sprintf("outfit-tab-%s", v.Key) }
-				x-ref={ fmt.Sprintf("tab_%s", v.Key) }
-				aria-controls={ fmt.Sprintf("outfit-view-%s", v.Key) }
-				@click={ fmt.Sprintf("view = '%s'", v.Key) }
-				@keydown.right.prevent={ outfitTabMove(views[(i+1)%len(views)].Key) }
-				@keydown.left.prevent={ outfitTabMove(views[(i+len(views)-1)%len(views)].Key) }
-				:aria-selected={ fmt.Sprintf("(view === '%s').toString()", v.Key) }
-				:tabindex={ fmt.Sprintf("view === '%s' ? 0 : -1", v.Key) }
-				:class={ outfitTabClass(v.Key) }
-				class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-4"
-			>{ v.Label }</button>
-		}
-	</div>
-}
-
-const (
-	outfitTabActive   = "bg-primary text-ink shadow-sm"
-	outfitTabInactive = "text-foreground hover:bg-surface"
-)
-
-func outfitTabClass(key string) string {
-	return fmt.Sprintf("view === '%s' ? '%s' : '%s'", key, outfitTabActive, outfitTabInactive)
-}
-
-func outfitTabMove(key string) string {
-	return fmt.Sprintf("view = '%s'; $refs.tab_%s.focus()", key, key)
 }

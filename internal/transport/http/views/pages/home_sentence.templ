@@ -69,8 +69,7 @@ templ sentenceActions(s service.HomeSentence) {
 						aria-pressed="false"
 						:aria-pressed="swapping.toString()"
 						@click="swapping = !swapping"
-						:class="swapping && 'ring-primary ring-3'"
-						class={ sentenceButtonClass(sentenceMint) }
+						class={ sentenceButtonClass(sentenceMint), "aria-pressed:ring-primary aria-pressed:ring-3" }
 					>↻ Swap a piece</button>
 				}
 				@sentenceDayEditorButton(s, sentenceGhost, "Change outfit")
@@ -140,8 +139,8 @@ templ sentenceSwapChip(p service.SentencePiece, entry service.OutfitDay) {
 		hx-sync="#day-editor:replace"
 		title={ p.Item.Name }
 		aria-label={ fmt.Sprintf("Swap %s", p.Item.Name) }
-		:class="swapping && 'ring-primary ring-3 -translate-y-0.5'"
-		class={ fmt.Sprintf("cursor-pointer %s", sentenceItemChipClass(p.Item, false)) }
+		:data-swapping="swapping"
+		class={ fmt.Sprintf("cursor-pointer data-swapping:ring-primary data-swapping:ring-3 data-swapping:-translate-y-0.5 %s", sentenceItemChipClass(p.Item, false)) }
 	>
 		@sentenceChipBody(p, false)
 	</button>

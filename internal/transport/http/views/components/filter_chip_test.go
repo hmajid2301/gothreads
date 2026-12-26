@@ -25,6 +25,7 @@ func TestUnitFilterChipFill(t *testing.T) {
 		{kind: components.FilterKindColour, want: "bg-highlight text-ink"},
 		{kind: components.FilterKindCategory, want: "bg-secondary text-ink"},
 		{kind: components.FilterKindBrand, want: "bg-accent text-ink"},
+		{kind: components.FilterKindTag, want: "bg-accent text-ink"},
 		{kind: components.FilterKindAttribute, want: "bg-primary-light text-ink"},
 		{kind: components.FilterKindCollection, want: "bg-accent-light text-ink"},
 		{kind: components.FilterKindSearch, want: "bg-card text-foreground"},

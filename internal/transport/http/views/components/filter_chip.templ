@@ -12,6 +12,7 @@ const (
 	FilterKindAttribute  FilterKind = "attribute"
 	FilterKindCollection FilterKind = "collection"
 	FilterKindSearch     FilterKind = "search"
+	FilterKindTag        FilterKind = "tag"
 )
 
 // Search text sits on the card, where ink would be unreadable in dark mode.
@@ -23,7 +24,7 @@ func FilterChipFill(kind FilterKind) string {
 		return "bg-highlight text-ink"
 	case FilterKindCategory:
 		return "bg-secondary text-ink"
-	case FilterKindBrand:
+	case FilterKindBrand, FilterKindTag:
 		return "bg-accent text-ink"
 	case FilterKindCollection:
 		return "bg-accent-light text-ink"

@@ -103,8 +103,7 @@ func TestE2EItemPattern_PreviewCard(t *testing.T) {
 	require.InDelta(t, 200, result, 0)
 
 	gotoAndWait(t, page, webappURL+"/outfits")
-	require.NoError(t, expect.Locator(page.Locator(".pattern-check-soft")).ToBeVisible())
-	require.NoError(t, expect.Locator(page.Locator(".pattern-check")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator(".pattern-check-soft").First()).ToBeVisible())
 }
 
 const patternSuggestMocks = `

@@ -489,17 +489,20 @@ func TestUnitOutfitHandler_Collections(t *testing.T) {
 
 		handler, svc, collections := setupOutfitCollectionTest(t)
 		collections.EXPECT().Summary(mock.Anything, collectionID).Return(capsule, nil)
-		svc.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{Collection: &collectionID, Sort: service.SortLongestWorn, Ratings: true, Archived: boolPtr(false)}).
-			Return([]service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Capsule look"}}, nil)
-		svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+		collections.EXPECT().List(mock.Anything, "").Return([]service.Collection{capsule}, nil)
+		svc.EXPECT().BrowseOutfits(mock.Anything, service.OutfitFilter{Collection: &collectionID, Sort: service.SortLongestWorn, Ratings: true, Archived: boolPtr(false)}).
+			Return(service.OutfitBrowse{
+				Outfits: []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Capsule look"}},
+				Counts:  service.OutfitFacetCounts{Collection: map[uuid.UUID]int{collectionID: 1}},
+			}, nil)
 
 		w := httptest.NewRecorder()
 		handler.ShowOutfits(w, authedRequest(t, http.MethodGet, "/outfits?collection="+collectionID.String(), nil, uuid.Must(uuid.NewV7())))
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "Collection: Capsule ✕")
+		assert.Contains(t, w.Body.String(), `aria-label="Remove filter: Collection: Capsule"`)
 		assert.Contains(t, w.Body.String(), "Capsule look")
-		assert.Contains(t, w.Body.String(), fmt.Sprintf(`name="collection" value="%s"`, collectionID))
+		assert.Contains(t, w.Body.String(), fmt.Sprintf(`name="collection" value="%s" checked`, collectionID))
 	})
 }
 

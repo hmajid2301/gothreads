@@ -50,6 +50,72 @@ func (_m *MockOutfitService) EXPECT() *MockOutfitService_Expecter {
 	return &MockOutfitService_Expecter{mock: &_m.Mock}
 }
 
+// BrowseOutfits provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) BrowseOutfits(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error) {
+	ret := _mock.Called(ctx, filter)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BrowseOutfits")
+	}
+
+	var r0 service.OutfitBrowse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) (service.OutfitBrowse, error)); ok {
+		return returnFunc(ctx, filter)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) service.OutfitBrowse); ok {
+		r0 = returnFunc(ctx, filter)
+	} else {
+		r0 = ret.Get(0).(service.OutfitBrowse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.OutfitFilter) error); ok {
+		r1 = returnFunc(ctx, filter)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_BrowseOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BrowseOutfits'
+type MockOutfitService_BrowseOutfits_Call struct {
+	*mock.Call
+}
+
+// BrowseOutfits is a helper method to define mock.On call
+//   - ctx context.Context
+//   - filter service.OutfitFilter
+func (_e *MockOutfitService_Expecter) BrowseOutfits(ctx any, filter any) *MockOutfitService_BrowseOutfits_Call {
+	return &MockOutfitService_BrowseOutfits_Call{Call: _e.mock.On("BrowseOutfits", ctx, filter)}
+}
+
+func (_c *MockOutfitService_BrowseOutfits_Call) Run(run func(ctx context.Context, filter service.OutfitFilter)) *MockOutfitService_BrowseOutfits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.OutfitFilter
+		if args[1] != nil {
+			arg1 = args[1].(service.OutfitFilter)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_BrowseOutfits_Call) Return(outfitBrowse service.OutfitBrowse, err error) *MockOutfitService_BrowseOutfits_Call {
+	_c.Call.Return(outfitBrowse, err)
+	return _c
+}
+
+func (_c *MockOutfitService_BrowseOutfits_Call) RunAndReturn(run func(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error)) *MockOutfitService_BrowseOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateDraft provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) CreateDraft(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error) {
 	ret := _mock.Called(ctx, userID, input)
@@ -587,74 +653,6 @@ func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) Return(uUID uuid.UUID, er
 }
 
 func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)) *MockOutfitService_EnqueueSuggestOutfit_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// FilterOutfits provides a mock function for the type MockOutfitService
-func (_mock *MockOutfitService) FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error) {
-	ret := _mock.Called(ctx, filter)
-
-	if len(ret) == 0 {
-		panic("no return value specified for FilterOutfits")
-	}
-
-	var r0 []service.Outfit
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) ([]service.Outfit, error)); ok {
-		return returnFunc(ctx, filter)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) []service.Outfit); ok {
-		r0 = returnFunc(ctx, filter)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]service.Outfit)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, service.OutfitFilter) error); ok {
-		r1 = returnFunc(ctx, filter)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOutfitService_FilterOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FilterOutfits'
-type MockOutfitService_FilterOutfits_Call struct {
-	*mock.Call
-}
-
-// FilterOutfits is a helper method to define mock.On call
-//   - ctx context.Context
-//   - filter service.OutfitFilter
-func (_e *MockOutfitService_Expecter) FilterOutfits(ctx any, filter any) *MockOutfitService_FilterOutfits_Call {
-	return &MockOutfitService_FilterOutfits_Call{Call: _e.mock.On("FilterOutfits", ctx, filter)}
-}
-
-func (_c *MockOutfitService_FilterOutfits_Call) Run(run func(ctx context.Context, filter service.OutfitFilter)) *MockOutfitService_FilterOutfits_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 service.OutfitFilter
-		if args[1] != nil {
-			arg1 = args[1].(service.OutfitFilter)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOutfitService_FilterOutfits_Call) Return(outfits []service.Outfit, err error) *MockOutfitService_FilterOutfits_Call {
-	_c.Call.Return(outfits, err)
-	return _c
-}
-
-func (_c *MockOutfitService_FilterOutfits_Call) RunAndReturn(run func(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)) *MockOutfitService_FilterOutfits_Call {
 	_c.Call.Return(run)
 	return _c
 }

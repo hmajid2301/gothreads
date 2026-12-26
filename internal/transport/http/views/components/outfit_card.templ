@@ -1,15 +1,25 @@
 package components
 
-import "fmt"
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
 
 templ OutfitCard(in OutfitCardInput) {
+	if in.Size == CardMini {
+		@outfitCardMini(in)
+	} else {
+		@outfitCardFull(in)
+	}
+}
+
+templ outfitCardFull(in OutfitCardInput) {
 	{{ moves, more := outfitCardMoves(in.Outfit.Items) }}
 	{{ formality := outfitCardFormality(in) }}
 	<article id="outfit-card" aria-label={ fmt.Sprintf("%s trading card", in.Outfit.Name) } class={ "border-border rounded-card shadow-card relative mx-auto w-full max-w-sm overflow-hidden border-3 p-3", OutfitCardKindFor(in.Outfit.ID).FrameClass() }>
 		if outfitCardFoil(in) {
-			<span aria-hidden="true" class="from-accent/30 to-info/30 pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent mix-blend-overlay motion-reduce:hidden">
-				<span class="via-foil absolute inset-y-0 left-0 w-1/3 -skew-x-12 animate-foil bg-gradient-to-r from-transparent to-transparent"></span>
-			</span>
+			@outfitCardFoilLayer()
 		}
 		<div class="bg-card text-foreground border-border relative flex items-center gap-2 rounded-xl border-3 py-1.5 pr-1.5 pl-3 shadow-sm">
 			<h3 class="min-w-0 flex-1 text-lg leading-tight font-bold tracking-wide break-words uppercase">{ in.Outfit.Name }</h3>
@@ -37,7 +47,14 @@ templ OutfitCard(in OutfitCardInput) {
 				</div>
 			}
 		</div>
-		if !in.Outfit.ID.IsNil() {
+		if in.Rarity != nil {
+			<p class="relative mt-1 flex items-center justify-between gap-2 px-1 font-mono text-xs font-bold tracking-widest">
+				@outfitCardRarityPill(*in.Rarity)
+				if !in.Outfit.ID.IsNil() {
+					<span>{ OutfitCode(in.Outfit.ID) }</span>
+				}
+			</p>
+		} else if !in.Outfit.ID.IsNil() {
 			<p class="relative mt-1 pr-1 text-right font-mono text-xs font-bold tracking-widest">{ OutfitCode(in.Outfit.ID) }</p>
 		}
 		<div class="bg-card text-foreground border-border relative mt-1 rounded-lg border-3 px-3 py-2">
@@ -108,4 +125,40 @@ templ OutfitCard(in OutfitCardInput) {
 			</dl>
 		</div>
 	</article>
+}
+
+templ outfitCardMini(in OutfitCardInput) {
+	<article aria-label={ outfitCardMiniLabel(in) } class={ outfitCardMiniClass(in) }>
+		if outfitCardFoil(in) {
+			@outfitCardFoilLayer()
+		}
+		<h3 class="bg-card text-foreground border-border relative flex min-h-9 items-center rounded-lg border-2 px-1.5 py-0.5 text-xs leading-tight font-bold tracking-wide break-words uppercase">
+			<span class="line-clamp-2">{ in.Outfit.Name }</span>
+		</h3>
+		<div class="border-border bg-card relative rounded-md border-2 p-0.5">
+			if hero := outfitCardHero(in.Outfit); hero != "" {
+				<img src={ Thumb(hero) } alt={ fmt.Sprintf("%s photo", in.Outfit.Name) } loading="lazy" class="aspect-square w-full rounded-sm object-cover dark:brightness-90"/>
+			} else {
+				<div class="bg-surface grid aspect-square place-items-center rounded-sm p-2">
+					@OutfitPreview(OutfitPreviewInput{Items: in.Outfit.Items, Size: PreviewMedium})
+				</div>
+			}
+		</div>
+		<p class="text-2xs relative flex min-h-5 items-center justify-between gap-1 px-0.5 font-mono font-bold tracking-widest">
+			<span>{ outfitCardNumber(in) }</span>
+			if in.Rarity != nil {
+				@outfitCardRarityPill(*in.Rarity)
+			}
+		</p>
+	</article>
+}
+
+templ outfitCardRarityPill(r service.Rarity) {
+	<span class="bg-card text-foreground border-border text-2xs rounded-full border-2 px-1.5 font-sans font-bold tracking-widest whitespace-nowrap uppercase">{ r.Label() }</span>
+}
+
+templ outfitCardFoilLayer() {
+	<span aria-hidden="true" class="from-accent/30 to-info/30 pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent mix-blend-overlay motion-reduce:hidden">
+		<span class="via-foil absolute inset-y-0 left-0 w-1/3 -skew-x-12 animate-foil bg-gradient-to-r from-transparent to-transparent"></span>
+	</span>
 }

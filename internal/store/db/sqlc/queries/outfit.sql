@@ -163,6 +163,12 @@ FROM outfit_days
 WHERE status = 'worn'
 GROUP BY outfit_id;
 
+-- name: CountOutfitWornDaysByMonth :many
+SELECT outfit_id, date_trunc('month', worn_on)::date AS month, COUNT(*)::int AS worn_days
+FROM outfit_days
+WHERE status = 'worn'
+GROUP BY outfit_id, month;
+
 -- name: ListOutfitTags :many
 SELECT outfit_id, tag FROM outfit_tags
 WHERE outfit_id = ANY(@outfit_ids::uuid[])

@@ -239,10 +239,12 @@ templ importConfirmForm(imp service.Import) {
 
 templ ImportPage(imp service.Import) {
 	@layouts.Base("Import", "settings") {
-		<div class="mx-auto flex max-w-3xl flex-col gap-4">
-			@components.PageHeader(components.PageHeaderInput{Title: "Import", Subtitle: "Replace your wardrobe with a gothreads export."}) {
-				<a href="/settings#data" class="text-muted-foreground hover:text-foreground text-sm font-semibold underline">Back to settings</a>
-			}
+		<div class="flex max-w-3xl flex-col gap-4">
+			@components.PageHeader(components.PageHeaderInput{
+				Title:    "Import",
+				Subtitle: "Replace your wardrobe with a gothreads export.",
+				Back:     components.PageHeaderLink{Label: "Settings", Href: "/settings#data"},
+			})
 			if imp.Status == service.ImportUploaded {
 				@ImportSummary(imp)
 			} else {

@@ -437,7 +437,7 @@ templ swatchTile(o railOption) {
 		<span class={ "border-border rounded-btn shadow-btn group-has-checked:ring-foreground group-has-focus-visible:ring-primary relative block h-10 w-full border-3 group-has-checked:ring-4 group-has-focus-visible:ring-3", swatchTileFill(o.Value) }>
 			<span aria-hidden="true" class="border-border bg-card text-foreground absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold group-has-checked:flex">✓</span>
 		</span>
-		<span class="text-foreground truncate text-xs font-semibold">
+		<span class="text-foreground truncate text-center text-xs font-semibold">
 			{ o.Label }
 			if o.Value != "" && !o.NoCount {
 				<span class="tabular-nums opacity-70">{ fmt.Sprint(o.Count) }</span>

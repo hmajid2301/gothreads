@@ -959,7 +959,7 @@ func swatchTile(o railOption) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "><span aria-hidden=\"true\" class=\"border-border bg-card text-foreground absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold group-has-checked:flex\">✓</span></span> <span class=\"text-foreground truncate text-xs font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "><span aria-hidden=\"true\" class=\"border-border bg-card text-foreground absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold group-has-checked:flex\">✓</span></span> <span class=\"text-foreground truncate text-center text-xs font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

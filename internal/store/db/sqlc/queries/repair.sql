@@ -128,3 +128,12 @@ WHERE ti.item_id = sqlc.arg(item_id)
   AND t.return_on >= sqlc.arg(from_on)::date
   AND (sqlc.narg(until_on)::date IS NULL OR t.depart_on <= sqlc.narg(until_on)::date)
 ORDER BY t.depart_on, t.id;
+
+-- name: ListRepairShops :many
+SELECT btrim(done_by)::text AS shop,
+       coalesce(array_agg(due_on - dropped_on ORDER BY created_at, id) FILTER (WHERE due_on IS NOT NULL AND dropped_on IS NOT NULL), '{}')::int[] AS turnarounds
+FROM item_repairs
+WHERE done_by IS NOT NULL AND btrim(done_by) <> '' AND lower(btrim(done_by)) <> 'me'
+GROUP BY btrim(done_by)
+ORDER BY max(created_at) DESC, btrim(done_by)
+LIMIT sqlc.arg(max_shops)::int;

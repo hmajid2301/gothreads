@@ -38,6 +38,7 @@ type EnqueueOptions struct {
 	MaxAttempts   int
 	ScheduledAt   time.Time
 	UniqueByQueue bool
+	UniquePeriod  time.Duration
 }
 
 type EnqueueResult struct {
@@ -80,7 +81,7 @@ func New(pool *pgxpool.Pool) (*Store, error) {
 }
 
 func (s *Store) Enqueue(ctx context.Context, input EnqueueInput) (EnqueueResult, error) {
-	args, opts, err := newInsertParams(input)
+	args, opts, err := InsertParams(input)
 	if err != nil {
 		return EnqueueResult{}, err
 	}
@@ -97,7 +98,7 @@ func (s *Store) Enqueue(ctx context.Context, input EnqueueInput) (EnqueueResult,
 }
 
 func (s *Store) EnqueueTx(ctx context.Context, tx pgx.Tx, input EnqueueInput) (EnqueueResult, error) {
-	args, opts, err := newInsertParams(input)
+	args, opts, err := InsertParams(input)
 	if err != nil {
 		return EnqueueResult{}, err
 	}
@@ -122,7 +123,7 @@ func (s *Store) Cancel(ctx context.Context, jobID int64) (CancelResult, error) {
 	return CancelResult{JobID: job.ID, State: job.State}, nil
 }
 
-func newInsertParams(input EnqueueInput) (*JobArgs, *river.InsertOpts, error) {
+func InsertParams(input EnqueueInput) (*JobArgs, *river.InsertOpts, error) {
 	if input.Kind == "" {
 		return nil, nil, fmt.Errorf("failed to validate job kind: kind is required")
 	}
@@ -150,8 +151,9 @@ func newInsertParams(input EnqueueInput) (*JobArgs, *river.InsertOpts, error) {
 	}
 	if input.DedupKey != "" {
 		opts.UniqueOpts = river.UniqueOpts{
-			ByArgs:  true,
-			ByQueue: input.Options.UniqueByQueue,
+			ByArgs:   true,
+			ByQueue:  input.Options.UniqueByQueue,
+			ByPeriod: input.Options.UniquePeriod,
 		}
 	}
 

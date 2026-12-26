@@ -13,6 +13,7 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/achievements"
 )
 
 type ItemService interface {
@@ -75,6 +76,10 @@ type InsightsService interface {
 	Inbox(ctx context.Context) (service.InboxView, error)
 }
 
+type AchievementsService interface {
+	List(ctx context.Context, in achievements.ListInput) ([]achievements.Achievement, error)
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -95,8 +100,9 @@ type NewServerInput struct {
 	Collections    CollectionService
 	Gaps           GapsService
 	Insights       InsightsService
+	Achievements   AchievementsService
 	// Visual is nil when no embedding server is configured.
-	Visual  VisualSearch
+	Visual    VisualSearch
 	Imports   ImportLock
 	Timezones TimezoneReader
 	Now       func() time.Time
@@ -111,24 +117,25 @@ type ImportLock interface {
 }
 
 type tools struct {
-	logger      *slog.Logger
-	scopes      Scopes
-	items       ItemService
-	outfits     OutfitService
-	calendar    CalendarService
-	wear        WearService
-	wantsR      WishlistReader
-	wantsW      WishlistWriter
-	weather     WeatherService
-	repairs     RepairService
-	colours     ColourOverrideService
-	collections CollectionService
-	gaps        GapsService
-	insights    InsightsService
-	visual      VisualSearch
-	imports     ImportLock
-	timezones   TimezoneReader
-	now         func() time.Time
+	logger       *slog.Logger
+	scopes       Scopes
+	items        ItemService
+	outfits      OutfitService
+	calendar     CalendarService
+	wear         WearService
+	wantsR       WishlistReader
+	wantsW       WishlistWriter
+	weather      WeatherService
+	repairs      RepairService
+	colours      ColourOverrideService
+	collections  CollectionService
+	gaps         GapsService
+	insights     InsightsService
+	achievements AchievementsService
+	visual       VisualSearch
+	imports      ImportLock
+	timezones    TimezoneReader
+	now          func() time.Time
 }
 
 var (
@@ -148,7 +155,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, achievements: input.Achievements, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -290,6 +297,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerCollections(srv, readOnly, write)
 	t.registerGaps(srv, readOnly)
 	t.registerInsights(srv, readOnly)
+	t.registerAchievements(srv, readOnly)
 	t.registerVisual(srv, readOnly)
 }
 

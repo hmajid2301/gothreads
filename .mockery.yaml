@@ -218,6 +218,7 @@ packages:
       ImportProgressReader:
   gothreads/internal/transport/mcp:
     interfaces:
+      AchievementsService:
       CollectionService:
       UserLookup:
       ItemService:

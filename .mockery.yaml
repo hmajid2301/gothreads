@@ -128,6 +128,9 @@ packages:
       Items:
       Photos:
       SweepStore:
+  gothreads/internal/service/ogcard:
+    interfaces:
+      ImageStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       AccountImporter:

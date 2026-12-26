@@ -8,6 +8,8 @@ packages:
       UserStore:
       TasteStore:
       CleanoutStore:
+      CleanoutItems:
+      CleanoutWears:
       ItemQueries:
       ItemTransactions:
       ItemUploadStore:

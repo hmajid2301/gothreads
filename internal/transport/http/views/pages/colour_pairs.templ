@@ -105,10 +105,10 @@ templ colourMatrix(grid [][]service.ColourCell) {
 				:aria-expanded="matrixOpen ? 'true' : 'false'"
 				aria-expanded="false"
 				aria-controls="colour-matrix"
-				class="border-border bg-card text-foreground hover:bg-surface inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+				class="group border-border bg-card text-foreground hover:bg-surface inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 			>
 				<span x-text="matrixOpen ? 'Hide full matrix' : 'Show full matrix'">Show full matrix</span>
-				<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 transition-transform duration-200" :class="matrixOpen && 'rotate-180'">
+				<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 transition-transform duration-200 group-aria-expanded:rotate-180">
 					<path d="m6 9 6 6 6-6"></path>
 				</svg>
 			</button>

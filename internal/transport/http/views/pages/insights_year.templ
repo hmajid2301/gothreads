@@ -91,8 +91,7 @@ templ yearRail(chapters []yearChapter) {
 					<a
 						href={ templ.SafeURL(fmt.Sprintf("#%s", c.id)) }
 						:aria-current={ chapterCurrent(c.id) }
-						:class={ fmt.Sprintf("current === '%s' ? 'bg-card border-border shadow-sm' : 'border-transparent hover:bg-surface'", c.id) }
-						class="text-foreground flex items-center gap-3 rounded-xl border-2 px-2 py-1.5"
+						class="text-foreground hover:bg-surface current:bg-card current:border-border flex items-center gap-3 rounded-xl border-2 border-transparent px-2 py-1.5 current:shadow-sm"
 					>
 						@components.IconTile(components.IconTileInput{Fill: c.fill, Size: components.IconTileSmall, Glyph: chapterNumber(i)})
 						<span>{ c.title }</span>
@@ -113,8 +112,8 @@ templ yearChapterBar(chapters []yearChapter) {
 				class="flex-1 py-3"
 			>
 				<span
-					:class={ fmt.Sprintf("ids.indexOf(current) >= %d ? 'bg-foreground' : 'bg-border-soft'", i) }
-					class="block h-1.5 rounded-full"
+					:data-filled={ fmt.Sprintf("ids.indexOf(current) >= %d", i) }
+					class="bg-border-soft data-filled:bg-foreground block h-1.5 rounded-full"
 				></span>
 			</a>
 		}

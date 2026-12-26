@@ -33,6 +33,7 @@
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @custom-variant tall (@media (min-height: 60rem));
+@custom-variant current (&[aria-current]:not([aria-current="false"]));
 
 @theme {
   --color-background: #FFF4EC;

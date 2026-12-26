@@ -110,6 +110,7 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 			for _, s := range tt.notWant {
 				assert.NotContains(t, got, s)
 			}
+			assert.NotContains(t, got, ":class", "htmx snapshots this page for Back, so Alpine toggles attributes, not classes")
 		})
 	}
 }

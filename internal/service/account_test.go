@@ -68,7 +68,7 @@ func TestUnitAccountService_PurgeStorage(t *testing.T) {
 		purgeErr error
 		wantErr  bool
 	}{
-		{name: "purges the user's items, staged imports and backups", userID: userID},
+		{name: "purges the user's items, staged imports, backups and og cards", userID: userID},
 		{name: "purge error is returned", userID: userID, purgeErr: assert.AnError, wantErr: true},
 		{name: "nil user is rejected", userID: uuid.Nil, wantErr: true},
 	}
@@ -83,6 +83,7 @@ func TestUnitAccountService_PurgeStorage(t *testing.T) {
 				if tt.purgeErr == nil {
 					purger.EXPECT().DeletePrefix(mock.Anything, fmt.Sprintf("imports/%s/", tt.userID)).Return(1, nil)
 					purger.EXPECT().DeletePrefix(mock.Anything, fmt.Sprintf("backups/%s/", tt.userID)).Return(2, nil)
+					purger.EXPECT().DeletePrefix(mock.Anything, fmt.Sprintf("og/%s/", tt.userID)).Return(4, nil)
 				}
 			}
 
@@ -93,7 +94,7 @@ func TestUnitAccountService_PurgeStorage(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, 6, n)
+			assert.Equal(t, 10, n)
 		})
 	}
 }

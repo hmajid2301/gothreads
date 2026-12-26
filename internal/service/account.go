@@ -60,7 +60,7 @@ func (s *AccountService) PurgeStorage(ctx context.Context, userID uuid.UUID) (in
 		return 0, fmt.Errorf("failed to purge storage: user ID is empty")
 	}
 	total := 0
-	for _, prefix := range []string{"items", "imports", "backups"} {
+	for _, prefix := range []string{"items", "imports", "backups", "og"} {
 		n, err := s.purger.DeletePrefix(ctx, fmt.Sprintf("%s/%s/", prefix, userID))
 		total += n
 		if err != nil {

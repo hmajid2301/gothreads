@@ -19,8 +19,10 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ogcard"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
+	"gothreads/internal/transport/http/views/components"
 )
 
 func TestUnitSharedHandler_Middleware(t *testing.T) {
@@ -442,6 +444,179 @@ func TestUnitSharedHandler_ShowOutfitOGURLs(t *testing.T) {
 			require.Equal(t, http.StatusOK, w.Code)
 			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:url" content="%s/s/tok">`, tt.wantBase))
 			assert.Contains(t, w.Body.String(), fmt.Sprintf(`<meta property="og:image" content="%s/images/outfits/u/cover.jpg">`, tt.wantBase))
+		})
+	}
+}
+
+func TestUnitSharedHandler_OGImage(t *testing.T) {
+	t.Parallel()
+
+	ownerID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	collectionID := uuid.Must(uuid.NewV7())
+	hash, err := bcrypt.GenerateFromPassword([]byte("hunter2"), bcrypt.MinCost)
+	require.NoError(t, err)
+	locked := service.ShareOwner{ID: ownerID, Name: "Sam", OutfitID: &outfitID, PasswordHash: hash}
+	open := service.ShareOwner{ID: ownerID, Name: "Sam", OutfitID: &outfitID}
+	outfit := service.Outfit{ID: outfitID, Name: "Office Friday", Cover: "/images/outfits/u/cover.jpg"}
+	card := ogcard.PNG{Data: []byte("\x89PNG fake")}
+	etag := fmt.Sprintf(`W/"%s"`, components.OutfitOGCard(components.OutfitOGCardInput{Outfit: outfit, Owner: "Sam"}).Version())
+	forOutfit := mock.MatchedBy(func(in ogcard.PNGInput) bool {
+		return in.OwnerID == ownerID && in.OutfitID == outfitID && in.Card.Name == "Office Friday" && in.Card.Owner == "by Sam" && in.Card.HeroKey == "outfits/u/cover.jpg"
+	})
+	renders := func(img ogcard.PNG) func(*mocks.MockOutfitService, *mocks.MockSharedOGCards) {
+		return func(outfits *mocks.MockOutfitService, cards *mocks.MockSharedOGCards) {
+			outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+			cards.EXPECT().PNG(mock.Anything, forOutfit).Return(img, nil)
+		}
+	}
+
+	tests := []struct {
+		name        string
+		method      string
+		owner       service.ShareOwner
+		unlocked    bool
+		ifNoneMatch string
+		setup       func(outfits *mocks.MockOutfitService, cards *mocks.MockSharedOGCards)
+		wantStatus  int
+		wantPNG     bool
+		wantCache   string
+		wantETag    string
+	}{
+		{
+			name:       "serves the token's outfit card",
+			method:     http.MethodGet,
+			owner:      open,
+			setup:      renders(card),
+			wantStatus: http.StatusOK,
+			wantPNG:    true,
+			wantCache:  "public, max-age=86400",
+			wantETag:   etag,
+		},
+		{
+			name:       "HEAD from a link unfurler",
+			method:     http.MethodHead,
+			owner:      open,
+			setup:      renders(card),
+			wantStatus: http.StatusOK,
+			wantPNG:    true,
+			wantCache:  "public, max-age=86400",
+			wantETag:   etag,
+		},
+		{
+			name:        "a matching ETag is not modified",
+			method:      http.MethodGet,
+			owner:       open,
+			ifNoneMatch: etag,
+			setup: func(outfits *mocks.MockOutfitService, _ *mocks.MockSharedOGCards) {
+				outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+			},
+			wantStatus: http.StatusNotModified,
+			wantETag:   etag,
+		},
+		{
+			name:        "a stale ETag gets the new card",
+			method:      http.MethodGet,
+			owner:       open,
+			ifNoneMatch: `W/"0000000000000000"`,
+			setup:       renders(card),
+			wantStatus:  http.StatusOK,
+			wantPNG:     true,
+			wantCache:   "public, max-age=86400",
+			wantETag:    etag,
+		},
+		{
+			name:       "a card missing a photo after a storage error is not cached",
+			method:     http.MethodGet,
+			owner:      open,
+			setup:      renders(ogcard.PNG{Data: card.Data, Degraded: true}),
+			wantStatus: http.StatusOK,
+			wantPNG:    true,
+			wantCache:  "no-store",
+		},
+		{
+			name:        "unlocked password links are never stored by shared caches",
+			method:      http.MethodGet,
+			owner:       locked,
+			unlocked:    true,
+			ifNoneMatch: etag,
+			setup:       renders(card),
+			wantStatus:  http.StatusOK,
+			wantPNG:     true,
+			wantCache:   "private, no-store",
+		},
+		{
+			name:   "deleted outfit is not found",
+			method: http.MethodGet,
+			owner:  open,
+			setup: func(outfits *mocks.MockOutfitService, _ *mocks.MockSharedOGCards) {
+				outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:   "render failure is a server error",
+			method: http.MethodGet,
+			owner:  open,
+			setup: func(outfits *mocks.MockOutfitService, cards *mocks.MockSharedOGCards) {
+				outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+				cards.EXPECT().PNG(mock.Anything, forOutfit).Return(ogcard.PNG{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+		{
+			name:       "collection links have no card",
+			method:     http.MethodGet,
+			owner:      service.ShareOwner{ID: ownerID, Name: "Sam", CollectionID: &collectionID},
+			setup:      func(*mocks.MockOutfitService, *mocks.MockSharedOGCards) {},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "password links stay locked",
+			method:     http.MethodGet,
+			owner:      locked,
+			setup:      func(*mocks.MockOutfitService, *mocks.MockSharedOGCards) {},
+			wantStatus: http.StatusUnauthorized,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resolver := mocks.NewMockShareResolver(t)
+			outfits := mocks.NewMockOutfitService(t)
+			cards := mocks.NewMockSharedOGCards(t)
+			handler := handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Resolver: resolver, Outfits: outfits, OGCards: cards,
+			})
+			resolver.EXPECT().ResolveShare(mock.Anything).Return(tt.owner, nil)
+			tt.setup(outfits, cards)
+			mux := http.NewServeMux()
+			mux.Handle("GET /s/{token}/og.png", handler.Middleware(http.HandlerFunc(handler.OGImage)))
+			req := httptest.NewRequest(tt.method, "/s/tok/og.png?v=abc", nil)
+			if tt.unlocked {
+				req.AddCookie(&http.Cookie{Name: "share_unlock", Value: tt.owner.UnlockProof("tok")})
+			}
+			if tt.ifNoneMatch != "" {
+				req.Header.Set("If-None-Match", tt.ifNoneMatch)
+			}
+
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantETag, w.Header().Get("ETag"))
+			if !tt.wantPNG {
+				assert.NotEqual(t, "image/png", w.Header().Get("Content-Type"))
+				return
+			}
+			assert.Equal(t, "image/png", w.Header().Get("Content-Type"))
+			assert.Equal(t, tt.wantCache, w.Header().Get("Cache-Control"))
+			assert.Equal(t, fmt.Sprintf("%d", len(card.Data)), w.Header().Get("Content-Length"))
+			if tt.method == http.MethodGet {
+				assert.Equal(t, card.Data, w.Body.Bytes())
+			}
 		})
 	}
 }

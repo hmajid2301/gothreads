@@ -47,11 +47,13 @@ func MustGetFromContext(ctx context.Context) User {
 var shareContextKey = contextKey("identity.share")
 
 type Share struct {
-	Token        string
-	OwnerName    string
-	OutfitID     *uuid.UUID
-	CollectionID *uuid.UUID
-	ShowSizes    bool
+	Token             string
+	OwnerID           uuid.UUID
+	OwnerName         string
+	PasswordProtected bool
+	OutfitID          *uuid.UUID
+	CollectionID      *uuid.UUID
+	ShowSizes         bool
 }
 
 func SetShareInContext(ctx context.Context, share Share) context.Context {

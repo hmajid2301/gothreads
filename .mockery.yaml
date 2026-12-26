@@ -178,6 +178,7 @@ packages:
       NavShares:
       NavInsights:
       SharedCollectionReader:
+      SharedOGCards:
       CollectionService:
       CollectionItemSearcher:
       CollectionLister:

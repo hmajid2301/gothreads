@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ogcard"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 	"gothreads/internal/transport/http/views/pages"
 )
@@ -30,12 +33,17 @@ type SharedCollectionReader interface {
 	Summary(ctx context.Context, id uuid.UUID) (service.Collection, error)
 }
 
+type SharedOGCards interface {
+	PNG(ctx context.Context, in ogcard.PNGInput) (ogcard.PNG, error)
+}
+
 type SharedHandler struct {
 	logger      *slog.Logger
 	resolver    ShareResolver
 	outfits     SharedOutfitReader
 	collections SharedCollectionReader
 	items       CollectionItemSearcher
+	ogCards     SharedOGCards
 	limiter     *attemptLimiter
 	baseURL     string
 }
@@ -46,6 +54,7 @@ type NewSharedHandlerInput struct {
 	Outfits       SharedOutfitReader
 	Collections   SharedCollectionReader
 	Items         CollectionItemSearcher
+	OGCards       SharedOGCards
 	PublicBaseURL string
 }
 
@@ -56,6 +65,7 @@ func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
 		outfits:     input.Outfits,
 		collections: input.Collections,
 		items:       input.Items,
+		ogCards:     input.OGCards,
 		limiter:     newAttemptLimiter(shareUnlockAttempts, time.Minute),
 		baseURL:     input.PublicBaseURL,
 	}
@@ -104,7 +114,8 @@ func (h *SharedHandler) Middleware(next http.Handler) http.Handler {
 		}
 
 		ctx = identity.SetShareInContext(ctx, identity.Share{
-			Token: token, OwnerName: owner.Name, OutfitID: owner.OutfitID, CollectionID: owner.CollectionID, ShowSizes: owner.ShowSizes,
+			Token: token, OwnerID: owner.ID, OwnerName: owner.Name, PasswordProtected: owner.PasswordProtected(),
+			OutfitID: owner.OutfitID, CollectionID: owner.CollectionID, ShowSizes: owner.ShowSizes,
 		})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -176,6 +187,9 @@ func shareHome(token string, owner service.ShareOwner) string {
 }
 
 func scopedPathAllowed(r *http.Request, owner service.ShareOwner) bool {
+	if r.URL.Path == fmt.Sprintf("/s/%s/og.png", r.PathValue("token")) {
+		return owner.OutfitID != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+	}
 	id := r.PathValue("id")
 	if r.Method != http.MethodGet || id == "" {
 		return false
@@ -208,6 +222,56 @@ func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	templ.Handler(pages.SharedOutfitDetail(h.shareView(r), outfit)).ServeHTTP(w, r)
+}
+
+func (h *SharedHandler) OGImage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	share, _ := identity.GetShareFromContext(ctx)
+	if share.OutfitID == nil || h.ogCards == nil {
+		h.notFound(w, r)
+		return
+	}
+
+	outfit, err := h.outfits.GetOutfit(ctx, *share.OutfitID)
+	if err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			h.notFound(w, r)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get shared outfit for og card", slog.String("outfit_id", share.OutfitID.String()), slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	card := components.OutfitOGCard(components.OutfitOGCardInput{Outfit: outfit, Owner: layouts.OwnerLabel(share.OwnerName)})
+	etag := fmt.Sprintf(`W/"%s"`, card.Version())
+	if !share.PasswordProtected && r.Header.Get("If-None-Match") == etag {
+		w.Header().Set("ETag", etag)
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	img, err := h.ogCards.PNG(ctx, ogcard.PNGInput{OwnerID: share.OwnerID, OutfitID: outfit.ID, Card: card})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to render og card", slog.String("outfit_id", outfit.ID.String()), slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	switch {
+	case share.PasswordProtected:
+		w.Header().Set("Cache-Control", "private, no-store")
+	case img.Degraded:
+		w.Header().Set("Cache-Control", "no-store")
+	default:
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Header().Set("ETag", etag)
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Length", strconv.Itoa(len(img.Data)))
+	if _, err := w.Write(img.Data); err != nil {
+		h.logger.WarnContext(ctx, "failed to write og card", slog.Any("error", err))
+	}
 }
 
 func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {

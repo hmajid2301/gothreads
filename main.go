@@ -24,6 +24,7 @@ import (
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/ogcard"
 	"gothreads/internal/service/productpage"
 	"gothreads/internal/service/visual"
 	"gothreads/internal/service/weather"
@@ -484,6 +485,10 @@ func mainLogic() error {
 	})
 
 	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
+	ogCards, err := newOGCardService(logger, s3Client)
+	if err != nil {
+		return err
+	}
 	httpHandlers := httptransport.Handlers{
 		AIOff:        !conf.AI.Enabled(),
 		DismissAIJob: itemUploadStore.DismissAIJob,
@@ -585,7 +590,7 @@ func mainLogic() error {
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Outfits: outfitService, Collections: collectionService, Items: itemService,
-			PublicBaseURL: conf.App.PublicBaseURL,
+			OGCards: ogCards, PublicBaseURL: conf.App.PublicBaseURL,
 		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
@@ -679,6 +684,22 @@ func mainLogic() error {
 	reconcilers.Wait()
 
 	return nil
+}
+
+func newOGCardService(logger *slog.Logger, store ogcard.ImageStore) (*ogcard.Service, error) {
+	medium, err := staticFiles.ReadFile("static/vendor/fredoka@v17/fredoka-500.ttf")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read og card font: %w", err)
+	}
+	bold, err := staticFiles.ReadFile("static/vendor/fredoka@v17/fredoka-700.ttf")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read og card font: %w", err)
+	}
+	renderer, err := ogcard.NewRenderer(ogcard.NewRendererInput{Medium: medium, Bold: bold})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create og card renderer: %w", err)
+	}
+	return ogcard.NewService(ogcard.NewServiceInput{Logger: logger, Store: store, Renderer: renderer}), nil
 }
 
 func terminateHandler(

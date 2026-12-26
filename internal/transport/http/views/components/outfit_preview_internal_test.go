@@ -131,6 +131,9 @@ func TestUnitPreviewBackdrop(t *testing.T) {
 		{name: "colour text fallback", item: service.Item{Color: "Olive"}, want: "bg-swatch-soft-green"},
 		{name: "stored swatch beats colour text", item: service.Item{Color: "Olive", ColorSwatch: "Red"}, want: "bg-swatch-soft-red"},
 		{name: "unknown colour text", item: service.Item{Color: "Mystery"}, want: "bg-photo"},
+		{name: "white swatch gets the photo tint", item: service.Item{ColorSwatch: "White"}, want: "bg-photo-tint"},
+		{name: "ivory colour text gets the photo tint", item: service.Item{Color: "Ivory"}, want: "bg-photo-tint"},
+		{name: "off-white colour text gets the photo tint", item: service.Item{Color: "Off-white"}, want: "bg-photo-tint"},
 	}
 
 	for _, tt := range tests {

@@ -35,6 +35,7 @@
   --color-card: #FFFFFF;
   --color-surface: #FFE9DA;
   --color-photo: #FFFFFF;
+  --color-photo-tint: color-mix(in srgb, var(--color-info) 55%, var(--color-photo));
   --color-foreground: #3A1F3D;
   --color-muted-foreground: #7A6475;
   --color-ink: #3A1F3D;
@@ -193,6 +194,7 @@
   --color-card: #2F2134;
   --color-surface: #3A2A40;
   --color-photo: #EDE6EF;
+  --color-photo-tint: color-mix(in srgb, var(--color-info) 30%, var(--color-card));
   --color-foreground: #FFEFE4;
   --color-muted-foreground: #C2AEBF;
 

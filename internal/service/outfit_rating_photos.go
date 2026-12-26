@@ -11,6 +11,26 @@ import (
 	"gothreads/internal/service/ai"
 )
 
+var outfitRateDisclosure = AIDisclosure{
+	Sends: []string{
+		"Selected item details, including colour, formality and fabric information where known.",
+		fmt.Sprintf("Up to %d photos total, from this outfit and the selected items’ covers.", maxRatingPhotos),
+	},
+	NotSent:   []string{"Fit photos, calendar photos and body measurements."},
+	MaxPhotos: maxRatingPhotos,
+}
+
+const maxNamingCovers = 3
+
+var outfitNameDisclosure = AIDisclosure{
+	Sends: []string{
+		"Selected item details and the current outfit name, if any.",
+		fmt.Sprintf("One outfit photo if available, or up to %d garment covers.", maxNamingCovers),
+	},
+	NotSent:   []string{"Fit photos, calendar photos and body measurements."},
+	MaxPhotos: maxNamingCovers,
+}
+
 func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitRequest, payload []byte) (OutfitRatingResult, error) {
 	if req.OutfitID == uuid.Nil {
 		rating, err := s.RateOutfit(ctx, req.ItemIDs)
@@ -114,7 +134,7 @@ func (s *OutfitService) namingPhotos(ctx context.Context, in namingPhotoSelectio
 	}
 	for _, item := range in.Items {
 		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, in.Owner), Label: fmt.Sprintf("Garment cover: %s (%s)", item.Name, item.ID)})
-		if len(batch.photos) == 3 {
+		if len(batch.photos) == maxNamingCovers {
 			break
 		}
 	}

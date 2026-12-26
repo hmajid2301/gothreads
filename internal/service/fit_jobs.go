@@ -139,6 +139,15 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 	return nil
 }
 
+var itemFitDisclosure = AIDisclosure{
+	Sends: []string{
+		"This item’s name, category and size; fit rules and saved text from linked guides.",
+		fmt.Sprintf("Up to %d fit photos uploaded for this item, one per pose.", len(FitPoses)),
+	},
+	NotSent:   []string{"Guide photos, wardrobe covers, outfit photos and calendar photos."},
+	MaxPhotos: len(FitPoses),
+}
+
 func (s *FitService) checkFitInput(ctx context.Context, check FitCheck) (ai.CheckFitInput, error) {
 	item, err := s.items.GetItem(ctx, check.ItemID)
 	if err != nil {

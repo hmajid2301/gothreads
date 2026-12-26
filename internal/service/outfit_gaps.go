@@ -325,6 +325,11 @@ func (s *OutfitGapsService) EnqueueRanking(ctx context.Context, scope GapScope) 
 	return nil
 }
 
+var outfitGapsDisclosure = AIDisclosure{
+	Sends:   []string{"Candidate gaps and how many outfits they unlock, plus counts of owned pieces by slot, colour and formality."},
+	NotSent: []string{"Individual item names, photos and body measurements."},
+}
+
 func (s *OutfitGapsService) ProcessRanking(ctx context.Context, jobID uuid.UUID) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, jobID); err != nil {

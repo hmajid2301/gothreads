@@ -14,6 +14,7 @@ func TestE2EItemTabsOneActive(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("item-tabs@example.com"))
+	require.NoError(t, page.SetViewportSize(390, 844))
 	itemName := "Tab Test " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 
@@ -68,5 +69,12 @@ func assertOneActiveTab(t *testing.T, page playwright.Page, name string) {
 	require.NoError(t, expect.Locator(nav.Locator("a.border-primary")).ToHaveClass(regexp.MustCompile(`\btext-foreground\b`)))
 	require.NoError(t, expect.Locator(nav.Locator("a.border-primary.text-muted-foreground")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(nav.Locator("a[aria-current='page']")).ToHaveCount(1))
-	require.NoError(t, expect.Locator(nav.Locator("a[aria-current='page']")).ToHaveText(name))
+	active := nav.Locator("a[aria-current='page']")
+	require.NoError(t, expect.Locator(active).ToHaveText(name))
+	fullyPainted, err := active.Evaluate(`tab => {
+		const nav = tab.parentElement;
+		return tab.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + nav.clientTop + nav.clientHeight;
+	}`, nil)
+	require.NoError(t, err)
+	require.Equal(t, true, fullyPainted, "the active underline must fit inside the scrollport")
 }

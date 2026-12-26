@@ -119,6 +119,40 @@ func TestE2EOutfits_LookbookSearchAndTagPicker(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#outfits-results")).Not().ToContainText(outfit))
 }
 
+func TestE2EOutfits_MobileActiveSegmentStaysVisible(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("outfits-segment-scroll@example.com"))
+	require.NoError(t, page.SetViewportSize(320, 844))
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?q=chambray", webappURL))
+	waitForAlpine(t, page)
+
+	segments := page.Locator("#outfit-segments")
+	archived := segments.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Archived"})
+	require.NoError(t, archived.Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/outfits\?archived=1&q=chambray$`)))
+	require.NoError(t, expect.Locator(segments.Locator(`a[aria-current="page"]`)).ToHaveText("Archived"))
+	require.NoError(t, expect.Locator(archived).ToBeInViewport(playwright.LocatorAssertionsToBeInViewportOptions{Ratio: playwright.Float(1)}))
+	require.NoError(t, expect.Locator(page.Locator("#outfits-list")).Not().ToHaveClass(regexp.MustCompile(`\bhtmx-settling\b`)))
+
+	require.NoError(t, page.SetViewportSize(320, 260))
+	search := page.GetByRole("searchbox", playwright.PageGetByRoleOptions{Name: "Search outfits"})
+	require.NoError(t, search.Focus())
+	y, err := search.Evaluate(`input => { input.scrollIntoView({block: 'start'}); return window.scrollY; }`, nil)
+	require.NoError(t, err)
+	require.NoError(t, expect.Locator(segments).Not().ToBeInViewport())
+
+	require.NoError(t, search.Fill("oxford"))
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/outfits\?archived=1&q=oxford$`)))
+	require.NoError(t, expect.Locator(archived).ToHaveAttribute("hx-get", "/outfits?archived=1&q=oxford"))
+	require.NoError(t, archived.WaitForFunction(`(tab, y) => {
+		const nav = tab.parentElement;
+		const left = nav.getBoundingClientRect().left + nav.clientLeft;
+		const rect = tab.getBoundingClientRect();
+		return rect.left >= left && rect.right <= left + nav.clientWidth && Math.abs(window.scrollY - y) <= 1;
+	}`, y))
+}
+
 func startOutfit(t *testing.T, page playwright.Page, name, itemName string) {
 	t.Helper()
 

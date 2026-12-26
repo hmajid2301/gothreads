@@ -401,7 +401,16 @@ templ outfitTagPicker(v OutfitsView, opts []railOption) {
 
 templ outfitSegments(v OutfitsView, drafts bool) {
 	<div class="mb-4">
-		@components.SegmentedTabs(components.SegmentedTabsInput{ID: "outfit-segments", Label: "Filter outfits", Variant: components.TabsPill, Tabs: outfitSegmentTabs(v, drafts)})
+		@components.SegmentedTabs(components.SegmentedTabsInput{
+			ID: "outfit-segments", Label: "Filter outfits", Variant: components.TabsPill, Tabs: outfitSegmentTabs(v, drafts),
+			Attrs: templ.Attributes{"x-init": `$nextTick(() => {
+				const active = $el.querySelector('[aria-current="page"]');
+				if (!active) return;
+				const right = $el.getBoundingClientRect().left + $el.clientLeft + $el.clientWidth;
+				const overflow = active.getBoundingClientRect().right - right + parseFloat(getComputedStyle($el).paddingRight);
+				if (overflow > 0) $el.scrollLeft += Math.ceil(overflow);
+			})`},
+		})
 	</div>
 }
 

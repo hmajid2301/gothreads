@@ -60,7 +60,7 @@ func TestUnitIconSetIsComplete(t *testing.T) {
 	for _, name := range []string{
 		"home", "wardrobe", "outfits", "calendar", "ask", "insights", "laundry", "wishlist", "trips", "sharing", "sizes",
 		"settings", "logout", "menu", "close", "search", "sun", "moon", "account", "add", "keyboard",
-		"tops", "bottoms", "shoes", "outerwear", "accessories", "dresses", "basket",
+		"tops", "bottoms", "shoes", "outerwear", "accessories", "dresses", "basket", "edit", "star", "share", "more",
 	} {
 		assert.True(t, components.HasIcon(name), name)
 	}

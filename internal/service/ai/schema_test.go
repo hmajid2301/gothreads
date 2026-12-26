@@ -25,6 +25,7 @@ func TestUnitSchemaStringsMatchDataModels(t *testing.T) {
 		{"care tips", careTips{}},
 		{"outfit name", OutfitName{}},
 		{"gap ranking", gapRanking{}},
+		{"taste summary", tasteSummary{}},
 	}
 
 	for _, tt := range tests {

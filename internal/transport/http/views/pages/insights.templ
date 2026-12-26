@@ -52,26 +52,21 @@ templ Insights(view InsightsView) {
 }
 
 templ insightsRangeSwitch(current service.InsightsRange) {
-	<nav aria-label="Time range" class="border-border flex w-fit overflow-hidden rounded-full border-2 text-sm font-semibold">
-		for _, r := range service.InsightsRanges {
-			<a
-				href={ templ.SafeURL(fmt.Sprintf("/insights/stats?range=%s", r)) }
-				hx-get={ fmt.Sprintf("/insights/stats?range=%s", r) }
-				hx-select="#insights"
-				hx-target="#insights"
-				hx-swap="outerHTML show:none"
-				hx-push-url="true"
-				if r == current {
-					aria-current="page"
-				}
-				class={
-					"px-3 py-1.5 transition-colors",
-					templ.KV("bg-secondary text-ink", r == current),
-					templ.KV("text-muted-foreground hover:text-foreground hover:bg-surface", r != current),
-				}
-			>{ r.Short() }</a>
-		}
-	</nav>
+	@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Time range", Variant: components.TabsPill, Tabs: insightsRangeTabs(current)})
+}
+
+func insightsRangeTabs(current service.InsightsRange) []components.Tab {
+	tabs := make([]components.Tab, 0, len(service.InsightsRanges))
+	for _, r := range service.InsightsRanges {
+		href := fmt.Sprintf("/insights/stats?range=%s", r)
+		tabs = append(tabs, components.Tab{
+			Label:  r.Short(),
+			Href:   href,
+			Active: r == current,
+			Attrs:  templ.Attributes{"hx-get": href, "hx-select": "#insights", "hx-target": "#insights", "hx-swap": "outerHTML show:none", "hx-push-url": "true"},
+		})
+	}
+	return tabs
 }
 
 templ insightsHero(in service.Insights) {

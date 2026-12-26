@@ -72,24 +72,15 @@ templ InsightsYear(in service.YearReview) {
 }
 
 templ yearSwitcher(in service.YearReview) {
-	<nav aria-label="Year" class="flex flex-wrap gap-1">
-		for _, y := range in.Years {
-			<a
-				href={ templ.SafeURL(fmt.Sprintf("/insights/%d", y)) }
-				if y == in.Year {
-					aria-current="page"
-				}
-				class={ yearPillClass(y == in.Year) }
-			>{ fmt.Sprint(y) }</a>
-		}
-	</nav>
+	@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Year", Variant: components.TabsPill, Tabs: yearTabs(in)})
 }
 
-func yearPillClass(current bool) string {
-	if current {
-		return "border-border bg-primary text-ink rounded-full border-2 px-3 py-1 text-xs font-semibold"
+func yearTabs(in service.YearReview) []components.Tab {
+	tabs := make([]components.Tab, 0, len(in.Years))
+	for _, y := range in.Years {
+		tabs = append(tabs, components.Tab{Label: fmt.Sprint(y), Href: fmt.Sprintf("/insights/%d", y), Active: y == in.Year})
 	}
-	return "border-border bg-card text-foreground hover:bg-surface rounded-full border-2 px-3 py-1 text-xs font-semibold"
+	return tabs
 }
 
 templ yearRail(chapters []yearChapter) {

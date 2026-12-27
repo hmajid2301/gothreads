@@ -162,7 +162,8 @@ const shortcutsState = `{
 	},
 	restoreFocus(dialog) {
 		setTimeout(() => {
-			if (this.$refs.search.open || this.$refs.help.open) return;
+			if (!dialog.isConnected) return;
+			if (this.$refs.search?.open || this.$refs.help?.open) return;
 			const page = this.$root.ownerDocument;
 			if (dialog.contains(page.activeElement)) page.activeElement.blur();
 			if (this.returnTo?.isConnected && this.returnTo !== page.body) this.returnTo.focus();

@@ -3,6 +3,7 @@ package e2e
 import (
 	"fmt"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 
@@ -66,6 +67,55 @@ func TestE2EShortcuts(t *testing.T) {
 				pressKeys(t, page, "Enter")
 				require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[0-9a-f-]+$`)))
 				require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("Rust Bomber Jacket"))
+			},
+		},
+		{
+			name:  "ResultNavigationLogsNoErrors",
+			start: "/",
+			run: func(t *testing.T, page playwright.Page) {
+				pageErrors := collectPageErrors(page)
+				require.NoError(t, expect.Locator(page.Locator(".htmx-request")).ToHaveCount(0))
+
+				pressKeys(t, page, "/")
+				require.NoError(t, page.Keyboard().Type("rust bomber jacket"))
+				require.NoError(t, expect.Locator(page.Locator("#global-search [data-exact]")).ToHaveCount(1))
+				require.NoError(t, expect.Locator(page.Locator("#global-search .htmx-request, #global-search .htmx-settling")).ToHaveCount(0))
+				// Firefox can run zero-delay timers after a boosted swap; hold them until the swap settles,
+				// and slow the item page so the dialog's close event always fires first.
+				_, err := page.Evaluate(`() => {
+					const setTimeout = window.setTimeout;
+					const held = [];
+					window.setTimeout = (fn, ms, ...args) => ms ? setTimeout(fn, ms, ...args) : held.push(() => fn(...args));
+					document.addEventListener('htmx:afterSettle', (event) => {
+						if (event.target !== document.body) return;
+						window.setTimeout = setTimeout;
+						held.splice(0).forEach((fn) => setTimeout(fn, 200));
+						setTimeout(() => { window.heldTimersRan = true }, 200);
+					});
+				}`)
+				require.NoError(t, err)
+				itemPage := regexp.MustCompile(`/items/[0-9a-f-]+$`)
+				require.NoError(t, page.Route(itemPage, func(route playwright.Route) {
+					time.Sleep(300 * time.Millisecond)
+					_ = route.Continue()
+				}))
+				pressKeys(t, page, "Enter")
+				require.NoError(t, page.WaitForURL(itemPage))
+				require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("Rust Bomber Jacket"))
+
+				search := page.Locator("#global-search")
+				pressKeys(t, page, "/")
+				require.NoError(t, expect.Locator(search).ToBeVisible())
+				pressKeys(t, page, "Escape")
+				require.NoError(t, expect.Locator(search).ToBeHidden())
+				pressKeys(t, page, "?")
+				require.NoError(t, expect.Locator(page.Locator("#shortcut-help")).ToBeVisible())
+				pressKeys(t, page, "Escape")
+				require.NoError(t, expect.Locator(page.Locator("#shortcut-help")).ToBeHidden())
+
+				_, err = page.WaitForFunction(`() => window.heldTimersRan`, nil)
+				require.NoError(t, err)
+				require.Empty(t, pageErrors())
 			},
 		},
 		{
@@ -174,6 +224,29 @@ func pressKeys(t *testing.T, page playwright.Page, keys ...string) {
 	t.Helper()
 	for _, key := range keys {
 		require.NoError(t, page.Keyboard().Press(key))
+	}
+}
+
+func collectPageErrors(page playwright.Page) func() []string {
+	var mu sync.Mutex
+	errs := []string{}
+	page.OnPageError(func(err error) {
+		mu.Lock()
+		defer mu.Unlock()
+		errs = append(errs, err.Error())
+	})
+	page.OnConsole(func(msg playwright.ConsoleMessage) {
+		if msg.Type() != "error" {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		errs = append(errs, msg.Text())
+	})
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), errs...)
 	}
 }
 

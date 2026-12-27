@@ -110,6 +110,51 @@ func TestIntegrationMCPUserIsolation(t *testing.T) {
 	}
 }
 
+func TestIntegrationMCPWishlist(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	env.createUser(t, "carol")
+
+	tests := []struct {
+		name      string
+		args      string
+		wantError string
+		wantJSON  []string
+	}{
+		{
+			name:      "unknown category is rejected with the allowed values",
+			args:      `{"kind":"style","name":"Cable jumper","category":"Knitwear"}`,
+			wantError: "category must be one of: Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses",
+		},
+		{
+			name:     "known category is saved",
+			args:     `{"kind":"style","name":"Cable jumper","category":"Tops"}`,
+			wantJSON: []string{`"category":"Tops"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			token := env.provider.IssueToken(t, map[string]any{"sub": "carol", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+			result := env.callTool(t, token, "add_to_wishlist", tt.args)
+
+			if tt.wantError != "" {
+				require.True(t, result.IsError, "expected tool error")
+				assert.Contains(t, textOf(result), tt.wantError)
+				return
+			}
+			require.False(t, result.IsError, textOf(result))
+			raw, err := json.Marshal(result.StructuredContent)
+			require.NoError(t, err)
+			for _, want := range tt.wantJSON {
+				assert.Contains(t, string(raw), want)
+			}
+		})
+	}
+}
+
 type integrationEnv struct {
 	*testEnv
 	pool  *pgxpool.Pool

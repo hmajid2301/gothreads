@@ -317,6 +317,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrRepairAlreadyDone),
 		errors.Is(err, service.ErrInvalidSwatchPair),
 		errors.Is(err, service.ErrInvalidWantStyle),
+		errors.Is(err, service.ErrInvalidWantCategory),
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),

@@ -456,6 +456,37 @@ func TestUnitMCPTools(t *testing.T) {
 			wantError: "formality must be one of",
 		},
 		{
+			name:   "add to wishlist normalises the category case",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Jumper","category":"tops"}`,
+			setup: func(env *testEnv) {
+				env.wantsW.EXPECT().CreateWant(mock.Anything, service.CreateWantInput{Kind: service.WantStyle, Name: "Jumper", Category: "Tops"}).
+					Return(service.Want{ID: itemID, Kind: service.WantStyle, Name: "Jumper", Category: "Tops"}, nil)
+			},
+			wantJSON: []string{`"category":"Tops"`},
+		},
+		{
+			name:   "add to wishlist rejects an unknown category",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Jumper","category":"Knitwear"}`,
+			wantError: "category must be one of: Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses",
+		},
+		{
+			name:   "add to wishlist passes the service category error through",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Jumper","category":"Tops"}`,
+			setup: func(env *testEnv) {
+				env.wantsW.EXPECT().CreateWant(mock.Anything, mock.Anything).Return(service.Want{}, fmt.Errorf("wrapped: %w", service.ErrInvalidWantCategory))
+			},
+			wantError: "invalid input: wrapped: category must be one of",
+		},
+		{
+			name:   "add to wishlist rejects a long brand",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: fmt.Sprintf(`{"kind":"style","name":"Jumper","brand":%q}`, strings.Repeat("b", 101)),
+			wantError: "field too long",
+		},
+		{
 			name:   "add product to wishlist needs url",
 			scopes: writeScope,
 			tool:   "add_to_wishlist", args: `{"kind":"product","name":"Boots"}`,

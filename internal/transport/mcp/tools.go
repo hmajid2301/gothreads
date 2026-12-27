@@ -502,12 +502,12 @@ func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in
 }
 
 type addToWishlistInput struct {
-	Kind     string `json:"kind" jsonschema:"style or product"`
-	Name     string `json:"name,omitempty"`
-	Notes    string `json:"notes,omitempty"`
-	URL      string `json:"url,omitempty" jsonschema:"shop link, required for kind=product"`
-	Brand     string `json:"brand,omitempty"`
-	Category  string `json:"category,omitempty"`
+	Kind      string `json:"kind" jsonschema:"style or product"`
+	Name      string `json:"name,omitempty"`
+	Notes     string `json:"notes,omitempty"`
+	URL       string `json:"url,omitempty" jsonschema:"shop link, required for kind=product"`
+	Brand     string `json:"brand,omitempty" jsonschema:"≤100 chars"`
+	Category  string `json:"category,omitempty" jsonschema:"Tops, Bottoms, Shoes, Outerwear, Accessories or Dresses"`
 	Swatch    string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
 	Formality string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal"`
 }
@@ -524,8 +524,12 @@ func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in ad
 		return nil, want{}, fmt.Errorf("%w: a product needs a url", errInvalidInput)
 	case kind == service.WantStyle && in.Name == "":
 		return nil, want{}, fmt.Errorf("%w: a style needs a name", errInvalidInput)
-	case len(in.Name) > 200 || len(in.Notes) > 2000 || len(in.URL) > 2000:
+	case len(in.Name) > 200 || len(in.Notes) > 2000 || len(in.URL) > 2000 || len(in.Brand) > 100:
 		return nil, want{}, fmt.Errorf("%w: field too long", errInvalidInput)
+	}
+	category, err := optionalCategory(in.Category)
+	if err != nil {
+		return nil, want{}, err
 	}
 	swatch, err := optionalSwatch(in.Swatch)
 	if err != nil {
@@ -536,7 +540,7 @@ func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in ad
 		return nil, want{}, err
 	}
 	created, err := t.wantsW.CreateWant(ctx, service.CreateWantInput{
-		Kind: kind, Name: in.Name, Notes: in.Notes, URL: in.URL, Brand: in.Brand, Category: in.Category,
+		Kind: kind, Name: in.Name, Notes: in.Notes, URL: in.URL, Brand: in.Brand, Category: category,
 		Swatch: swatch, Formality: level,
 	})
 	if err != nil {
@@ -795,6 +799,19 @@ func optionalSwatch(raw string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%w: swatch must be one of: %s", errInvalidInput, strings.Join(colours.Swatches, ", "))
+}
+
+func optionalCategory(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	for _, c := range service.ItemCategories {
+		if strings.EqualFold(c, raw) {
+			return c, nil
+		}
+	}
+	return "", fmt.Errorf("%w: category must be one of: %s", errInvalidInput, strings.Join(service.ItemCategories, ", "))
 }
 
 func clampLimit(n int) int {

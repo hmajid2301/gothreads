@@ -148,6 +148,9 @@ func TestUnitWishlistWantDetails(t *testing.T) {
 		{name: "system not allowed", category: "Tops", size: uk9, wantErr: service.ErrSizeSystemNotAllowed},
 		{name: "brand trimmed", category: "Shoes", brand: "  Nike ", size: uk9, wantBrand: "Nike"},
 		{name: "no size", category: "Shoes", brand: "Nike", wantBrand: "Nike"},
+		{name: "unknown category without size", category: "Knitwear", wantErr: service.ErrInvalidWantCategory},
+		{name: "lowercase category", category: "tops", wantErr: service.ErrInvalidWantCategory},
+		{name: "unknown category with size", category: "Knitwear", size: uk9, wantErr: service.ErrInvalidWantCategory},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()

@@ -21,6 +21,7 @@ var (
 	ErrWantPriceUnavailable  = errors.New("wishlist price unavailable")
 	ErrWantSizeNeedsCategory = errors.New("wishlist size needs a category")
 	ErrInvalidWantStyle      = errors.New("invalid wishlist colour or formality")
+	ErrInvalidWantCategory   = fmt.Errorf("category must be one of: %s", strings.Join(ItemCategories, ", "))
 )
 
 type WantKind string
@@ -240,6 +241,9 @@ type normalizeWantDetailsInput struct {
 
 func normalizeWantDetails(in normalizeWantDetailsInput) (string, *Size, error) {
 	brand, category, size := strings.TrimSpace(in.Brand), in.Category, in.Size
+	if category != "" && !slices.Contains(ItemCategories, category) {
+		return "", nil, fmt.Errorf("%w, not %q", ErrInvalidWantCategory, category)
+	}
 	if size == nil {
 		return brand, nil, nil
 	}

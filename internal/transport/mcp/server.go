@@ -13,6 +13,7 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
 )
 
 type ItemService interface {
@@ -24,6 +25,8 @@ type ItemService interface {
 	SetItemFormality(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
 	SetItemPattern(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
 	GetItemUpload(ctx context.Context, userID, jobID uuid.UUID) (service.ItemUpload, error)
+	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
+	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -294,6 +297,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.setItemPattern)
 	t.registerWishlist(srv, write)
 	t.registerImports(srv, readOnly)
+	t.registerItems(srv, write)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
@@ -332,6 +336,18 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrExtraSizeWithoutMain),
 		errors.Is(err, service.ErrFitInvalid),
 		errors.Is(err, service.ErrFitNoteTooLong),
+		errors.Is(err, service.ErrInvalidItem),
+		errors.Is(err, service.ErrInvalidFormality),
+		errors.Is(err, service.ErrInvalidMoney),
+		errors.Is(err, service.ErrAcquiredAfterLeftOn),
+		errors.Is(err, service.ErrTooManyMaterials),
+		errors.Is(err, service.ErrMaterialNameMissing),
+		errors.Is(err, service.ErrMaterialNameTooLong),
+		errors.Is(err, service.ErrMaterialPercentInvalid),
+		errors.Is(err, service.ErrMaterialDuplicate),
+		errors.Is(err, service.ErrMaterialsOver100),
+		errors.Is(err, service.ErrMaterialPartTooLong),
+		errors.Is(err, carelabel.ErrInvalid),
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),

@@ -17,6 +17,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	transportmcp "gothreads/internal/transport/mcp"
@@ -67,6 +68,13 @@ func TestIntegrationMCPUserIsolation(t *testing.T) {
 			wantError: "item not found",
 		},
 		{
+			name:   "cannot update another user's item",
+			sub:    "alice",
+			scopes: writeScope,
+			tool:   "update_item", args: fmt.Sprintf(`{"id":%q,"name":"Stolen coat","brand":"Hijacked"}`, bobItem.ID),
+			wantError: "item not found",
+		},
+		{
 			name: "read token cannot write",
 			sub:  "alice", tool: "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, aliceItem.ID),
 			wantError: "lacks the write scope",
@@ -108,6 +116,12 @@ func TestIntegrationMCPUserIsolation(t *testing.T) {
 			}
 		})
 	}
+
+	bobCtx := identity.SetInContext(t.Context(), identity.User{UserID: bob, IsAuthenticated: true})
+	stored, err := env.items.GetItem(bobCtx, bobItem.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Bob wool coat", stored.Name)
+	assert.Empty(t, stored.Brand)
 }
 
 func TestIntegrationMCPWishlist(t *testing.T) {
@@ -205,6 +219,87 @@ func TestIntegrationMCPWishlistEditAndDelete(t *testing.T) {
 	raw, err = json.Marshal(listed.StructuredContent)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), entry.ID)
+}
+
+func TestIntegrationMCPUpdateItemKeepsUnsentFields(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	frank := env.createUser(t, "frank")
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: frank, IsAuthenticated: true})
+	acquired := time.Date(2025, 3, 14, 0, 0, 0, 0, time.UTC)
+	created, err := env.items.CreateItem(ctx, frank, service.CreateItemInput{
+		Name: "Waxed jacket", Description: "Bedale", Category: "Outerwear", Brand: "Barbour", Color: "Olive", ColorSwatch: "Green",
+		Size: service.ItemSize{
+			Main: &service.Size{System: service.SizeLetter, Value: "L"}, Extra: []service.Size{{System: service.SizeUKTailored, Value: "40R"}},
+			Fit: service.FitLarge, FitNote: "Room for a jumper",
+		},
+		ImageURL: "/images/jacket.png", Price: &service.Money{Minor: 37900, Currency: "GBP"}, Retailer: "Barbour", SourceURL: "https://shop.example.com/bedale",
+		OuterwearType: "Jacket", Formality: "casual", Pattern: "check",
+		Materials:      []service.Material{{Name: "Cotton", Percent: new(100), Part: "Shell"}, {Name: "Wool", Percent: new(80), Part: "Lining"}},
+		WashingDetails: "Sponge clean only",
+		CareInstructions: []carelabel.Instruction{
+			{Kind: carelabel.DoNotWash, Text: "Do not wash"},
+			{Kind: carelabel.Iron, Text: "Iron low", Heat: carelabel.Low},
+		},
+		AcquiredOn: &acquired, LaundryThreshold: new(12), OutdoorLayer: new(true), Seasons: []string{"autumn", "winter"},
+	})
+	require.NoError(t, err)
+	before, err := env.items.GetItem(ctx, created.ID)
+	require.NoError(t, err)
+	token := env.provider.IssueToken(t, map[string]any{"sub": "frank", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+	result := env.callTool(t, token, "update_item", fmt.Sprintf(`{"id":%q,"name":"Bedale jacket"}`, created.ID))
+
+	require.False(t, result.IsError, textOf(result))
+	after, err := env.items.GetItem(ctx, created.ID)
+	require.NoError(t, err)
+	want := before
+	want.Name = "Bedale jacket"
+	assert.Equal(t, want, after)
+	raw, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	for _, field := range []string{`"name":"Bedale jacket"`, `"price":{"amount":"379.00","currency":"GBP"}`, `"size":"L / UK 40R"`, `"image_url":"/images/jacket.png"`} {
+		assert.Contains(t, string(raw), field)
+	}
+	var detail struct {
+		Materials []json.RawMessage `json:"materials"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &detail))
+	require.Len(t, detail.Materials, 2)
+
+	edited := env.callTool(t, token, "update_item", fmt.Sprintf(`{"id":%q,"materials":[%s,{"name":"Viscose","percent":100,"part":"Lining"}]}`, created.ID, detail.Materials[0]))
+
+	require.False(t, edited.IsError, textOf(edited))
+	after, err = env.items.GetItem(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []service.Material{{Name: "Cotton", Percent: new(100), Part: "Shell"}, {Name: "Viscose", Percent: new(100), Part: "Lining"}}, after.Materials)
+}
+
+func TestIntegrationMCPCreateItem(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	env.createUser(t, "gina")
+	token := env.provider.IssueToken(t, map[string]any{"sub": "gina", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+	created := env.callTool(t, token, "create_item", `{"name":"Suede loafers","category":"Shoes","brand":"Loake","size":{"system":"uk","value":"9.5"},
+		"price":{"amount":"180","currency":"GBP"},"materials":[{"name":"Suede","percent":100}],"acquired_on":"2026-11-02","laundry_threshold":0,"seasons":["spring"]}`)
+
+	require.False(t, created.IsError, textOf(created))
+	raw, err := json.Marshal(created.StructuredContent)
+	require.NoError(t, err)
+	for _, field := range []string{
+		`"name":"Suede loafers"`, `"category":"Shoes"`, `"size":"UK 9.5"`, `"price":{"amount":"180.00","currency":"GBP"}`,
+		`"materials":[{"name":"Suede","percent":100}]`, `"acquired_on":"2026-11-02"`, `"laundry_threshold":0`, `"seasons":["spring"]`,
+	} {
+		assert.Contains(t, string(raw), field)
+	}
+
+	invalid := env.callTool(t, token, "create_item", `{"name":"Suede loafers","category":"Shoes","size":{"system":"letter","value":"M"}}`)
+
+	require.True(t, invalid.IsError)
+	assert.Contains(t, textOf(invalid), "invalid input: size system not allowed for category")
 }
 
 type integrationEnv struct {

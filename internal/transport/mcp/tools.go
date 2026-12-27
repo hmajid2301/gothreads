@@ -26,30 +26,43 @@ const (
 )
 
 type item struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Category    string   `json:"category"`
-	Brand       string   `json:"brand,omitempty"`
-	Color       string   `json:"color,omitempty"`
-	ColorSwatch string   `json:"color_swatch,omitempty"`
-	Outerwear   string   `json:"outerwear_type,omitempty"`
-	Formality   string   `json:"formality,omitempty"`
-	Pattern     string   `json:"pattern,omitempty"`
-	Size        string   `json:"size,omitempty"`
-	Seasons     []string `json:"seasons,omitempty"`
-	Favourite   bool     `json:"favourite,omitempty"`
-	Archived    bool     `json:"archived,omitempty"`
-	AtRepair    bool     `json:"at_repair,omitempty"`
-	WearCount   int      `json:"wear_count"`
-	ImageURL    string   `json:"image_url,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Materials   []string `json:"materials,omitempty"`
-	Washing     string   `json:"washing,omitempty"`
-	Archive     *archive `json:"archive,omitempty"`
-	Repairs     []repair `json:"repairs,omitempty"`
-	NetCost     *netCost `json:"net_cost,omitempty"`
-	Match       string   `json:"match,omitempty" jsonschema:"keyword or looks_like when visual search is on"`
-	Score       *float32 `json:"score,omitempty" jsonschema:"cosine similarity for visual hits"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Category    string          `json:"category"`
+	Brand       string          `json:"brand,omitempty"`
+	Color       string          `json:"color,omitempty"`
+	ColorSwatch string          `json:"color_swatch,omitempty"`
+	Outerwear   string          `json:"outerwear_type,omitempty"`
+	Formality   string          `json:"formality,omitempty"`
+	Pattern     string          `json:"pattern,omitempty"`
+	Size        string          `json:"size,omitempty"`
+	Seasons     []string        `json:"seasons,omitempty"`
+	Favourite   bool            `json:"favourite,omitempty"`
+	Archived    bool            `json:"archived,omitempty"`
+	AtRepair    bool            `json:"at_repair,omitempty"`
+	WearCount   int             `json:"wear_count"`
+	ImageURL    string          `json:"image_url,omitempty"`
+	Description string          `json:"description,omitempty"`
+	Materials   []materialInput `json:"materials,omitempty" jsonschema:"send back with update_item to edit; keep part so per-part percentages still add up"`
+	Washing     string          `json:"washing,omitempty"`
+	Price       *price          `json:"price,omitempty"`
+	Retailer    string          `json:"retailer,omitempty"`
+	SourceURL   string          `json:"source_url,omitempty"`
+	Accessory   string          `json:"accessory_type,omitempty"`
+	AcquiredOn  string          `json:"acquired_on,omitempty"`
+	Laundry     *int            `json:"laundry_threshold,omitempty" jsonschema:"the item's own wears-per-wash override"`
+	Outdoor     *bool           `json:"outdoor_layer,omitempty" jsonschema:"the item's own outdoor layer override"`
+	Draft       bool            `json:"draft,omitempty"`
+	Archive     *archive        `json:"archive,omitempty"`
+	Repairs     []repair        `json:"repairs,omitempty"`
+	NetCost     *netCost        `json:"net_cost,omitempty"`
+	Match       string          `json:"match,omitempty" jsonschema:"keyword or looks_like when visual search is on"`
+	Score       *float32        `json:"score,omitempty" jsonschema:"cosine similarity for visual hits"`
+}
+
+type price struct {
+	Amount   string `json:"amount"`
+	Currency string `json:"currency"`
 }
 
 type netCost struct {
@@ -179,9 +192,13 @@ func (t *tools) getItem(ctx context.Context, _ *mcp.CallToolRequest, in idInput)
 	if err != nil {
 		return nil, item{}, err
 	}
+	return t.itemDetail(ctx, "get_item", id)
+}
+
+func (t *tools) itemDetail(ctx context.Context, tool string, id uuid.UUID) (*mcp.CallToolResult, item, error) {
 	it, err := t.items.GetItem(ctx, id)
 	if err != nil {
-		return nil, item{}, t.toolError(ctx, "get_item", err)
+		return nil, item{}, t.toolError(ctx, tool, err)
 	}
 	out := toItem(it, true)
 	if out.Repairs, err = t.itemRepairs(ctx, it); err != nil {
@@ -835,12 +852,16 @@ func toItem(it service.Item, detailed bool) item {
 	if detailed {
 		out.Description = it.Description
 		out.Washing = it.WashingDetails
+		out.Retailer, out.SourceURL, out.Accessory = it.Retailer, it.SourceURL, it.AccessoryType
+		out.Laundry, out.Outdoor, out.Draft = it.LaundryThreshold, it.OutdoorLayer, it.IsDraft
+		if it.Price != nil {
+			out.Price = &price{Amount: it.Price.Decimal(), Currency: it.Price.Currency}
+		}
+		if it.AcquiredOn != nil {
+			out.AcquiredOn = it.AcquiredOn.Format(time.DateOnly)
+		}
 		for _, m := range it.Materials {
-			if m.Percent != nil {
-				out.Materials = append(out.Materials, fmt.Sprintf("%d%% %s", *m.Percent, m.Name))
-				continue
-			}
-			out.Materials = append(out.Materials, m.Name)
+			out.Materials = append(out.Materials, materialInput{Name: m.Name, Percent: m.Percent, Part: m.Part})
 		}
 	}
 	return out

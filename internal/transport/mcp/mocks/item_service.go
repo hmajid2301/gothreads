@@ -48,6 +48,78 @@ func (_m *MockItemService) EXPECT() *MockItemService_Expecter {
 	return &MockItemService_Expecter{mock: &_m.Mock}
 }
 
+// CreateItem provides a mock function for the type MockItemService
+func (_mock *MockItemService) CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error) {
+	ret := _mock.Called(ctx, userID, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateItem")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.CreateItemInput) (service.Item, error)); ok {
+		return returnFunc(ctx, userID, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.CreateItemInput) service.Item); ok {
+		r0 = returnFunc(ctx, userID, input)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.CreateItemInput) error); ok {
+		r1 = returnFunc(ctx, userID, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_CreateItem_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateItem'
+type MockItemService_CreateItem_Call struct {
+	*mock.Call
+}
+
+// CreateItem is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - input service.CreateItemInput
+func (_e *MockItemService_Expecter) CreateItem(ctx any, userID any, input any) *MockItemService_CreateItem_Call {
+	return &MockItemService_CreateItem_Call{Call: _e.mock.On("CreateItem", ctx, userID, input)}
+}
+
+func (_c *MockItemService_CreateItem_Call) Run(run func(ctx context.Context, userID uuid.UUID, input service.CreateItemInput)) *MockItemService_CreateItem_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.CreateItemInput
+		if args[2] != nil {
+			arg2 = args[2].(service.CreateItemInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_CreateItem_Call) Return(item service.Item, err error) *MockItemService_CreateItem_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemService_CreateItem_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)) *MockItemService_CreateItem_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error) {
 	ret := _mock.Called(ctx, itemID)
@@ -598,6 +670,78 @@ func (_c *MockItemService_UpdateArchiveDetails_Call) Return(item service.Item, e
 }
 
 func (_c *MockItemService_UpdateArchiveDetails_Call) RunAndReturn(run func(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)) *MockItemService_UpdateArchiveDetails_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateItem provides a mock function for the type MockItemService
+func (_mock *MockItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {
+	ret := _mock.Called(ctx, itemID, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateItem")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.UpdateItemInput) (service.Item, error)); ok {
+		return returnFunc(ctx, itemID, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.UpdateItemInput) service.Item); ok {
+		r0 = returnFunc(ctx, itemID, input)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.UpdateItemInput) error); ok {
+		r1 = returnFunc(ctx, itemID, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_UpdateItem_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateItem'
+type MockItemService_UpdateItem_Call struct {
+	*mock.Call
+}
+
+// UpdateItem is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+//   - input service.UpdateItemInput
+func (_e *MockItemService_Expecter) UpdateItem(ctx any, itemID any, input any) *MockItemService_UpdateItem_Call {
+	return &MockItemService_UpdateItem_Call{Call: _e.mock.On("UpdateItem", ctx, itemID, input)}
+}
+
+func (_c *MockItemService_UpdateItem_Call) Run(run func(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput)) *MockItemService_UpdateItem_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.UpdateItemInput
+		if args[2] != nil {
+			arg2 = args[2].(service.UpdateItemInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_UpdateItem_Call) Return(item service.Item, err error) *MockItemService_UpdateItem_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemService_UpdateItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)) *MockItemService_UpdateItem_Call {
 	_c.Call.Return(run)
 	return _c
 }

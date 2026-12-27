@@ -52,7 +52,7 @@ func CorePieces(items []Item) [4]*Item {
 		}
 	}
 	slices.SortStableFunc(outers, func(a, b *Item) int { return outerRank(*a) - outerRank(*b) })
-	if core[CoreTop] == nil && len(outers) > 0 {
+	if core[CoreTop] == nil && len(outers) > 0 && outerRank(*outers[len(outers)-1]) > 0 {
 		core[CoreTop] = outers[len(outers)-1]
 		outers = outers[:len(outers)-1]
 	}

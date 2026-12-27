@@ -60,6 +60,11 @@ func TestUnitCorePieces(t *testing.T) {
 			want:  [4]string{"", "Jumper", "Jeans", ""},
 		},
 		{
+			name:  "a lone coat stays the outer layer",
+			items: []service.Item{coat, jeans, boots},
+			want:  [4]string{"Coat", "", "Jeans", "Boots"},
+		},
+		{
 			name: "empty outfit",
 			want: [4]string{"", "", "", ""},
 		},

@@ -390,6 +390,11 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"＋ Log"},
 		},
 		{
+			name: "an unconfirmed past week day keeps its pill on one line",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: []service.OutfitDay{{Day: day, OutfitName: "Going out", Status: service.OutfitDayPlanned}}},
+			want: []string{"data-not-confirmed", "lg:flex-wrap", "whitespace-nowrap", `<span class="sr-only xl:not-sr-only">Not confirmed</span>`, `<span aria-hidden="true" class="xl:hidden">?</span>`},
+		},
+		{
 			name:    "week day with outfits has no add prompt",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
 			missing: []string{"＋ Log", "＋ Plan"},

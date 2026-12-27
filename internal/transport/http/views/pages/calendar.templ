@@ -633,9 +633,9 @@ templ dayCellButton(in DayCellInput, entries []service.OutfitDay, title string) 
 }
 
 templ notConfirmedPill(class string) {
-	<span data-not-confirmed class={ "border-border bg-highlight text-ink text-2xs rounded-full border-2 px-1.5 leading-tight font-semibold", class }>
-		<span class="@max-day:hidden">Not confirmed</span>
-		<span aria-hidden="true" class="hidden @max-day:inline">?</span>
+	<span data-not-confirmed title="Not confirmed" class={ "border-border bg-highlight text-ink text-2xs inline-flex items-center rounded-full border-2 px-1.5 leading-tight font-semibold whitespace-nowrap", class }>
+		<span class="sr-only xl:not-sr-only">Not confirmed</span>
+		<span aria-hidden="true" class="xl:hidden">?</span>
 	</span>
 }
 
@@ -708,7 +708,7 @@ templ weekCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
 	<div class={ "relative flex h-full gap-3 rounded-2xl p-2 text-xs transition-all duration-150 lg:min-h-64 lg:flex-col lg:gap-2", weekCellState(in, entries).boxClass() }>
 		@dayCellButton(in, entries, "")
-		<span class="pointer-events-none relative flex w-11 shrink-0 flex-col items-center gap-1 lg:min-h-7 lg:w-auto lg:flex-row lg:gap-1.5">
+		<span class="pointer-events-none relative flex w-11 shrink-0 flex-col items-center gap-1 lg:min-h-7 lg:w-auto lg:flex-row lg:flex-wrap lg:gap-1.5">
 			<span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ day.Format("Mon") }</span>
 			<span class={ weekDateClass(day, today) }>{ day.Format("2") }</span>
 			if anyWornEntry(entries) {

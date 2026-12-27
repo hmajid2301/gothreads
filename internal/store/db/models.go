@@ -780,10 +780,22 @@ type WearHistory struct {
 	CalendarEntryID uuid.NullUUID      `json:"calendar_entry_id"`
 }
 
+type WeatherHistoryArchiveAttempt struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	BucketStart pgtype.Date        `json:"bucket_start"`
+	Selector    string             `json:"selector"`
+	AttemptedAt pgtype.Timestamptz `json:"attempted_at"`
+}
+
 type WeatherHistoryBudget struct {
 	ID            bool               `json:"id"`
 	NextSlotAt    pgtype.Timestamptz `json:"next_slot_at"`
 	CooldownUntil pgtype.Timestamptz `json:"cooldown_until"`
 	BudgetDay     pgtype.Date        `json:"budget_day"`
 	UsedToday     int32              `json:"used_today"`
+}
+
+type WeatherHistorySlot struct {
+	JobID  int64              `json:"job_id"`
+	SlotAt pgtype.Timestamptz `json:"slot_at"`
 }

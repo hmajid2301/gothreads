@@ -323,3 +323,6 @@ WHERE i.id = w.id AND i.user_id = app_current_user_id();
 
 -- name: WipeUserDayWeather :exec
 DELETE FROM day_weather WHERE user_id = app_current_user_id();
+
+-- name: WipeUserWeatherArchiveAttempts :exec
+DELETE FROM weather_history_archive_attempts WHERE user_id = app_current_user_id();

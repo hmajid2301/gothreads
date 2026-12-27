@@ -22,15 +22,17 @@ const (
 	weatherUserPriority   = 2
 	weatherBucketPriority = 3
 	weatherFetchAttempts  = 5
-	weatherArchiveRetry   = 7 * 24 * time.Hour
-	weatherRecentRetry    = 24 * time.Hour
+	weatherFetchPeriod    = 24 * time.Hour
+	weatherPlanPeriod     = 48 * time.Hour
 )
+
+const WeatherPlanAttempts = 5
 
 var WeatherFetchRetries = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour}
 
 var weatherUniqueStates = []rivertype.JobState{
-	rivertype.JobStateAvailable, rivertype.JobStateCompleted, rivertype.JobStateDiscarded, rivertype.JobStatePending,
-	rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled,
+	rivertype.JobStateAvailable, rivertype.JobStateCancelled, rivertype.JobStateCompleted, rivertype.JobStateDiscarded,
+	rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled,
 }
 
 type WeatherHistoryPlanner interface {
@@ -54,11 +56,12 @@ type weatherUserPayload struct {
 }
 
 type weatherFetchPayload struct {
-	DailyDay time.Time `json:"daily_day"`
-	Daily    bool      `json:"daily,omitempty"`
-	From     time.Time `json:"from"`
-	Through  time.Time `json:"through"`
-	Selector string    `json:"selector,omitempty"`
+	DailyDay time.Time             `json:"daily_day"`
+	Daily    bool                  `json:"daily,omitempty"`
+	From     time.Time             `json:"from"`
+	Through  time.Time             `json:"through"`
+	Source   service.WeatherSource `json:"source"`
+	Selector string                `json:"selector"`
 }
 
 type WeatherHistorySweep struct {
@@ -92,7 +95,7 @@ func (p *WeatherHistorySweep) Process(ctx context.Context, raw json.RawMessage) 
 		_, err := p.Queue.Enqueue(ctx, storequeue.EnqueueInput{
 			Kind: service.WeatherHistoryUserJobKind, UserID: id.String(), Payload: weatherUserPayload{Tick: in.Tick},
 			DedupKey: fmt.Sprintf("%s:%s:%d", service.WeatherHistoryUserJobKind, id, in.Tick.Unix()),
-			Options:  storequeue.EnqueueOptions{Queue: service.WeatherHistoryQueue, Priority: weatherUserPriority, UniquePeriod: 48 * time.Hour},
+			Options:  weatherPlanOptions(),
 		})
 		if err != nil {
 			return fmt.Errorf("failed to enqueue weather history user job: %w", err)
@@ -103,7 +106,7 @@ func (p *WeatherHistorySweep) Process(ctx context.Context, raw json.RawMessage) 
 		_, err := p.Queue.Enqueue(ctx, storequeue.EnqueueInput{
 			Kind: service.WeatherHistorySweepJobKind, Payload: next,
 			DedupKey: fmt.Sprintf("%s:%d:%s", service.WeatherHistorySweepJobKind, in.Tick.Unix(), next.After),
-			Options:  storequeue.EnqueueOptions{Queue: service.WeatherHistoryQueue, Priority: weatherUserPriority, UniquePeriod: 48 * time.Hour},
+			Options:  weatherPlanOptions(),
 		})
 		if err != nil {
 			return fmt.Errorf("failed to enqueue weather sweep page: %w", err)
@@ -113,10 +116,17 @@ func (p *WeatherHistorySweep) Process(ctx context.Context, raw json.RawMessage) 
 	return nil
 }
 
+func weatherPlanOptions() storequeue.EnqueueOptions {
+	return storequeue.EnqueueOptions{
+		Queue: service.WeatherHistoryQueue, Priority: weatherUserPriority, MaxAttempts: WeatherPlanAttempts, UniquePeriod: weatherPlanPeriod,
+	}
+}
+
 type WeatherHistoryUser struct {
 	Svc    WeatherHistoryPlanner
 	Queue  UserJobEnqueuer
 	Logger *slog.Logger
+	Now    func() time.Time
 }
 
 func (p *WeatherHistoryUser) Process(ctx context.Context, raw json.RawMessage) error {
@@ -129,30 +139,14 @@ func (p *WeatherHistoryUser) Process(ctx context.Context, raw json.RawMessage) e
 	}
 	plan, err := p.Svc.Plan(ctx, service.WeatherPlanInput{Tick: in.Tick, From: in.From})
 	if err != nil {
-		return weatherOutcome(err)
+		return weatherOutcome(err, p.Now)
 	}
 	if plan.Skipped {
 		return nil
 	}
 	userID := identity.GetFromContext(ctx).UserID.String()
-	if plan.Daily {
-		from := plan.DailyDay.AddDate(0, 0, -2)
-		err := p.enqueueFetch(ctx, fetchJob{userID: userID, priority: weatherDailyPriority, period: weatherRecentRetry,
-			dedup:   fmt.Sprintf("%s:%s:daily:%s", service.WeatherHistoryFetchJobKind, userID, plan.DailyDay.Format(time.DateOnly)),
-			payload: weatherFetchPayload{DailyDay: plan.DailyDay, Daily: true, From: from, Through: plan.DailyDay}})
-		if err != nil {
-			return err
-		}
-	}
-	for _, b := range plan.Buckets {
-		source, period := "recent", weatherRecentRetry
-		if b.Archive {
-			source, period = "archive", weatherArchiveRetry
-		}
-		err := p.enqueueFetch(ctx, fetchJob{userID: userID, priority: weatherBucketPriority, period: period,
-			dedup:   fmt.Sprintf("%s:%s:%s:%s:%s:%s", service.WeatherHistoryFetchJobKind, userID, source, b.From.Format(time.DateOnly), b.Through.Format(time.DateOnly), b.Selector),
-			payload: weatherFetchPayload{DailyDay: plan.DailyDay, From: b.From, Through: b.Through, Selector: b.Selector}})
-		if err != nil {
+	for _, g := range plan.Groups {
+		if err := p.enqueueFetch(ctx, userID, plan.DailyDay, g); err != nil {
 			return err
 		}
 	}
@@ -160,30 +154,30 @@ func (p *WeatherHistoryUser) Process(ctx context.Context, raw json.RawMessage) e
 		_, err := p.Queue.Enqueue(ctx, storequeue.EnqueueInput{
 			Kind: service.WeatherHistoryUserJobKind, UserID: userID, Payload: weatherUserPayload{Tick: in.Tick, From: plan.Next},
 			DedupKey: fmt.Sprintf("%s:%s:%d:%s", service.WeatherHistoryUserJobKind, userID, in.Tick.Unix(), plan.Next.Format(time.DateOnly)),
-			Options:  storequeue.EnqueueOptions{Queue: service.WeatherHistoryQueue, Priority: weatherUserPriority, UniquePeriod: 48 * time.Hour},
+			Options:  weatherPlanOptions(),
 		})
 		if err != nil {
 			return fmt.Errorf("failed to enqueue weather history continuation: %w", err)
 		}
 	}
-	p.Logger.InfoContext(ctx, "planned weather history", slog.Bool("daily", plan.Daily), slog.Int("buckets", len(plan.Buckets)), slog.Bool("more", !plan.Next.IsZero()))
+	p.Logger.InfoContext(ctx, "planned weather history", slog.Int("fetches", len(plan.Groups)), slog.Bool("more", !plan.Next.IsZero()))
 	return nil
 }
 
-type fetchJob struct {
-	userID   string
-	priority int
-	period   time.Duration
-	dedup    string
-	payload  weatherFetchPayload
-}
-
-func (p *WeatherHistoryUser) enqueueFetch(ctx context.Context, job fetchJob) error {
+func (p *WeatherHistoryUser) enqueueFetch(ctx context.Context, userID string, dailyDay time.Time, g service.WeatherGroup) error {
+	priority := weatherBucketPriority
+	dedup := fmt.Sprintf("%s:%s:%s:%s:%s:%s", service.WeatherHistoryFetchJobKind, userID, g.Source,
+		g.BucketStart.Format(time.DateOnly), service.WeatherBucketEnd(g.BucketStart).Format(time.DateOnly), g.Selector)
+	if g.Daily {
+		priority = weatherDailyPriority
+		dedup = fmt.Sprintf("%s:%s:daily:%s:%s:%s", service.WeatherHistoryFetchJobKind, userID, dailyDay.Format(time.DateOnly), g.Source, g.Selector)
+	}
 	_, err := p.Queue.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind: service.WeatherHistoryFetchJobKind, UserID: job.userID, Payload: job.payload, DedupKey: job.dedup,
+		Kind: service.WeatherHistoryFetchJobKind, UserID: userID, DedupKey: dedup,
+		Payload: weatherFetchPayload{DailyDay: dailyDay, Daily: g.Daily, From: g.From, Through: g.Through, Source: g.Source, Selector: g.Selector},
 		Options: storequeue.EnqueueOptions{
-			Queue: service.WeatherHistoryQueue, Priority: job.priority, MaxAttempts: weatherFetchAttempts,
-			UniquePeriod: job.period, UniqueStates: weatherUniqueStates,
+			Queue: service.WeatherHistoryQueue, Priority: priority, MaxAttempts: weatherFetchAttempts,
+			UniquePeriod: weatherFetchPeriod, UniqueStates: weatherUniqueStates,
 		},
 	})
 	if err != nil {
@@ -195,6 +189,7 @@ func (p *WeatherHistoryUser) enqueueFetch(ctx context.Context, job fetchJob) err
 type WeatherHistoryFetch struct {
 	Svc    WeatherHistoryPlanner
 	Logger *slog.Logger
+	Now    func() time.Time
 }
 
 func (p *WeatherHistoryFetch) Process(ctx context.Context, raw json.RawMessage) error {
@@ -205,11 +200,16 @@ func (p *WeatherHistoryFetch) Process(ctx context.Context, raw json.RawMessage) 
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return fmt.Errorf("failed to decode weather fetch payload: %w", err)
 	}
-	res, err := p.Svc.Fetch(ctx, service.WeatherFetchInput{DailyDay: in.DailyDay, Daily: in.Daily, Window: service.WeatherWindow{From: in.From, Through: in.Through}})
+	res, err := p.Svc.Fetch(ctx, service.WeatherFetchInput{
+		DailyDay: in.DailyDay, Daily: in.Daily, Window: service.WeatherWindow{From: in.From, Through: in.Through},
+		Source: in.Source, Selector: in.Selector,
+	})
 	p.Logger.InfoContext(ctx, "weather history fetch",
-		slog.Bool("daily", in.Daily), slog.Int("candidates", res.Candidates), slog.Int("filled", res.Filled), slog.Int("missing", res.Missing),
+		slog.Bool("daily", in.Daily), slog.String("source", string(in.Source)), slog.Bool("requested", res.Requested),
+		slog.Int("candidates", res.Candidates), slog.Int("filled", res.Filled), slog.Int("missing", res.Missing),
+		slog.Int("already_recorded", res.AlreadyRecorded),
 		slog.Bool("deferred", isWeatherDefer(err)), slog.Bool("failed", err != nil && !isWeatherDefer(err)))
-	return weatherOutcome(err)
+	return weatherOutcome(err, p.Now)
 }
 
 func isWeatherDefer(err error) bool {
@@ -217,10 +217,13 @@ func isWeatherDefer(err error) bool {
 	return errors.As(err, &deferErr)
 }
 
-func weatherOutcome(err error) error {
+func weatherOutcome(err error, now func() time.Time) error {
 	var deferErr *service.WeatherDeferError
 	if errors.As(err, &deferErr) {
-		return river.JobSnooze(max(time.Until(deferErr.Until), time.Second))
+		if now == nil {
+			now = time.Now
+		}
+		return river.JobSnooze(max(deferErr.Until.Sub(now()), time.Second))
 	}
 	return riverOutcome(err)
 }

@@ -426,6 +426,7 @@ func mainLogic() error {
 		}),
 		Config: service.WeatherHistoryConfig{
 			Enabled: conf.Weather.HistoryEnabled, MinInterval: conf.Weather.HistoryMinInterval, DailyLimit: conf.Weather.HistoryDailyLimit,
+			Secret: []byte(conf.Weather.HistorySecret),
 		},
 	})
 	weatherHistorySweep := &jobprocessors.WeatherHistorySweep{Svc: weatherHistoryService, Users: weatherHistoryStore, Queue: queueStore, Logger: logger}
@@ -464,9 +465,10 @@ func mainLogic() error {
 				Processor: &jobprocessors.IdempotencyKeyPrune{Svc: idempotencyService, Logger: logger},
 			},
 			{
-				Name:      service.WeatherHistorySweepJobKind,
-				Schedule:  jobs.Daily(14, 30),
-				Processor: weatherHistorySweep,
+				Name:        service.WeatherHistorySweepJobKind,
+				Schedule:    jobs.Daily(14, 30),
+				Processor:   weatherHistorySweep,
+				MaxAttempts: jobprocessors.WeatherPlanAttempts,
 			},
 		},
 	}

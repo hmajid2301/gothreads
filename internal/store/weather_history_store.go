@@ -65,7 +65,7 @@ func (s *WeatherHistoryStore) FillWeatherTimezone(ctx context.Context, in servic
 		return false, nil
 	}
 	n, err := s.queries.FillWeatherHistoryTimezone(ctx, db.FillWeatherHistoryTimezoneParams{
-		Timezone: &in.Zone, Generation: in.Home.Generation, Latitude: in.Home.Latitude, Longitude: in.Home.Longitude,
+		Timezone: &in.Zone, CurrentZone: in.Home.Timezone, Generation: in.Home.Generation, Latitude: in.Home.Latitude, Longitude: in.Home.Longitude,
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to fill weather home timezone: %w", err)
@@ -123,49 +123,127 @@ func dateTimes(days []pgtype.Date) []time.Time {
 	return out
 }
 
-func (s *WeatherHistoryStore) ReserveWeatherSlot(ctx context.Context, in service.WeatherReservation) (time.Time, error) {
-	var next time.Time
+func (s *WeatherHistoryStore) RecentArchiveAttempts(ctx context.Context, window service.WeatherWindow) ([]service.WeatherArchiveAttempt, error) {
+	rows, err := s.queries.ListRecentWeatherArchiveAttempts(ctx, db.ListRecentWeatherArchiveAttemptsParams{
+		FromDay: weatherCivilDate(window.From), ThroughDay: weatherCivilDate(window.Through),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list weather archive attempts: %w", err)
+	}
+	attempts := make([]service.WeatherArchiveAttempt, len(rows))
+	for i, r := range rows {
+		attempts[i] = service.WeatherArchiveAttempt{BucketStart: r.BucketStart.Time, Selector: r.Selector}
+	}
+	return attempts, nil
+}
+
+func (s *WeatherHistoryStore) RecordArchiveAttempt(ctx context.Context, attempt service.WeatherArchiveAttempt) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if err := q.PruneWeatherArchiveAttempts(ctx); err != nil {
+			return err
+		}
+		return q.RecordWeatherArchiveAttempt(ctx, db.RecordWeatherArchiveAttemptParams{BucketStart: weatherCivilDate(attempt.BucketStart), Selector: attempt.Selector})
+	})
+	if err != nil {
+		return fmt.Errorf("failed to record weather archive attempt: %w", err)
+	}
+	return nil
+}
+
+func (s *WeatherHistoryStore) ReserveWeatherSlot(ctx context.Context, in service.WeatherReservation) (service.WeatherSlot, error) {
+	var slot service.WeatherSlot
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		state, err := q.LockWeatherHistoryBudget(ctx)
 		if err != nil {
 			return err
 		}
-		today := weatherCivilDate(in.Now.UTC())
+		now, cooldown := state.DbNow.Time, state.CooldownUntil.Time
+		if in.JobID != 0 {
+			held, ok, err := takeHeldWeatherSlot(ctx, q, in.JobID)
+			switch {
+			case err != nil:
+				return err
+			case ok && now.Before(held) && !now.Before(cooldown):
+				slot = service.WeatherSlot{At: held, Held: true}
+				return q.HoldWeatherHistorySlot(ctx, db.HoldWeatherHistorySlotParams{JobID: in.JobID, SlotAt: timestamptz(held)})
+			case ok && !now.Before(cooldown):
+				slot = service.WeatherSlot{At: now, Granted: true}
+				return nil
+			}
+		}
+		if err := q.PruneWeatherHistorySlots(ctx, timestamptz(now.Add(-time.Hour))); err != nil {
+			return err
+		}
+		at := latestTime(state.NextSlotAt.Time, now, cooldown)
+		day := weatherCivilDate(at.UTC())
 		used := state.UsedToday
-		if !state.BudgetDay.Time.Equal(today.Time) {
+		if !state.BudgetDay.Time.Equal(day.Time) {
 			used = 0
 		}
-		switch {
-		case in.Now.Before(state.CooldownUntil.Time):
-			next = state.CooldownUntil.Time
-		case in.Now.Before(state.NextSlotAt.Time):
-			next = state.NextSlotAt.Time
-		case int(used) >= in.DailyLimit:
-			next = today.Time.AddDate(0, 0, 1)
+		if int(used) >= in.DailyLimit {
+			day = weatherCivilDate(day.Time.AddDate(0, 0, 1))
+			at, used = latestTime(at, day.Time), 0
 		}
-		if !next.IsZero() {
+		granted := !at.After(now)
+		held := !granted && in.JobID != 0 && at.Sub(now) <= in.Horizon
+		slot = service.WeatherSlot{At: at, Granted: granted, Held: held}
+		if !granted && !held {
 			return nil
 		}
-		return q.TakeWeatherHistorySlot(ctx, db.TakeWeatherHistorySlotParams{
-			NextSlotAt: pgtype.Timestamptz{Time: in.Now.Add(in.Interval), Valid: true}, BudgetDay: today, UsedToday: used + 1,
-		})
+		if err := q.TakeWeatherHistorySlot(ctx, db.TakeWeatherHistorySlotParams{NextSlotAt: timestamptz(at.Add(in.Interval)), BudgetDay: day, UsedToday: used + 1}); err != nil {
+			return err
+		}
+		if held {
+			return q.HoldWeatherHistorySlot(ctx, db.HoldWeatherHistorySlotParams{JobID: in.JobID, SlotAt: timestamptz(at)})
+		}
+		return nil
 	})
 	if err != nil {
-		return time.Time{}, fmt.Errorf("failed to reserve weather history slot: %w", err)
+		return service.WeatherSlot{}, fmt.Errorf("failed to reserve weather history slot: %w", err)
 	}
-	return next.UTC(), nil
+	slot.At = slot.At.UTC()
+	return slot, nil
 }
 
-func (s *WeatherHistoryStore) CooldownWeather(ctx context.Context, until time.Time) error {
-	if err := s.queries.SetWeatherHistoryCooldown(ctx, pgtype.Timestamptz{Time: until, Valid: true}); err != nil {
-		return fmt.Errorf("failed to set weather history cooldown: %w", err)
+func takeHeldWeatherSlot(ctx context.Context, q *db.Queries, jobID int64) (time.Time, bool, error) {
+	held, err := q.GetWeatherHistorySlot(ctx, jobID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
 	}
-	return nil
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if err := q.ReleaseWeatherHistorySlot(ctx, jobID); err != nil {
+		return time.Time{}, false, err
+	}
+	return held.Time, true, nil
 }
 
-func (s *WeatherHistoryStore) SaveWeather(ctx context.Context, in service.WeatherSave) (int, error) {
-	saved := 0
+func latestTime(first time.Time, rest ...time.Time) time.Time {
+	for _, t := range rest {
+		if t.After(first) {
+			first = t
+		}
+	}
+	return first
+}
+
+func timestamptz(t time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: t, Valid: true}
+}
+
+func (s *WeatherHistoryStore) CooldownWeather(ctx context.Context, until time.Time) (bool, error) {
+	n, err := s.queries.SetWeatherHistoryCooldown(ctx, timestamptz(until))
+	if err != nil {
+		return false, fmt.Errorf("failed to set weather history cooldown: %w", err)
+	}
+	return n == 1, nil
+}
+
+func (s *WeatherHistoryStore) SaveWeather(ctx context.Context, in service.WeatherSave) (service.WeatherSaveResult, error) {
+	res := service.WeatherSaveResult{Stale: len(in.Rows)}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		row, err := q.LockWeatherHistoryHome(ctx)
@@ -191,21 +269,27 @@ func (s *WeatherHistoryStore) SaveWeather(ctx context.Context, in service.Weathe
 		for i, r := range tripRows {
 			trips[i] = service.WeatherTripSpan{From: r.DepartOn.Time, Through: r.ReturnOn.Time, Name: r.Destination, Latitude: r.Latitude, Longitude: r.Longitude}
 		}
+		res = service.WeatherSaveResult{}
 		for _, w := range in.Rows {
 			loc, ok := service.ResolveWeatherLocation(service.WeatherResolveInput{Home: home, Trips: trips, Day: w.Day, DailyDay: in.DailyDay})
 			if !ok || !w.Matches(loc) {
+				res.Stale++
 				continue
 			}
 			n, err := q.InsertDayWeather(ctx, dayWeatherParams(w))
 			if err != nil {
 				return fmt.Errorf("failed to insert day weather: %w", err)
 			}
-			saved += int(n)
+			if n == 1 {
+				res.Inserted++
+			} else {
+				res.AlreadyRecorded++
+			}
 		}
 		return nil
 	})
 	if err != nil {
-		return 0, fmt.Errorf("failed to save weather history: %w", err)
+		return service.WeatherSaveResult{}, fmt.Errorf("failed to save weather history: %w", err)
 	}
-	return saved, nil
+	return res, nil
 }

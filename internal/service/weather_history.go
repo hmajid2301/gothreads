@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"time"
@@ -31,6 +33,8 @@ const (
 	weatherArchiveLagDays = 6
 	weatherCatchUpDays    = 2
 	weatherCooldown       = 15 * time.Minute
+	weatherLongCooldown   = 24 * time.Hour
+	weatherSlotHorizon    = 10 * time.Minute
 )
 
 var WeatherHistoryFloor = time.Date(1940, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -192,9 +196,21 @@ type WeatherZoneFill struct {
 }
 
 type WeatherReservation struct {
-	Now        time.Time
+	JobID      int64
 	Interval   time.Duration
 	DailyLimit int
+	Horizon    time.Duration
+}
+
+type WeatherSlot struct {
+	At      time.Time
+	Granted bool
+	Held    bool
+}
+
+type WeatherArchiveAttempt struct {
+	BucketStart time.Time
+	Selector    string
 }
 
 type WeatherSave struct {
@@ -202,6 +218,12 @@ type WeatherSave struct {
 	DailyDay   time.Time
 	Window     WeatherWindow
 	Rows       []RecordedWeather
+}
+
+type WeatherSaveResult struct {
+	Inserted        int
+	AlreadyRecorded int
+	Stale           int
 }
 
 type WeatherHistoryStore interface {
@@ -212,9 +234,11 @@ type WeatherHistoryStore interface {
 	MissingWeatherBuckets(ctx context.Context, scan WeatherBucketScan) ([]time.Time, error)
 	MissingWeatherDays(ctx context.Context, window WeatherWindow) ([]time.Time, error)
 	RecordedWeatherDays(ctx context.Context, window WeatherWindow) ([]time.Time, error)
-	ReserveWeatherSlot(ctx context.Context, in WeatherReservation) (time.Time, error)
-	CooldownWeather(ctx context.Context, until time.Time) error
-	SaveWeather(ctx context.Context, in WeatherSave) (int, error)
+	RecentArchiveAttempts(ctx context.Context, window WeatherWindow) ([]WeatherArchiveAttempt, error)
+	RecordArchiveAttempt(ctx context.Context, attempt WeatherArchiveAttempt) error
+	ReserveWeatherSlot(ctx context.Context, in WeatherReservation) (WeatherSlot, error)
+	CooldownWeather(ctx context.Context, until time.Time) (bool, error)
+	SaveWeather(ctx context.Context, in WeatherSave) (WeatherSaveResult, error)
 }
 
 type WeatherHistoryEvent struct {
@@ -223,22 +247,32 @@ type WeatherHistoryEvent struct {
 	Count  int
 }
 
+type WeatherBacklog struct {
+	Tick              time.Time
+	OldestMissingDays int
+}
+
 type WeatherHistoryRecorder interface {
 	RecordWeatherHistory(ctx context.Context, event WeatherHistoryEvent)
+	RecordWeatherBacklog(ctx context.Context, backlog WeatherBacklog)
 }
 
 type WeatherHistoryConfig struct {
 	Enabled     bool
 	MinInterval time.Duration
 	DailyLimit  int
+	Secret      []byte
 }
 
 func (c WeatherHistoryConfig) budget() (time.Duration, int) {
-	limit := WeatherHistoryDailyLimit
-	if c.DailyLimit > 0 {
-		limit = min(c.DailyLimit, WeatherHistoryDailyLimit)
+	interval, limit := c.MinInterval, c.DailyLimit
+	if interval <= 0 {
+		interval = WeatherHistoryMinInterval
 	}
-	return max(c.MinInterval, WeatherHistoryMinInterval), limit
+	if limit <= 0 {
+		limit = WeatherHistoryDailyLimit
+	}
+	return interval, limit
 }
 
 type NewWeatherHistoryServiceInput struct {
@@ -248,6 +282,7 @@ type NewWeatherHistoryServiceInput struct {
 	Recorder WeatherHistoryRecorder
 	Config   WeatherHistoryConfig
 	Now      func() time.Time
+	Jitter   func(max time.Duration) time.Duration
 }
 
 type WeatherHistoryService struct {
@@ -257,15 +292,19 @@ type WeatherHistoryService struct {
 	recorder WeatherHistoryRecorder
 	config   WeatherHistoryConfig
 	now      func() time.Time
+	jitter   func(max time.Duration) time.Duration
 }
 
 func NewWeatherHistoryService(in NewWeatherHistoryServiceInput) *WeatherHistoryService {
 	if in.Now == nil {
 		in.Now = time.Now
 	}
+	if in.Jitter == nil {
+		in.Jitter = func(limit time.Duration) time.Duration { return time.Duration(rand.Int64N(int64(limit) + 1)) }
+	}
 	return &WeatherHistoryService{
 		logger: in.Logger, store: in.Store, provider: in.Provider, recorder: in.Recorder,
-		config: in.Config, now: in.Now,
+		config: in.Config, now: in.Now, jitter: in.Jitter,
 	}
 }
 
@@ -276,58 +315,79 @@ type WeatherPlanInput struct {
 	From time.Time
 }
 
-type WeatherBucket struct {
-	From     time.Time
-	Through  time.Time
-	Selector string
-	Archive  bool
+type WeatherGroup struct {
+	Daily       bool
+	BucketStart time.Time
+	From        time.Time
+	Through     time.Time
+	Source      WeatherSource
+	Selector    string
 }
 
 type WeatherPlan struct {
 	Skipped  bool
 	DailyDay time.Time
-	Daily    bool
-	Buckets  []WeatherBucket
+	Groups   []WeatherGroup
 	Next     time.Time
 }
 
 func (s *WeatherHistoryService) Plan(ctx context.Context, in WeatherPlanInput) (WeatherPlan, error) {
 	home, skip, err := s.eligibleHome(ctx)
-	if err != nil || skip {
+	if err != nil {
+		return WeatherPlan{}, err
+	}
+	if skip {
 		s.record(ctx, WeatherHistoryEvent{Name: "users_skipped", Count: 1})
-		return WeatherPlan{Skipped: true}, err
+		return WeatherPlan{Skipped: true}, nil
 	}
 	zone, err := s.homeZone(ctx, home)
 	if err != nil {
 		return WeatherPlan{}, err
 	}
+	today := clock.TodayAt(in.Tick, zone)
 	dailyDay := WeatherDailyDay(in.Tick, zone)
-	plan := WeatherPlan{DailyDay: dailyDay, Daily: in.From.IsZero()}
+	plan := WeatherPlan{DailyDay: dailyDay}
 	s.record(ctx, WeatherHistoryEvent{Name: "users_discovered", Count: 1})
 
-	through := dailyDay.AddDate(0, 0, -weatherCatchUpDays-1)
-	from := in.From
-	if from.Before(WeatherHistoryFloor) {
-		from = WeatherHistoryFloor
+	daily := WeatherWindow{From: dailyDay.AddDate(0, 0, -weatherCatchUpDays), Through: dailyDay}
+	through := daily.From.AddDate(0, 0, -1)
+	from := latest(in.From, WeatherHistoryFloor)
+	var starts []time.Time
+	if !from.After(through) {
+		if starts, err = s.store.MissingWeatherBuckets(ctx, WeatherBucketScan{From: from, Through: through, PageSize: weatherBucketPage}); err != nil {
+			return WeatherPlan{}, err
+		}
 	}
-	if from.After(through) {
+	first := in.From.IsZero()
+	if !first && len(starts) == 0 {
 		return plan, nil
 	}
-	starts, err := s.store.MissingWeatherBuckets(ctx, WeatherBucketScan{From: from, Through: through, PageSize: weatherBucketPage})
-	if err != nil || len(starts) == 0 {
-		return plan, err
+	tripsFrom := daily.From
+	if len(starts) > 0 {
+		tripsFrom = starts[0]
 	}
-	trips, err := s.store.WeatherTrips(ctx, WeatherWindow{From: starts[0], Through: WeatherBucketEnd(starts[len(starts)-1])})
+	trips, err := s.store.WeatherTrips(ctx, WeatherWindow{From: tripsFrom, Through: dailyDay})
 	if err != nil {
 		return WeatherPlan{}, err
 	}
-	archiveBefore := clock.TodayAt(in.Tick, zone).AddDate(0, 0, -weatherArchiveLagDays)
-	for _, start := range starts {
-		end := WeatherBucketEnd(start)
-		plan.Buckets = append(plan.Buckets, WeatherBucket{
-			From: start, Through: earliest(end, through), Archive: !end.After(archiveBefore),
-			Selector: weatherSelector(home, trips, WeatherWindow{From: start, Through: end}),
-		})
+	grouper := weatherGrouper{home: home, trips: trips, today: today, dailyDay: dailyDay, secret: s.config.Secret}
+
+	if first {
+		days, err := s.unrecordedDays(ctx, daily)
+		if err != nil {
+			return WeatherPlan{}, err
+		}
+		groups, _ := grouper.group(days)
+		for _, g := range groups {
+			plan.Groups = append(plan.Groups, WeatherGroup{Daily: true, From: daily.From, Through: daily.Through, Source: g.key.source, Selector: g.key.selector})
+		}
+	}
+	if len(starts) == 0 {
+		s.recordBacklog(ctx, in.Tick, today, nil)
+		return plan, nil
+	}
+	if plan.Groups, err = s.planBuckets(ctx, planBucketsInput{plan: plan.Groups, starts: starts, through: through, grouper: grouper, first: first, tick: in.Tick}); err != nil {
+		return WeatherPlan{}, err
 	}
 	if len(starts) == weatherBucketPage {
 		plan.Next = WeatherBucketEnd(starts[len(starts)-1]).AddDate(0, 0, 1)
@@ -335,19 +395,120 @@ func (s *WeatherHistoryService) Plan(ctx context.Context, in WeatherPlanInput) (
 	return plan, nil
 }
 
-func weatherSelector(home WeatherHome, trips []WeatherTripSpan, window WeatherWindow) string {
-	h := sha256.New()
-	_, _ = fmt.Fprintf(h, "%v|%v|%s", *home.Latitude, *home.Longitude, home.Name)
-	for _, trip := range trips {
-		if trip.Through.Before(window.From) || trip.From.After(window.Through) {
+type planBucketsInput struct {
+	plan    []WeatherGroup
+	starts  []time.Time
+	through time.Time
+	grouper weatherGrouper
+	first   bool
+	tick    time.Time
+}
+
+func (s *WeatherHistoryService) planBuckets(ctx context.Context, in planBucketsInput) ([]WeatherGroup, error) {
+	last := in.starts[len(in.starts)-1]
+	days, err := s.store.MissingWeatherDays(ctx, WeatherWindow{From: in.starts[0], Through: earliest(WeatherBucketEnd(last), in.through)})
+	if err != nil {
+		return nil, err
+	}
+	if in.first {
+		s.recordBacklog(ctx, in.tick, in.grouper.today, days)
+	}
+	attempts, err := s.store.RecentArchiveAttempts(ctx, WeatherWindow{From: in.starts[0], Through: last})
+	if err != nil {
+		return nil, err
+	}
+	in.grouper.splitBuckets = true
+	groups, _ := in.grouper.group(days)
+	plan := in.plan
+	recent := 0
+	for _, g := range groups {
+		start := WeatherBucketStart(g.days[0].day)
+		if g.key.source == WeatherArchive && attempted(attempts, WeatherArchiveAttempt{BucketStart: start, Selector: g.key.selector}) {
+			recent++
 			continue
 		}
-		_, _ = fmt.Fprintf(h, "|%s|%s|%s", trip.From.Format(time.DateOnly), trip.Through.Format(time.DateOnly), trip.Name)
-		if trip.Latitude != nil && trip.Longitude != nil {
-			_, _ = fmt.Fprintf(h, "|%v|%v", *trip.Latitude, *trip.Longitude)
-		}
+		plan = append(plan, WeatherGroup{
+			BucketStart: start, From: start, Through: earliest(WeatherBucketEnd(start), in.through),
+			Source: g.key.source, Selector: g.key.selector,
+		})
 	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
+	s.record(ctx, WeatherHistoryEvent{Name: "archive_recently_attempted", Source: string(WeatherArchive), Count: recent})
+	return plan, nil
+}
+
+func (s *WeatherHistoryService) recordBacklog(ctx context.Context, tick, today time.Time, missing []time.Time) {
+	if s.recorder == nil {
+		return
+	}
+	age := 0
+	if len(missing) > 0 {
+		age = int(today.Sub(missing[0]).Hours() / 24)
+	}
+	s.recorder.RecordWeatherBacklog(ctx, WeatherBacklog{Tick: tick, OldestMissingDays: age})
+}
+
+type weatherDay struct {
+	day time.Time
+	loc WeatherLocation
+}
+
+type weatherGroupKey struct {
+	source   WeatherSource
+	selector string
+}
+
+type weatherDayGroup struct {
+	key  weatherGroupKey
+	loc  WeatherLocation
+	days []weatherDay
+}
+
+type weatherGrouper struct {
+	home     WeatherHome
+	trips    []WeatherTripSpan
+	today    time.Time
+	dailyDay time.Time
+	secret   []byte
+
+	splitBuckets bool
+}
+
+func (g weatherGrouper) group(days []time.Time) ([]weatherDayGroup, int) {
+	var groups []weatherDayGroup
+	unresolved := 0
+	for _, day := range days {
+		if day.Before(WeatherHistoryFloor) || !day.Before(g.today) {
+			continue
+		}
+		loc, ok := ResolveWeatherLocation(WeatherResolveInput{Home: g.home, Trips: g.trips, Day: day, DailyDay: g.dailyDay})
+		if !ok {
+			unresolved++
+			continue
+		}
+		key := weatherGroupKey{source: WeatherSourceFor(day, g.today), selector: weatherSelector(g.secret, g.home.Generation, loc)}
+		bucket := WeatherBucketStart(day)
+		i := slices.IndexFunc(groups, func(x weatherDayGroup) bool {
+			return x.key == key && (!g.splitBuckets || WeatherBucketStart(x.days[0].day).Equal(bucket))
+		})
+		if i < 0 {
+			groups = append(groups, weatherDayGroup{key: key, loc: loc})
+			i = len(groups) - 1
+		}
+		groups[i].days = append(groups[i].days, weatherDay{day: day, loc: loc})
+	}
+	return groups, unresolved
+}
+
+func attempted(attempts []WeatherArchiveAttempt, a WeatherArchiveAttempt) bool {
+	return slices.ContainsFunc(attempts, func(x WeatherArchiveAttempt) bool {
+		return x.Selector == a.Selector && x.BucketStart.Equal(a.BucketStart)
+	})
+}
+
+func weatherSelector(secret []byte, generation uuid.UUID, loc WeatherLocation) string {
+	mac := hmac.New(sha256.New, secret)
+	_, _ = fmt.Fprintf(mac, "%s|%v|%v|%s", generation, loc.Latitude, loc.Longitude, loc.Name)
+	return hex.EncodeToString(mac.Sum(nil))[:32]
 }
 
 func (s *WeatherHistoryService) eligibleHome(ctx context.Context) (WeatherHome, bool, error) {
@@ -375,7 +536,7 @@ func (s *WeatherHistoryService) homeZone(ctx context.Context, home WeatherHome) 
 	zone, err := s.provider.Timezone(ctx, WeatherCoordinates{Latitude: *home.Latitude, Longitude: *home.Longitude})
 	s.recordRequest(ctx, "timezone", err)
 	if err != nil {
-		return nil, s.providerError(ctx, err)
+		return nil, s.providerError(ctx, providerErrorInput{err: err, timezone: true})
 	}
 	filled, err := s.store.FillWeatherTimezone(ctx, WeatherZoneFill{Home: home, Zone: zone.String()})
 	if err != nil {
@@ -387,27 +548,34 @@ func (s *WeatherHistoryService) homeZone(ctx context.Context, home WeatherHome) 
 	return zone, nil
 }
 
+func (s *WeatherHistoryService) unrecordedDays(ctx context.Context, window WeatherWindow) ([]time.Time, error) {
+	recorded, err := s.store.RecordedWeatherDays(ctx, window)
+	if err != nil {
+		return nil, err
+	}
+	var days []time.Time
+	for day := window.From; !day.After(window.Through); day = day.AddDate(0, 0, 1) {
+		if !slices.ContainsFunc(recorded, day.Equal) {
+			days = append(days, day)
+		}
+	}
+	return days, nil
+}
+
 type WeatherFetchInput struct {
 	DailyDay time.Time
 	Daily    bool
 	Window   WeatherWindow
+	Source   WeatherSource
+	Selector string
 }
 
 type WeatherFetchResult struct {
-	Candidates int
-	Filled     int
-	Missing    int
-}
-
-type weatherDay struct {
-	day time.Time
-	loc WeatherLocation
-}
-
-type weatherGroupKey struct {
-	source    WeatherSource
-	latitude  float64
-	longitude float64
+	Candidates      int
+	Filled          int
+	Missing         int
+	AlreadyRecorded int
+	Requested       bool
 }
 
 func (s *WeatherHistoryService) Fetch(ctx context.Context, in WeatherFetchInput) (WeatherFetchResult, error) {
@@ -416,7 +584,19 @@ func (s *WeatherHistoryService) Fetch(ctx context.Context, in WeatherFetchInput)
 	if err != nil || skip {
 		return res, err
 	}
-	days, err := s.candidates(ctx, in)
+	attempt := WeatherArchiveAttempt{BucketStart: WeatherBucketStart(in.Window.From), Selector: in.Selector}
+	if in.Source == WeatherArchive {
+		attempts, err := s.store.RecentArchiveAttempts(ctx, WeatherWindow{From: attempt.BucketStart, Through: attempt.BucketStart})
+		if err != nil || attempted(attempts, attempt) {
+			return res, err
+		}
+	}
+	var days []time.Time
+	if in.Daily {
+		days, err = s.unrecordedDays(ctx, in.Window)
+	} else {
+		days, err = s.store.MissingWeatherDays(ctx, in.Window)
+	}
 	if err != nil || len(days) == 0 {
 		return res, err
 	}
@@ -424,138 +604,158 @@ func (s *WeatherHistoryService) Fetch(ctx context.Context, in WeatherFetchInput)
 	if err != nil {
 		return res, err
 	}
-	today := clock.TodayAt(s.now(), clock.Resolve(home.Timezone))
-	groups := map[weatherGroupKey][]weatherDay{}
-	for _, day := range days {
-		if day.Before(WeatherHistoryFloor) || !day.Before(today) {
-			continue
-		}
-		res.Candidates++
-		loc, ok := ResolveWeatherLocation(WeatherResolveInput{Home: home, Trips: trips, Day: day, DailyDay: in.DailyDay})
-		if !ok {
-			res.Missing++
-			continue
-		}
-		key := weatherGroupKey{source: WeatherSourceFor(day, today), latitude: loc.Latitude, longitude: loc.Longitude}
-		groups[key] = append(groups[key], weatherDay{day: day, loc: loc})
-	}
-	s.record(ctx, WeatherHistoryEvent{Name: "candidate_dates", Count: res.Candidates})
-
-	keys := make([]weatherGroupKey, 0, len(groups))
-	for key := range groups {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, func(a, b weatherGroupKey) int {
-		return groups[a][0].day.Compare(groups[b][0].day)
+	grouper := weatherGrouper{home: home, trips: trips, today: clock.TodayAt(s.now(), clock.Resolve(home.Timezone)), dailyDay: in.DailyDay, secret: s.config.Secret}
+	groups, _ := grouper.group(days)
+	i := slices.IndexFunc(groups, func(g weatherDayGroup) bool {
+		return g.key == weatherGroupKey{source: in.Source, selector: in.Selector}
 	})
-	for _, key := range keys {
-		filled, missing, err := s.fetchGroup(ctx, fetchGroupInput{key: key, days: groups[key], home: home, in: in})
-		res.Filled += filled
-		res.Missing += missing
-		if err != nil {
+	if i < 0 {
+		return res, nil
+	}
+	group := groups[i]
+	res.Candidates = len(group.days)
+	s.record(ctx, WeatherHistoryEvent{Name: "candidate_dates", Source: string(in.Source), Count: res.Candidates})
+
+	if err := s.reserve(ctx); err != nil {
+		return res, err
+	}
+	res.Requested = true
+	resp, err := s.provider.History(ctx, WeatherHistoryRequest{
+		Latitude: group.loc.Latitude, Longitude: group.loc.Longitude, Source: in.Source,
+		From: group.days[0].day, Through: group.days[len(group.days)-1].day,
+	})
+	s.recordRequest(ctx, string(in.Source), err)
+	if err != nil {
+		err = s.providerError(ctx, providerErrorInput{err: err})
+		return res, s.settleFailure(ctx, settleFailureInput{err: err, source: in.Source, attempt: attempt})
+	}
+	if err := s.saveGroup(ctx, saveGroupInput{res: &res, group: group, resp: resp, home: home, in: in}); err != nil {
+		return res, err
+	}
+	if in.Source == WeatherArchive {
+		if err := s.store.RecordArchiveAttempt(ctx, attempt); err != nil {
 			return res, err
 		}
-		s.record(ctx, WeatherHistoryEvent{Name: "filled_dates", Source: string(key.source), Count: filled})
-		s.record(ctx, WeatherHistoryEvent{Name: "missing_dates", Source: string(key.source), Count: missing})
 	}
 	return res, nil
 }
 
-func (s *WeatherHistoryService) candidates(ctx context.Context, in WeatherFetchInput) ([]time.Time, error) {
-	if !in.Daily {
-		return s.store.MissingWeatherDays(ctx, in.Window)
-	}
-	recorded, err := s.store.RecordedWeatherDays(ctx, in.Window)
-	if err != nil {
-		return nil, err
-	}
-	var days []time.Time
-	for day := in.Window.From; !day.After(in.Window.Through); day = day.AddDate(0, 0, 1) {
-		if !slices.ContainsFunc(recorded, day.Equal) {
-			days = append(days, day)
-		}
-	}
-	return days, nil
+type saveGroupInput struct {
+	res   *WeatherFetchResult
+	group weatherDayGroup
+	resp  WeatherHistoryResponse
+	home  WeatherHome
+	in    WeatherFetchInput
 }
 
-type fetchGroupInput struct {
-	key  weatherGroupKey
-	days []weatherDay
-	home WeatherHome
-	in   WeatherFetchInput
-}
-
-func (s *WeatherHistoryService) fetchGroup(ctx context.Context, g fetchGroupInput) (filled, missing int, err error) {
-	if err := s.reserve(ctx); err != nil {
-		return 0, 0, err
-	}
-	resp, err := s.provider.History(ctx, WeatherHistoryRequest{
-		Latitude: g.key.latitude, Longitude: g.key.longitude, Source: g.key.source,
-		From: g.days[0].day, Through: g.days[len(g.days)-1].day,
-	})
-	s.recordRequest(ctx, string(g.key.source), err)
-	if err != nil {
-		return 0, 0, s.providerError(ctx, err)
-	}
-	today := clock.TodayAt(s.now(), resp.Zone)
-	rows := make([]RecordedWeather, 0, len(g.days))
-	for _, d := range g.days {
-		reading, ok := resp.Days[d.day]
-		finished := d.day.Before(today) && (g.key.source != WeatherArchive || WeatherSourceFor(d.day, today) == WeatherArchive)
+func (s *WeatherHistoryService) saveGroup(ctx context.Context, g saveGroupInput) error {
+	source := g.in.Source
+	today := clock.TodayAt(s.now(), g.resp.Zone)
+	rows := make([]RecordedWeather, 0, len(g.group.days))
+	for _, d := range g.group.days {
+		reading, ok := g.resp.Days[d.day]
+		finished := d.day.Before(today) && (source != WeatherArchive || WeatherSourceFor(d.day, today) == WeatherArchive)
 		if !ok || !finished || !reading.complete() {
-			missing++
+			g.res.Missing++
 			continue
 		}
 		rows = append(rows, RecordedWeather{
 			UserID: identity.GetFromContext(ctx).UserID, Day: d.day, TempMinC: *reading.TempMinC, TempMaxC: *reading.TempMaxC,
 			PrecipitationMM: *reading.PrecipitationMM, WeatherCode: int16(*reading.WeatherCode),
-			Latitude: d.loc.Latitude, Longitude: d.loc.Longitude, Timezone: resp.Zone.String(),
-			LocationName: d.loc.Name, LocationBasis: d.loc.Basis, Source: g.key.source,
+			Latitude: d.loc.Latitude, Longitude: d.loc.Longitude, Timezone: g.resp.Zone.String(),
+			LocationName: d.loc.Name, LocationBasis: d.loc.Basis, Source: source,
 		})
 	}
-	if len(rows) == 0 {
-		return 0, missing, nil
+	if len(rows) > 0 {
+		saved, err := s.store.SaveWeather(ctx, WeatherSave{Generation: g.home.Generation, DailyDay: g.in.DailyDay, Window: g.in.Window, Rows: rows})
+		if err != nil {
+			return err
+		}
+		g.res.Filled, g.res.AlreadyRecorded = saved.Inserted, saved.AlreadyRecorded
+		g.res.Missing += saved.Stale
 	}
-	saved, err := s.store.SaveWeather(ctx, WeatherSave{Generation: g.home.Generation, DailyDay: g.in.DailyDay, Window: g.in.Window, Rows: rows})
-	if err != nil {
-		return 0, missing, err
+	s.record(ctx, WeatherHistoryEvent{Name: "filled_dates", Source: string(source), Count: g.res.Filled})
+	s.record(ctx, WeatherHistoryEvent{Name: "missing_dates", Source: string(source), Count: g.res.Missing})
+	s.record(ctx, WeatherHistoryEvent{Name: "already_recorded_dates", Source: string(source), Count: g.res.AlreadyRecorded})
+	return nil
+}
+
+type settleFailureInput struct {
+	err     error
+	source  WeatherSource
+	attempt WeatherArchiveAttempt
+}
+
+func (s *WeatherHistoryService) settleFailure(ctx context.Context, in settleFailureInput) error {
+	var deferErr *WeatherDeferError
+	if errors.As(in.err, &deferErr) {
+		return in.err
 	}
-	return saved, missing + len(rows) - saved, nil
+	permanent := errors.Is(in.err, ErrJobPermanent)
+	if !permanent && willRetry(ctx) {
+		return in.err
+	}
+	if !permanent {
+		s.record(ctx, WeatherHistoryEvent{Name: "exhausted_batches", Source: string(in.source), Count: 1})
+	}
+	if in.source == WeatherArchive {
+		if err := s.store.RecordArchiveAttempt(ctx, in.attempt); err != nil {
+			return errors.Join(in.err, err)
+		}
+	}
+	return in.err
 }
 
 func (s *WeatherHistoryService) reserve(ctx context.Context) error {
 	interval, limit := s.config.budget()
-	next, err := s.store.ReserveWeatherSlot(ctx, WeatherReservation{Now: s.now(), Interval: interval, DailyLimit: limit})
+	slot, err := s.store.ReserveWeatherSlot(ctx, WeatherReservation{JobID: JobID(ctx), Interval: interval, DailyLimit: limit, Horizon: weatherSlotHorizon})
 	if err != nil {
 		return err
 	}
-	if !next.IsZero() {
-		s.record(ctx, WeatherHistoryEvent{Name: "quota_deferrals", Count: 1})
-		return &WeatherDeferError{Until: next}
+	if slot.Granted {
+		return nil
 	}
-	return nil
+	s.record(ctx, WeatherHistoryEvent{Name: "quota_deferrals", Count: 1})
+	until := slot.At
+	if !slot.Held {
+		until = until.Add(s.jitter(weatherSlotHorizon))
+	}
+	return &WeatherDeferError{Until: until}
 }
 
-func (s *WeatherHistoryService) providerError(ctx context.Context, err error) error {
+type providerErrorInput struct {
+	err      error
+	timezone bool
+}
+
+func (s *WeatherHistoryService) providerError(ctx context.Context, in providerErrorInput) error {
 	var status *WeatherHistoryStatusError
-	if !errors.As(err, &status) {
-		return err
+	if !errors.As(in.err, &status) {
+		return in.err
 	}
+	now := s.now()
 	switch {
 	case status.Status == http.StatusTooManyRequests:
-		until := status.RetryAfter
-		if until.IsZero() {
-			until = s.now().Add(weatherCooldown)
-		}
-		if cerr := s.store.CooldownWeather(ctx, until); cerr != nil {
-			return errors.Join(err, cerr)
+		until := earliest(latest(status.RetryAfter, now.Add(weatherCooldown)), now.Add(weatherLongCooldown))
+		if _, err := s.store.CooldownWeather(ctx, until); err != nil {
+			return errors.Join(in.err, err)
 		}
 		return &WeatherDeferError{Until: until}
+	case status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden || (in.timezone && status.Status >= 400 && status.Status < 500):
+		extended, err := s.store.CooldownWeather(ctx, now.Add(weatherLongCooldown))
+		if err != nil {
+			return errors.Join(in.err, err)
+		}
+		if extended {
+			s.logger.ErrorContext(ctx, "weather history provider rejected the configuration; pausing history lookups",
+				slog.Int("status", status.Status), slog.Duration("pause", weatherLongCooldown))
+		}
+		return fmt.Errorf("%w: %w", ErrJobPermanent, in.err)
 	case status.Status >= 400 && status.Status < 500:
 		s.logger.ErrorContext(ctx, "weather history provider rejected request", slog.Int("status", status.Status))
-		return fmt.Errorf("%w: %w", ErrJobPermanent, err)
+		return fmt.Errorf("%w: %w", ErrJobPermanent, in.err)
 	default:
-		return err
+		return in.err
 	}
 }
 
@@ -579,6 +779,13 @@ func (s *WeatherHistoryService) record(ctx context.Context, event WeatherHistory
 
 func earliest(a, b time.Time) time.Time {
 	if a.Before(b) {
+		return a
+	}
+	return b
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
 		return a
 	}
 	return b

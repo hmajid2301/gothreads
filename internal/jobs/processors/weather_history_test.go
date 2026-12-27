@@ -44,11 +44,12 @@ func TestUnitWeatherHistorySweep_Process(t *testing.T) {
 					queue.EXPECT().Enqueue(mock.Anything, enqueued(t, storequeue.EnqueueInput{
 						Kind: service.WeatherHistoryUserJobKind, UserID: id.String(), Payload: weatherUserPayload(tick, time.Time{}),
 						DedupKey: fmt.Sprintf("weather_history_user:%s:%d", id, tick.Unix()),
-						Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 2, UniquePeriod: 48 * time.Hour},
+						Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 2, MaxAttempts: 5, UniquePeriod: 48 * time.Hour},
 					})).Return(storequeue.EnqueueResult{}, nil)
 				}
 				queue.EXPECT().Enqueue(mock.Anything, mock.MatchedBy(func(in storequeue.EnqueueInput) bool {
-					return in.Kind == service.WeatherHistorySweepJobKind && in.DedupKey == fmt.Sprintf("weather_history_sweep:%d:%s", tick.Unix(), second)
+					return in.Kind == service.WeatherHistorySweepJobKind && in.DedupKey == fmt.Sprintf("weather_history_sweep:%d:%s", tick.Unix(), second) &&
+						in.Options.MaxAttempts == 5
 				})).Return(storequeue.EnqueueResult{}, nil)
 			},
 		},
@@ -85,8 +86,14 @@ func TestUnitWeatherHistoryUser_Process(t *testing.T) {
 	tick := time.Date(2026, 12, 27, 14, 30, 0, 0, time.UTC)
 	userID := uuid.Must(uuid.NewV7())
 	daily := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
-	archive := service.WeatherBucket{From: time.Date(2025, 2, 17, 0, 0, 0, 0, time.UTC), Through: time.Date(2025, 3, 2, 0, 0, 0, 0, time.UTC), Selector: "abc", Archive: true}
+	bucket := time.Date(2025, 2, 17, 0, 0, 0, 0, time.UTC)
+	home := service.WeatherGroup{Daily: true, From: daily.AddDate(0, 0, -2), Through: daily, Source: service.WeatherPastForecast, Selector: "home"}
+	trip := service.WeatherGroup{Daily: true, From: daily.AddDate(0, 0, -2), Through: daily, Source: service.WeatherPastForecast, Selector: "trip"}
+	archive := service.WeatherGroup{BucketStart: bucket, From: bucket, Through: bucket.AddDate(0, 0, 13), Source: service.WeatherArchive, Selector: "abc"}
 	next := time.Date(2025, 3, 3, 0, 0, 0, 0, time.UTC)
+	fetchOptions := func(priority int) storequeue.EnqueueOptions {
+		return storequeue.EnqueueOptions{Queue: "weather_history", Priority: priority, MaxAttempts: 5, UniquePeriod: 24 * time.Hour, UniqueStates: uniqueStates()}
+	}
 
 	tests := []struct {
 		name    string
@@ -97,37 +104,44 @@ func TestUnitWeatherHistoryUser_Process(t *testing.T) {
 	}{
 		{name: "skipped user enqueues nothing", plan: service.WeatherPlan{Skipped: true}, setup: func(*mocks.MockUserJobEnqueuer) {}},
 		{
-			name: "daily, archive bucket and continuation",
-			plan: service.WeatherPlan{DailyDay: daily, Daily: true, Buckets: []service.WeatherBucket{archive}, Next: next},
+			name: "one fetch job per daily location group, archive group and continuation",
+			plan: service.WeatherPlan{DailyDay: daily, Groups: []service.WeatherGroup{home, trip, archive}, Next: next},
 			setup: func(queue *mocks.MockUserJobEnqueuer) {
+				for _, g := range []service.WeatherGroup{home, trip} {
+					queue.EXPECT().Enqueue(mock.Anything, enqueued(t, storequeue.EnqueueInput{
+						Kind: service.WeatherHistoryFetchJobKind, UserID: userID.String(),
+						Payload: map[string]any{
+							"daily_day": daily, "daily": true, "from": daily.AddDate(0, 0, -2), "through": daily,
+							"source": "open_meteo_past_forecast", "selector": g.Selector,
+						},
+						DedupKey: fmt.Sprintf("weather_history_fetch:%s:daily:2026-12-26:open_meteo_past_forecast:%s", userID, g.Selector),
+						Options:  fetchOptions(1),
+					})).Return(storequeue.EnqueueResult{}, nil)
+				}
 				queue.EXPECT().Enqueue(mock.Anything, enqueued(t, storequeue.EnqueueInput{
 					Kind: service.WeatherHistoryFetchJobKind, UserID: userID.String(),
-					Payload:  weatherFetchPayload(map[string]any{"daily_day": daily, "daily": true, "from": daily.AddDate(0, 0, -2), "through": daily}),
-					DedupKey: fmt.Sprintf("weather_history_fetch:%s:daily:2026-12-26", userID),
-					Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 1, MaxAttempts: 5, UniquePeriod: 24 * time.Hour, UniqueStates: uniqueStates()},
-				})).Return(storequeue.EnqueueResult{}, nil)
-				queue.EXPECT().Enqueue(mock.Anything, enqueued(t, storequeue.EnqueueInput{
-					Kind: service.WeatherHistoryFetchJobKind, UserID: userID.String(),
-					Payload:  weatherFetchPayload(map[string]any{"daily_day": daily, "from": archive.From, "through": archive.Through, "selector": "abc"}),
-					DedupKey: fmt.Sprintf("weather_history_fetch:%s:archive:2025-02-17:2025-03-02:abc", userID),
-					Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 3, MaxAttempts: 5, UniquePeriod: 7 * 24 * time.Hour, UniqueStates: uniqueStates()},
+					Payload: map[string]any{
+						"daily_day": daily, "from": archive.From, "through": archive.Through, "source": "open_meteo_archive", "selector": "abc",
+					},
+					DedupKey: fmt.Sprintf("weather_history_fetch:%s:open_meteo_archive:2025-02-17:2025-03-02:abc", userID),
+					Options:  fetchOptions(3),
 				})).Return(storequeue.EnqueueResult{}, nil)
 				queue.EXPECT().Enqueue(mock.Anything, enqueued(t, storequeue.EnqueueInput{
 					Kind: service.WeatherHistoryUserJobKind, UserID: userID.String(), Payload: weatherUserPayload(tick, next),
 					DedupKey: fmt.Sprintf("weather_history_user:%s:%d:2025-03-03", userID, tick.Unix()),
-					Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 2, UniquePeriod: 48 * time.Hour},
+					Options:  storequeue.EnqueueOptions{Queue: "weather_history", Priority: 2, MaxAttempts: 5, UniquePeriod: 48 * time.Hour},
 				})).Return(storequeue.EnqueueResult{}, nil)
 			},
 		},
 		{
 			name:    "budget deferral snoozes",
-			planErr: &service.WeatherDeferError{Until: time.Now().Add(time.Hour)},
+			planErr: &service.WeatherDeferError{Until: tick.Add(time.Hour)},
 			setup:   func(*mocks.MockUserJobEnqueuer) {},
 			check: func(t *testing.T, err error) {
 				t.Helper()
 				var snooze *rivertype.JobSnoozeError
 				require.ErrorAs(t, err, &snooze)
-				assert.Greater(t, snooze.Duration, 59*time.Minute)
+				assert.Equal(t, time.Hour, snooze.Duration)
 			},
 		},
 	}
@@ -139,7 +153,7 @@ func TestUnitWeatherHistoryUser_Process(t *testing.T) {
 			svc.EXPECT().Plan(mock.Anything, service.WeatherPlanInput{Tick: tick}).Return(tt.plan, tt.planErr)
 			queue := mocks.NewMockUserJobEnqueuer(t)
 			tt.setup(queue)
-			p := &processors.WeatherHistoryUser{Svc: svc, Queue: queue, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			p := &processors.WeatherHistoryUser{Svc: svc, Queue: queue, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return tick }}
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
 			err := p.Process(ctx, json.RawMessage(fmt.Sprintf(`{"tick":%q}`, tick.Format(time.RFC3339))))
@@ -156,13 +170,20 @@ func TestUnitWeatherHistoryUser_Process(t *testing.T) {
 func TestUnitWeatherHistoryFetch_Process(t *testing.T) {
 	t.Parallel()
 
+	now := time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name  string
 		err   error
 		check func(t *testing.T, err error)
 	}{
 		{name: "success", check: func(t *testing.T, err error) { t.Helper(); require.NoError(t, err) }},
-		{name: "deferral snoozes without spending an attempt", err: &service.WeatherDeferError{Until: time.Now().Add(-time.Minute)}, check: func(t *testing.T, err error) {
+		{name: "deferral snoozes until the assigned slot", err: &service.WeatherDeferError{Until: now.Add(35 * time.Second)}, check: func(t *testing.T, err error) {
+			t.Helper()
+			var snooze *rivertype.JobSnoozeError
+			require.ErrorAs(t, err, &snooze)
+			assert.Equal(t, 35*time.Second, snooze.Duration)
+		}},
+		{name: "a slot in the past snoozes briefly", err: &service.WeatherDeferError{Until: now.Add(-time.Minute)}, check: func(t *testing.T, err error) {
 			t.Helper()
 			var snooze *rivertype.JobSnoozeError
 			require.ErrorAs(t, err, &snooze)
@@ -186,10 +207,11 @@ func TestUnitWeatherHistoryFetch_Process(t *testing.T) {
 			svc.EXPECT().Enabled().Return(true)
 			svc.EXPECT().Fetch(mock.Anything, service.WeatherFetchInput{
 				DailyDay: time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), Window: service.WeatherWindow{From: from, Through: from.AddDate(0, 0, 13)},
+				Source: service.WeatherArchive, Selector: "abc",
 			}).Return(service.WeatherFetchResult{Candidates: 1}, tt.err)
-			p := &processors.WeatherHistoryFetch{Svc: svc, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			p := &processors.WeatherHistoryFetch{Svc: svc, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return now }}
 
-			err := p.Process(t.Context(), json.RawMessage(`{"daily_day":"2026-12-26T00:00:00Z","from":"2025-02-17T00:00:00Z","through":"2025-03-02T00:00:00Z","selector":"abc"}`))
+			err := p.Process(t.Context(), json.RawMessage(`{"daily_day":"2026-12-26T00:00:00Z","from":"2025-02-17T00:00:00Z","through":"2025-03-02T00:00:00Z","source":"open_meteo_archive","selector":"abc"}`))
 
 			tt.check(t, err)
 		})
@@ -205,10 +227,6 @@ func weatherUserPayload(tick, from time.Time) map[string]any {
 	if !from.IsZero() {
 		payload["from"] = from
 	}
-	return payload
-}
-
-func weatherFetchPayload(payload map[string]any) map[string]any {
 	return payload
 }
 
@@ -233,7 +251,7 @@ func normalisedJSON(t *testing.T, v any) any {
 
 func uniqueStates() []rivertype.JobState {
 	return []rivertype.JobState{
-		rivertype.JobStateAvailable, rivertype.JobStateCompleted, rivertype.JobStateDiscarded, rivertype.JobStatePending,
-		rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled,
+		rivertype.JobStateAvailable, rivertype.JobStateCancelled, rivertype.JobStateCompleted, rivertype.JobStateDiscarded,
+		rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled,
 	}
 }

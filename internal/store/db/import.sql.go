@@ -1589,3 +1589,12 @@ func (q *Queries) WipeUserWearHistory(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, wipeUserWearHistory)
 	return err
 }
+
+const wipeUserWeatherArchiveAttempts = `-- name: WipeUserWeatherArchiveAttempts :exec
+DELETE FROM weather_history_archive_attempts WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) WipeUserWeatherArchiveAttempts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, wipeUserWeatherArchiveAttempts)
+	return err
+}

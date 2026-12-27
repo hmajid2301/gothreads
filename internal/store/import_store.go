@@ -225,11 +225,24 @@ func (r *replacer) run(ctx context.Context) error {
 		name string
 		fn   func(context.Context) error
 	}{
-		{"wipe", r.wipe}, {"settings", r.settings}, {"occasions", r.occasions}, {"items", r.items},
-		{"item photos", r.itemPhotos}, {"fit", r.fit}, {"item links", r.itemLinks}, {"repairs", r.repairs},
-		{"outfits", r.outfits}, {"calendar", r.calendar}, {"wear history", r.wears}, {"wash events", r.washes},
-		{"colour overrides", r.colourOverrides}, {"insight states", r.insightStates},
-		{"collections", r.collections}, {"trips", r.trips}, {"wishlist", r.wishlist}, {"ai ratings", r.ratings},
+		{"wipe", r.wipe},
+		{"settings", r.settings},
+		{"occasions", r.occasions},
+		{"items", r.items},
+		{"item photos", r.itemPhotos},
+		{"fit", r.fit},
+		{"item links", r.itemLinks},
+		{"repairs", r.repairs},
+		{"outfits", r.outfits},
+		{"calendar", r.calendar},
+		{"wear history", r.wears},
+		{"wash events", r.washes},
+		{"colour overrides", r.colourOverrides},
+		{"insight states", r.insightStates},
+		{"collections", r.collections},
+		{"trips", r.trips},
+		{"wishlist", r.wishlist},
+		{"ai ratings", r.ratings},
 		{"wear counts", func(ctx context.Context) error { return r.q.RecomputeWearCounts(ctx) }},
 	}
 	for _, st := range steps {
@@ -256,7 +269,7 @@ func (r *replacer) wipe(ctx context.Context) error {
 		q.WipeUserColourOverrides, q.WipeUserInsightStates, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
 		q.WipeUserOutfitTags, q.WipeUserOutfits, q.WipeUserItemEmbeddings, q.WipeUserItems, q.WipeUserOccasions,
-		q.WipeUserJobs, q.WipeUserBodyMeasurements, q.WipeUserMySizes, q.WipeUserCategoryLaundryThresholds, q.WipeUserSettings, q.WipeUserDayWeather,
+		q.WipeUserJobs, q.WipeUserBodyMeasurements, q.WipeUserMySizes, q.WipeUserCategoryLaundryThresholds, q.WipeUserSettings, q.WipeUserDayWeather, q.WipeUserWeatherArchiveAttempts,
 	} {
 		if err := wipe(ctx); err != nil {
 			return err

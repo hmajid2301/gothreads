@@ -47,6 +47,52 @@ func (_m *MockWeatherHistoryRecorder) EXPECT() *MockWeatherHistoryRecorder_Expec
 	return &MockWeatherHistoryRecorder_Expecter{mock: &_m.Mock}
 }
 
+// RecordWeatherBacklog provides a mock function for the type MockWeatherHistoryRecorder
+func (_mock *MockWeatherHistoryRecorder) RecordWeatherBacklog(ctx context.Context, backlog service.WeatherBacklog) {
+	_mock.Called(ctx, backlog)
+	return
+}
+
+// MockWeatherHistoryRecorder_RecordWeatherBacklog_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordWeatherBacklog'
+type MockWeatherHistoryRecorder_RecordWeatherBacklog_Call struct {
+	*mock.Call
+}
+
+// RecordWeatherBacklog is a helper method to define mock.On call
+//   - ctx context.Context
+//   - backlog service.WeatherBacklog
+func (_e *MockWeatherHistoryRecorder_Expecter) RecordWeatherBacklog(ctx any, backlog any) *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call {
+	return &MockWeatherHistoryRecorder_RecordWeatherBacklog_Call{Call: _e.mock.On("RecordWeatherBacklog", ctx, backlog)}
+}
+
+func (_c *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call) Run(run func(ctx context.Context, backlog service.WeatherBacklog)) *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.WeatherBacklog
+		if args[1] != nil {
+			arg1 = args[1].(service.WeatherBacklog)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call) Return() *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call) RunAndReturn(run func(ctx context.Context, backlog service.WeatherBacklog)) *MockWeatherHistoryRecorder_RecordWeatherBacklog_Call {
+	_c.Run(run)
+	return _c
+}
+
 // RecordWeatherHistory provides a mock function for the type MockWeatherHistoryRecorder
 func (_mock *MockWeatherHistoryRecorder) RecordWeatherHistory(ctx context.Context, event service.WeatherHistoryEvent) {
 	_mock.Called(ctx, event)

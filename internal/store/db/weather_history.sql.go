@@ -15,22 +15,24 @@ import (
 const fillWeatherHistoryTimezone = `-- name: FillWeatherHistoryTimezone :execrows
 UPDATE user_settings
 SET location_timezone = $1, updated_at = now()
-WHERE location_timezone IS NULL
-  AND weather_generation = $2
-  AND latitude = $3
-  AND longitude = $4
+WHERE coalesce(location_timezone, '') = $2::text
+  AND weather_generation = $3
+  AND latitude = $4
+  AND longitude = $5
 `
 
 type FillWeatherHistoryTimezoneParams struct {
-	Timezone   *string   `json:"timezone"`
-	Generation uuid.UUID `json:"generation"`
-	Latitude   *float64  `json:"latitude"`
-	Longitude  *float64  `json:"longitude"`
+	Timezone    *string   `json:"timezone"`
+	CurrentZone string    `json:"current_zone"`
+	Generation  uuid.UUID `json:"generation"`
+	Latitude    *float64  `json:"latitude"`
+	Longitude   *float64  `json:"longitude"`
 }
 
 func (q *Queries) FillWeatherHistoryTimezone(ctx context.Context, arg FillWeatherHistoryTimezoneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, fillWeatherHistoryTimezone,
 		arg.Timezone,
+		arg.CurrentZone,
 		arg.Generation,
 		arg.Latitude,
 		arg.Longitude,
@@ -66,6 +68,32 @@ func (q *Queries) GetWeatherHistoryHome(ctx context.Context) (GetWeatherHistoryH
 	return i, err
 }
 
+const getWeatherHistorySlot = `-- name: GetWeatherHistorySlot :one
+SELECT slot_at FROM weather_history_slots WHERE job_id = $1
+`
+
+func (q *Queries) GetWeatherHistorySlot(ctx context.Context, jobID int64) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getWeatherHistorySlot, jobID)
+	var slot_at pgtype.Timestamptz
+	err := row.Scan(&slot_at)
+	return slot_at, err
+}
+
+const holdWeatherHistorySlot = `-- name: HoldWeatherHistorySlot :exec
+INSERT INTO weather_history_slots (job_id, slot_at) VALUES ($1, $2)
+ON CONFLICT (job_id) DO UPDATE SET slot_at = excluded.slot_at
+`
+
+type HoldWeatherHistorySlotParams struct {
+	JobID  int64              `json:"job_id"`
+	SlotAt pgtype.Timestamptz `json:"slot_at"`
+}
+
+func (q *Queries) HoldWeatherHistorySlot(ctx context.Context, arg HoldWeatherHistorySlotParams) error {
+	_, err := q.db.Exec(ctx, holdWeatherHistorySlot, arg.JobID, arg.SlotAt)
+	return err
+}
+
 const listActiveUserIDsAfter = `-- name: ListActiveUserIDsAfter :many
 SELECT id FROM users
 WHERE is_approved AND id > $1::uuid
@@ -91,6 +119,43 @@ func (q *Queries) ListActiveUserIDsAfter(ctx context.Context, arg ListActiveUser
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentWeatherArchiveAttempts = `-- name: ListRecentWeatherArchiveAttempts :many
+SELECT bucket_start, selector FROM weather_history_archive_attempts
+WHERE user_id = app_current_user_id()
+  AND bucket_start BETWEEN $1::date AND $2::date
+  AND attempted_at > now() - interval '7 days'
+`
+
+type ListRecentWeatherArchiveAttemptsParams struct {
+	FromDay    pgtype.Date `json:"from_day"`
+	ThroughDay pgtype.Date `json:"through_day"`
+}
+
+type ListRecentWeatherArchiveAttemptsRow struct {
+	BucketStart pgtype.Date `json:"bucket_start"`
+	Selector    string      `json:"selector"`
+}
+
+func (q *Queries) ListRecentWeatherArchiveAttempts(ctx context.Context, arg ListRecentWeatherArchiveAttemptsParams) ([]ListRecentWeatherArchiveAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listRecentWeatherArchiveAttempts, arg.FromDay, arg.ThroughDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentWeatherArchiveAttemptsRow
+	for rows.Next() {
+		var i ListRecentWeatherArchiveAttemptsRow
+		if err := rows.Scan(&i.BucketStart, &i.Selector); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -258,7 +323,7 @@ func (q *Queries) LockUserSettingsForReplace(ctx context.Context) error {
 }
 
 const lockWeatherHistoryBudget = `-- name: LockWeatherHistoryBudget :one
-SELECT next_slot_at, cooldown_until, budget_day, used_today FROM weather_history_budget WHERE id FOR UPDATE
+SELECT next_slot_at, cooldown_until, budget_day, used_today, now()::timestamptz AS db_now FROM weather_history_budget WHERE id FOR UPDATE
 `
 
 type LockWeatherHistoryBudgetRow struct {
@@ -266,6 +331,7 @@ type LockWeatherHistoryBudgetRow struct {
 	CooldownUntil pgtype.Timestamptz `json:"cooldown_until"`
 	BudgetDay     pgtype.Date        `json:"budget_day"`
 	UsedToday     int32              `json:"used_today"`
+	DbNow         pgtype.Timestamptz `json:"db_now"`
 }
 
 func (q *Queries) LockWeatherHistoryBudget(ctx context.Context) (LockWeatherHistoryBudgetRow, error) {
@@ -276,6 +342,7 @@ func (q *Queries) LockWeatherHistoryBudget(ctx context.Context) (LockWeatherHist
 		&i.CooldownUntil,
 		&i.BudgetDay,
 		&i.UsedToday,
+		&i.DbNow,
 	)
 	return i, err
 }
@@ -305,13 +372,61 @@ func (q *Queries) LockWeatherHistoryHome(ctx context.Context) (LockWeatherHistor
 	return i, err
 }
 
-const setWeatherHistoryCooldown = `-- name: SetWeatherHistoryCooldown :exec
-UPDATE weather_history_budget SET cooldown_until = GREATEST(cooldown_until, $1::timestamptz) WHERE id
+const pruneWeatherArchiveAttempts = `-- name: PruneWeatherArchiveAttempts :exec
+DELETE FROM weather_history_archive_attempts
+WHERE user_id = app_current_user_id() AND attempted_at <= now() - interval '7 days'
 `
 
-func (q *Queries) SetWeatherHistoryCooldown(ctx context.Context, until pgtype.Timestamptz) error {
-	_, err := q.db.Exec(ctx, setWeatherHistoryCooldown, until)
+func (q *Queries) PruneWeatherArchiveAttempts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, pruneWeatherArchiveAttempts)
 	return err
+}
+
+const pruneWeatherHistorySlots = `-- name: PruneWeatherHistorySlots :exec
+DELETE FROM weather_history_slots WHERE slot_at < $1::timestamptz
+`
+
+func (q *Queries) PruneWeatherHistorySlots(ctx context.Context, before pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, pruneWeatherHistorySlots, before)
+	return err
+}
+
+const recordWeatherArchiveAttempt = `-- name: RecordWeatherArchiveAttempt :exec
+INSERT INTO weather_history_archive_attempts (user_id, bucket_start, selector)
+VALUES (app_current_user_id(), $1::date, $2::text)
+ON CONFLICT (user_id, bucket_start, selector) DO UPDATE SET attempted_at = now()
+`
+
+type RecordWeatherArchiveAttemptParams struct {
+	BucketStart pgtype.Date `json:"bucket_start"`
+	Selector    string      `json:"selector"`
+}
+
+func (q *Queries) RecordWeatherArchiveAttempt(ctx context.Context, arg RecordWeatherArchiveAttemptParams) error {
+	_, err := q.db.Exec(ctx, recordWeatherArchiveAttempt, arg.BucketStart, arg.Selector)
+	return err
+}
+
+const releaseWeatherHistorySlot = `-- name: ReleaseWeatherHistorySlot :exec
+DELETE FROM weather_history_slots WHERE job_id = $1
+`
+
+func (q *Queries) ReleaseWeatherHistorySlot(ctx context.Context, jobID int64) error {
+	_, err := q.db.Exec(ctx, releaseWeatherHistorySlot, jobID)
+	return err
+}
+
+const setWeatherHistoryCooldown = `-- name: SetWeatherHistoryCooldown :execrows
+UPDATE weather_history_budget SET cooldown_until = $1::timestamptz
+WHERE id AND cooldown_until < $1::timestamptz
+`
+
+func (q *Queries) SetWeatherHistoryCooldown(ctx context.Context, until pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, setWeatherHistoryCooldown, until)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const shareWeatherHistoryTrips = `-- name: ShareWeatherHistoryTrips :many

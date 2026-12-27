@@ -49,20 +49,29 @@ func (_m *MockWeatherHistoryStore) EXPECT() *MockWeatherHistoryStore_Expecter {
 }
 
 // CooldownWeather provides a mock function for the type MockWeatherHistoryStore
-func (_mock *MockWeatherHistoryStore) CooldownWeather(ctx context.Context, until time.Time) error {
+func (_mock *MockWeatherHistoryStore) CooldownWeather(ctx context.Context, until time.Time) (bool, error) {
 	ret := _mock.Called(ctx, until)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CooldownWeather")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) error); ok {
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) (bool, error)); ok {
+		return returnFunc(ctx, until)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) bool); ok {
 		r0 = returnFunc(ctx, until)
 	} else {
-		r0 = ret.Error(0)
+		r0 = ret.Get(0).(bool)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, until)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockWeatherHistoryStore_CooldownWeather_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CooldownWeather'
@@ -95,12 +104,12 @@ func (_c *MockWeatherHistoryStore_CooldownWeather_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_CooldownWeather_Call) Return(err error) *MockWeatherHistoryStore_CooldownWeather_Call {
-	_c.Call.Return(err)
+func (_c *MockWeatherHistoryStore_CooldownWeather_Call) Return(b bool, err error) *MockWeatherHistoryStore_CooldownWeather_Call {
+	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_CooldownWeather_Call) RunAndReturn(run func(ctx context.Context, until time.Time) error) *MockWeatherHistoryStore_CooldownWeather_Call {
+func (_c *MockWeatherHistoryStore_CooldownWeather_Call) RunAndReturn(run func(ctx context.Context, until time.Time) (bool, error)) *MockWeatherHistoryStore_CooldownWeather_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -367,6 +376,131 @@ func (_c *MockWeatherHistoryStore_MissingWeatherDays_Call) RunAndReturn(run func
 	return _c
 }
 
+// RecentArchiveAttempts provides a mock function for the type MockWeatherHistoryStore
+func (_mock *MockWeatherHistoryStore) RecentArchiveAttempts(ctx context.Context, window service.WeatherWindow) ([]service.WeatherArchiveAttempt, error) {
+	ret := _mock.Called(ctx, window)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecentArchiveAttempts")
+	}
+
+	var r0 []service.WeatherArchiveAttempt
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherWindow) ([]service.WeatherArchiveAttempt, error)); ok {
+		return returnFunc(ctx, window)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherWindow) []service.WeatherArchiveAttempt); ok {
+		r0 = returnFunc(ctx, window)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.WeatherArchiveAttempt)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.WeatherWindow) error); ok {
+		r1 = returnFunc(ctx, window)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWeatherHistoryStore_RecentArchiveAttempts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecentArchiveAttempts'
+type MockWeatherHistoryStore_RecentArchiveAttempts_Call struct {
+	*mock.Call
+}
+
+// RecentArchiveAttempts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - window service.WeatherWindow
+func (_e *MockWeatherHistoryStore_Expecter) RecentArchiveAttempts(ctx any, window any) *MockWeatherHistoryStore_RecentArchiveAttempts_Call {
+	return &MockWeatherHistoryStore_RecentArchiveAttempts_Call{Call: _e.mock.On("RecentArchiveAttempts", ctx, window)}
+}
+
+func (_c *MockWeatherHistoryStore_RecentArchiveAttempts_Call) Run(run func(ctx context.Context, window service.WeatherWindow)) *MockWeatherHistoryStore_RecentArchiveAttempts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.WeatherWindow
+		if args[1] != nil {
+			arg1 = args[1].(service.WeatherWindow)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWeatherHistoryStore_RecentArchiveAttempts_Call) Return(weatherArchiveAttempts []service.WeatherArchiveAttempt, err error) *MockWeatherHistoryStore_RecentArchiveAttempts_Call {
+	_c.Call.Return(weatherArchiveAttempts, err)
+	return _c
+}
+
+func (_c *MockWeatherHistoryStore_RecentArchiveAttempts_Call) RunAndReturn(run func(ctx context.Context, window service.WeatherWindow) ([]service.WeatherArchiveAttempt, error)) *MockWeatherHistoryStore_RecentArchiveAttempts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RecordArchiveAttempt provides a mock function for the type MockWeatherHistoryStore
+func (_mock *MockWeatherHistoryStore) RecordArchiveAttempt(ctx context.Context, attempt service.WeatherArchiveAttempt) error {
+	ret := _mock.Called(ctx, attempt)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordArchiveAttempt")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherArchiveAttempt) error); ok {
+		r0 = returnFunc(ctx, attempt)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockWeatherHistoryStore_RecordArchiveAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordArchiveAttempt'
+type MockWeatherHistoryStore_RecordArchiveAttempt_Call struct {
+	*mock.Call
+}
+
+// RecordArchiveAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - attempt service.WeatherArchiveAttempt
+func (_e *MockWeatherHistoryStore_Expecter) RecordArchiveAttempt(ctx any, attempt any) *MockWeatherHistoryStore_RecordArchiveAttempt_Call {
+	return &MockWeatherHistoryStore_RecordArchiveAttempt_Call{Call: _e.mock.On("RecordArchiveAttempt", ctx, attempt)}
+}
+
+func (_c *MockWeatherHistoryStore_RecordArchiveAttempt_Call) Run(run func(ctx context.Context, attempt service.WeatherArchiveAttempt)) *MockWeatherHistoryStore_RecordArchiveAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.WeatherArchiveAttempt
+		if args[1] != nil {
+			arg1 = args[1].(service.WeatherArchiveAttempt)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWeatherHistoryStore_RecordArchiveAttempt_Call) Return(err error) *MockWeatherHistoryStore_RecordArchiveAttempt_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockWeatherHistoryStore_RecordArchiveAttempt_Call) RunAndReturn(run func(ctx context.Context, attempt service.WeatherArchiveAttempt) error) *MockWeatherHistoryStore_RecordArchiveAttempt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RecordedWeatherDays provides a mock function for the type MockWeatherHistoryStore
 func (_mock *MockWeatherHistoryStore) RecordedWeatherDays(ctx context.Context, window service.WeatherWindow) ([]time.Time, error) {
 	ret := _mock.Called(ctx, window)
@@ -436,22 +570,22 @@ func (_c *MockWeatherHistoryStore_RecordedWeatherDays_Call) RunAndReturn(run fun
 }
 
 // ReserveWeatherSlot provides a mock function for the type MockWeatherHistoryStore
-func (_mock *MockWeatherHistoryStore) ReserveWeatherSlot(ctx context.Context, in service.WeatherReservation) (time.Time, error) {
+func (_mock *MockWeatherHistoryStore) ReserveWeatherSlot(ctx context.Context, in service.WeatherReservation) (service.WeatherSlot, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReserveWeatherSlot")
 	}
 
-	var r0 time.Time
+	var r0 service.WeatherSlot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherReservation) (time.Time, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherReservation) (service.WeatherSlot, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherReservation) time.Time); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherReservation) service.WeatherSlot); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(time.Time)
+		r0 = ret.Get(0).(service.WeatherSlot)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.WeatherReservation) error); ok {
 		r1 = returnFunc(ctx, in)
@@ -491,33 +625,33 @@ func (_c *MockWeatherHistoryStore_ReserveWeatherSlot_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_ReserveWeatherSlot_Call) Return(time1 time.Time, err error) *MockWeatherHistoryStore_ReserveWeatherSlot_Call {
-	_c.Call.Return(time1, err)
+func (_c *MockWeatherHistoryStore_ReserveWeatherSlot_Call) Return(weatherSlot service.WeatherSlot, err error) *MockWeatherHistoryStore_ReserveWeatherSlot_Call {
+	_c.Call.Return(weatherSlot, err)
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_ReserveWeatherSlot_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherReservation) (time.Time, error)) *MockWeatherHistoryStore_ReserveWeatherSlot_Call {
+func (_c *MockWeatherHistoryStore_ReserveWeatherSlot_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherReservation) (service.WeatherSlot, error)) *MockWeatherHistoryStore_ReserveWeatherSlot_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SaveWeather provides a mock function for the type MockWeatherHistoryStore
-func (_mock *MockWeatherHistoryStore) SaveWeather(ctx context.Context, in service.WeatherSave) (int, error) {
+func (_mock *MockWeatherHistoryStore) SaveWeather(ctx context.Context, in service.WeatherSave) (service.WeatherSaveResult, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SaveWeather")
 	}
 
-	var r0 int
+	var r0 service.WeatherSaveResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherSave) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherSave) (service.WeatherSaveResult, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherSave) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherSave) service.WeatherSaveResult); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(int)
+		r0 = ret.Get(0).(service.WeatherSaveResult)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.WeatherSave) error); ok {
 		r1 = returnFunc(ctx, in)
@@ -557,12 +691,12 @@ func (_c *MockWeatherHistoryStore_SaveWeather_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_SaveWeather_Call) Return(n int, err error) *MockWeatherHistoryStore_SaveWeather_Call {
-	_c.Call.Return(n, err)
+func (_c *MockWeatherHistoryStore_SaveWeather_Call) Return(weatherSaveResult service.WeatherSaveResult, err error) *MockWeatherHistoryStore_SaveWeather_Call {
+	_c.Call.Return(weatherSaveResult, err)
 	return _c
 }
 
-func (_c *MockWeatherHistoryStore_SaveWeather_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherSave) (int, error)) *MockWeatherHistoryStore_SaveWeather_Call {
+func (_c *MockWeatherHistoryStore_SaveWeather_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherSave) (service.WeatherSaveResult, error)) *MockWeatherHistoryStore_SaveWeather_Call {
 	_c.Call.Return(run)
 	return _c
 }

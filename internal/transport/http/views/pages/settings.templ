@@ -128,6 +128,7 @@ templ weatherRow(loc *service.Location) {
 	@settingRow("weather", "Weather location", WeatherValue(loc, false)) {
 		<div class="flex flex-col gap-4">
 			<p class="text-muted-foreground text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
+			<p class="text-muted-foreground text-sm">Your saved home and trip locations are sent to Open-Meteo to look up weather. Past days may use your current home location.</p>
 			@WeatherLocation(loc)
 			<form
 				hx-put="/settings/location"

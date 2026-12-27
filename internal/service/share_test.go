@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -212,26 +214,37 @@ func TestUnitShareService_CreateShareLinkUniqueTokens(t *testing.T) {
 func TestUnitShareService_RevokeShareLink(t *testing.T) {
 	t.Parallel()
 
+	ownerID := uuid.Must(uuid.FromString("0190a8a0-0000-7000-8000-000000000001"))
 	storeErr := errors.New("boom")
 	tests := []struct {
-		name     string
-		storeErr error
-		wantErr  error
+		name      string
+		storeErr  error
+		wantPurge bool
+		purgeErr  error
+		wantErr   error
 	}{
-		{name: "revokes"},
-		{name: "not found", storeErr: service.ErrNotFound, wantErr: service.ErrShareLinkNotFound},
-		{name: "wraps other errors", storeErr: storeErr, wantErr: storeErr},
+		{name: "revokes and drops the owner's cached og cards", wantPurge: true},
+		{name: "a failed purge doesn't fail the revoke", wantPurge: true, purgeErr: errors.New("bucket down")},
+		{name: "not found keeps the cards", storeErr: service.ErrNotFound, wantErr: service.ErrShareLinkNotFound},
+		{name: "wraps other errors and keeps the cards", storeErr: storeErr, wantErr: storeErr},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: ownerID, IsAuthenticated: true})
 			id := uuid.Must(uuid.NewV7())
 			store := mocks.NewMockShareStore(t)
 			store.EXPECT().DeleteShareLink(mock.Anything, id).Return(tt.storeErr)
+			purger := mocks.NewMockOGCardPurger(t)
+			if tt.wantPurge {
+				purger.EXPECT().PurgeOwner(mock.Anything, ownerID).Return(tt.purgeErr)
+			}
+			svc := service.NewShareService(store).WithOGCards(purger, slog.New(slog.DiscardHandler))
 
-			err := service.NewShareService(store).RevokeShareLink(t.Context(), id)
+			err := svc.RevokeShareLink(ctx, id)
+
 			if tt.wantErr == nil {
 				require.NoError(t, err)
 				return

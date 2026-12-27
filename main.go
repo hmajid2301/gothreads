@@ -294,7 +294,7 @@ func mainLogic() error {
 	wishlistStore := store.NewWishlistStore(pool)
 	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, Images: productPageClient, MySizes: sizesStore, Logger: logger})
 	authService := service.NewAuthService(userStore)
-	shareService := service.NewShareService(shareStore)
+	shareService := service.NewShareService(shareStore).WithOGCards(ogCards, logger)
 	weatherClient := weather.NewClient(weather.NewClientInput{
 		GeocodingURL: conf.Weather.GeocodingURL,
 		ForecastURL:  conf.Weather.ForecastURL,

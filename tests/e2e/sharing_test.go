@@ -84,7 +84,7 @@ func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
 }
 
-func TestE2ESharing_OutfitLinkUnfurlsWithCardImage(t *testing.T) {
+func TestE2ESharing_OutfitLinkUnfurlsWithCardImageUntilRevoked(t *testing.T) {
 	t.Parallel()
 
 	owner := setupTestWithLogin(t, uniqueEmail("sharing-og@example.com"))
@@ -114,6 +114,15 @@ func TestE2ESharing_OutfitLinkUnfurlsWithCardImage(t *testing.T) {
 	cfg, err := png.DecodeConfig(bytes.NewReader(body))
 	require.NoError(t, err)
 	require.Equal(t, [2]int{1200, 630}, [2]int{cfg.Width, cfg.Height})
+
+	owner.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
+	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
+	require.NoError(t, owner.Locator("#share-links li button:has-text('Revoke')").First().Click())
+	require.NoError(t, expect.Locator(owner.Locator("#toast-container")).ToContainText("Link revoked"))
+
+	resp, err = viewer.Request().Get(fmt.Sprintf("%s%s?%s", webappURL, imageURL.Path, imageURL.RawQuery))
+	require.NoError(t, err)
+	require.Equal(t, 404, resp.Status())
 }
 
 func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {

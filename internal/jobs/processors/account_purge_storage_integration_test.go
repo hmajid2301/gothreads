@@ -56,7 +56,7 @@ func TestIntegrationAccountPurgeStorage_Process(t *testing.T) {
 			for _, key := range keys {
 				require.NoError(t, client.UploadImage(t.Context(), userID, []byte("x"), key, "image/png"))
 			}
-			for _, key := range []string{fmt.Sprintf("imports/%s/a.zip", userID), fmt.Sprintf("backups/%s/b.zip", userID)} {
+			for _, key := range []string{fmt.Sprintf("imports/%s/a.zip", userID), fmt.Sprintf("backups/%s/b.zip", userID), fmt.Sprintf("og/%s/%s/v.png", userID, uuid.Must(uuid.NewV7()))} {
 				require.NoError(t, client.PutImage(t.Context(), key, []byte("zip"), "application/zip"))
 				keys = append(keys, key)
 			}

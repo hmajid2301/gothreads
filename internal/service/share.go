@@ -8,10 +8,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"golang.org/x/crypto/bcrypt"
+
+	"gothreads/internal/identity"
 )
 
 var (
@@ -128,11 +131,19 @@ func (o ShareOwner) ValidUnlockProof(token, proof string) bool {
 }
 
 type ShareService struct {
-	store ShareStore
+	store   ShareStore
+	logger  *slog.Logger
+	ogCards OGCardPurger
 }
 
 func NewShareService(store ShareStore) *ShareService {
-	return &ShareService{store: store}
+	return &ShareService{store: store, logger: slog.Default()}
+}
+
+func (s *ShareService) WithOGCards(purger OGCardPurger, logger *slog.Logger) *ShareService {
+	s.ogCards = purger
+	s.logger = logger
+	return s
 }
 
 func (s *ShareService) ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]ShareLink, error) {
@@ -203,6 +214,7 @@ func (s *ShareService) RevokeShareLink(ctx context.Context, id uuid.UUID) error 
 		}
 		return fmt.Errorf("failed to revoke share link: %w", err)
 	}
+	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 	return nil
 }
 

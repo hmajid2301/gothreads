@@ -17,6 +17,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/service/mocks"
 	"gothreads/internal/store/db"
 )
 
@@ -33,6 +34,9 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		data           []byte
 		missing        bool
 		full           bool
+		stored         int
+		pending        int
+		listErr        error
 		keepBackground bool
 		makeCover      bool
 		putErr         error
@@ -44,6 +48,9 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		{name: "keep background and make cover travel with the job", keepBackground: true, makeCover: true, wantStatus: service.ItemUploadStatusQueued},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
 		{name: "item at the photo limit queues nothing", full: true, wantErr: service.ErrItemPhotoLimit},
+		{name: "queued photos count toward the limit", stored: 3, pending: service.MaxItemPhotos - 3, wantErr: service.ErrItemPhotoLimit},
+		{name: "room left after counting queued photos is used", stored: 3, pending: service.MaxItemPhotos - 4, wantStatus: service.ItemUploadStatusQueued},
+		{name: "failure to count queued photos queues nothing", listErr: storeErr, wantErr: storeErr},
 		{name: "too many pixels is rejected before storing anything", data: gothreadstest.PNGHeader(30000, 30000), wantErr: imageprocessing.ErrTooManyPixels},
 		{name: "unreadable bytes are rejected before storing anything", data: []byte("not an image"), wantErr: imageprocessing.ErrUnreadable},
 		{name: "storage failure records a failed upload for the dock", putErr: storeErr, wantStatus: service.ItemUploadStatusFailed},
@@ -63,12 +70,20 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 			switch {
 			case tt.data != nil:
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, nil)
+				expectPendingPhotoJobs(uploads, userID, itemID, 0)
 			case tt.missing:
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			case tt.full:
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, make([]db.ListItemPhotosRow, service.MaxItemPhotos))
+			case tt.listErr != nil:
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, nil)
+				uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemPhotoJobKind}, mock.Anything).Return(nil, tt.listErr)
+			case tt.pending > 0 && tt.wantErr != nil:
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, make([]db.ListItemPhotosRow, tt.stored))
+				expectPendingPhotoJobs(uploads, userID, itemID, tt.pending)
 			default:
-				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, Name: "Navy Oxford Shirt"}, nil)
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, Name: "Navy Oxford Shirt"}, make([]db.ListItemPhotosRow, tt.stored))
+				expectPendingPhotoJobs(uploads, userID, itemID, tt.pending)
 				var sourceKey string
 				photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.MatchedBy(func(key string) bool {
 					sourceKey = key
@@ -318,4 +333,15 @@ func TestUnitItemService_SetItemPhotoAsCover(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+}
+
+func expectPendingPhotoJobs(uploads *mocks.MockItemUploadStore, userID, itemID uuid.UUID, n int) {
+	jobs := make([]service.JobSnapshot, n)
+	for i := range jobs {
+		jobs[i] = service.JobSnapshot{
+			ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.JobStatusQueued,
+			Payload: fmt.Appendf(nil, `{"item_id":%q}`, itemID),
+		}
+	}
+	uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemPhotoJobKind}, mock.Anything).Return(jobs, nil).Once()
 }

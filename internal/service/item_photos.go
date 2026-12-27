@@ -90,6 +90,13 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 	if len(item.Photos) >= MaxItemPhotos {
 		return ItemUpload{}, ErrItemPhotoLimit
 	}
+	pending, err := s.CountPendingItemPhotos(ctx, input.UserID, input.ItemID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	if PhotoRoom(item, pending) <= 0 {
+		return ItemUpload{}, ErrItemPhotoLimit
+	}
 	return s.queueItemPhoto(ctx, queueItemPhotoInput{
 		userID: input.UserID, file: UploadFileInput{Filename: input.Filename, ImageData: input.ImageData},
 		state: jobpayloads.ItemPhotoState{
@@ -208,6 +215,10 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 		s.queueEmbed(ctx, input.ItemID)
 	}
 	return result.Photo, nil
+}
+
+func PhotoRoom(item Item, pending int) int {
+	return MaxItemPhotos - len(item.Photos) - pending
 }
 
 func (s *ItemService) CountPendingItemPhotos(ctx context.Context, userID, itemID uuid.UUID) (int, error) {

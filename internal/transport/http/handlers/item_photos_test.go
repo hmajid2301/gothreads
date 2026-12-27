@@ -43,6 +43,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			files:  []photoFile{png, {name: "detail.png", data: testLargePNGBytes}},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testLargePNGBytes}).Return(queued, nil).Once()
 				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "detail.png", ImageData: testLargePNGBytes}).Return(queued, nil).Once()
 				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
@@ -60,6 +61,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			keepBackground: "1",
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testLargePNGBytes, KeepBackground: true}).Return(queued, nil)
 				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
 			},
@@ -72,9 +74,21 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			files:  []photoFile{png, png},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(full, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantInBody: []string{"You can add 1 more photo"},
+		},
+		{
+			name:   "photos still processing shrink the room left",
+			pathID: itemID.String(),
+			files:  []photoFile{png, png, png},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(service.MaxItemPhotos-3, nil)
+			},
+			wantStatus: http.StatusUnprocessableEntity,
+			wantInBody: []string{"You can add 2 more photos"},
 		},
 		{
 			name:   "limit reached while queueing",
@@ -82,6 +96,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			files:  []photoFile{png},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemUpload{}, service.ErrItemPhotoLimit)
 			},
 			wantStatus: http.StatusUnprocessableEntity,
@@ -102,6 +117,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			files:  []photoFile{png},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemUpload{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
@@ -113,6 +129,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			files:  []photoFile{{name: "back.jpg", data: testAVIFBytes}},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, mock.MatchedBy(func(in service.AddItemPhotoInput) bool {
 					return http.DetectContentType(in.ImageData) == "image/jpeg"
 				})).Return(queued, nil)

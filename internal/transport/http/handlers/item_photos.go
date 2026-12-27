@@ -38,7 +38,11 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 		h.photoUploadError(w, r, err)
 		return
 	}
-	if room := service.MaxItemPhotos - len(item.Photos); len(files) > room {
+	pending, err := h.service.CountPendingItemPhotos(ctx, user.UserID, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to count pending item photos", slog.Any("error", err))
+	}
+	if room := service.PhotoRoom(item, pending); len(files) > room {
 		response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, photoRoomMessage(room))
 		return
 	}

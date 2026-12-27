@@ -49,6 +49,9 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 						})
 					}
 				</div>
+				if legend := historyWeatherLegendFor(h); legend.Show {
+					@historyWeatherLegend(legend)
+				}
 				for _, group := range historyTimeline(h, in.Today) {
 					<div x-show={ group.show() } x-cloak class="flex flex-col gap-2">
 						@components.Eyebrow(group.Label, "")
@@ -58,9 +61,6 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 							}
 						</ol>
 					</div>
-				}
-				if legend := historyWeatherLegendFor(h); legend.Show {
-					@historyWeatherLegend(legend)
 				}
 			</section>
 		</div>
@@ -128,11 +128,12 @@ templ wearWeatherBadge(w service.RecordedWeather, units service.Units) {
 type historyWeatherLegendInput struct {
 	Show    bool
 	Assumed bool
+	HasCoat bool
 	Units   service.Units
 }
 
 func historyWeatherLegendFor(h service.ItemHistory) historyWeatherLegendInput {
-	legend := historyWeatherLegendInput{Units: h.Units}
+	legend := historyWeatherLegendInput{Units: h.Units, HasCoat: h.Coat != nil}
 	for _, w := range h.Wears {
 		if w.Weather == nil {
 			continue
@@ -153,7 +154,7 @@ func weatherUnitName(units service.Units) string {
 }
 
 templ historyWeatherLegend(in historyWeatherLegendInput) {
-	<footer aria-label="Weather key" class="text-muted-foreground border-border flex flex-col gap-1 border-t-2 pt-3 text-xs">
+	<footer aria-label="Weather key" x-show={ fmt.Sprintf("kind === 'all' || kind === 'wear' || %t", in.HasCoat) } x-cloak class="text-muted-foreground border-border flex flex-col gap-1 border-t-2 pt-3 text-xs">
 		<p>{ fmt.Sprintf("Weather shows each wear day's high in %s.", weatherUnitName(in.Units)) }</p>
 		if in.Assumed {
 			@components.WeatherHomeAssumption()

@@ -24,6 +24,10 @@ func TestE2EItemHistoryWeather(t *testing.T) {
 	require.NoError(t, page.SetViewportSize(1440, 1000))
 	rainy, cold, mild, dry := utcDay(-20), utcDay(-12), utcDay(-6), utcDay(-3)
 	coat := seedWornItem(t, wornItemInput{Email: email, Key: "bomber", WornOn: []time.Time{rainy, cold, mild, dry}})
+	user := resolveUser(t, email)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	_, err := store.NewWearStore(seedPool).MarkItemWashed(ctx, service.MarkWashedInput{ItemID: coat, WashedOn: utcDay(-10)})
+	require.NoError(t, err)
 	seedDayWeather(t, email,
 		weatherRow{Day: rainy, MinC: 4, MaxC: 9, Code: 61, Place: "Leeds", Basis: service.WeatherHomeDaily},
 		weatherRow{Day: cold, MinC: -4.4, MaxC: 1, Code: 0, Place: "Leeds", Basis: service.WeatherHomeAssumed},
@@ -46,6 +50,12 @@ func TestE2EItemHistoryWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(key).ToContainText("Celsius"))
 	require.NoError(t, expect.Locator(key).ToContainText("Estimated using your saved home location"))
 	require.NoError(t, expect.Locator(key.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Weather data: Open-Meteo"})).ToHaveAttribute("href", "https://open-meteo.com/"))
+	require.NoError(t, expect.Locator(timeline.Locator("[role='group'][aria-label='Show'] + footer[aria-label='Weather key']")).ToBeVisible())
+
+	washes := timeline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^Washes`)})
+	require.NoError(t, washes.Click())
+	require.NoError(t, expect.Locator(rainyRow).ToBeHidden())
+	require.NoError(t, expect.Locator(key).ToBeVisible(), "the coat still needs its weather key")
 
 	require.NoError(t, itemTabLink(page, "Overview").Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/items/%s$`, coat))))
@@ -70,6 +80,12 @@ func TestE2EItemHistoryWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wear removed"))
 	require.NoError(t, expect.Locator(timeline.Locator("[data-weather]")).ToHaveCount(2))
 	require.NoError(t, expect.Locator(coatBox).ToHaveCount(0))
+	require.NoError(t, expect.Locator(key).ToBeVisible())
+
+	require.NoError(t, washes.Click())
+	require.NoError(t, expect.Locator(key).ToBeHidden())
+	require.NoError(t, timeline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^Wears`)}).Click())
+	require.NoError(t, expect.Locator(key).ToBeVisible())
 }
 
 func TestE2EItemHistoryWeatherAbsent(t *testing.T) {

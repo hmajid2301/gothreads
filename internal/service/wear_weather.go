@@ -30,14 +30,6 @@ func (s *WearService) WithWeather(weather WearWeather, units WearUnits) *WearSer
 }
 
 func (s *WearService) addWeather(ctx context.Context, item Item, h *ItemHistory) {
-	if s.units != nil {
-		settings, err := s.units.GetSettings(ctx)
-		if err != nil {
-			slog.WarnContext(ctx, "failed to load units for item history", slog.Any("error", err))
-		} else if settings.Units != "" {
-			h.Units = settings.Units
-		}
-	}
 	if s.weather == nil || len(h.Wears) == 0 {
 		return
 	}
@@ -55,6 +47,17 @@ func (s *WearService) addWeather(ctx context.Context, item Item, h *ItemHistory)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load weather for item history", slog.Any("error", err), slog.String("item_id", item.ID.String()))
 		return
+	}
+	if len(byDay) == 0 {
+		return
+	}
+	if s.units != nil {
+		settings, err := s.units.GetSettings(ctx)
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load units for item history", slog.Any("error", err))
+		} else if settings.Units != "" {
+			h.Units = settings.Units
+		}
 	}
 	byKey := make(map[string]RecordedWeather, len(byDay))
 	for day, w := range byDay {

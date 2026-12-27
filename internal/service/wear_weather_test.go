@@ -80,13 +80,31 @@ func TestUnitWearService_ItemHistoryWeather(t *testing.T) {
 			category:    "Outerwear",
 			wornOn:      threeDays,
 			weatherErr:  errors.New("boom"),
-			settingsErr: errors.New("down"),
 			wantDays:    threeDays,
 			wantWeather: []*service.RecordedWeather{nil, nil, nil},
 			wantUnits:   service.UnitsMetric,
 		},
 		{
-			name:      "never worn skips the weather read",
+			name:        "settings error keeps the badges and coat in metric",
+			category:    "Outerwear",
+			wornOn:      threeDays,
+			weather:     []service.RecordedWeather{rain, cold, mild},
+			settingsErr: errors.New("down"),
+			wantDays:    threeDays,
+			wantWeather: []*service.RecordedWeather{&rain, &cold, &mild},
+			wantUnits:   service.UnitsMetric,
+			wantCoat:    &service.CoatThermometer{MinC: -4, MaxC: 12, Days: 3},
+		},
+		{
+			name:        "no recorded days skips the settings read",
+			category:    "Outerwear",
+			wornOn:      threeDays,
+			wantDays:    threeDays,
+			wantWeather: []*service.RecordedWeather{nil, nil, nil},
+			wantUnits:   service.UnitsMetric,
+		},
+		{
+			name:      "never worn skips weather and settings reads",
 			category:  "Outerwear",
 			wantUnits: service.UnitsMetric,
 		},
@@ -113,13 +131,15 @@ func TestUnitWearService_ItemHistoryWeather(t *testing.T) {
 			store.EXPECT().ListItemCoWears(mock.Anything, itemID).Return(nil, nil)
 			store.EXPECT().ListItemWashEvents(mock.Anything, itemID).Return(nil, nil)
 			repairs.EXPECT().ListItemRepairs(mock.Anything, itemID).Return(nil, nil)
-			units.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr)
 			if tt.wantDays != nil {
 				byDay := map[time.Time]service.RecordedWeather{}
 				for _, w := range tt.weather {
 					byDay[w.Day] = w
 				}
-				weather.EXPECT().ByDays(mock.Anything, service.WeatherDaysInput{UserID: userID, Days: tt.wantDays}).Return(byDay, tt.weatherErr)
+				weather.EXPECT().ByDays(mock.Anything, service.WeatherDaysInput{UserID: userID, Days: tt.wantDays}).Return(byDay, tt.weatherErr).Once()
+			}
+			if len(tt.weather) > 0 {
+				units.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr).Once()
 			}
 
 			got, err := service.NewWearService(store).WithItems(items).WithRepairs(repairs).WithWeather(weather, units).ItemHistory(ctx, itemID)

@@ -108,7 +108,7 @@ func NewItem(input NewItemInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></form><p class=\"text-muted-foreground text-center text-xs\">No photo? <a id=\"add-by-hand-link\" href=\"#\" @click.prevent=\"byHand = true\" class=\"text-primary-strong font-semibold hover:underline\">Add by hand</a></p><form id=\"by-hand-form\" hx-post=\"/items/by-hand\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-show=\"byHand\" x-cloak class=\"border-border bg-card shadow-card rounded-card border-3 p-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></form><p class=\"text-muted-foreground text-center text-xs\">No photo? <a id=\"add-by-hand-link\" href=\"#\" @click.prevent=\"byHand = true\" class=\"text-foreground font-semibold underline underline-offset-2 hover:no-underline\">Add by hand</a></p><form id=\"by-hand-form\" hx-post=\"/items/by-hand\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-show=\"byHand\" x-cloak class=\"border-border bg-card shadow-card rounded-card border-3 p-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

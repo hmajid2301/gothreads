@@ -331,7 +331,7 @@ func statusBadgeClass(status service.ItemUploadStatus) string {
 	case service.ItemUploadStatusNeedsHelp:
 		return "bg-highlight"
 	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
-		return "bg-primary/20"
+		return "bg-primary-light"
 	default:
 		return "bg-surface"
 	}
@@ -346,7 +346,7 @@ func statusPillClass(status service.ItemUploadStatus) string {
 	case service.ItemUploadStatusNeedsHelp:
 		return "bg-highlight text-ink"
 	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
-		return "bg-primary/20 text-primary-strong"
+		return "bg-primary-light text-ink"
 	default:
 		return "bg-surface text-muted-foreground"
 	}

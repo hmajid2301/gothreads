@@ -182,7 +182,7 @@ func OccasionSettings(occasions []service.Occasion) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"text-foreground hover:text-primary-strong cursor-pointer rounded-full px-2 text-xs font-semibold\">Restore</button></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"text-foreground cursor-pointer rounded-full px-2 text-xs font-semibold hover:underline\">Restore</button></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -25,8 +25,6 @@ func TestE2EItem_AddSeveralPhotos(t *testing.T) {
 		{Name: "back.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 		{Name: "label.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Adding 3 photos"))
-
 	dock := page.Locator("#item-upload-queue-panel")
 	for _, name := range []string{"front.png", "back.png", "label.png"} {
 		require.NoError(t, expect.Locator(dock.Locator("li", playwright.LocatorLocatorOptions{HasText: name})).ToBeVisible())

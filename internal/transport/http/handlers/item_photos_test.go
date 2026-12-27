@@ -52,8 +52,9 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`id="item-gallery"`, fmt.Sprintf(`hx-get="/items/%s/photos?have=2"`, itemID), `hx-trigger="every 2s"`,
-				`id="item-upload-queue-panel"`, `hx-swap-oob="outerHTML"`, "Adding 2 photos",
+				`id="item-upload-queue-panel"`, `hx-swap-oob="outerHTML"`,
 			},
+			wantNotInBody: []string{"Adding 2 photos"},
 		},
 		{
 			name:           "keep background is sent with every photo",
@@ -67,7 +68,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Adding 1 photo"},
+			wantInBody: []string{`id="item-upload-queue-panel"`},
 		},
 		{
 			name:   "too many photos for the room left",
@@ -137,7 +138,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, assert.AnError)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{`hx-trigger="every 2s"`},
+			wantInBody:    []string{`hx-trigger="every 2s"`, "Adding 1 photo"},
 			wantNotInBody: []string{`id="item-upload-queue-panel"`},
 		},
 		{
@@ -165,7 +166,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Adding 1 photo"},
+			wantInBody: []string{`hx-trigger="every 2s"`},
 		},
 		{name: "not an image", pathID: itemID.String(), files: []photoFile{{name: "a.png", data: []byte("hello")}}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPG, PNG or WebP allowed"}},
 		{name: "no photo", pathID: itemID.String(), wantStatus: http.StatusBadRequest},

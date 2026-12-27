@@ -74,9 +74,10 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 	} else {
 		parts = append(parts, components.ItemUploadQueuePanelOOB(uploads))
 	}
-	if failed := len(files) - queued; failed > 0 {
+	switch {
+	case queued < len(files):
 		parts = append(parts, components.Toast(photosPartlyQueuedMessage(queued, len(files)), components.ToastWarning))
-	} else {
+	case err != nil:
 		parts = append(parts, components.Toast(photosQueuedMessage(len(files)), components.ToastSuccess))
 	}
 	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)

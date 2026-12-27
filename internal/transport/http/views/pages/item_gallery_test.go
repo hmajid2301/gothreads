@@ -2,10 +2,12 @@ package pages_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/pages"
@@ -25,32 +27,58 @@ func TestUnitItemGallery(t *testing.T) {
 		full.Photos[i] = service.ItemPhoto{ID: uuid.Must(uuid.NewV7()), ImageURL: fmt.Sprintf("/images/%d.png", i)}
 	}
 
+	coverOnly := service.Item{ID: itemID, Name: "Navy Oxford Shirt", ImageURL: "/images/front.png"}
+
 	tests := []struct {
-		name    string
-		input   pages.ItemGalleryInput
-		want    []string
-		missing []string
+		name      string
+		input     pages.ItemGalleryInput
+		withAdd   bool
+		want      []string
+		missing   []string
+		wantCount map[string]int
 	}{
 		{
-			name:  "extra photos get labelled make cover and delete buttons",
+			name:  "one make cover control under the carousel follows the shown photo",
 			input: pages.ItemGalleryInput{Item: item, Editable: true},
 			want: []string{
-				fmt.Sprintf(`hx-post="/items/%s/photos/%s/cover"`, itemID, back), `aria-label="Make cover, photo 2"`, ">Make cover</button>",
-				fmt.Sprintf(`hx-delete="/items/%s/photos/%s"`, itemID, detail), `aria-label="Delete photo 3"`, `hx-confirm="Delete photo 3?"`, ">Delete</button>",
-				">Cover</span>",
+				fmt.Sprintf(`hx-post="/items/%s/photos/%s/cover"`, itemID, back), `aria-label="Make photo 2 the cover"`, `x-show="active === 1"`,
+				fmt.Sprintf(`hx-post="/items/%s/photos/%s/cover"`, itemID, detail), `aria-label="Make photo 3 the cover"`, `x-show="active === 2"`,
+				`aria-disabled="true" x-show="active === 0" x-cloak`, "Cover photo</button>",
 			},
-			missing: []string{"★", `title="Remove"`, `aria-label="Make cover, photo 1"`},
+			missing:   []string{`aria-label="Make photo 1 the cover"`, "Make cover, photo"},
+			wantCount: map[string]int{"Make cover</button>": 2},
 		},
 		{
-			name:  "add photos group offers choose, take and keep background",
+			name:  "delete is an icon button on each extra thumbnail",
 			input: pages.ItemGalleryInput{Item: item, Editable: true},
 			want: []string{
-				`aria-labelledby="add-photos-label"`, ">Add photos</p>", fmt.Sprintf(`hx-post="/items/%s/photos"`, itemID),
+				fmt.Sprintf(`hx-delete="/items/%s/photos/%s"`, itemID, detail), `aria-label="Delete photo 3"`, `hx-confirm="Delete photo 3?"`,
+				`aria-label="Delete photo 2"`, "h-8 w-8", "focus-visible:ring-3", ">✕</span>", ">Cover</span>",
+			},
+			missing: []string{`aria-label="Delete photo 1"`, ">Delete</button>", "group-hover:opacity"},
+		},
+		{
+			name:    "a cover without extra photos has no cover control",
+			input:   pages.ItemGalleryInput{Item: coverOnly, Editable: true},
+			missing: []string{"Make cover", "Cover photo</button>"},
+		},
+		{
+			name:    "the gallery alone has no add-photos form",
+			input:   pages.ItemGalleryInput{Item: item, Editable: true, Pending: true},
+			missing: []string{`id="add-photos"`, "Add photos"},
+		},
+		{
+			name:    "add photos group offers choose, take and keep background",
+			input:   pages.ItemGalleryInput{Item: item, Editable: true},
+			withAdd: true,
+			want: []string{
+				`id="add-photos"`, `aria-labelledby="add-photos-label"`, ">Add photos</p>", fmt.Sprintf(`hx-post="/items/%s/photos"`, itemID), `hx-target="#item-gallery"`,
 				`aria-label="Choose photos"`, " multiple ", `aria-label="Take a photo"`, `capture="environment"`,
 				`role="switch"`, `aria-checked="false"`, `:aria-checked="keep.toString()"`, `name="remove_background"`,
-				"the background is removed automatically", "exactly as taken",
+				`x-show="!keep" x-cloak`, `x-show="keep" x-cloak`, "the background is removed automatically", "exactly as taken",
+				"bg-background group-aria-checked:bg-secondary", "bg-muted-foreground group-aria-checked:bg-card",
 			},
-			missing: []string{"Replace photo", ":class", "＋"},
+			missing: []string{"Replace photo", ":class", "＋", `hx-swap-oob`},
 		},
 		{
 			name:    "pending photos poll for the gallery",
@@ -65,14 +93,16 @@ func TestUnitItemGallery(t *testing.T) {
 		{
 			name:    "a full item explains the limit instead of offering uploads",
 			input:   pages.ItemGalleryInput{Item: full, Editable: true},
-			want:    []string{"maximum of 8 extra photos"},
+			withAdd: true,
+			want:    []string{`<p id="add-photos"`, "maximum of 8 extra photos"},
 			missing: []string{`name="remove_background"`},
 		},
 		{
 			name:    "read-only gallery has no owner controls",
 			input:   pages.ItemGalleryInput{Item: item},
+			withAdd: true,
 			want:    []string{`aria-label="Show photo 2"`},
-			missing: []string{"Make cover", ">Delete</button>", "Add photos"},
+			missing: []string{"Make cover", "Delete photo", "Add photos"},
 		},
 	}
 
@@ -80,7 +110,11 @@ func TestUnitItemGallery(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.ItemGallery(tt.input))
+			component := pages.ItemGallery(tt.input)
+			if tt.withAdd {
+				component = pages.ItemPhotos(tt.input)
+			}
+			html := render(t, component)
 
 			for _, w := range tt.want {
 				assert.Contains(t, html, w)
@@ -88,6 +122,22 @@ func TestUnitItemGallery(t *testing.T) {
 			for _, m := range tt.missing {
 				assert.NotContains(t, html, m)
 			}
+			for sub, n := range tt.wantCount {
+				assert.Equal(t, n, strings.Count(html, sub), sub)
+			}
 		})
 	}
+}
+
+func TestUnitItemPhotosKeepsAddFormOutsidePolledGallery(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Oxford Shirt", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/back.png"}}}
+	input := pages.ItemGalleryInput{Item: item, Editable: true, Pending: true}
+
+	gallery := render(t, pages.ItemGallery(input))
+	page := render(t, pages.ItemPhotos(input))
+
+	require.True(t, strings.HasPrefix(page, gallery), "the polled gallery comes first and stands alone")
+	assert.Contains(t, page[len(gallery):], `<form id="add-photos"`)
 }

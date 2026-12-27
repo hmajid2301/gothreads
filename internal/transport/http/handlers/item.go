@@ -392,6 +392,7 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		templ.Handler(pages.ItemTabSwap(in)).ServeHTTP(w, r)
 		return
 	}
+	in.PendingPhotos = h.photosPending(ctx, itemID)
 	templ.Handler(pages.ItemDetailPage(in)).ServeHTTP(w, r)
 }
 
@@ -656,6 +657,7 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 		AISource:            r.URL.Query().Get("source") == "ai",
 		MaterialSuggestions: materialSuggestions(ctx, h.logger, h.service),
 		Retailers:           h.retailerSuggestions(ctx),
+		PendingPhotos:       h.photosPending(ctx, itemID),
 	}
 	if returnTo, ok := safeOutfitReturnTo(r.URL.Query().Get("return_to")); ok {
 		input.ReturnTo = returnTo

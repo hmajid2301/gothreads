@@ -153,10 +153,14 @@ func (h *ItemHandler) Photos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	templ.Handler(templ.Join(
+	parts := []templ.Component{
 		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: pending > 0}),
 		pages.CarePhotoOptionsUpdate(item),
-	)).ServeHTTP(w, r)
+	}
+	if atPhotoLimit(item) {
+		parts = append(parts, pages.AddPhotosOOB(item))
+	}
+	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +180,7 @@ func (h *ItemHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.renderItemGallery(ctx, w, r, itemID, "Photo removed")
+	h.renderItemGallery(ctx, w, r, itemGalleryUpdate{itemID: itemID, toast: "Photo removed", refreshAddPhotos: justBelowPhotoLimit})
 }
 
 func (h *ItemHandler) SetPhotoAsCover(w http.ResponseWriter, r *http.Request) {
@@ -196,21 +200,51 @@ func (h *ItemHandler) SetPhotoAsCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.renderItemGallery(ctx, w, r, itemID, "Cover photo updated")
+	h.renderItemGallery(ctx, w, r, itemGalleryUpdate{itemID: itemID, toast: "Cover photo updated", refreshAddPhotos: justBelowPhotoLimit})
 }
 
-func (h *ItemHandler) renderItemGallery(ctx context.Context, w http.ResponseWriter, r *http.Request, itemID uuid.UUID, toast string) {
-	item, err := h.service.GetItem(ctx, itemID)
+type itemGalleryUpdate struct {
+	itemID uuid.UUID
+	toast  string
+	// The add-photos block only changes when the item crosses the photo limit; re-rendering it otherwise would reset
+	// an upload the user is choosing.
+	refreshAddPhotos func(service.Item) bool
+}
+
+func (h *ItemHandler) renderItemGallery(ctx context.Context, w http.ResponseWriter, r *http.Request, update itemGalleryUpdate) {
+	item, err := h.service.GetItem(ctx, update.itemID)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to reload item photos", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload item")
 		return
 	}
-	templ.Handler(templ.Join(
-		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true}),
+	parts := []templ.Component{
+		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: h.photosPending(ctx, update.itemID)}),
 		pages.CarePhotoOptionsUpdate(item),
-		components.Toast(toast, components.ToastSuccess),
-	)).ServeHTTP(w, r)
+	}
+	if update.refreshAddPhotos != nil && update.refreshAddPhotos(item) {
+		parts = append(parts, pages.AddPhotosOOB(item))
+	}
+	parts = append(parts, components.Toast(update.toast, components.ToastSuccess))
+	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) photosPending(ctx context.Context, itemID uuid.UUID) bool {
+	user := auth.MustGetFromContext(ctx)
+	pending, err := h.service.CountPendingItemPhotos(ctx, user.UserID, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to count pending item photos", slog.Any("error", err))
+		return false
+	}
+	return pending > 0
+}
+
+func atPhotoLimit(item service.Item) bool {
+	return len(item.Photos) >= service.MaxItemPhotos
+}
+
+func justBelowPhotoLimit(item service.Item) bool {
+	return len(item.Photos) == service.MaxItemPhotos-1
 }
 
 func itemPhotoIDs(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {

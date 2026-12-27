@@ -18,6 +18,7 @@ type EditItemInput struct {
 	Retailers           []string
 	ReturnTo            string
 	ReturnLabel         string
+	PendingPhotos       bool
 }
 
 templ EditItem(input EditItemInput) {
@@ -70,7 +71,7 @@ templ EditItem(input EditItemInput) {
 			}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-3">
-					@ItemPhoto(item)
+					@ItemPhoto(item, input.PendingPhotos)
 				</div>
 				<div class="flex flex-col gap-4">
 					<form
@@ -311,9 +312,9 @@ templ EditItem(input EditItemInput) {
 	}
 }
 
-templ ItemPhoto(item service.Item) {
-	<div id="item-photo">
-		@ItemGallery(ItemGalleryInput{Item: item, Editable: true})
+templ ItemPhoto(item service.Item, pending bool) {
+	<div id="item-photo" class="flex flex-col gap-3">
+		@ItemPhotos(ItemGalleryInput{Item: item, Editable: true, Pending: pending})
 	</div>
 }
 

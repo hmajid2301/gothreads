@@ -152,6 +152,7 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			svc.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, nil)
+			allowPendingPhotos(svc, itemID)
 			if tt.edit {
 				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return([]string{"Bamboo", "Cotton"}, nil)
 			}

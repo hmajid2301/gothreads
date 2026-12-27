@@ -291,6 +291,7 @@ func TestGetItem(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			tt.setupMock(svc)
+			allowPendingPhotos(svc, itemID)
 			if tt.setupOutfits != nil {
 				tt.setupOutfits(t, handler)
 			}
@@ -745,6 +746,7 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 			handler.WithOutfits(outfits)
 			svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Veja V-10", Category: "Shoes"}, nil)
 			svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(nil, nil)
+			allowPendingPhotos(svc, itemID)
 			tt.setupOutfit(outfits)
 
 			req := authedRequest(t, http.MethodGet, "/items/{id}/edit", nil, uuid.Must(uuid.NewV7()))
@@ -1302,6 +1304,7 @@ func TestEditItem(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			tt.setupMock(svc)
+			allowPendingPhotos(svc, itemID)
 
 			req := authedRequest(t, http.MethodGet, "/items/{id}/edit", nil, userID)
 			req.SetPathValue("id", tt.pathID)

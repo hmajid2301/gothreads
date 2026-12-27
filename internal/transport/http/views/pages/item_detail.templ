@@ -20,15 +20,16 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 }
 
 type ItemDetailInput struct {
-	Item         service.Item
-	Outfits      []service.Outfit
-	Copies       []service.Item
-	Tab          string
-	Month        string
-	Wears        []service.WearEvent
-	OpenRepair   *service.Repair
-	LastFitCheck *service.FitCheck
-	Today        string
+	Item          service.Item
+	Outfits       []service.Outfit
+	Copies        []service.Item
+	Tab           string
+	Month         string
+	Wears         []service.WearEvent
+	OpenRepair    *service.Repair
+	LastFitCheck  *service.FitCheck
+	Today         string
+	PendingPhotos bool
 }
 
 templ ItemDetailPage(in ItemDetailInput) {
@@ -50,8 +51,8 @@ templ ItemDetailPage(in ItemDetailInput) {
 				</span>
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
-				<div class="md:self-start md:tall:sticky md:tall:top-24">
-					@ItemGallery(ItemGalleryInput{Item: item, Editable: true})
+				<div class="flex flex-col gap-3 md:self-start md:tall:sticky md:tall:top-24">
+					@ItemPhotos(ItemGalleryInput{Item: item, Editable: true, Pending: in.PendingPhotos})
 				</div>
 				<div class="flex min-w-0 flex-col gap-5">
 					<div>

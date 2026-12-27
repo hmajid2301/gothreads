@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -54,7 +55,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				`id="item-gallery"`, fmt.Sprintf(`hx-get="/items/%s/photos?have=2"`, itemID), `hx-trigger="every 2s"`,
 				`id="item-upload-queue-panel"`, `hx-swap-oob="outerHTML"`,
 			},
-			wantNotInBody: []string{"Adding 2 photos"},
+			wantNotInBody: []string{"Adding 2 photos", `id="add-photos"`},
 		},
 		{
 			name:           "keep background is sent with every photo",
@@ -226,6 +227,7 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 		name       string
 		have       string
 		pending    int
+		photos     int
 		getErr     error
 		wantStatus int
 		wantIn     []string
@@ -235,6 +237,8 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 		{name: "new photo while others are pending keeps polling", have: "1", pending: 1, wantStatus: http.StatusOK, wantIn: []string{`src="/images/back.png?w=480"`, `hx-trigger="every 2s"`, "?have=2"}},
 		{name: "deleted item stops polling without a toast", have: "1", getErr: service.ErrItemNotFound, wantStatus: 286, wantNotIn: []string{"toast"}},
 		{name: "a failed reload keeps the gallery without a toast", have: "1", getErr: assert.AnError, wantStatus: http.StatusNoContent, wantNotIn: []string{"toast"}},
+		{name: "a poll leaves the add-photos form alone", have: "1", pending: 1, wantStatus: http.StatusOK, wantNotIn: []string{`id="add-photos"`}},
+		{name: "reaching the limit swaps the form for the limit note", have: "1", photos: service.MaxItemPhotos, wantStatus: http.StatusOK, wantIn: []string{`<p id="add-photos" hx-swap-oob="true"`, "maximum of 8"}},
 		{name: "all photos done stops polling", have: "1", wantStatus: http.StatusOK, wantIn: []string{`id="item-gallery"`, `hx-swap-oob="innerHTML:#care-photo-options"`}, wantNotIn: []string{`hx-trigger="every 2s"`}},
 	}
 
@@ -243,7 +247,11 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupMockTest(t)
-			svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, tt.getErr)
+			polled := item
+			if tt.photos > 0 {
+				polled.Photos = make([]service.ItemPhoto, tt.photos)
+			}
+			svc.EXPECT().GetItem(mock.Anything, itemID).Return(polled, tt.getErr)
 			if tt.getErr == nil {
 				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
 			}
@@ -280,16 +288,25 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 		action     string
 		photoID    string
 		svcErr     error
+		photos     int
+		pending    int
 		wantStatus int
-		wantInBody string
+		wantIn     []string
+		wantNotIn  []string
 	}{
-		{name: "delete", action: "delete", photoID: photoID.String(), wantStatus: http.StatusOK, wantInBody: "Photo removed"},
-		{name: "delete missing", action: "delete", photoID: photoID.String(), svcErr: service.ErrItemNotFound, wantStatus: http.StatusNotFound, wantInBody: "Photo not found"},
+		{name: "delete", action: "delete", photoID: photoID.String(), wantStatus: http.StatusOK, wantIn: []string{"Photo removed"}, wantNotIn: []string{`hx-trigger="every 2s"`, `id="add-photos"`}},
+		{name: "delete while photos are pending keeps polling", action: "delete", photoID: photoID.String(), pending: 2, wantStatus: http.StatusOK, wantIn: []string{`hx-trigger="every 2s"`}},
+		{
+			name: "delete below the limit brings back the add-photos form", action: "delete", photoID: photoID.String(), photos: service.MaxItemPhotos - 1, wantStatus: http.StatusOK,
+			wantIn: []string{`<form id="add-photos" hx-swap-oob="true"`},
+		},
+		{name: "delete missing", action: "delete", photoID: photoID.String(), svcErr: service.ErrItemNotFound, wantStatus: http.StatusNotFound, wantIn: []string{"Photo not found"}},
 		{name: "delete error", action: "delete", photoID: photoID.String(), svcErr: assert.AnError, wantStatus: http.StatusInternalServerError},
-		{name: "cover", action: "cover", photoID: photoID.String(), wantStatus: http.StatusOK, wantInBody: "Cover photo updated"},
+		{name: "cover", action: "cover", photoID: photoID.String(), wantStatus: http.StatusOK, wantIn: []string{"Cover photo updated"}, wantNotIn: []string{`hx-trigger="every 2s"`}},
+		{name: "cover while photos are pending keeps polling", action: "cover", photoID: photoID.String(), pending: 1, wantStatus: http.StatusOK, wantIn: []string{`hx-trigger="every 2s"`}},
 		{name: "cover missing", action: "cover", photoID: photoID.String(), svcErr: service.ErrItemNotFound, wantStatus: http.StatusNotFound},
 		{name: "cover error", action: "cover", photoID: photoID.String(), svcErr: assert.AnError, wantStatus: http.StatusInternalServerError},
-		{name: "bad photo id", action: "delete", photoID: "nope", wantStatus: http.StatusBadRequest, wantInBody: "Invalid photo ID"},
+		{name: "bad photo id", action: "delete", photoID: "nope", wantStatus: http.StatusBadRequest, wantIn: []string{"Invalid photo ID"}},
 	}
 
 	for _, tt := range tests {
@@ -306,7 +323,9 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 					svc.EXPECT().SetItemPhotoAsCover(mock.Anything, itemID, photoID).Return(tt.svcErr)
 				}
 				if tt.svcErr == nil {
-					svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/items/owner/tee.jpg"}, nil)
+					reloaded := service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/items/owner/tee.jpg", Photos: make([]service.ItemPhoto, tt.photos)}
+					svc.EXPECT().GetItem(mock.Anything, itemID).Return(reloaded, nil)
+					svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
 				}
 			}
 
@@ -322,7 +341,12 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 			}
 
 			assert.Equal(t, tt.wantStatus, w.Code)
-			assert.Contains(t, w.Body.String(), tt.wantInBody)
+			for _, s := range tt.wantIn {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotIn {
+				assert.NotContains(t, w.Body.String(), s)
+			}
 			if tt.wantStatus == http.StatusOK {
 				assert.Contains(t, w.Body.String(), `hx-swap-oob="innerHTML:#care-photo-options"`)
 				assert.Contains(t, w.Body.String(), `name="photo" value="/images/items/owner/tee.jpg"`)
@@ -331,7 +355,56 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 	}
 }
 
+func TestUnitItemHandler_PagesPollPendingPhotos(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Navy Oxford Shirt", Category: "Tops", ImageURL: "/images/front.png"}
+
+	tests := []struct {
+		name    string
+		edit    bool
+		pending int
+		want    bool
+	}{
+		{name: "edit page polls while photos are pending", edit: true, pending: 2, want: true},
+		{name: "edit page doesn't poll when nothing is pending", edit: true},
+		{name: "detail page polls while photos are pending", pending: 1, want: true},
+		{name: "detail page doesn't poll when nothing is pending"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
+			req := authedRequest(t, http.MethodGet, "/items/x", nil, userID)
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+
+			if tt.edit {
+				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(nil, nil)
+				handler.EditItem(w, req)
+			} else {
+				svc.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+				handler.GetItem(w, req)
+			}
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, tt.want, strings.Contains(w.Body.String(), `hx-trigger="every 2s"`))
+			assert.Contains(t, w.Body.String(), `id="add-photos"`)
+		})
+	}
+}
+
 type photoFile struct {
 	name string
 	data []byte
+}
+
+func allowPendingPhotos(svc *mocks.MockItemService, itemID uuid.UUID) {
+	svc.EXPECT().CountPendingItemPhotos(mock.Anything, mock.Anything, itemID).Return(0, nil).Maybe()
 }

@@ -53,6 +53,7 @@ func TestUnitItemHandler_CareRendering(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			svc.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, nil)
+			allowPendingPhotos(svc, itemID)
 
 			req := authedRequest(t, http.MethodGet, "/items/"+itemID.String(), nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", itemID.String())

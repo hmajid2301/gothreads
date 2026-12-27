@@ -65,34 +65,50 @@ templ ItemGallery(input ItemGalleryInput) {
 				}
 			}
 		</div>
-		if len(images) > 1 || (editable && len(images) > 0) {
-			<ul class="flex flex-wrap gap-3" aria-label="Item photos">
+		if editable && len(item.Photos) > 0 {
+			<div class="flex justify-center">
 				for i, img := range images {
-					<li class="flex w-20 flex-col gap-1.5">
-						<div class="relative">
-							<button
-								type="button"
-								@click={ fmt.Sprintf("active = %d", i) }
-								aria-pressed={ fmt.Sprint(i == 0) }
-								:aria-pressed={ fmt.Sprintf("active === %d", i) }
-								class="border-border aria-pressed:border-primary aria-pressed:ring-primary block h-20 w-20 cursor-pointer overflow-hidden rounded-xl border-2 aria-pressed:ring-2"
-								aria-label={ fmt.Sprintf("Show photo %d", i+1) }
-							>
-								<img src={ components.Thumb(img.URL) } alt="" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
-							</button>
-							if i == 0 && img.PhotoID == "" {
-								<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>
-							}
-						</div>
+					if img.PhotoID == "" {
+						<button
+							type="button"
+							aria-disabled="true"
+							x-show={ fmt.Sprintf("active === %d", i) }
+							x-cloak
+							class="border-border-soft bg-surface text-muted-foreground inline-flex cursor-default items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold"
+						><span aria-hidden="true">★</span> Cover photo</button>
+					} else {
+						<button
+							type="button"
+							hx-post={ fmt.Sprintf("/items/%s/photos/%s/cover", item.ID.String(), img.PhotoID) }
+							hx-target="#item-gallery"
+							hx-swap="outerHTML"
+							aria-label={ fmt.Sprintf("Make photo %d the cover", i+1) }
+							x-show={ fmt.Sprintf("active === %d", i) }
+							x-cloak
+							class="border-primary bg-primary-light text-ink hover:bg-primary focus-visible:ring-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:ring-3 focus-visible:outline-none"
+						><span aria-hidden="true">★</span> Make cover</button>
+					}
+				}
+			</div>
+		}
+		if len(images) > 1 || (editable && len(images) > 0) {
+			<ul class="flex flex-wrap gap-3 pt-2" aria-label="Item photos">
+				for i, img := range images {
+					<li class="relative">
+						<button
+							type="button"
+							@click={ fmt.Sprintf("active = %d", i) }
+							aria-pressed={ fmt.Sprint(i == 0) }
+							:aria-pressed={ fmt.Sprintf("active === %d", i) }
+							class="border-border aria-pressed:border-primary aria-pressed:ring-primary block h-20 w-20 cursor-pointer overflow-hidden rounded-xl border-2 aria-pressed:ring-2"
+							aria-label={ fmt.Sprintf("Show photo %d", i+1) }
+						>
+							<img src={ components.Thumb(img.URL) } alt="" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
+						</button>
+						if i == 0 && img.PhotoID == "" {
+							<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>
+						}
 						if editable && img.PhotoID != "" {
-							<button
-								type="button"
-								hx-post={ fmt.Sprintf("/items/%s/photos/%s/cover", item.ID.String(), img.PhotoID) }
-								hx-target="#item-gallery"
-								hx-swap="outerHTML"
-								aria-label={ fmt.Sprintf("Make cover, photo %d", i+1) }
-								class="border-border bg-card text-foreground hover:bg-surface focus-visible:ring-primary rounded-btn w-full cursor-pointer border-2 px-1 py-1 text-xs font-semibold focus-visible:ring-3 focus-visible:outline-none"
-							>Make cover</button>
 							<button
 								type="button"
 								hx-delete={ fmt.Sprintf("/items/%s/photos/%s", item.ID.String(), img.PhotoID) }
@@ -100,15 +116,14 @@ templ ItemGallery(input ItemGalleryInput) {
 								hx-target="#item-gallery"
 								hx-swap="outerHTML"
 								aria-label={ fmt.Sprintf("Delete photo %d", i+1) }
-								class="border-border bg-card text-error hover:bg-surface focus-visible:ring-primary rounded-btn w-full cursor-pointer border-2 px-1 py-1 text-xs font-semibold focus-visible:ring-3 focus-visible:outline-none"
-							>Delete</button>
+								class="group/delete focus-visible:ring-primary absolute -top-2 -right-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-none"
+							>
+								<span aria-hidden="true" class="border-border bg-card text-foreground group-hover/delete:text-error flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs leading-none font-bold shadow-sm">✕</span>
+							</button>
 						}
 					</li>
 				}
 			</ul>
-		}
-		if editable {
-			@addPhotos(item)
 		}
 		if len(images) > 0 {
 			<div
@@ -130,11 +145,32 @@ templ ItemGallery(input ItemGalleryInput) {
 	</div>
 }
 
-templ addPhotos(item service.Item) {
+templ ItemPhotos(input ItemGalleryInput) {
+	@ItemGallery(input)
+	if input.Editable {
+		@addPhotos(input.Item, false)
+	}
+}
+
+templ AddPhotosOOB(item service.Item) {
+	@addPhotos(item, true)
+}
+
+templ addPhotos(item service.Item, oob bool) {
 	if len(item.Photos) >= service.MaxItemPhotos {
-		<p class="text-muted-foreground text-xs">{ fmt.Sprintf("This item has the maximum of %d extra photos. Delete one to add more.", service.MaxItemPhotos) }</p>
+		<p
+			id="add-photos"
+			if oob {
+				hx-swap-oob="true"
+			}
+			class="text-muted-foreground text-xs"
+		>{ fmt.Sprintf("This item has the maximum of %d extra photos. Delete one to add more.", service.MaxItemPhotos) }</p>
 	} else {
 		<form
+			id="add-photos"
+			if oob {
+				hx-swap-oob="true"
+			}
 			hx-post={ fmt.Sprintf("/items/%s/photos", item.ID.String()) }
 			hx-encoding="multipart/form-data"
 			hx-ext="ignore:json-enc"
@@ -169,13 +205,13 @@ templ addPhotos(item service.Item) {
 					@click="keep = !keep"
 					class="group text-foreground flex cursor-pointer items-center gap-3 self-start text-sm font-medium"
 				>
-					<span class="border-border bg-surface group-aria-checked:bg-secondary relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border-2 transition-colors" aria-hidden="true">
-						<span class="border-border bg-card absolute left-0.5 h-4 w-4 rounded-full border-2 transition-transform group-aria-checked:translate-x-4"></span>
+					<span class="border-border bg-background group-aria-checked:bg-secondary relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border-2 transition-colors" aria-hidden="true">
+						<span class="border-border bg-muted-foreground group-aria-checked:bg-card absolute left-0.5 h-4 w-4 rounded-full border-2 transition-all group-aria-checked:translate-x-4"></span>
 					</span>
 					Keep background
 				</button>
 				<input type="hidden" name="remove_background" value="1" :value="keep ? '' : '1'"/>
-				<p class="text-muted-foreground text-xs" x-show="!keep">Pick several at once. Each photo is saved on its own and the background is removed automatically; your details stay as they are.</p>
+				<p class="text-muted-foreground text-xs" x-show="!keep" x-cloak>Pick several at once. Each photo is saved on its own and the background is removed automatically; your details stay as they are.</p>
 				<p class="text-muted-foreground text-xs" x-show="keep" x-cloak>Pick several at once. Each photo is saved on its own, exactly as taken; your details stay as they are.</p>
 				<div id="gallery-upload-indicator" class="htmx-indicator" role="status" aria-live="polite">
 					<p class="text-muted-foreground flex items-center gap-2 text-xs">

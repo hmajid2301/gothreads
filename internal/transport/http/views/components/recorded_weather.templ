@@ -1,0 +1,25 @@
+package components
+
+type WeatherAttributionVariant int
+
+const (
+	WeatherAttributionHistory WeatherAttributionVariant = iota
+	WeatherAttributionYear
+)
+
+templ WeatherAttribution(variant WeatherAttributionVariant) {
+	<p>
+		<a class="underline" href="https://open-meteo.com/">Weather data: Open-Meteo</a>
+		<span>
+			if variant == WeatherAttributionYear {
+				Daily model estimates; not temperatures at the time you wore something.
+			} else {
+				Daily model estimates; temperatures rounded for display.
+			}
+		</span>
+	</p>
+}
+
+templ WeatherHomeAssumption() {
+	<p>Estimated using your saved home location</p>
+}

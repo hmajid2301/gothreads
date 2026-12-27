@@ -207,6 +207,22 @@ type ColourOverride struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type DayWeather struct {
+	UserID          uuid.UUID          `json:"user_id"`
+	Day             pgtype.Date        `json:"day"`
+	TempMinC        float64            `json:"temp_min_c"`
+	TempMaxC        float64            `json:"temp_max_c"`
+	PrecipitationMm float64            `json:"precipitation_mm"`
+	WeatherCode     int16              `json:"weather_code"`
+	Latitude        float64            `json:"latitude"`
+	Longitude       float64            `json:"longitude"`
+	Timezone        string             `json:"timezone"`
+	LocationName    string             `json:"location_name"`
+	LocationBasis   string             `json:"location_basis"`
+	Source          string             `json:"source"`
+	FetchedAt       pgtype.Timestamptz `json:"fetched_at"`
+}
+
 type FitGuide struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

@@ -48,6 +48,63 @@ func (_m *MockVisualSearcher) EXPECT() *MockVisualSearcher_Expecter {
 	return &MockVisualSearcher_Expecter{mock: &_m.Mock}
 }
 
+// DismissDuplicate provides a mock function for the type MockVisualSearcher
+func (_mock *MockVisualSearcher) DismissDuplicate(ctx context.Context, in visual.DismissInput) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DismissDuplicate")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, visual.DismissInput) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockVisualSearcher_DismissDuplicate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DismissDuplicate'
+type MockVisualSearcher_DismissDuplicate_Call struct {
+	*mock.Call
+}
+
+// DismissDuplicate is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in visual.DismissInput
+func (_e *MockVisualSearcher_Expecter) DismissDuplicate(ctx any, in any) *MockVisualSearcher_DismissDuplicate_Call {
+	return &MockVisualSearcher_DismissDuplicate_Call{Call: _e.mock.On("DismissDuplicate", ctx, in)}
+}
+
+func (_c *MockVisualSearcher_DismissDuplicate_Call) Run(run func(ctx context.Context, in visual.DismissInput)) *MockVisualSearcher_DismissDuplicate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 visual.DismissInput
+		if args[1] != nil {
+			arg1 = args[1].(visual.DismissInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVisualSearcher_DismissDuplicate_Call) Return(err error) *MockVisualSearcher_DismissDuplicate_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockVisualSearcher_DismissDuplicate_Call) RunAndReturn(run func(ctx context.Context, in visual.DismissInput) error) *MockVisualSearcher_DismissDuplicate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Duplicates provides a mock function for the type MockVisualSearcher
 func (_mock *MockVisualSearcher) Duplicates(ctx context.Context, itemID uuid.UUID) (visual.DuplicateState, error) {
 	ret := _mock.Called(ctx, itemID)

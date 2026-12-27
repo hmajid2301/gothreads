@@ -885,7 +885,7 @@ func itemOverview(in ItemDetailInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if item.IsDraft && components.VisualSearchOn(ctx) {
+		if components.DuplicateWatchOn(ctx, item) {
 			templ_7745c5c3_Err = components.DuplicateWatch(item.ID.String(), 0).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

@@ -270,3 +270,9 @@ func copyInput(src Item, imageURL string) CreateItemInput {
 		GroupID: &groupID,
 	}
 }
+
+const DuplicateCheckWindow = 7 * 24 * time.Hour
+
+func DuplicateCheckOpen(item Item, now time.Time) bool {
+	return item.IsDraft || now.Sub(item.CreatedAt) < DuplicateCheckWindow
+}

@@ -210,7 +210,7 @@ templ itemOverview(in ItemDetailInput) {
 	{{ item := in.Item }}
 	@itemOutfits(item.ID, in.Outfits)
 	@ItemCopies(item, in.Copies)
-	if item.IsDraft && components.VisualSearchOn(ctx) {
+	if components.DuplicateWatchOn(ctx, item) {
 		@components.DuplicateWatch(item.ID.String(), 0)
 	}
 	if !item.Archived && !item.IsDraft {

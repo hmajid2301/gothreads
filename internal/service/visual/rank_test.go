@@ -64,13 +64,78 @@ func TestUnitHitPool(t *testing.T) {
 			items := []service.Item{query, copyOfQuery, draft, archived, noVector, kept}
 			vectors := vectorsFor(vec{query, unit(1)}, vec{copyOfQuery, unit(1)}, vec{draft, unit(1)}, vec{archived, unit(1)}, vec{kept, unit(1)})
 
-			pool := hitPool(items, vectors, tt.query)
+			pool := hitPool(items, vectors, tt.query, nil)
 
 			var names []string
 			for _, c := range pool {
 				names = append(names, c.item.Name)
 			}
 			require.Equal(t, tt.want, names)
+		})
+	}
+}
+
+func TestUnitRankCopyGroups(t *testing.T) {
+	t.Parallel()
+
+	query := testItem("new oxford", "Tops", 0)
+	ownGroup := query.ID
+	query.GroupID = &ownGroup
+	ownCopy := testItem("own copy", "Tops", 0)
+	ownCopy.GroupID = &ownGroup
+	socksA := testItem("socks a", "Accessories", 0)
+	socks := socksA.ID
+	socksA.GroupID = &socks
+	socksB := testItem("socks b", "Accessories", 0)
+	socksB.GroupID = &socks
+	socksC := testItem("socks c", "Accessories", 0)
+	socksC.GroupID = &socks
+	tee := testItem("tee", "Tops", 0)
+	dismissed := testItem("dismissed", "Tops", 0)
+	items := []service.Item{query, ownCopy, socksA, socksB, socksC, tee, dismissed}
+	vectors := vectorsFor(vec{query, unit(1)}, vec{ownCopy, unit(1)}, vec{socksA, unit(0.95)}, vec{socksB, unit(0.97)}, vec{tee, unit(0.9)}, vec{dismissed, unit(0.99)})
+
+	tests := []struct {
+		name       string
+		query      service.Item
+		skip       map[uuid.UUID]bool
+		want       []string
+		wantCopies []int
+	}{
+		{
+			name:       "the query's group never shows and another group shows once with its count",
+			query:      query,
+			want:       []string{"dismissed", "socks b", "tee"},
+			wantCopies: []int{1, 3, 1},
+		},
+		{
+			name:       "a dismissed item is skipped",
+			query:      query,
+			skip:       map[uuid.UUID]bool{dismissed.ID: true},
+			want:       []string{"socks b", "tee"},
+			wantCopies: []int{3, 1},
+		},
+		{
+			name:       "skipping one copy skips its whole group",
+			query:      service.Item{},
+			skip:       map[uuid.UUID]bool{socksA.ID: true, query.ID: true},
+			want:       []string{"dismissed", "tee"},
+			wantCopies: []int{1, 1},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := collapseCopies(rank(unit(1), hitPool(items, vectors, tt.query, skippedGroups(items, tt.skip))), items)
+
+			require.Equal(t, tt.want, names(got))
+			copies := make([]int, len(got))
+			for i, h := range got {
+				copies[i] = h.Item.CopyCount
+			}
+			require.Equal(t, tt.wantCopies, copies)
 		})
 	}
 }

@@ -28,6 +28,7 @@ type Export struct {
 	Repairs         []ExportRepair         `json:"repairs"`
 	ColourOverrides []ExportColourOverride `json:"colour_overrides"`
 	InsightStates   []ExportInsightState   `json:"insight_states"`
+	Dismissals      []ExportDismissal      `json:"duplicate_dismissals,omitempty"`
 	Collections     []ExportCollection     `json:"collections"`
 	Wishlist        []ExportWant           `json:"wishlist"`
 	Trips           []ExportTrip           `json:"trips"`
@@ -251,6 +252,12 @@ type ExportInsightState struct {
 	SnoozeUntil string    `json:"snooze_until,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type ExportDismissal struct {
+	ItemID      uuid.UUID `json:"item_id"`
+	OtherItemID uuid.UUID `json:"other_item_id"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type ExportCollection struct {

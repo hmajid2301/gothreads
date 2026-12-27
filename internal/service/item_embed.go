@@ -13,7 +13,6 @@ import (
 
 const ItemEmbedJobKind = "item.embed"
 
-var ErrAlreadyCopy = errors.New("item is already a copy of another item")
 
 type EnqueueItemEmbedInput struct {
 	UserID uuid.UUID
@@ -114,17 +113,28 @@ func (s *ItemService) MarkAsCopy(ctx context.Context, in MarkAsCopyInput) (Item,
 	if match.GroupID != nil {
 		groupID = *match.GroupID
 	}
-	if item.GroupID != nil {
-		if *item.GroupID != groupID {
-			return Item{}, ErrAlreadyCopy
+	switch {
+	case item.GroupID != nil && *item.GroupID == groupID:
+	case item.GroupID != nil:
+		if _, err := s.transactions.GroupCopies(ctx, GroupCopiesInput{ItemIDs: []uuid.UUID{match.ID, item.ID}}); err != nil {
+			if errors.Is(err, ErrMixedCategories) || errors.Is(err, ErrTooManyCopies) || errors.Is(err, ErrItemNotFound) {
+				return Item{}, err
+			}
+			return Item{}, fmt.Errorf("failed to merge copies: %w", err)
 		}
-		return match, nil
-	}
-	if err := s.transactions.LinkCopy(ctx, LinkCopyInput{ItemID: item.ID, GroupID: groupID, LinkSource: match.GroupID == nil}); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return Item{}, ErrItemNotFound
+	default:
+		if err := s.transactions.LinkCopy(ctx, LinkCopyInput{ItemID: item.ID, GroupID: groupID, LinkSource: match.GroupID == nil}); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				return Item{}, ErrItemNotFound
+			}
+			return Item{}, fmt.Errorf("failed to mark item as copy: %w", err)
 		}
-		return Item{}, fmt.Errorf("failed to mark item as copy: %w", err)
 	}
+	match.GroupID = &groupID
+	active, err := s.ActiveCopies(ctx, match)
+	if err != nil {
+		return Item{}, err
+	}
+	match.CopyCount = len(active)
 	return match, nil
 }

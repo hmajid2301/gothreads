@@ -23,11 +23,12 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 	match := db.Item{ID: matchID, UserID: owner, Name: "Navy Crew Tee", Category: "Tops"}
 
 	tests := []struct {
-		name     string
-		draft    db.Item
-		match    db.Item
-		wantLink *service.LinkCopyInput
-		wantErr  error
+		name      string
+		draft     db.Item
+		match     db.Item
+		wantLink  *service.LinkCopyInput
+		wantMerge bool
+		wantErr   error
 	}{
 		{
 			name: "links the draft and the ungrouped match",
@@ -40,7 +41,7 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 			wantLink: &service.LinkCopyInput{ItemID: draftID, GroupID: groupID},
 		},
 		{name: "already in the same group is a no-op", draft: withGroup(draft, groupID), match: withGroup(match, groupID)},
-		{name: "already a copy of something else", draft: withGroup(draft, uuid.Must(uuid.NewV7())), match: match, wantErr: service.ErrAlreadyCopy},
+		{name: "merges its own copies into the match's group", draft: withGroup(draft, uuid.Must(uuid.NewV7())), match: match, wantMerge: true},
 		{name: "another user's match", draft: draft, match: db.Item{ID: matchID, UserID: uuid.Must(uuid.NewV7())}, wantErr: service.ErrItemNotFound},
 	}
 
@@ -54,6 +55,12 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 			if tt.wantLink != nil {
 				store.transactions.EXPECT().LinkCopy(mock.Anything, *tt.wantLink).Return(nil)
 			}
+			if tt.wantMerge {
+				store.transactions.EXPECT().GroupCopies(mock.Anything, service.GroupCopiesInput{ItemIDs: []uuid.UUID{matchID, draftID}}).Return(matchID, nil)
+			}
+			if tt.wantErr == nil {
+				store.EXPECT().ListCopies(mock.Anything, mock.Anything).Return([]db.ListCopiesRow{{Item: tt.match}, {Item: tt.draft}}, nil)
+			}
 
 			got, err := svc.MarkAsCopy(ctx, service.MarkAsCopyInput{ItemID: draftID, OfItemID: matchID})
 
@@ -63,6 +70,7 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, matchID, got.ID)
+			assert.Equal(t, 2, got.CopyCount)
 		})
 	}
 }

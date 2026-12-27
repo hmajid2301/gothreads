@@ -486,8 +486,9 @@ func mainLogic() error {
 			Items:     itemService,
 			Photos:    s3Client,
 			BgRemover: rembgClient,
-			Enqueuer:  itemJobEnqueuer,
-			Key:       embedKey,
+			Enqueuer:   itemJobEnqueuer,
+			Dismissals: store.NewDismissalStore(queries),
+			Key:        embedKey,
 		})
 		itemService.WithEmbeds(itemJobEnqueuer).WithLookAlikes(visualService)
 		productImportService.WithEmbeds(itemJobEnqueuer)

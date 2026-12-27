@@ -12,12 +12,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/visual"
 	httptransport "gothreads/internal/transport/http"
@@ -31,8 +33,12 @@ func TestUnitVisualHandler(t *testing.T) {
 
 	itemID, matchID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	groupID := uuid.Must(uuid.NewV7())
-	draft := service.Item{ID: itemID, Name: "New tee", Category: "Tops", IsDraft: true}
-	published := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	draft := service.Item{ID: itemID, Name: "New tee", Category: "Tops", IsDraft: true, CreatedAt: now.AddDate(-1, 0, 0)}
+	published := service.Item{ID: itemID, Name: "Tee", Category: "Tops", CreatedAt: now.AddDate(0, -2, 0)}
+	sixDays := service.Item{ID: itemID, Name: "Tee", Category: "Tops", CreatedAt: now.Add(-6 * 24 * time.Hour)}
+	sevenDays := service.Item{ID: itemID, Name: "Tee", Category: "Tops", CreatedAt: now.Add(-7 * 24 * time.Hour)}
+	dismissBody := `{"other_item_id":"` + matchID.String() + `"}`
 	match := service.Item{ID: matchID, Name: "Navy Crew Tee", Category: "Tops", ImageURL: "/images/items/u/navy.png"}
 	markBody := `{"of_item_id":"` + matchID.String() + `"}`
 
@@ -89,7 +95,57 @@ func TestUnitVisualHandler(t *testing.T) {
 				items.EXPECT().GetItem(mock.Anything, itemID).Return(draft, nil)
 				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: match}, {Item: published}}}, nil)
 			},
-			wantBody: []string{"Looks like your <strong>Navy Crew Tee</strong>", "and 1 more", "bg-highlight text-ink", "Mark as copy", "Keep both", matchID.String()},
+			wantBody: []string{
+				"This looks like 2 things you already own", "bg-highlight text-ink", "bg-card text-foreground", `title="Navy Crew Tee"`,
+				"Same thing, I own more than one", "Different item", "/duplicates/dismiss", matchID.String(),
+			},
+		},
+		{
+			name: "duplicates show for an item added six days ago", route: duplicates, target: "/items/%s/duplicates?n=0", wantStatus: http.StatusOK,
+			setup: func(v *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(sixDays, nil)
+				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: match}}}, nil)
+			},
+			wantBody: []string{"This looks like something you already own"},
+		},
+		{
+			name: "duplicates stay quiet for an item added seven days ago", route: duplicates, target: "/items/%s/duplicates?n=0", wantStatus: http.StatusOK, wantEmpty: true,
+			setup: func(_ *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(sevenDays, nil)
+			},
+		},
+		{
+			name: "duplicates stay quiet for an old item", route: duplicates, target: "/items/%s/duplicates?n=0", wantStatus: http.StatusOK, wantEmpty: true,
+			setup: func(_ *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(published, nil)
+			},
+		},
+		{
+			name: "different item drops the chip and keeps the rest", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
+			body: jsonBody(dismissBody), wantStatus: http.StatusOK, wantBody: []string{"Grey Tee"},
+			setup: func(v *mocks.MockVisualSearcher, _ *mocks.MockVisualItems) {
+				v.EXPECT().DismissDuplicate(mock.Anything, visual.DismissInput{ItemID: itemID, OtherItemID: matchID}).Return(nil)
+				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: service.Item{ID: groupID, Name: "Grey Tee"}}}}, nil)
+			},
+		},
+		{
+			name: "different item on the last chip clears the banner", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
+			body: jsonBody(dismissBody), wantStatus: http.StatusOK, wantBody: []string{`id="item-duplicates" hidden`},
+			setup: func(v *mocks.MockVisualSearcher, _ *mocks.MockVisualItems) {
+				v.EXPECT().DismissDuplicate(mock.Anything, visual.DismissInput{ItemID: itemID, OtherItemID: matchID}).Return(nil)
+				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{}, nil)
+			},
+		},
+		{
+			name: "different item validates the body", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
+			body: jsonBody(`{"other_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`role="alert"`},
+		},
+		{
+			name: "different item 404s for someone else's item", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
+			body: jsonBody(dismissBody), wantStatus: http.StatusNotFound,
+			setup: func(v *mocks.MockVisualSearcher, _ *mocks.MockVisualItems) {
+				v.EXPECT().DismissDuplicate(mock.Anything, mock.Anything).Return(service.ErrItemNotFound)
+			},
 		},
 		{
 			name: "duplicates skip archived items", route: duplicates, target: "/items/%s/duplicates?n=0", wantStatus: http.StatusOK, wantEmpty: true,
@@ -111,21 +167,19 @@ func TestUnitVisualHandler(t *testing.T) {
 			},
 		},
 		{
-			name: "mark copy 409s when already a copy", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",
-			body: jsonBody(markBody), wantStatus: http.StatusConflict, wantBody: []string{"Already a copy of Grey Tee"},
+			name: "mark copy refuses another category", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",
+			body: jsonBody(markBody), wantStatus: http.StatusBadRequest, wantBody: []string{"one category"},
 			setup: func(_ *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
-				items.EXPECT().MarkAsCopy(mock.Anything, service.MarkAsCopyInput{ItemID: itemID, OfItemID: matchID}).Return(service.Item{}, service.ErrAlreadyCopy)
-				grouped := draft
-				grouped.GroupID = &groupID
-				items.EXPECT().GetItem(mock.Anything, itemID).Return(grouped, nil)
-				items.EXPECT().ListCopies(mock.Anything, &groupID).Return([]service.Item{{ID: groupID, Name: "Grey Tee"}, grouped}, nil)
+				items.EXPECT().MarkAsCopy(mock.Anything, service.MarkAsCopyInput{ItemID: itemID, OfItemID: matchID}).Return(service.Item{}, service.ErrMixedCategories)
 			},
 		},
 		{
 			name: "mark copy confirms", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",
-			body: jsonBody(markBody), wantStatus: http.StatusOK, wantBody: []string{"Marked as a copy of Navy Crew Tee", "Marked as a copy"},
+			body: jsonBody(markBody), wantStatus: http.StatusOK, wantBody: []string{"Now ×3 · grouped with Navy Crew Tee", "toast"},
 			setup: func(_ *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
-				items.EXPECT().MarkAsCopy(mock.Anything, service.MarkAsCopyInput{ItemID: itemID, OfItemID: matchID}).Return(match, nil)
+				grouped := match
+				grouped.CopyCount = 3
+				items.EXPECT().MarkAsCopy(mock.Anything, service.MarkAsCopyInput{ItemID: itemID, OfItemID: matchID}).Return(grouped, nil)
 			},
 		},
 		{
@@ -187,7 +241,7 @@ func TestUnitVisualHandler(t *testing.T) {
 			if tt.body != nil {
 				body, contentType = tt.body(t)
 			}
-			req := httptest.NewRequestWithContext(t.Context(), cmpMethod(tt.method), target, body)
+			req := httptest.NewRequestWithContext(clock.WithNow(t.Context(), now), cmpMethod(tt.method), target, body)
 			if contentType != "" {
 				req.Header.Set("Content-Type", contentType)
 			}
@@ -238,6 +292,7 @@ func TestUnitVisualHandlerMiddleware(t *testing.T) {
 func similar(h *handlers.VisualHandler) http.HandlerFunc     { return h.Similar }
 func duplicates(h *handlers.VisualHandler) http.HandlerFunc  { return h.Duplicates }
 func markCopy(h *handlers.VisualHandler) http.HandlerFunc    { return h.MarkCopy }
+func dismiss(h *handlers.VisualHandler) http.HandlerFunc     { return h.DismissDuplicate }
 func searchPhoto(h *handlers.VisualHandler) http.HandlerFunc { return h.SearchPhoto }
 func looksLike(h *handlers.VisualHandler) http.HandlerFunc   { return h.LooksLike }
 

@@ -179,7 +179,7 @@ func EditItem(input EditItemInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			if components.VisualSearchOn(ctx) && !item.Archived && (item.IsDraft || aiSource) {
+			if components.DuplicateWatchOn(ctx, item) {
 				templ_7745c5c3_Err = components.DuplicateWatch(item.ID.String(), 0).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

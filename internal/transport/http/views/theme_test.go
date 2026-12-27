@@ -129,6 +129,18 @@ func TestUnitThemeTokens(t *testing.T) {
 		}
 	})
 
+	t.Run("neutral surfaces inside ink text set their own colour", func(t *testing.T) {
+		t.Parallel()
+
+		var problems []string
+		for file, content := range templates {
+			for _, p := range inheritedInkOnNeutral(css, content) {
+				problems = append(problems, fmt.Sprintf("%s: %s", file, p))
+			}
+		}
+		assert.Empty(t, problems)
+	})
+
 	t.Run("ink text on pastels", func(t *testing.T) {
 		t.Parallel()
 
@@ -175,6 +187,105 @@ var (
 		`^(?:\d+|\d*xs|sm|md|lg|\d*xl|base|gradient-to-[a-z]+|opacity-\d+|offset-\d+|inset)$`,
 	)
 )
+
+func TestUnitInheritedInkOnNeutral(t *testing.T) {
+	t.Parallel()
+
+	css := readThemeCSS(t)
+	tests := []struct {
+		name string
+		html string
+		bad  bool
+	}{
+		{
+			name: "old duplicate banner chip inherits ink on a card",
+			html: `<div class="border-border bg-highlight text-ink rounded-card"><ul><li><a href={ templ.SafeURL(u) } class="border-border bg-card flex items-center gap-2 text-xs font-semibold">{ name }</a></li></ul></div>`,
+			bad:  true,
+		},
+		{
+			name: "chip that sets its own text colour",
+			html: `<div class="bg-highlight text-ink"><a class="bg-card text-foreground text-xs">x</a></div>`,
+		},
+		{
+			name: "a nearer foreground resets the ink",
+			html: `<div class="bg-highlight text-ink"><div class="text-foreground"><span class="bg-surface">x</span></div></div>`,
+		},
+		{
+			name: "void elements and quoted angle brackets do not break nesting",
+			html: `<div class="bg-highlight text-ink"><img src="a.png" class="h-4"/><input x-show="n > 1" class="bg-card text-foreground"/></div><p class="bg-card">ok</p>`,
+		},
+		{
+			name: "a closed ink block no longer applies",
+			html: `<div class="bg-highlight text-ink"></div><p class="bg-card">ok</p>`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := inheritedInkOnNeutral(css, tt.html)
+
+			assert.Equal(t, tt.bad, len(got) > 0, got)
+		})
+	}
+}
+
+var (
+	tagRe      = regexp.MustCompile(`<(/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*?)(/?)>`)
+	classValRe = regexp.MustCompile(`\bclass=("[^"]*"|\{[^}]*\})`)
+	textUseRe  = regexp.MustCompile(`(?:^|[\s"'{])text-([a-z][a-z0-9-]*)`)
+	voidTags   = map[string]bool{"img": true, "input": true, "br": true, "hr": true, "meta": true, "link": true, "source": true, "area": true, "col": true, "wbr": true}
+)
+
+// inheritedInkOnNeutral flags elements on a card, surface or background fill whose text colour is inherited from an ink ancestor.
+func inheritedInkOnNeutral(css, content string) []string {
+	type frame struct {
+		tag string
+		ink bool
+	}
+	var stack []frame
+	var problems []string
+	for _, m := range tagRe.FindAllStringSubmatch(content, -1) {
+		closing, tag, attrs, selfClosing := m[1] == "/", strings.ToLower(m[2]), m[3], m[4] == "/"
+		if closing {
+			for i := len(stack) - 1; i >= 0; i-- {
+				if stack[i].tag == tag {
+					stack = stack[:i]
+					break
+				}
+			}
+			continue
+		}
+		inherited := len(stack) > 0 && stack[len(stack)-1].ink
+		classes := ""
+		if c := classValRe.FindStringSubmatch(attrs); c != nil {
+			classes = c[1]
+		}
+		colour, ink := textColour(css, classes)
+		if !colour && inherited && !voidTags[tag] && neutralBgRe.MatchString(strings.Trim(classes, `{}`)) {
+			problems = append(problems, classes)
+		}
+		if !colour {
+			ink = inherited
+		}
+		if !selfClosing && !voidTags[tag] {
+			stack = append(stack, frame{tag: tag, ink: ink})
+		}
+	}
+	return problems
+}
+
+func textColour(css, classes string) (set, ink bool) {
+	for _, m := range textUseRe.FindAllStringSubmatch(classes, -1) {
+		name := m[1]
+		if name == "white" || name == "black" || strings.Contains(css, fmt.Sprintf("--color-%s:", name)) {
+			set = true
+			ink = ink || name == "ink"
+		}
+	}
+	return set, ink
+}
 
 func classLists(line string) []string {
 	var out []string

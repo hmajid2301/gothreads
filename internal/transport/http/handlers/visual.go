@@ -16,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/visual"
 	"gothreads/internal/transport/http/response"
@@ -29,6 +30,7 @@ type VisualSearcher interface {
 	Duplicates(ctx context.Context, itemID uuid.UUID) (visual.DuplicateState, error)
 	SearchText(ctx context.Context, in visual.SearchTextInput) ([]visual.Hit, error)
 	SearchPhoto(ctx context.Context, image []byte) ([]visual.HitGroup, error)
+	DismissDuplicate(ctx context.Context, in visual.DismissInput) error
 }
 
 type VisualItems interface {
@@ -63,6 +65,10 @@ type duplicatesQuery struct {
 
 type markCopyRequest struct {
 	OfItemID string `json:"of_item_id" validate:"required,uuid"`
+}
+
+type dismissDuplicateRequest struct {
+	OtherItemID string `json:"other_item_id" validate:"required,uuid"`
 }
 
 type looksLikeQuery struct {
@@ -109,7 +115,7 @@ func (h *VisualHandler) Duplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, ok := h.lazyItem(w, r)
-	if !ok || item.Archived {
+	if !ok || item.Archived || !service.DuplicateCheckOpen(item, clock.Now(ctx)) {
 		return
 	}
 	state, err := h.visual.Duplicates(ctx, item.ID)
@@ -123,6 +129,50 @@ func (h *VisualHandler) Duplicates(w http.ResponseWriter, r *http.Request) {
 	case len(state.Hits) > 0:
 		templ.Handler(components.DuplicateBanner(item.ID.String(), state.Hits)).ServeHTTP(w, r)
 	}
+}
+
+func (h *VisualHandler) DismissDuplicate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if h.visual == nil {
+		http.NotFound(w, r)
+		return
+	}
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	var req dismissDuplicateRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		h.renderValidation(w, r, err)
+		return
+	}
+	err = h.visual.DismissDuplicate(ctx, visual.DismissInput{ItemID: itemID, OtherItemID: uuid.FromStringOrNil(req.OtherItemID)})
+	switch {
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case errors.Is(err, service.ErrInvalidItem):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "An item can't be a duplicate of itself")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to dismiss duplicate", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save that")
+		return
+	}
+	state, err := h.visual.Duplicates(ctx, itemID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to recheck duplicates", slog.String("item_id", itemID.String()), slog.Any("error", err))
+	}
+	if err != nil || len(state.Hits) == 0 {
+		templ.Handler(components.DuplicatesCleared()).ServeHTTP(w, r)
+		return
+	}
+	templ.Handler(components.DuplicateBanner(itemID.String(), state.Hits)).ServeHTTP(w, r)
 }
 
 func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {
@@ -150,8 +200,11 @@ func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, service.ErrItemNotFound):
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 		return
-	case errors.Is(err, service.ErrAlreadyCopy):
-		response.ErrorWithToast(w, r, http.StatusConflict, h.alreadyCopyMessage(ctx, itemID))
+	case errors.Is(err, service.ErrMixedCategories):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Copies have to be in one category")
+		return
+	case errors.Is(err, service.ErrTooManyCopies):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("You can own at most %d of the same item", service.MaxCopies))
 		return
 	case errors.Is(err, service.ErrInvalidItem):
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "An item can't be a copy of itself")
@@ -161,7 +214,7 @@ func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to mark as copy")
 		return
 	}
-	templ.Handler(templ.Join(components.DuplicateMarked(match), components.Toast("Marked as a copy", components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(components.DuplicateMarked(match), components.Toast(fmt.Sprintf("Now ×%d", max(match.CopyCount, 2)), components.ToastSuccess))).ServeHTTP(w, r)
 }
 
 func (h *VisualHandler) SearchPhoto(w http.ResponseWriter, r *http.Request) {
@@ -241,20 +294,6 @@ func (h *VisualHandler) renderValidation(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
-}
-
-func (h *VisualHandler) alreadyCopyMessage(ctx context.Context, itemID uuid.UUID) string {
-	item, err := h.items.GetItem(ctx, itemID)
-	if err == nil {
-		if copies, err := h.items.ListCopies(ctx, item.GroupID); err == nil {
-			for _, c := range copies {
-				if c.ID != itemID {
-					return fmt.Sprintf("Already a copy of %s", c.Name)
-				}
-			}
-		}
-	}
-	return "Already a copy of another item"
 }
 
 func readSearchPhoto(r *http.Request) ([]byte, string) {

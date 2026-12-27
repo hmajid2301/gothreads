@@ -239,6 +239,7 @@ func (r *replacer) run(ctx context.Context) error {
 		{"wash events", r.washes},
 		{"colour overrides", r.colourOverrides},
 		{"insight states", r.insightStates},
+		{"duplicate dismissals", r.dismissals},
 		{"collections", r.collections},
 		{"trips", r.trips},
 		{"wishlist", r.wishlist},
@@ -590,6 +591,15 @@ func (r *replacer) insightStates(ctx context.Context) error {
 			InsightKey: st.Key, Rule: st.Rule, State: st.State, Action: optionalString(st.Action), SnoozeUntil: dateParam(st.SnoozeUntil),
 			CreatedAt: tsOrNow(st.CreatedAt), UpdatedAt: tsOrNow(st.UpdatedAt),
 		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *replacer) dismissals(ctx context.Context) error {
+	for _, d := range r.e.Dismissals {
+		if err := r.q.ImportDuplicateDismissal(ctx, db.ImportDuplicateDismissalParams{ItemID: d.ItemID, OtherItemID: d.OtherItemID, CreatedAt: tsOrNow(d.CreatedAt)}); err != nil {
 			return err
 		}
 	}

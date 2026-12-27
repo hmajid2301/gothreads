@@ -31,6 +31,7 @@ func TestUnitServiceDuplicates(t *testing.T) {
 		name        string
 		embedding   visual.Embedding
 		embedErr    error
+		dismissed   []uuid.UUID
 		wantPending bool
 		wantHits    []string
 	}{
@@ -45,12 +46,18 @@ func TestUnitServiceDuplicates(t *testing.T) {
 			embedding: visual.Embedding{ItemID: draft.ID, Model: testKey.Model, Dims: 2, ImageKey: draft.ImageURL, Vector: []float32{1, 0}},
 			wantHits:  []string{"Navy Crew Tee"},
 		},
+		{
+			name:      "a dismissed pair is never suggested again",
+			embedding: visual.Embedding{ItemID: draft.ID, Model: testKey.Model, Dims: 2, ImageKey: draft.ImageURL, Vector: []float32{1, 0}},
+			dismissed: []uuid.UUID{twin.ID},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
+			dismissals := mocks.NewMockDismissals(t)
 			items := mocks.NewMockItems(t)
 			store := mocks.NewMockStore(t)
 			items.EXPECT().GetItem(ctx, draft.ID).Return(draft, nil)
@@ -59,12 +66,13 @@ func TestUnitServiceDuplicates(t *testing.T) {
 			if tt.wantPending {
 				enqueuer.EXPECT().EnqueueItemEmbed(ctx, service.EnqueueItemEmbedInput{UserID: draft.UserID, ItemID: draft.ID}).Return(nil)
 			} else {
+				dismissals.EXPECT().ListDismissedWith(ctx, draft.ID).Return(tt.dismissed, nil)
 				items.EXPECT().ListItems(ctx).Return([]service.Item{draft, twin, jeans}, nil)
 				store.EXPECT().ListCurrentItemEmbeddings(ctx, testKey).Return(map[uuid.UUID][]float32{
 					draft.ID: {1, 0}, twin.ID: {0.96, 0.28}, jeans.ID: {1, 0},
 				}, nil)
 			}
-			svc := newService(t, serviceDeps{items: items, store: store, enqueuer: enqueuer})
+			svc := newService(t, serviceDeps{items: items, store: store, enqueuer: enqueuer, dismissals: dismissals})
 
 			state, err := svc.Duplicates(ctx, draft.ID)
 
@@ -75,6 +83,59 @@ func TestUnitServiceDuplicates(t *testing.T) {
 				names = append(names, h.Item.Name)
 			}
 			require.Equal(t, tt.wantHits, names)
+		})
+	}
+}
+
+func TestUnitServiceDismissDuplicate(t *testing.T) {
+	t.Parallel()
+
+	a := service.Item{ID: uuid.Must(uuid.NewV4())}
+	b := service.Item{ID: uuid.Must(uuid.NewV4())}
+
+	tests := []struct {
+		name    string
+		in      visual.DismissInput
+		setup   func(*mocks.MockItems, *mocks.MockDismissals)
+		wantErr error
+	}{
+		{
+			name: "stores the pair",
+			in:   visual.DismissInput{ItemID: a.ID, OtherItemID: b.ID},
+			setup: func(items *mocks.MockItems, d *mocks.MockDismissals) {
+				items.EXPECT().GetItem(mock.Anything, a.ID).Return(a, nil)
+				items.EXPECT().GetItem(mock.Anything, b.ID).Return(b, nil)
+				d.EXPECT().DismissDuplicate(mock.Anything, visual.DismissInput{ItemID: a.ID, OtherItemID: b.ID}).Return(nil)
+			},
+		},
+		{
+			name: "an item you can't see is not found",
+			in:   visual.DismissInput{ItemID: a.ID, OtherItemID: b.ID},
+			setup: func(items *mocks.MockItems, _ *mocks.MockDismissals) {
+				items.EXPECT().GetItem(mock.Anything, a.ID).Return(a, nil)
+				items.EXPECT().GetItem(mock.Anything, b.ID).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantErr: service.ErrItemNotFound,
+		},
+		{
+			name:    "an item is never its own duplicate",
+			in:      visual.DismissInput{ItemID: a.ID, OtherItemID: a.ID},
+			setup:   func(*mocks.MockItems, *mocks.MockDismissals) {},
+			wantErr: service.ErrInvalidItem,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			items := mocks.NewMockItems(t)
+			dismissals := mocks.NewMockDismissals(t)
+			tt.setup(items, dismissals)
+			svc := newService(t, serviceDeps{items: items, dismissals: dismissals})
+
+			err := svc.DismissDuplicate(t.Context(), tt.in)
+
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }
@@ -226,7 +287,8 @@ type serviceDeps struct {
 	photos   *mocks.MockPhotos
 	embedder *aimocks.MockEmbedder
 	rembg    *servicemocks.MockBgRemover
-	enqueuer *servicemocks.MockItemEmbedEnqueuer
+	enqueuer   *servicemocks.MockItemEmbedEnqueuer
+	dismissals *mocks.MockDismissals
 }
 
 func newService(t *testing.T, deps serviceDeps) *visual.Service {
@@ -249,6 +311,9 @@ func newService(t *testing.T, deps serviceDeps) *visual.Service {
 	}
 	if deps.enqueuer != nil {
 		in.Enqueuer = deps.enqueuer
+	}
+	if deps.dismissals != nil {
+		in.Dismissals = deps.dismissals
 	}
 	return visual.NewService(in)
 }

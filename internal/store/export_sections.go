@@ -24,6 +24,9 @@ func exportSections(ctx context.Context, q *db.Queries, export *service.Export) 
 	if export.InsightStates, err = exportInsightStates(ctx, q); err != nil {
 		return err
 	}
+	if export.Dismissals, err = exportDismissals(ctx, q); err != nil {
+		return err
+	}
 	if export.Collections, err = exportCollections(ctx, q); err != nil {
 		return err
 	}
@@ -292,6 +295,18 @@ func exportMoney(minor *int64, currency *string) *service.ExportMoney {
 		return nil
 	}
 	return &service.ExportMoney{Minor: *minor, Currency: *currency}
+}
+
+func exportDismissals(ctx context.Context, q *db.Queries) ([]service.ExportDismissal, error) {
+	rows, err := q.ExportDuplicateDismissals(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export duplicate dismissals: %w", err)
+	}
+	out := make([]service.ExportDismissal, len(rows))
+	for i, row := range rows {
+		out[i] = service.ExportDismissal{ItemID: row.ItemID, OtherItemID: row.OtherItemID, CreatedAt: row.CreatedAt.Time}
+	}
+	return out, nil
 }
 
 func exportInsightStates(ctx context.Context, q *db.Queries) ([]service.ExportInsightState, error) {

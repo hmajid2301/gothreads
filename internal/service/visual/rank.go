@@ -36,17 +36,59 @@ func Cosine(a, b []float32) float32 {
 	return dot
 }
 
-// hitPool keeps published, active items with a current embedding, minus the query item and its copies.
-func hitPool(items []service.Item, vectors map[uuid.UUID][]float32, query service.Item) []candidate {
+// hitPool keeps published, active items with a current embedding, minus the query item, its copies and skipped groups.
+func hitPool(items []service.Item, vectors map[uuid.UUID][]float32, query service.Item, skip map[uuid.UUID]bool) []candidate {
 	pool := make([]candidate, 0, len(items))
 	for _, item := range items {
 		vec, ok := vectors[item.ID]
-		if !ok || item.IsDraft || item.Archived || item.ID == query.ID || sameGroup(item, query) {
+		if !ok || item.IsDraft || item.Archived || item.ID == query.ID || sameGroup(item, query) || skip[groupKey(item)] {
 			continue
 		}
 		pool = append(pool, candidate{item: item, vector: vec})
 	}
 	return pool
+}
+
+func groupKey(item service.Item) uuid.UUID {
+	if item.GroupID != nil {
+		return *item.GroupID
+	}
+	return item.ID
+}
+
+func skippedGroups(items []service.Item, skip map[uuid.UUID]bool) map[uuid.UUID]bool {
+	if len(skip) == 0 {
+		return nil
+	}
+	out := make(map[uuid.UUID]bool, len(skip))
+	for _, item := range items {
+		if skip[item.ID] {
+			out[groupKey(item)] = true
+		}
+	}
+	return out
+}
+
+// collapseCopies keeps the best-ranked hit of each copy group, carrying the group's active copy count.
+func collapseCopies(ranked []Hit, items []service.Item) []Hit {
+	counts := make(map[uuid.UUID]int)
+	for _, item := range items {
+		if !item.Archived {
+			counts[groupKey(item)]++
+		}
+	}
+	seen := make(map[uuid.UUID]bool, len(ranked))
+	out := make([]Hit, 0, len(ranked))
+	for _, hit := range ranked {
+		key := groupKey(hit.Item)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		hit.Item.CopyCount = max(counts[key], 1)
+		out = append(out, hit)
+	}
+	return out
 }
 
 func sameGroup(a, b service.Item) bool {

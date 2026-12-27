@@ -149,6 +149,7 @@ packages:
       Items:
       Photos:
       SweepStore:
+      Dismissals:
   gothreads/internal/service/ogcard:
     interfaces:
       ImageStore:

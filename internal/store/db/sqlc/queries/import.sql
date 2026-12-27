@@ -326,3 +326,8 @@ DELETE FROM day_weather WHERE user_id = app_current_user_id();
 
 -- name: WipeUserWeatherArchiveAttempts :exec
 DELETE FROM weather_history_archive_attempts WHERE user_id = app_current_user_id();
+
+-- name: ImportDuplicateDismissal :exec
+INSERT INTO item_duplicate_dismissals (user_id, item_id, other_item_id, created_at)
+VALUES (app_current_user_id(), LEAST(sqlc.arg(item_id)::uuid, sqlc.arg(other_item_id)::uuid), GREATEST(sqlc.arg(item_id)::uuid, sqlc.arg(other_item_id)::uuid), sqlc.arg(created_at))
+ON CONFLICT DO NOTHING;

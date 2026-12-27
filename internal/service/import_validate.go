@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
 	"slices"
@@ -50,6 +51,7 @@ func ValidateExport(e *Export, files ImportFiles) (errs, warnings []string) {
 	v.repairs(e.Repairs, items)
 	v.colourOverrides(e.ColourOverrides)
 	v.insightStates(e.InsightStates)
+	v.dismissals(e.Dismissals, items)
 	v.collections(e.Collections, items)
 	v.trips(e.Trips, items, outfits)
 	v.wishlist(e.Wishlist)
@@ -370,6 +372,26 @@ func (v *importValidator) colourOverrides(list []ExportColourOverride) {
 			v.errf("%s: listed twice.", where)
 		}
 		seen[key] = true
+	}
+}
+
+func (v *importValidator) dismissals(list []ExportDismissal, items map[uuid.UUID]bool) {
+	seen := map[[2]uuid.UUID]bool{}
+	for _, d := range list {
+		where := fmt.Sprintf("Duplicate dismissal %s/%s", d.ItemID, d.OtherItemID)
+		v.ref(items, d.ItemID, where, "item")
+		v.ref(items, d.OtherItemID, where, "item")
+		if d.ItemID == d.OtherItemID {
+			v.errf("%s: an item can't be its own duplicate.", where)
+		}
+		pair := [2]uuid.UUID{d.ItemID, d.OtherItemID}
+		if bytes.Compare(pair[0][:], pair[1][:]) > 0 {
+			pair[0], pair[1] = pair[1], pair[0]
+		}
+		if seen[pair] {
+			v.errf("%s: listed twice.", where)
+		}
+		seen[pair] = true
 	}
 }
 

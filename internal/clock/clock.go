@@ -60,12 +60,15 @@ func WithNow(ctx context.Context, now time.Time) context.Context {
 	return context.WithValue(ctx, nowKey{}, now)
 }
 
-func Today(ctx context.Context) time.Time {
-	now, ok := ctx.Value(nowKey{}).(time.Time)
-	if !ok {
-		now = time.Now()
+func Now(ctx context.Context) time.Time {
+	if now, ok := ctx.Value(nowKey{}).(time.Time); ok {
+		return now
 	}
-	return TodayAt(now, Location(ctx))
+	return time.Now()
+}
+
+func Today(ctx context.Context) time.Time {
+	return TodayAt(Now(ctx), Location(ctx))
 }
 
 // TodayAt returns the calendar day in loc as midnight UTC, the form DATE columns are compared in.

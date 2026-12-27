@@ -80,6 +80,9 @@ func TestIntegrationExportStore_ExportV4Sections(t *testing.T) {
 		{Key: "never_worn:" + fx.copyID.String(), Rule: "never_worn", State: "snoozed", SnoozeUntil: "2027-01-01", CreatedAt: got.InsightStates[1].CreatedAt, UpdatedAt: got.InsightStates[1].UpdatedAt},
 	}, got.InsightStates)
 
+	require.Len(t, got.Dismissals, 1)
+	assert.ElementsMatch(t, []uuid.UUID{fx.shirtID, fx.coatID}, []uuid.UUID{got.Dismissals[0].ItemID, got.Dismissals[0].OtherItemID})
+
 	require.Len(t, got.Collections, 1)
 	assert.Equal(t, "Capsule", got.Collections[0].Name)
 	assert.Equal(t, "autumn", got.Collections[0].Season)
@@ -176,6 +179,7 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 	exec(`INSERT INTO insight_states (user_id, insight_key, rule, state, action, created_at) VALUES ($1, 'stuck_wash:2026-12-20', 'stuck_wash', 'cleared', 'marked_washed', now() - interval '1 hour')`, userID)
 	exec(`INSERT INTO insight_states (user_id, insight_key, rule, state, snooze_until) VALUES ($1, $2, 'never_worn', 'snoozed', '2027-01-01')`, userID, "never_worn:"+fx.copyID.String())
 	exec(`INSERT INTO colour_overrides (user_id, swatch_a, swatch_b, verdict) VALUES ($1, 'Navy', 'Black', 'fine')`, userID)
+	exec(`INSERT INTO item_duplicate_dismissals (user_id, item_id, other_item_id) VALUES ($1, LEAST($2::uuid, $3::uuid), GREATEST($2::uuid, $3::uuid))`, userID, fx.shirtID, fx.coatID)
 	collectionID := uuid.Must(uuid.NewV7())
 	exec(`INSERT INTO collections (id, user_id, name, season, target_count) VALUES ($1, $2, 'Capsule', 'autumn', 12)`, collectionID, userID)
 	exec(`INSERT INTO collection_items (collection_id, item_id, user_id) VALUES ($1, $2, $4), ($1, $3, $4)`, collectionID, fx.shirtID, fx.coatID, userID)

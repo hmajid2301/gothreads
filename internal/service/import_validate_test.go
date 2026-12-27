@@ -51,6 +51,18 @@ func TestUnitValidateExport(t *testing.T) {
 			e.Settings.Location = &service.ExportLocation{Name: "Auckland", Timezone: "Mars/Olympus"}
 		}, wantErr: "not a known timezone"},
 		{name: "duplicate item id", mutate: func(e *service.Export) { e.Items[1].ID = e.Items[0].ID }, wantErr: "used twice"},
+		{name: "dismissed look-alikes are kept", mutate: func(e *service.Export) {
+			e.Dismissals = []service.ExportDismissal{{ItemID: e.Items[0].ID, OtherItemID: e.Items[1].ID}}
+		}},
+		{name: "dismissal of an unknown item", mutate: func(e *service.Export) {
+			e.Dismissals = []service.ExportDismissal{{ItemID: e.Items[0].ID, OtherItemID: unknown}}
+		}, wantErr: "unknown item"},
+		{name: "dismissal listed twice in either order", mutate: func(e *service.Export) {
+			e.Dismissals = []service.ExportDismissal{{ItemID: e.Items[0].ID, OtherItemID: e.Items[1].ID}, {ItemID: e.Items[1].ID, OtherItemID: e.Items[0].ID}}
+		}, wantErr: "listed twice"},
+		{name: "dismissal of an item with itself", mutate: func(e *service.Export) {
+			e.Dismissals = []service.ExportDismissal{{ItemID: e.Items[0].ID, OtherItemID: e.Items[0].ID}}
+		}, wantErr: "its own duplicate"},
 		{name: "duplicate repair photo id", mutate: func(e *service.Export) {
 			e.Repairs[0].Photos = append(e.Repairs[0].Photos, e.Repairs[0].Photos[0])
 		}, wantErr: "photo id"},

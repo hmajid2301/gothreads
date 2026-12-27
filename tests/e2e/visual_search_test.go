@@ -67,6 +67,54 @@ func TestE2EVisualDuplicateUpload(t *testing.T) {
 	ids := seedEmbeddedItems(t, email, "chambray")
 	registerSmockerMocks(t, fmt.Sprintf(analyzeChambrayMock, uploadFingerprint(t, seedPhoto(t, "chambray.jpg"))))
 
+	uploadChambrayDraft(t, page, base)
+
+	banner := page.Locator("#item-duplicates")
+	require.NoError(t, expect.Locator(banner).ToContainText("Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
+	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Same thing, I own more than one"}).Click())
+	require.NoError(t, expect.Locator(banner).ToContainText("Now ×2 · grouped with Chambray Shirt"))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Now ×2"))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", base, ids["chambray"]))
+	require.NoError(t, expect.Locator(page.Locator("#item-copies-heading")).ToContainText("×2"))
+}
+
+func TestE2EVisualDuplicateDifferentItemSticks(t *testing.T) {
+	t.Parallel()
+	base := visualURL(t)
+	email := uniqueEmail("visual-duplicate-dismiss@example.com")
+	page := setupVisualLogin(t, base, email)
+	seedEmbeddedItems(t, email, "chambray")
+	registerSmockerMocks(t, fmt.Sprintf(analyzeChambrayMock, uploadFingerprint(t, seedPhoto(t, "chambray.jpg"))))
+
+	uploadChambrayDraft(t, page, base)
+	banner := page.Locator("#item-duplicates")
+	require.NoError(t, expect.Locator(banner).ToContainText("Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
+	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Different item"}).Click())
+	require.NoError(t, expect.Locator(banner).ToBeHidden())
+
+	_, err := page.Reload()
+	require.NoError(t, err)
+	require.NoError(t, page.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateNetworkidle}))
+	require.NoError(t, expect.Locator(page.GetByText("This looks like something you already own")).ToHaveCount(0))
+}
+
+func TestE2EVisualNoDuplicateBannerOnOldItems(t *testing.T) {
+	t.Parallel()
+	base := visualURL(t)
+	email := uniqueEmail("visual-duplicate-old@example.com")
+	page := setupVisualLogin(t, base, email)
+	ids := seedEmbeddedItems(t, email, "chambray", "white-tee")
+	backdateItems(t, email, 30)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", base, ids["chambray"]))
+	require.NoError(t, expect.Locator(page.Locator("#item-copies-heading")).ToContainText("×1"))
+	require.NoError(t, expect.Locator(page.Locator("#item-duplicates")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("[hx-get*='/duplicates']")).ToHaveCount(0))
+}
+
+func uploadChambrayDraft(t *testing.T, page playwright.Page, base string) {
+	t.Helper()
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/new", base))
 	// Keep the photo as uploaded so a local rembg can't change it; CI has no rembg.
 	_, err := page.Evaluate(`() => document.querySelector("#upload-form input[name='remove_background']")?.remove()`, nil)
@@ -80,15 +128,6 @@ func TestE2EVisualDuplicateUpload(t *testing.T) {
 	require.NoError(t, expect.Locator(review).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
 	require.NoError(t, review.Click())
 	require.NoError(t, page.WaitForURL("**/edit?source=ai"))
-
-	banner := page.Locator("#item-duplicates")
-	require.NoError(t, expect.Locator(banner).ToContainText("Looks like your Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
-	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark as copy"}).Click())
-	require.NoError(t, expect.Locator(banner).ToContainText("Marked as a copy of Chambray Shirt"))
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Marked as a copy"))
-
-	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", base, ids["chambray"]))
-	require.NoError(t, expect.Locator(page.Locator("section[aria-label='Copies']")).ToContainText("Copies · 2"))
 }
 
 func TestE2EVisualSearchByPhoto(t *testing.T) {

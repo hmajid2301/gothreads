@@ -164,8 +164,9 @@ func TestIntegrationItemTransactions_LinkCopyMatchesClone(t *testing.T) {
 
 	other, err := items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Other", Category: "Tops"})
 	require.NoError(t, err)
-	_, err = items.MarkAsCopy(ctx, service.MarkAsCopyInput{ItemID: draft.ID, OfItemID: other.ID})
-	require.ErrorIs(t, err, service.ErrAlreadyCopy)
+	merged, err := items.MarkAsCopy(ctx, service.MarkAsCopyInput{ItemID: draft.ID, OfItemID: other.ID})
+	require.NoError(t, err)
+	require.Equal(t, 4, merged.CopyCount, "the draft brings its whole group along")
 	strangerCtx := authContext(t.Context(), createUser(t, pool))
 	_, err = items.MarkAsCopy(strangerCtx, service.MarkAsCopyInput{ItemID: draft.ID, OfItemID: other.ID})
 	require.ErrorIs(t, err, service.ErrItemNotFound)

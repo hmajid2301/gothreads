@@ -368,6 +368,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /items/{id}/similar", s.handlers.Visual.Similar)
 	authed.HandleFunc("GET /items/{id}/duplicates", s.handlers.Visual.Duplicates)
 	authed.HandleFunc("POST /items/{id}/mark-copy", s.handlers.Visual.MarkCopy)
+	authed.HandleFunc("POST /items/{id}/duplicates/dismiss", s.handlers.Visual.DismissDuplicate)
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 	authed.HandleFunc("GET /items/{id}/wears", s.handlers.Wear.ListItemWear)

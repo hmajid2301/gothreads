@@ -67,7 +67,7 @@ templ EditItem(input EditItemInput) {
 					</button>
 				</div>
 			}
-			if components.VisualSearchOn(ctx) && !item.Archived && (item.IsDraft || aiSource) {
+			if components.DuplicateWatchOn(ctx, item) {
 				@components.DuplicateWatch(item.ID.String(), 0)
 			}
 			<div class="grid gap-6 md:grid-cols-2">

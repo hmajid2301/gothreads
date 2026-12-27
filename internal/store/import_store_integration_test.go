@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"slices"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -74,6 +75,8 @@ func TestIntegrationImportStore_ReplaceAccountRoundTrip(t *testing.T) {
 			require.Len(t, after.InsightStates, 2)
 			assert.Equal(t, "never_worn:"+after.Items[1].ID.String(), after.InsightStates[1].Key, "insight keys follow the new item ids")
 			assert.Equal(t, 2, countRows(t, env.owner, "insight_states", strangerID), "other users keep theirs")
+			require.Len(t, after.Dismissals, 1, "dismissed look-alikes stay dismissed")
+			assert.Equal(t, 1, countRows(t, env.owner, "item_duplicate_dismissals", strangerID), "other users keep theirs")
 			require.NotNil(t, after.Items[0].InWashSince)
 			assert.True(t, before.Items[0].InWashSince.Equal(*after.Items[0].InWashSince), "in wash since survives")
 			assert.Equal(t, 0, countRows(t, env.owner, "share_links", targetID), "share links are revoked")
@@ -477,6 +480,16 @@ func normalisedExport(t *testing.T, e service.Export) string {
 
 	e.ExportedAt = time.Time{}
 	e.User = service.ExportUser{}
+	position := map[uuid.UUID]int{}
+	for i, item := range e.Items {
+		position[item.ID] = i
+	}
+	e.Dismissals = slices.Clone(e.Dismissals)
+	for i, d := range e.Dismissals {
+		if position[d.ItemID] > position[d.OtherItemID] {
+			e.Dismissals[i].ItemID, e.Dismissals[i].OtherItemID = d.OtherItemID, d.ItemID
+		}
+	}
 	data, err := json.MarshalIndent(e, "", " ")
 	require.NoError(t, err)
 	seen := map[string]string{}

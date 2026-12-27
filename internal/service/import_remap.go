@@ -120,6 +120,11 @@ func RemapExport(e *Export) {
 		w.ID = ids.id(w.ID)
 		w.ItemID = ids.id(w.ItemID)
 	}
+	for i := range e.Dismissals {
+		d := &e.Dismissals[i]
+		d.ItemID = ids.id(d.ItemID)
+		d.OtherItemID = ids.id(d.OtherItemID)
+	}
 	for i := range e.Collections {
 		c := &e.Collections[i]
 		c.ID = ids.id(c.ID)

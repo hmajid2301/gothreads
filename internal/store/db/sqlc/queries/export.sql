@@ -122,3 +122,6 @@ FROM item_fit_checks WHERE user_id = app_current_user_id() AND status = 'saved' 
 
 -- name: ExportFitEvents :many
 SELECT id, item_id, level, set_by, check_id, created_at FROM item_fit_events WHERE user_id = app_current_user_id() ORDER BY created_at, id;
+
+-- name: ExportDuplicateDismissals :many
+SELECT item_id, other_item_id, created_at FROM item_duplicate_dismissals WHERE user_id = app_current_user_id() ORDER BY created_at, item_id, other_item_id;

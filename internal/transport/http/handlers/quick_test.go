@@ -193,6 +193,83 @@ func TestUnitQuickHandler_Wear(t *testing.T) {
 	}
 }
 
+func TestUnitQuickHandler_WearWithKey(t *testing.T) {
+	t.Parallel()
+
+	today := quickToday()
+	outfitID := uuid.Must(uuid.NewV7())
+	key := uuid.Must(uuid.NewV4())
+	body := fmt.Sprintf(`{"outfit_id":%q}`, outfitID)
+	entry := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: outfitID, OutfitName: "Oxford and Chinos", Status: service.OutfitDayWorn}
+
+	tests := []struct {
+		name     string
+		key      string
+		queuedAt string
+		wearErr  error
+		wantDay  time.Time
+		wantKey  uuid.UUID
+		wantCode int
+		want     []string
+	}{
+		{name: "the key goes to the wear write", key: key.String(), wantDay: today, wantKey: key, wantCode: http.StatusOK, want: []string{"Logged Oxford and Chinos"}},
+		{name: "a replayed key shows today's state", key: key.String(), wearErr: service.ErrRequestReplayed, wantCode: http.StatusOK, want: []string{`id="quick-log"`, "Already logged"}},
+		{name: "a malformed key is a bad request", key: "nope", wantCode: http.StatusBadRequest, want: []string{"Invalid request"}},
+		{name: "the nil UUID key is a bad request", key: uuid.Nil.String(), wantCode: http.StatusBadRequest, want: []string{"Invalid request"}},
+		{name: "queued last night logs on that day", key: key.String(), queuedAt: "2026-12-25T21:00:00.000Z", wantDay: today.AddDate(0, 0, -1), wantKey: key, wantCode: http.StatusOK},
+		{name: "queued with the device clock ahead logs today", key: key.String(), queuedAt: "2026-12-27T10:00:00Z", wantDay: today, wantKey: key, wantCode: http.StatusOK},
+		{name: "a queued time without a key is ignored", queuedAt: "2026-12-25T21:00:00.000Z", wantDay: today, wantCode: http.StatusOK},
+		{name: "queued over a week ago is too old", key: key.String(), queuedAt: "2026-12-19T09:29:00Z", wantCode: http.StatusBadRequest, want: []string{"Too old to log"}},
+		{name: "a malformed queued time is a bad request", key: key.String(), queuedAt: "last night", wantCode: http.StatusBadRequest, want: []string{"Invalid request"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, m := newQuickHandler(t)
+			switch {
+			case tt.wearErr != nil:
+				m.calendar.EXPECT().WearToday(mock.Anything, service.WearTodayInput{Day: today, OutfitID: outfitID, Key: key}).Return(service.WearTodayResult{}, tt.wearErr)
+				expectQuickView(m, today)
+			case !tt.wantDay.IsZero():
+				logged := entry
+				logged.Day = tt.wantDay
+				m.calendar.EXPECT().WearToday(mock.Anything, service.WearTodayInput{Day: tt.wantDay, OutfitID: outfitID, Key: tt.wantKey}).Return(service.WearTodayResult{Entry: logged}, nil)
+			}
+			req := authedRequest(t, http.MethodPost, "/quick/wear", strings.NewReader(body), uuid.Must(uuid.NewV7()))
+			if tt.key != "" {
+				req.Header.Set("Idempotency-Key", tt.key)
+			}
+			if tt.queuedAt != "" {
+				req.Header.Set("X-Queued-At", tt.queuedAt)
+			}
+			w := httptest.NewRecorder()
+
+			handler.Wear(w, req)
+
+			assert.Equal(t, tt.wantCode, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitQuickHandler_Queued(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newQuickHandler(t)
+	w := httptest.NewRecorder()
+
+	handler.Queued(w, authedRequest(t, http.MethodGet, "/quick/queued", nil, uuid.Must(uuid.NewV7())))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	for _, s := range []string{`id="quick-log"`, "Logged offline · will sync", `href="/quick"`} {
+		assert.Contains(t, w.Body.String(), s)
+	}
+}
+
 func TestUnitQuickHandler_Undo(t *testing.T) {
 	t.Parallel()
 
@@ -227,10 +304,7 @@ func TestUnitQuickHandler_Undo(t *testing.T) {
 				m.calendar.EXPECT().UnlogEntry(mock.Anything, ref).Return(tt.outcome, tt.err)
 			}
 			if tt.callService && tt.err == nil {
-				m.calendar.EXPECT().GetEntries(mock.Anything, today).Return(nil, nil)
-				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
-				m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil)
-				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+				expectQuickView(m, today)
 			}
 			w := httptest.NewRecorder()
 
@@ -272,4 +346,11 @@ func newQuickHandler(t *testing.T) (*handlers.QuickHandler, quickMocks) {
 		Now:      func() time.Time { return time.Date(2026, 12, 26, 9, 30, 0, 0, time.UTC) },
 	})
 	return handler, m
+}
+
+func expectQuickView(m quickMocks, today time.Time) {
+	m.calendar.EXPECT().GetEntries(mock.Anything, today).Return(nil, nil)
+	m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+	m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil)
+	m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 }

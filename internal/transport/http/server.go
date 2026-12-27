@@ -406,6 +406,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("DELETE /items/{id}/wears/{wearID}", s.handlers.Wear.DeleteWear)
 
 	authed.HandleFunc("GET /quick", s.handlers.Quick.ShowQuick)
+	authed.HandleFunc("GET /quick/queued", s.handlers.Quick.Queued)
 	authed.HandleFunc("POST /quick/wear", s.handlers.Quick.Wear)
 	authed.HandleFunc("POST /quick/undo", s.handlers.Quick.Undo)
 	authed.HandleFunc("GET /calendar", s.handlers.Calendar.ShowCalendar)

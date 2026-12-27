@@ -103,6 +103,18 @@ templ QuickPanel(view QuickView) {
 	</section>
 }
 
+templ QuickQueued() {
+	<section id="quick-log" aria-labelledby="quick-heading" class="flex flex-col gap-5">
+		<h1 id="quick-heading" class="text-foreground text-3xl leading-tight font-bold">Log today</h1>
+		<div role="status" class="border-border bg-card rounded-card shadow-card flex flex-col items-center gap-4 border-3 p-6 text-center">
+			<span aria-hidden="true" class="border-border bg-info text-ink flex h-16 w-16 items-center justify-center rounded-full border-3 text-3xl font-bold">✓</span>
+			<p class="text-foreground text-xl font-semibold">Logged offline · will sync</p>
+			<p class="text-muted-foreground">It goes on your calendar when you're back online.</p>
+			<a href="/quick" class="border-border bg-card text-foreground hover:bg-surface rounded-btn border-3 px-4 py-2 text-sm font-semibold shadow-sm">Log another</a>
+		</div>
+	</section>
+}
+
 templ quickPlanTile(tile quickTile) {
 	<button
 		type="button"

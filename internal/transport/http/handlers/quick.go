@@ -36,6 +36,12 @@ const (
 	quickAgainLimit    = 3
 	quickRecentDays    = 60
 	quickAltCandidates = 20
+	quickQueueMaxAge   = 7 * 24 * time.Hour
+)
+
+var (
+	errQueuedTooOld      = errors.New("queued quick log is too old")
+	errNilIdempotencyKey = errors.New("idempotency key is the nil UUID")
 )
 
 type quickWearRequest struct {
@@ -106,9 +112,30 @@ func (h *QuickHandler) Wear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	today := h.today(ctx)
-	result, err := h.calendar.WearToday(ctx, service.WearTodayInput{Day: today, OutfitID: uuid.FromStringOrNil(req.OutfitID)})
+	key, err := idempotencyKey(r)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	queuedAt := ""
+	if key != uuid.Nil {
+		queuedAt = r.Header.Get("X-Queued-At")
+	}
+	today, err := h.wearDay(ctx, queuedAt)
 	switch {
+	case errors.Is(err, errQueuedTooOld):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Too old to log")
+		return
+	case err != nil:
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	result, err := h.calendar.WearToday(ctx, service.WearTodayInput{Day: today, OutfitID: uuid.FromStringOrNil(req.OutfitID), Key: key})
+	switch {
+	case errors.Is(err, service.ErrRequestReplayed):
+		h.replayed(w, r, today)
+		return
 	case errors.Is(err, service.ErrAlreadyWorn):
 		view := pages.QuickView{Today: today, Logged: &pages.QuickLogged{Entry: result.Entry}}
 		templ.Handler(templ.Join(pages.QuickPanel(view), components.Toast("Already logged today", components.ToastWarning))).ServeHTTP(w, r)
@@ -125,6 +152,53 @@ func (h *QuickHandler) Wear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	view := pages.QuickView{Today: today, Logged: &pages.QuickLogged{Entry: result.Entry, Undo: true}}
 	templ.Handler(pages.QuickPanel(view)).ServeHTTP(w, r)
+}
+
+func (h *QuickHandler) Queued(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(pages.QuickQueued()).ServeHTTP(w, r)
+}
+
+func idempotencyKey(r *http.Request) (uuid.UUID, error) {
+	raw := r.Header.Get("Idempotency-Key")
+	if raw == "" {
+		return uuid.Nil, nil
+	}
+	key, err := uuid.FromString(raw)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to parse idempotency key: %w", err)
+	}
+	if key == uuid.Nil {
+		return uuid.Nil, errNilIdempotencyKey
+	}
+	return key, nil
+}
+
+// A replayed offline log carries the time of the tap, so it lands on that day in the timezone of the replay.
+func (h *QuickHandler) wearDay(ctx context.Context, queuedAt string) (time.Time, error) {
+	at := h.now()
+	if queuedAt != "" {
+		queued, err := time.Parse(time.RFC3339Nano, queuedAt)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("failed to parse queued time: %w", err)
+		}
+		if queued.Before(at.Add(-quickQueueMaxAge)) {
+			return time.Time{}, errQueuedTooOld
+		}
+		if queued.Before(at) {
+			at = queued
+		}
+	}
+	return clock.TodayAt(at, clock.Location(ctx)), nil
+}
+
+func (h *QuickHandler) replayed(w http.ResponseWriter, r *http.Request, day time.Time) {
+	view, err := h.view(r.Context(), day)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to load quick log after replay", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload")
+		return
+	}
+	templ.Handler(templ.Join(pages.QuickPanel(view), components.Toast("Already logged", components.ToastWarning))).ServeHTTP(w, r)
 }
 
 func (h *QuickHandler) Undo(w http.ResponseWriter, r *http.Request) {

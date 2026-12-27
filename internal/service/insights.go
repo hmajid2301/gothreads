@@ -113,6 +113,7 @@ type BuildInsightsInput struct {
 	LastWorn      map[uuid.UUID]time.Time
 	ArchivedItems []Item
 	Repairs       []Repair
+	Location      *time.Location
 }
 
 type Insights struct {
@@ -149,6 +150,11 @@ type Insights struct {
 	Swatches         []SwatchCount
 	Leaving          *LeavingSummary
 	Repairs          *RepairsSummary
+	Weekdays         [daysPerWeek]int
+	OutfitRepeat     OutfitRepeat
+	InOut            InOut
+	Brands           Brands
+	Materials        []MaterialShare
 }
 
 type PeriodSummary struct {
@@ -169,8 +175,9 @@ type OutfitCount struct {
 }
 
 type Ghost struct {
-	Item     Item
-	LastWorn time.Time
+	Item       Item
+	LastWorn   time.Time
+	DaysUnworn int
 }
 
 type CostPerWearRow struct {
@@ -186,13 +193,15 @@ type Facts struct {
 	BusiestWeekday    time.Weekday
 	HasWeekday        bool
 	TopColour         string
+	TopBrand          string
+	TopMaterial       string
 	PairA             *Item
 	PairB             *Item
 	PairCount         int
 }
 
 func BuildInsights(in BuildInsightsInput) Insights {
-	items := activeItems(in.Items)
+	items := slices.DeleteFunc(activeItems(in.Items), func(item Item) bool { return item.IsDraft })
 	byID := make(map[uuid.UUID]Item, len(items))
 	for _, item := range items {
 		byID[item.ID] = item
@@ -227,7 +236,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	}
 	out.AvgOutfit = avgOutfit(wears)
 	out.Spend, out.Money = dominantSpend(items, out.Stats)
-	out.Streak, out.BestStreak = streaks(days, in.Today)
+	out.Streak, out.BestStreak = streaks(dressedDays(activeWears, in.OutfitWears), in.Today)
 
 	out.MostWornItems = rankItems(wears, byID)
 	out.ItemsWorn = len(out.MostWornItems)
@@ -241,7 +250,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 
 	out.CostPerWear = costPerWearRows(items)
 	out.BestValue = bestValue(items)
-	out.Ghosts = ghosts(items, wears, in.LastWorn)
+	out.Ghosts = ghosts(ghostsInput{Items: items, Wears: wears, LastWorn: in.LastWorn, Today: in.Today})
 	out.Neglected = neglected(out.Ghosts)
 	for _, g := range out.Ghosts {
 		if g.LastWorn.IsZero() {
@@ -249,7 +258,21 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		}
 	}
 	out.SeasonFavourites, out.YearRoundCore = seasonFavourites(in.Today, activeWears, in.OutfitWears, byID, in.Outfits)
+	out.Weekdays = weekdays(days)
+	out.OutfitRepeat = outfitRepeat(outfitWears, out.DaysDressed)
+	out.Brands = brands(brandsInput{Items: items, Wears: wears, ByID: byID})
+	out.Materials = materialMix(wears, byID)
 	out.Facts = facts(items, wears, byID)
+	out.Facts.BusiestWeekday, out.Facts.HasWeekday = busiestWeekday(out.Weekdays)
+	if len(out.Brands.ByWears) > 0 {
+		out.Facts.TopBrand = out.Brands.ByWears[0].Brand
+	}
+	if len(out.Materials) > 0 && out.Materials[0].Name != "Other" {
+		out.Facts.TopMaterial = out.Materials[0].Name
+	}
+	out.InOut = inOut(inOutInput{
+		Items: items, Archived: in.ArchivedItems, Window: window{Since: since, Today: in.Today}, Location: cmp.Or(in.Location, time.UTC),
+	})
 	out.Categories = rangeCategories(items, wears, byID)
 	out.Swatches = rangeSwatches(items)
 	out.Leaving = Leaving(in.ArchivedItems, since)
@@ -496,15 +519,26 @@ func avgOutfit(wears []ItemWear) float64 {
 	return float64(len(wears)) / float64(len(days))
 }
 
-func ghosts(items []Item, wears []ItemWear, lastWorn map[uuid.UUID]time.Time) []Ghost {
+type ghostsInput struct {
+	Items    []Item
+	Wears    []ItemWear
+	LastWorn map[uuid.UUID]time.Time
+	Today    time.Time
+}
+
+func ghosts(in ghostsInput) []Ghost {
 	worn := map[uuid.UUID]bool{}
-	for _, w := range wears {
+	for _, w := range in.Wears {
 		worn[w.ItemID] = true
 	}
 	var out []Ghost
-	for _, item := range items {
+	for _, item := range in.Items {
 		if !worn[item.ID] {
-			out = append(out, Ghost{Item: item, LastWorn: lastWorn[item.ID]})
+			g := Ghost{Item: item, LastWorn: in.LastWorn[item.ID]}
+			if !g.LastWorn.IsZero() {
+				g.DaysUnworn = daysBetween(g.LastWorn, in.Today)
+			}
+			out = append(out, g)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Ghost) int {
@@ -549,14 +583,9 @@ func facts(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) Facts {
 		f.FavouriteWearsPct = favWears * percent / len(wears)
 	}
 
-	weekdayDays := map[time.Weekday]map[time.Time]bool{}
 	colours := map[string]int{}
 	byDay := map[time.Time][]uuid.UUID{}
 	for _, w := range wears {
-		if weekdayDays[w.WornOn.Weekday()] == nil {
-			weekdayDays[w.WornOn.Weekday()] = map[time.Time]bool{}
-		}
-		weekdayDays[w.WornOn.Weekday()][w.WornOn] = true
 		if c := byID[w.ItemID].Color; c != "" {
 			colours[c]++
 		}
@@ -565,11 +594,6 @@ func facts(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) Facts {
 		}
 	}
 
-	for wd := time.Sunday; wd <= time.Saturday; wd++ {
-		if n := len(weekdayDays[wd]); n > 0 && (!f.HasWeekday || n > len(weekdayDays[f.BusiestWeekday])) {
-			f.BusiestWeekday, f.HasWeekday = wd, true
-		}
-	}
 	for c, n := range colours {
 		if n > colours[f.TopColour] || (n == colours[f.TopColour] && c < f.TopColour) {
 			f.TopColour = c
@@ -788,5 +812,6 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 	return BuildInsights(BuildInsightsInput{
 		Today: today, Range: r, Items: items, Outfits: outfits,
 		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn, ArchivedItems: archived, Repairs: repairs,
+		Location: clock.Location(ctx),
 	}), nil
 }

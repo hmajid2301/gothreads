@@ -33,7 +33,10 @@ func TestIntegrationInsightsPage(t *testing.T) {
 	seed := func(name string, price, repair int64, worn int) service.Item {
 		t.Helper()
 
-		it, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: name, Category: "Outerwear", Price: &service.Money{Minor: price, Currency: "GBP"}})
+		it, err := items.CreateItem(ctx, owner, service.CreateItemInput{
+			Name: name, Category: "Outerwear", Brand: "Barbour", Price: &service.Money{Minor: price, Currency: "GBP"},
+			Materials: []service.Material{{Name: "waxed cotton"}, {Name: "Wool", Part: "lining"}},
+		})
 		require.NoError(t, err)
 		_, err = repairs.CreateRepair(ctx, service.RepairWrite{ItemID: it.ID, Kind: "repair", Description: "Fix", Cost: &service.Money{Minor: repair, Currency: "GBP"}, DoneOn: &today})
 		require.NoError(t, err)
@@ -70,4 +73,7 @@ func TestIntegrationInsightsPage(t *testing.T) {
 	assert.Equal(t, service.Money{Minor: 7500, Currency: "GBP"}, got.Leaving.Recent[0].Net.Net)
 	require.NotNil(t, got.Leaving.Recent[0].PerWear)
 	assert.Equal(t, service.Money{Minor: 750, Currency: "GBP"}, *got.Leaving.Recent[0].PerWear)
+	assert.Equal(t, []service.BrandCount{{Brand: "Barbour", Wears: 4, Pieces: 1}}, got.Brands.ByWears)
+	assert.Equal(t, []service.MaterialShare{{Name: "Waxed cotton", Percent: 100}}, got.Materials)
+	assert.Equal(t, 1, got.InOut.Left)
 }

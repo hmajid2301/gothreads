@@ -221,6 +221,19 @@ func TestUnitBuildInsights(t *testing.T) {
 			},
 		},
 		{
+			name: "streak runs past the start of the range",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d, Items: []service.Item{tee},
+				ItemWears: everyDay(tee, 45),
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 30, got.DaysDressed)
+				assert.Equal(t, 45, got.Streak)
+				assert.Equal(t, 45, got.BestStreak)
+			},
+		},
+		{
 			name: "streak still counts from yesterday when today is empty",
 			in: service.BuildInsightsInput{
 				Today: day(0), Range: service.InsightsRange90d, Items: []service.Item{tee},
@@ -607,6 +620,14 @@ func favourite(item service.Item) service.Item {
 func withLaundry(item service.Item, threshold, sinceWash int) service.Item {
 	item.Laundry = service.Laundry{Threshold: threshold, WearsSinceWash: sinceWash}
 	return item
+}
+
+func everyDay(item service.Item, days int) []service.ItemWear {
+	out := make([]service.ItemWear, days)
+	for i := range out {
+		out[i] = wear(item, -i)
+	}
+	return out
 }
 
 func wear(item service.Item, offset int) service.ItemWear {

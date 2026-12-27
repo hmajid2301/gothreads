@@ -95,7 +95,10 @@ func seedColdSnapHistory(t *testing.T, in coldSnapSeed) time.Time {
 	for _, w := range []struct {
 		name string
 		on   time.Time
-	}{{"Black Leather Jacket", cold}, {"Rust Bomber Jacket", mild}} {
+	}{
+		{name: "Black Leather Jacket", on: cold},
+		{name: "Rust Bomber Jacket", on: mild},
+	} {
 		_, err := wears.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: ids[w.name].ID, WornOn: w.on, Source: service.WearSourceManual})
 		require.NoError(t, err)
 	}
@@ -107,7 +110,10 @@ func seedColdSnapHistory(t *testing.T, in coldSnapSeed) time.Time {
 		on    time.Time
 		low   float64
 		basis service.WeatherLocationBasis
-	}{{cold, -6, service.WeatherHomeAssumed}, {mild, 8, service.WeatherHomeDaily}} {
+	}{
+		{on: cold, low: -6, basis: service.WeatherHomeAssumed},
+		{on: mild, low: 8, basis: service.WeatherHomeDaily},
+	} {
 		require.NoError(t, weather.InsertDayWeather(ctx, service.RecordedWeather{
 			UserID: user.ID, Day: row.on, TempMinC: row.low, TempMaxC: row.low + 5, WeatherCode: 3,
 			Latitude: coldSnapLat, Longitude: 18.9553, Timezone: tz, LocationName: "Tromsø",
@@ -124,7 +130,13 @@ func coldForecastMock(today time.Time) string {
 	for i := range days {
 		days[i] = fmt.Sprintf("%q", today.AddDate(0, 0, i-1).Format(time.DateOnly))
 	}
-	repeat := func(v string) string { return strings.TrimSuffix(strings.Repeat(v+",", len(days)), ",") }
+	repeat := func(v string) string {
+		values := make([]string, len(days))
+		for i := range values {
+			values[i] = v
+		}
+		return strings.Join(values, ",")
+	}
 
 	return fmt.Sprintf(`
 - request:

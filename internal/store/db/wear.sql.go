@@ -477,7 +477,7 @@ func (q *Queries) ListLastWornDates(ctx context.Context) ([]ListLastWornDatesRow
 }
 
 const listOutfitDayItems = `-- name: ListOutfitDayItems :many
-SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer
 FROM outfit_days od
 JOIN LATERAL (
     SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
@@ -515,6 +515,7 @@ type ListOutfitDayItemsRow struct {
 	ColorSwatch   *string     `json:"color_swatch"`
 	OuterwearType *string     `json:"outerwear_type"`
 	Pattern       *string     `json:"pattern"`
+	OutdoorLayer  *bool       `json:"outdoor_layer"`
 }
 
 func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItemsParams) ([]ListOutfitDayItemsRow, error) {
@@ -539,6 +540,7 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 			&i.ColorSwatch,
 			&i.OuterwearType,
 			&i.Pattern,
+			&i.OutdoorLayer,
 		); err != nil {
 			return nil, err
 		}

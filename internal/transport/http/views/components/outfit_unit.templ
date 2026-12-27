@@ -1,0 +1,153 @@
+package components
+
+import (
+	"fmt"
+	"strings"
+
+	"gothreads/internal/service"
+)
+
+type UnitSize int
+
+const (
+	UnitCell UnitSize = iota
+	UnitWeek
+	UnitPane
+)
+
+type OutfitCollageInput struct {
+	Items     []service.Item
+	Highlight *service.CoreSlot
+	Compact   bool
+}
+
+type OutfitUnitInput struct {
+	Items     []service.Item
+	Name      string
+	Occasions []string
+	More      int
+	Size      UnitSize
+}
+
+func collageLabel(core [4]*service.Item) string {
+	var names []string
+	for _, item := range core {
+		if item != nil {
+			names = append(names, item.Name)
+		}
+	}
+	if len(names) == 0 {
+		return "No pieces"
+	}
+	return strings.Join(names, ", ")
+}
+
+func collageFrameClass(compact bool) string {
+	if compact {
+		return "border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-md border-2"
+	}
+	return "border-border bg-border grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg border-2"
+}
+
+func collageTileClass(item *service.Item, highlighted bool) string {
+	switch {
+	case item == nil:
+		return "bg-photo-empty flex aspect-square min-w-0 items-center justify-center overflow-hidden"
+	case highlighted:
+		return "bg-photo-neutral ring-primary flex aspect-square min-w-0 items-center justify-center overflow-hidden ring-3 ring-inset"
+	default:
+		return "bg-photo-neutral flex aspect-square min-w-0 items-center justify-center overflow-hidden"
+	}
+}
+
+func OccasionSummary(occasions []string) string {
+	switch len(occasions) {
+	case 0:
+		return ""
+	case 1:
+		return occasions[0]
+	default:
+		return fmt.Sprintf("%s +%d", occasions[0], len(occasions)-1)
+	}
+}
+
+func unitLineClass(size UnitSize) string {
+	switch size {
+	case UnitWeek:
+		return "flex min-w-0 items-baseline gap-1 text-sm leading-tight"
+	case UnitPane:
+		return "flex min-w-0 items-baseline gap-1 text-base leading-tight"
+	default:
+		return "flex min-w-0 items-baseline gap-1 text-2xs leading-tight"
+	}
+}
+
+func unitTitle(name string, occasions []string) string {
+	return strings.Join(append([]string{name}, occasions...), " · ")
+}
+
+func unitBarClass(compact bool) string {
+	if compact {
+		return "border-border flex h-1 w-full overflow-hidden rounded-full border"
+	}
+	return "border-border flex h-1.5 w-full overflow-hidden rounded-full border"
+}
+
+templ OutfitCollage(in OutfitCollageInput) {
+	{{ core := service.CorePieces(in.Items) }}
+	<span role="img" aria-label={ collageLabel(core) } data-outfit-collage class={ collageFrameClass(in.Compact) }>
+		for slot, item := range core {
+			<span
+				class={ collageTileClass(item, in.Highlight != nil && int(*in.Highlight) == slot) }
+				if item == nil {
+					data-empty-slot={ service.CoreSlotNames[slot] }
+				} else {
+					data-slot={ service.CoreSlotNames[slot] }
+				}
+			>
+				if item == nil {
+					<span class="bg-ink/15 h-0.5 w-1/4 rounded-full"></span>
+				} else if item.ImageURL != "" {
+					<img src={ Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain p-0.5 mix-blend-multiply"/>
+				} else {
+					<span class="text-ink text-3xs line-clamp-3 p-0.5 text-center leading-tight">{ item.Name }</span>
+				}
+			</span>
+		}
+	</span>
+}
+
+templ CoreColourBar(items []service.Item, compact bool) {
+	{{ core := service.CorePieces(items) }}
+	<span aria-hidden="true" data-colour-bar class={ unitBarClass(compact) }>
+		for _, item := range core {
+			if item != nil {
+				<span class={ "flex-1", colourBarClass(*item) }></span>
+			}
+		}
+	</span>
+}
+
+templ OutfitLine(name string, occasions []string, size UnitSize) {
+	<span class={ unitLineClass(size) } title={ unitTitle(name, occasions) }>
+		<span class="text-foreground min-w-8 shrink truncate font-semibold">{ name }</span>
+		if summary := OccasionSummary(occasions); summary != "" {
+			<span class="text-muted-foreground max-w-1/2 shrink-0 truncate"><span aria-hidden="true">· </span>{ summary }</span>
+		}
+	</span>
+}
+
+templ MoreChip(n int) {
+	if n > 0 {
+		<span data-more class="border-border bg-card text-foreground text-2xs self-start rounded-full border-2 px-2 leading-snug font-semibold whitespace-nowrap shadow-sm">{ fmt.Sprintf("+%d more", n) }</span>
+	}
+}
+
+templ OutfitUnit(in OutfitUnitInput) {
+	<span data-outfit-unit class="flex min-w-0 flex-col gap-1">
+		@OutfitCollage(OutfitCollageInput{Items: in.Items})
+		@CoreColourBar(in.Items, false)
+		@OutfitLine(in.Name, in.Occasions, in.Size)
+		@MoreChip(in.More)
+	</span>
+}

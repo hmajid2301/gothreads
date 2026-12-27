@@ -199,7 +199,7 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl),
 			InWash: r.InWash, AtRepair: r.AtRepair, RepairDueOn: datePtrFromPg(r.RepairDueOn),
 			Color: ptrToString(r.Color), ColorSwatch: ptrToString(r.ColorSwatch), OuterwearType: ptrToString(r.OuterwearType),
-			Pattern: ptrToString(r.Pattern),
+			Pattern: ptrToString(r.Pattern), OutdoorLayer: r.OutdoorLayer,
 		}
 		itemsByEntry[r.EntryID] = append(itemsByEntry[r.EntryID], item)
 	}

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -185,6 +186,74 @@ func TestUnitInsightCardDetail(t *testing.T) {
 		`hx-target="closest li"`, `hx-swap="outerHTML"`,
 	} {
 		assert.Contains(t, got, s)
+	}
+}
+
+func TestUnitInsightColdSnapHistory(t *testing.T) {
+	t.Parallel()
+
+	coat := service.ItemRef{ID: uuid.Must(uuid.NewV7()), Name: "Navy Peacoat", Category: "Outerwear", ImageURL: "/images/coat.jpg"}
+	boots := service.ItemRef{ID: uuid.Must(uuid.NewV7()), Name: "Brown Boots", Category: "Shoes", Note: "Archived"}
+	last := func(basis service.WeatherLocationBasis) *service.ColdHistory {
+		return &service.ColdHistory{Day: time.Date(2025, 2, 12, 0, 0, 0, 0, time.UTC), LowC: -3, Basis: basis, Items: []service.ItemRef{coat, boots}}
+	}
+	card := func(h *service.ColdHistory) service.Insight {
+		return service.Insight{
+			Key: "cold_snap:2026-12-27", Rule: service.RuleColdSnap, Headline: "Freezing on Sunday, down to −2°", Badge: "−2°",
+			Evidence: "Your warmest coat, the Navy Peacoat, is ready", LastCold: h,
+			Action: service.InsightAction{Label: "Plan the week", Href: "/calendar", Record: "planned", ClearsOnSuccess: true},
+		}
+	}
+	summary := "Last time it was this cold, you wore Navy Peacoat and Brown Boots."
+
+	tests := []struct {
+		name    string
+		part    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "inbox summary",
+			part:    inboxPage(service.InboxView{HasWears: true, Cards: []service.Insight{card(last(service.WeatherHomeDaily))}}),
+			want:    []string{"Your warmest coat, the Navy Peacoat, is ready", summary},
+			notWant: []string{"daily low"},
+		},
+		{
+			name: "detail with the day, pieces and attribution",
+			part: pages.InsightCardDetail(card(last(service.WeatherTrip))),
+			want: []string{
+				`aria-label="Last time it was this cold"`, summary, "12 Feb 2025 · daily low −3°C", `aria-label="Pieces worn that day"`,
+				fmt.Sprintf(`href="/items/%s"`, coat.ID), fmt.Sprintf(`href="/items/%s"`, boots.ID), "Archived",
+				`href="https://open-meteo.com/"`, "Weather data: Open-Meteo", "Daily model estimates; temperatures rounded for display.",
+				"Snooze a week",
+			},
+			notWant: []string{"Estimated using your saved home location"},
+		},
+		{
+			name: "detail discloses an assumed home location",
+			part: pages.InsightCardDetail(card(last(service.WeatherHomeAssumed))),
+			want: []string{"Estimated using your saved home location"},
+		},
+		{
+			name:    "no match keeps the forecast card",
+			part:    pages.InsightCardDetail(card(nil)),
+			want:    []string{"Snooze a week"},
+			notWant: []string{"Last time it was this cold", "Open-Meteo", "Pieces worn that day"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := render(t, tt.part)
+
+			for _, s := range tt.want {
+				assert.Contains(t, got, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, got, s)
+			}
+		})
 	}
 }
 

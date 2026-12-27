@@ -127,6 +127,9 @@ templ insightRow(c service.Insight) {
 				<span class="min-w-0 flex-1 basis-0">
 					<span class="text-foreground block leading-snug font-semibold">{ c.Headline }</span>
 					<span class="text-muted-foreground block text-sm">{ c.Evidence }</span>
+					if c.LastCold != nil {
+						<span class="text-muted-foreground block text-sm">{ c.LastCold.Summary() }</span>
+					}
 				</span>
 				if insightHasAction(c) {
 					<span class="flex w-full items-center justify-between gap-3 pl-13 sm:w-auto sm:pl-0">
@@ -181,25 +184,7 @@ templ insightAction(c service.Insight) {
 templ InsightCardDetail(c service.Insight) {
 	<div class="flex flex-col gap-4">
 		if len(c.Items) > 0 {
-			<ul class="flex flex-wrap gap-3" aria-label="Pieces">
-				for _, item := range c.Items {
-					<li>
-						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex w-20 flex-col items-center gap-1 text-center">
-							<span class="border-border bg-photo flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2">
-								if item.ImageURL != "" {
-									<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
-								} else {
-									<span class="text-2xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
-								}
-							</span>
-							<span class="text-foreground line-clamp-2 w-full text-xs leading-tight font-semibold group-hover:underline">{ item.Name }</span>
-							if item.Note != "" {
-								<span class="text-muted-foreground text-xs">{ item.Note }</span>
-							}
-						</a>
-					</li>
-				}
-			</ul>
+			@insightPieces(c.Items, "Pieces")
 		}
 		if len(c.Facts) > 0 {
 			<dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -214,12 +199,53 @@ templ InsightCardDetail(c service.Insight) {
 		if c.Why != "" {
 			<p class="text-muted-foreground text-sm">{ c.Why }</p>
 		}
+		if c.LastCold != nil {
+			@coldHistory(*c.LastCold)
+		}
 		<div role="group" aria-label="Options" class="flex flex-wrap gap-2">
 			@insightMenuButton(c.Key, "clear", "Done")
 			@insightMenuButton(c.Key, "snooze", "Snooze a week")
 			@insightMenuButton(c.Key, "dismiss", "Not useful")
 		</div>
 	</div>
+}
+
+templ insightPieces(items []service.ItemRef, label string) {
+	<ul class="flex flex-wrap gap-3" aria-label={ label }>
+		for _, item := range items {
+			<li>
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex w-20 flex-col items-center gap-1 text-center">
+					<span class="border-border bg-photo flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2">
+						if item.ImageURL != "" {
+							<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
+						} else {
+							<span class="text-2xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+						}
+					</span>
+					<span class="text-foreground line-clamp-2 w-full text-xs leading-tight font-semibold group-hover:underline">{ item.Name }</span>
+					if item.Note != "" {
+						<span class="text-muted-foreground text-xs">{ item.Note }</span>
+					}
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+templ coldHistory(h service.ColdHistory) {
+	<section aria-label="Last time it was this cold" class="border-border-soft flex flex-col gap-3 rounded-xl border-2 p-3">
+		<div>
+			<p class="text-foreground text-sm font-semibold">{ h.Summary() }</p>
+			<p class="text-muted-foreground text-sm">{ h.DayLine() }</p>
+		</div>
+		@insightPieces(h.Items, "Pieces worn that day")
+		<div class="text-muted-foreground flex flex-col gap-1 text-xs">
+			if h.Assumed() {
+				@components.WeatherHomeAssumption()
+			}
+			@components.WeatherAttribution(components.WeatherAttributionHistory)
+		</div>
+	</section>
 }
 
 templ insightMenuButton(key, action, label string) {

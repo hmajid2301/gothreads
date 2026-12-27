@@ -606,17 +606,19 @@ func (q *Queries) ImportOutfit(ctx context.Context, arg ImportOutfitParams) erro
 }
 
 const importOutfitDay = `-- name: ImportOutfitDay :exec
-INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, photo_url, label)
-VALUES ($1, app_current_user_id(), $2, $3, $4, $5, $6)
+INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, photo_url, label, is_main, created_at)
+VALUES ($1, app_current_user_id(), $2, $3, $4, $5, $6, $7, $8)
 `
 
 type ImportOutfitDayParams struct {
-	ID       uuid.UUID   `json:"id"`
-	WornOn   pgtype.Date `json:"worn_on"`
-	OutfitID uuid.UUID   `json:"outfit_id"`
-	Status   string      `json:"status"`
-	PhotoUrl *string     `json:"photo_url"`
-	Label    *string     `json:"label"`
+	ID        uuid.UUID          `json:"id"`
+	WornOn    pgtype.Date        `json:"worn_on"`
+	OutfitID  uuid.UUID          `json:"outfit_id"`
+	Status    string             `json:"status"`
+	PhotoUrl  *string            `json:"photo_url"`
+	Label     *string            `json:"label"`
+	IsMain    bool               `json:"is_main"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 func (q *Queries) ImportOutfitDay(ctx context.Context, arg ImportOutfitDayParams) error {
@@ -627,6 +629,8 @@ func (q *Queries) ImportOutfitDay(ctx context.Context, arg ImportOutfitDayParams
 		arg.Status,
 		arg.PhotoUrl,
 		arg.Label,
+		arg.IsMain,
+		arg.CreatedAt,
 	)
 	return err
 }

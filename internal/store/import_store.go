@@ -519,8 +519,12 @@ func (r *replacer) outfits(ctx context.Context) error {
 }
 
 func (r *replacer) calendar(ctx context.Context) error {
-	for _, d := range r.e.Calendar {
-		params := db.ImportOutfitDayParams{ID: d.ID, WornOn: dateParam(d.Date), OutfitID: d.OutfitID, Status: d.Status, Label: firstNonEmptyPtr(d.Label)}
+	base := time.Now()
+	for i, d := range r.e.Calendar {
+		params := db.ImportOutfitDayParams{
+			ID: d.ID, WornOn: dateParam(d.Date), OutfitID: d.OutfitID, Status: d.Status, Label: firstNonEmptyPtr(d.Label),
+			IsMain: d.Main, CreatedAt: calendarCreatedAt(d.CreatedAt, base, i),
+		}
 		if d.Photo != nil && d.Photo.Key != "" {
 			params.PhotoUrl = toPtr(fmt.Sprintf("/images/%s", d.Photo.Key))
 		}
@@ -698,6 +702,14 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// Older exports have no entry times; spacing them by position keeps the export's order.
+func calendarCreatedAt(t, base time.Time, i int) pgtype.Timestamptz {
+	if t.IsZero() {
+		t = base.Add(time.Duration(i) * time.Microsecond)
+	}
+	return pgtype.Timestamptz{Time: t, Valid: true}
 }
 
 func tsOrNow(t time.Time) pgtype.Timestamptz {

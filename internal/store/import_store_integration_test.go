@@ -64,6 +64,10 @@ func TestIntegrationImportStore_ReplaceAccountRoundTrip(t *testing.T) {
 			require.NotNil(t, after.Items[0].FitCheckID)
 			assert.Equal(t, after.Fit.Checks[0].ID, *after.Items[0].FitCheckID)
 			assert.Equal(t, after.Calendar[0].ID, *after.WearHistory[0].CalendarEntryID)
+			require.Len(t, after.Calendar, 2)
+			assert.Equal(t, []string{"Morning", "Evening"}, []string{after.Calendar[0].Label, after.Calendar[1].Label}, "entries keep their order")
+			assert.Equal(t, []bool{false, true}, []bool{after.Calendar[0].Main, after.Calendar[1].Main}, "the chosen main outfit survives")
+			assert.True(t, before.Calendar[0].CreatedAt.Equal(after.Calendar[0].CreatedAt))
 			require.Len(t, after.WashEvents, 1)
 			assert.Equal(t, after.Items[0].ID, after.WashEvents[0].ItemID, "wash events follow the new item ids")
 			assert.Equal(t, 1, countRows(t, env.owner, "wash_events", strangerID), "other users keep theirs")
@@ -106,6 +110,46 @@ func TestIntegrationImportStore_ReplaceAccountRecomputesWearCounts(t *testing.T)
 	assert.Equal(t, 1, after.Items[0].WearsSinceWash, "wears since wash is clamped to the wear count")
 	assert.Equal(t, 1, after.Items[2].WearCount)
 	assert.Equal(t, 0, after.Items[2].WearsSinceWash)
+}
+
+func TestIntegrationImportStore_ReplaceAccountCalendarOrder(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		mutate func(days []service.ExportCalendarDay)
+	}{
+		{name: "export with entry times", mutate: func([]service.ExportCalendarDay) {}},
+		{name: "older export without entry times or a main outfit", mutate: func(days []service.ExportCalendarDay) {
+			for i := range days {
+				days[i].CreatedAt, days[i].Main = time.Time{}, false
+			}
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupImportStore(t)
+			userID := createUser(t, env.pool)
+			seedEveryKind(t, env.owner, userID)
+			ctx := authContext(t.Context(), userID)
+			export, err := env.exports.Export(ctx)
+			require.NoError(t, err)
+			tt.mutate(export.Calendar)
+
+			for range 3 {
+				err = env.imports.ReplaceAccount(ctx, service.ReplaceAccountInput{UserID: userID, Export: roundTripExport(t, export)})
+				require.NoError(t, err)
+
+				after, err := env.exports.Export(ctx)
+				require.NoError(t, err)
+				require.Len(t, after.Calendar, 2)
+				assert.Equal(t, []string{"Morning", "Evening"}, []string{after.Calendar[0].Label, after.Calendar[1].Label})
+			}
+		})
+	}
 }
 
 func TestIntegrationImportStore_ReplaceAccountInWashSince(t *testing.T) {

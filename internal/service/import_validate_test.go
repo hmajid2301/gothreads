@@ -85,6 +85,17 @@ func TestUnitValidateExport(t *testing.T) {
 		{name: "insight listed twice", mutate: func(e *service.Export) { e.InsightStates = append(e.InsightStates, e.InsightStates[0]) }, wantErr: "listed twice"},
 		{name: "calendar with an unknown outfit", mutate: func(e *service.Export) { e.Calendar[0].OutfitID = unknown }, wantErr: "unknown outfit"},
 		{name: "unknown calendar status", mutate: func(e *service.Export) { e.Calendar[0].Status = "maybe" }, wantErr: "unknown status"},
+		{name: "one main outfit per day", mutate: func(e *service.Export) {
+			second := e.Calendar[0]
+			second.ID, second.Main = uuid.Must(uuid.NewV7()), true
+			e.Calendar = append(e.Calendar, second)
+		}},
+		{name: "two main outfits on one day", mutate: func(e *service.Export) {
+			second := e.Calendar[0]
+			second.ID, second.Main = uuid.Must(uuid.NewV7()), true
+			e.Calendar[0].Main = true
+			e.Calendar = append(e.Calendar, second)
+		}, wantErr: "more than one main outfit"},
 		{name: "repair kind unknown", mutate: func(e *service.Export) { e.Repairs[0].Kind = "magic" }, wantErr: "unknown kind"},
 		{name: "repair done before dropped", mutate: func(e *service.Export) { e.Repairs[0].DoneOn = "2026-10-01" }, wantErr: "done before"},
 		{name: "open repair without dropped date", mutate: func(e *service.Export) { e.Repairs[0].DroppedOn = "" }, wantErr: "dropped-off date"},

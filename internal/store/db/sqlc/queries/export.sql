@@ -28,7 +28,7 @@ SELECT id, item_id, worn_on, source, notes, created_at, calendar_entry_id FROM w
 SELECT id, item_id, washed_on, wears_before, created_at FROM wash_events WHERE user_id = app_current_user_id() ORDER BY washed_on, created_at, id;
 
 -- name: ExportOutfitDays :many
-SELECT d.id, d.worn_on, d.outfit_id, d.status, d.photo_url, d.label,
+SELECT d.id, d.worn_on, d.outfit_id, d.status, d.photo_url, d.label, d.is_main, d.created_at,
     coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id), '{}')::uuid[] AS item_ids,
     coalesce((SELECT array_agg(dox.occasion_id ORDER BY dox.occasion_id) FROM outfit_day_occasions dox WHERE dox.user_id = d.user_id AND dox.entry_id = d.id), '{}')::uuid[] AS occasion_ids
 FROM outfit_days d

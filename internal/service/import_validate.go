@@ -263,8 +263,13 @@ func (v *importValidator) outfits(list []ExportOutfit, items map[uuid.UUID]bool)
 
 func (v *importValidator) calendar(list []ExportCalendarDay, outfits, items, occasions map[uuid.UUID]bool) map[uuid.UUID]bool {
 	ids := map[uuid.UUID]bool{}
+	mains := map[string]bool{}
 	for _, d := range list {
 		where := fmt.Sprintf("Calendar entry on %s", d.Date)
+		if d.Main && mains[d.Date] {
+			v.errf("%s: more than one main outfit on this day.", where)
+		}
+		mains[d.Date] = mains[d.Date] || d.Main
 		v.uniqueID(ids, d.ID, where)
 		v.requiredDate(where, "date", d.Date)
 		if d.Status != string(OutfitDayPlanned) && d.Status != string(OutfitDayWorn) {

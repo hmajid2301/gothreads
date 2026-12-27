@@ -206,6 +206,8 @@ type ExportCalendarDay struct {
 	ItemIDs     []uuid.UUID  `json:"item_ids,omitempty"`
 	OccasionIDs []uuid.UUID  `json:"occasion_ids,omitempty"`
 	Photo       *ExportImage `json:"photo,omitempty"`
+	Main        bool         `json:"main,omitempty"`
+	CreatedAt   time.Time    `json:"created_at"`
 }
 
 type ExportOccasion struct {

@@ -151,6 +151,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, ptr(0), got.Outfits[0].ManualRating)
 	assert.Nil(t, got.Outfits[1].ManualRating)
 
+	for i := range got.Calendar {
+		assert.False(t, got.Calendar[i].CreatedAt.IsZero(), "entry times are exported")
+		got.Calendar[i].CreatedAt = time.Time{}
+	}
 	assert.Equal(t, []service.ExportCalendarDay{
 		{ID: wornEntry.ID, Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},
 		{ID: plannedEntry.ID, Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},

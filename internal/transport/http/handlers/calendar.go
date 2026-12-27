@@ -68,8 +68,6 @@ const forecastWindowDays = 7
 
 const maxForecastRangeDays = 42
 
-const fillDaysAhead = 6
-
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 	Today(ctx context.Context) (service.WeatherReport, error)
@@ -194,14 +192,6 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 		return view, false
 	}
 	view.Days = days
-
-	ahead, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, 1), today.AddDate(0, 0, fillDaysAhead))
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list calendar days to fill", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return view, false
-	}
-	view.FillDays = h.emptyDaysAhead(today, ahead)
 	return view, true
 }
 
@@ -360,16 +350,12 @@ func (h *CalendarHandler) showAheadForecast(w http.ResponseWriter, r *http.Reque
 
 func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	today := clock.Today(ctx)
-
-	days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, 1), today.AddDate(0, 0, fillDaysAhead))
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list calendar days to fill", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
+	view, ok := h.calendarView(w, r)
+	if !ok {
 		return
 	}
-	empty := h.emptyDaysAhead(today, days)
-	if empty == 0 {
+	dates := view.FillDates()
+	if len(dates) == 0 {
 		response.WarningWithToast(w, r, "No empty days to fill")
 		return
 	}
@@ -377,12 +363,8 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 	season := h.currentSeason(ctx)
 	used := map[uuid.UUID]bool{}
 	filled := 0
-	for i := 1; i <= fillDaysAhead; i++ {
-		d := today.AddDate(0, 0, i)
-		if h.isPlanned(days, d) {
-			continue
-		}
-		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: today.AddDate(0, 0, -service.NotWornDays), Season: season, Day: d})
+	for _, d := range dates {
+		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: view.Today.AddDate(0, 0, -service.NotWornDays), Season: season, Day: d})
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to list outfits to fill days", slog.Any("error", err))
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
@@ -393,7 +375,7 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		used[notWorn[pick].ID] = true
-		if _, err := h.calendar.SetOutfitDay(ctx, d, today, notWorn[pick].ID); err != nil {
+		if _, err := h.calendar.SetOutfitDay(ctx, d, view.Today, notWorn[pick].ID); err != nil {
 			h.logger.ErrorContext(ctx, "failed to fill calendar day", slog.Any("error", err))
 			continue
 		}
@@ -406,29 +388,6 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, calendarDaysFilled))
 	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", filled), components.ToastSuccess)).ServeHTTP(w, r)
-}
-
-func (h *CalendarHandler) emptyDaysAhead(today time.Time, days []service.OutfitDay) int {
-	taken := map[string]bool{}
-	for _, d := range days {
-		taken[d.Day.Format(time.DateOnly)] = true
-	}
-	empty := 0
-	for i := 1; i <= fillDaysAhead; i++ {
-		if !taken[today.AddDate(0, 0, i).Format(time.DateOnly)] {
-			empty++
-		}
-	}
-	return empty
-}
-
-func (h *CalendarHandler) isPlanned(days []service.OutfitDay, day time.Time) bool {
-	for _, d := range days {
-		if d.Day.Format(time.DateOnly) == day.Format(time.DateOnly) {
-			return true
-		}
-	}
-	return false
 }
 
 func (h *CalendarHandler) currentSeason(ctx context.Context) string {

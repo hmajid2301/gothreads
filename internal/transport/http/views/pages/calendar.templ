@@ -18,7 +18,6 @@ type CalendarView struct {
 	Grid     []time.Time
 	Days     []service.OutfitDay
 	Trips    []service.TripSpan
-	FillDays int
 }
 
 func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
@@ -61,6 +60,13 @@ func (v CalendarView) weekToggleLink() string {
 
 func (v CalendarView) forecastURL() string {
 	return fmt.Sprintf("/calendar/forecast?from=%s&to=%s", v.Grid[0].Format(time.DateOnly), v.Grid[len(v.Grid)-1].Format(time.DateOnly))
+}
+
+func (v CalendarView) fillURL() string {
+	if v.Week {
+		return fmt.Sprintf("/calendar/fill?view=week&date=%s", v.Anchor.Format(time.DateOnly))
+	}
+	return fmt.Sprintf("/calendar/fill?month=%s", v.Anchor.Format("2006-01"))
 }
 
 func (v CalendarView) summaryURL() string {
@@ -176,7 +182,7 @@ templ calendarHeader(view CalendarView) {
 				{Label: "Week", Href: view.weekToggleLink(), Active: view.Week},
 			}})
 			<div class="max-md:ml-auto">
-				@CalendarFill(view.FillDays, false)
+				@CalendarFill(view, false)
 			</div>
 		</div>
 	</header>
@@ -306,14 +312,15 @@ func fillBusyLabel(days int) string {
 	return fmt.Sprintf("Filling %d days…", days)
 }
 
-func fillAttrs(days int) templ.Attributes {
+func fillAttrs(view CalendarView, days int) templ.Attributes {
 	if days == 0 {
 		return templ.Attributes{"aria-describedby": "calendar-fill-why"}
 	}
-	return templ.Attributes{"hx-post": "/calendar/fill", "hx-swap": "none", "hx-disabled-elt": "this"}
+	return templ.Attributes{"hx-post": view.fillURL(), "hx-swap": "none", "hx-disabled-elt": "this"}
 }
 
-templ CalendarFill(days int, oob bool) {
+templ CalendarFill(view CalendarView, oob bool) {
+	{{ days := len(view.FillDates()) }}
 	<div
 		id="calendar-fill"
 		if oob {
@@ -327,16 +334,16 @@ templ CalendarFill(days int, oob bool) {
 			Action:    service.AICalendarFill,
 			Disabled:  days == 0,
 			Size:      components.AIButtonSmall,
-			Attrs:     fillAttrs(days),
+			Attrs:     fillAttrs(view, days),
 		})
 		if days == 0 {
-			<p id="calendar-fill-why" class="text-muted-foreground text-xs">Every day ahead has an outfit.</p>
+			<p id="calendar-fill-why" class="text-muted-foreground text-xs">{ view.fillWhy() }</p>
 		}
 	</div>
 }
 
 templ CalendarSummary(view CalendarView) {
-	@CalendarFill(view.FillDays, true)
+	@CalendarFill(view, true)
 	@CalendarSummaryLine(view, true)
 	if !view.Week {
 		@CalendarEmptyDays(view, true)

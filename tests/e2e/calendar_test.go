@@ -116,20 +116,23 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	itemName := "Fill Count Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, "Fill Count Fit", itemName)
-	fill := page.Locator(`#calendar-fill button[hx-post="/calendar/fill"]`)
+	fill := page.Locator("#calendar-fill").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^(Fill \d+ empty days?|Nothing to fill)$`)})
+	today := time.Now().UTC()
+	tomorrow := today.AddDate(0, 0, 1)
+	empty := daysAheadInMonth(today, tomorrow)
 
-	cell := openCalendarDay(t, page, time.Now().UTC().AddDate(0, 0, 1))
+	cell := openCalendarDay(t, page, tomorrow)
 	pane := dayPanel(page)
-	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty)))
 
 	tickOutfit(t, pane, "Fill Count Fit")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(cell).ToContainText("Fill Count Fit"))
-	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 5 empty days"))
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty-1)))
 
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Fill Count Fit from this day"}).Click())
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
-	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
+	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty)))
 	require.NoError(t, expect.Locator(fill).ToBeEnabled())
 	require.NoError(t, expect.Locator(pane).ToContainText("Nothing planned yet."))
 
@@ -282,7 +285,7 @@ func TestE2ECalendar_QuietMonthOnMobile(t *testing.T) {
 	cell := page.Locator(fmt.Sprintf("#day-%s", nextMonth.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell.GetByText("＋", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeHidden())
-	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fill 6 empty days"})).ToBeEnabled())
+	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(daysAheadInMonth(now, nextMonth))})).ToBeEnabled())
 	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
@@ -581,4 +584,28 @@ func expectWearCount(t *testing.T, page playwright.Page, itemName, want string) 
 
 func dayEntries(scope playwright.Locator) playwright.Locator {
 	return scope.GetByRole("region", playwright.LocatorGetByRoleOptions{Name: "Outfits on this day"}).Locator("article")
+}
+
+func daysAheadInMonth(today, month time.Time) int {
+	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
+	last := first.AddDate(0, 1, -1)
+	start := time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, time.UTC)
+	if first.After(start) {
+		start = first
+	}
+	if start.After(last) {
+		return 0
+	}
+	return int(last.Sub(start).Hours()/24) + 1
+}
+
+func fillButtonName(days int) string {
+	switch days {
+	case 0:
+		return "Nothing to fill"
+	case 1:
+		return "Fill 1 empty day"
+	default:
+		return fmt.Sprintf("Fill %d empty days", days)
+	}
 }

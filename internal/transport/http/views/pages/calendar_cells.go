@@ -230,50 +230,64 @@ type calendarSummary struct {
 
 func (v CalendarView) summary() calendarSummary {
 	worn := map[string]bool{}
-	taken := map[string]bool{}
 	for _, d := range v.Days {
-		key := d.Day.Format(time.DateOnly)
-		taken[key] = true
 		if d.Status != service.OutfitDayPlanned {
-			worn[key] = true
+			worn[d.Day.Format(time.DateOnly)] = true
 		}
 	}
-	var s calendarSummary
+	s := calendarSummary{ahead: len(v.FillDates())}
 	for _, d := range v.Grid {
-		key := d.Format(time.DateOnly)
-		switch {
-		case !v.inRange(d):
-		case d.After(v.Today):
-			if !taken[key] {
-				s.ahead++
-			}
-		default:
-			s.elapsed++
-			if worn[key] {
-				s.logged++
-			}
+		if !v.inRange(d) || d.After(v.Today) {
+			continue
+		}
+		s.elapsed++
+		if worn[d.Format(time.DateOnly)] {
+			s.logged++
 		}
 	}
 	return s
 }
 
-const emptyDaysShown = 5
-
-func (v CalendarView) emptyDaysAhead() []time.Time {
+func (v CalendarView) FillDates() []time.Time {
 	taken := map[string]bool{}
 	for _, d := range v.Days {
 		taken[d.Day.Format(time.DateOnly)] = true
 	}
 	var empty []time.Time
-	for _, d := range v.Grid {
-		if len(empty) == emptyDaysShown {
-			break
-		}
-		if d.Month() == v.Anchor.Month() && d.After(v.Today) && !taken[d.Format(time.DateOnly)] {
+	for _, d := range v.daysAhead() {
+		if !taken[d.Format(time.DateOnly)] {
 			empty = append(empty, d)
 		}
 	}
 	return empty
+}
+
+func (v CalendarView) daysAhead() []time.Time {
+	var ahead []time.Time
+	for _, d := range v.Grid {
+		if v.inRange(d) && d.After(v.Today) {
+			ahead = append(ahead, d)
+		}
+	}
+	return ahead
+}
+
+func (v CalendarView) fillWhy() string {
+	switch {
+	case len(v.daysAhead()) > 0:
+		return "Every day ahead has an outfit."
+	case v.Week:
+		return "No days left to plan this week."
+	default:
+		return "No days left to plan this month."
+	}
+}
+
+const emptyDaysShown = 5
+
+func (v CalendarView) emptyDaysAhead() []time.Time {
+	empty := v.FillDates()
+	return empty[:min(len(empty), emptyDaysShown)]
 }
 
 func aheadForecastURL(days []time.Time) string {

@@ -198,6 +198,87 @@ func TestUnitCalendarSummary(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarFillDates(t *testing.T) {
+	t.Parallel()
+
+	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
+	days := []service.OutfitDay{
+		{Day: day(12, 27), Status: service.OutfitDayWorn},
+		{Day: day(12, 29), Status: service.OutfitDayPlanned},
+		{Day: day(12, 29), Status: service.OutfitDayPlanned},
+		{Day: time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayPlanned},
+	}
+	dates := func(ds ...time.Time) []string {
+		out := make([]string, len(ds))
+		for i, d := range ds {
+			out[i] = d.Format(time.DateOnly)
+		}
+		return out
+	}
+
+	tests := []struct {
+		name    string
+		view    CalendarView
+		today   time.Time
+		want    []string
+		wantWhy string
+	}{
+		{
+			name: "month fills its empty days after today",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december)}, today: day(12, 27),
+			want: dates(day(12, 28), day(12, 30), day(12, 31)),
+		},
+		{
+			name: "week fills its empty days after today, across the month end",
+			view: CalendarView{Anchor: day(12, 28), Grid: WeekGrid(day(12, 28)), Week: true}, today: day(12, 27),
+			want: dates(day(12, 28), day(12, 30), day(12, 31), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)),
+		},
+		{
+			name: "the current week starts tomorrow",
+			view: CalendarView{Anchor: day(12, 27), Grid: WeekGrid(day(12, 27)), Week: true}, today: day(12, 25),
+			want: dates(day(12, 26)),
+		},
+		{
+			name: "every day ahead planned",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december), Days: []service.OutfitDay{{Day: day(12, 30)}, {Day: day(12, 31)}}}, today: day(12, 29),
+			wantWhy: "Every day ahead has an outfit.",
+		},
+		{
+			name: "the last day of the month has no days ahead",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december)}, today: day(12, 31),
+			wantWhy: "No days left to plan this month.",
+		},
+		{
+			name: "a past week has no days ahead",
+			view: CalendarView{Anchor: day(12, 14), Grid: WeekGrid(day(12, 14)), Week: true}, today: day(12, 27),
+			wantWhy: "No days left to plan this week.",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := tt.view
+			view.Today = tt.today
+			if view.Days == nil {
+				view.Days = days
+			}
+
+			got := view.FillDates()
+
+			if len(tt.want) == 0 {
+				assert.Empty(t, got)
+				assert.Equal(t, tt.wantWhy, view.fillWhy())
+			} else {
+				assert.Equal(t, tt.want, dates(got...))
+			}
+			assert.Equal(t, len(got), view.summary().ahead, "the subtitle counts the days Fill fills")
+		})
+	}
+}
+
 func TestUnitMonthWeeks(t *testing.T) {
 	t.Parallel()
 

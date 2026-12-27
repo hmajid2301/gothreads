@@ -30,14 +30,14 @@ func TestUnitCalendarPage(t *testing.T) {
 	}{
 		{
 			name: "month view opens days in the panel beside the grid instead of a drawer",
-			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, FillDays: 3, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
+			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
 				{Day: today.AddDate(0, 0, -2), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 2), Status: service.OutfitDayPlanned},
 			}},
 			want: []string{
 				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-panel"`,
 				`hx-push-url="/calendar?day=2026-12-10"`, `hx-sync="#day-panel:replace"`,
 				`aria-label="Selected day"`, `id="day-panel"`, "data-day-pane", `hx-disinherit="*"`, `hx-trigger="load"`,
-				`hx-post="/calendar/fill"`, "Filling 3 days…", `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
+				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", "Filling 20 days…", `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
 				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
 				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
 				`data-this-week aria-label="This week"`,
@@ -46,9 +46,15 @@ func TestUnitCalendarPage(t *testing.T) {
 		},
 		{
 			name:    "nothing to fill says why",
-			view:    pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month)},
+			view:    pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: plannedFrom(today.AddDate(0, 0, 1), 21)},
 			want:    []string{"Nothing to fill", `aria-describedby="calendar-fill-why"`, `id="calendar-fill-why"`, "Every day ahead has an outfit."},
-			missing: []string{`hx-post="/calendar/fill"`, "Filling"},
+			missing: []string{`hx-post="/calendar/fill`, "Filling", "empty days ahead"},
+		},
+		{
+			name:    "a past week has no days left to fill",
+			view:    pages.CalendarView{Anchor: today.AddDate(0, 0, -7), Today: today, Selected: today.AddDate(0, 0, -7), Week: true, Grid: pages.WeekGrid(today.AddDate(0, 0, -7))},
+			want:    []string{"Nothing to fill", "No days left to plan this week."},
+			missing: []string{"Every day ahead has an outfit."},
 		},
 		{
 			name: "a month away from today links back to it",
@@ -68,7 +74,7 @@ func TestUnitCalendarPage(t *testing.T) {
 		{
 			name: "another week links back to today",
 			view: pages.CalendarView{Anchor: today.AddDate(0, 0, 7), Today: today, Selected: today.AddDate(0, 0, 7), Week: true, Grid: pages.WeekGrid(today.AddDate(0, 0, 7))},
-			want: []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`},
+			want: []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-17"`, "Fill 7 empty days"},
 			missing: []string{">This week</span>"},
 		},
 	}
@@ -674,4 +680,12 @@ func render(t *testing.T, c templ.Component) string {
 	var buf bytes.Buffer
 	require.NoError(t, c.Render(t.Context(), &buf))
 	return buf.String()
+}
+
+func plannedFrom(day time.Time, n int) []service.OutfitDay {
+	days := make([]service.OutfitDay, n)
+	for i := range days {
+		days[i] = service.OutfitDay{Day: day.AddDate(0, 0, i), Status: service.OutfitDayPlanned}
+	}
+	return days
 }

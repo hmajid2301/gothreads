@@ -52,6 +52,7 @@
 @custom-variant tall (@media (min-height: 60rem));
 @custom-variant current (&[aria-current]:not([aria-current="false"]));
 @custom-variant tabbar-hidden (body:has([data-hide-tabbar]) &);
+@custom-variant field-focus (&:has(> input:focus-visible));
 @custom-variant htmx-request (&:is(.htmx-request, .htmx-request *));
 
 @theme {

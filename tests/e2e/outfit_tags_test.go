@@ -153,6 +153,63 @@ func TestE2EOutfits_MobileActiveSegmentStaysVisible(t *testing.T) {
 	}`, y))
 }
 
+func TestE2EOutfits_TagRemoveFocusRing(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		theme    string
+		wantRing string
+	}{
+		{theme: "dark", wantRing: "rgb(255, 154, 77)"},
+		{theme: "light", wantRing: "rgb(194, 84, 10)"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.theme, func(t *testing.T) {
+			t.Parallel()
+
+			page := setupTestWithLogin(t, uniqueEmail(fmt.Sprintf("outfits-tag-focus-%s@example.com", tc.theme)))
+			teeName := fmt.Sprintf("Focus Tee %s", time.Now().Format("150405.000"))
+			createItemViaAPI(t, page, teeName, "Tops")
+			_, err := page.Evaluate(`(theme) => localStorage.setItem("theme", theme)`, tc.theme)
+			require.NoError(t, err)
+
+			startOutfit(t, page, "Focus check", teeName)
+			tagInput := page.GetByLabel("Tags", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
+			for _, tag := range []string{"rainy", "smart"} {
+				require.NoError(t, tagInput.Fill(tag))
+				require.NoError(t, tagInput.Press("Enter"))
+			}
+			require.NoError(t, tagInput.Focus())
+
+			for _, step := range []struct {
+				key   string
+				label string
+			}{
+				{key: "Shift+Tab", label: "Remove tag smart"},
+				{key: "Shift+Tab", label: "Remove tag rainy"},
+				{key: "Tab", label: "Remove tag smart"},
+			} {
+				require.NoError(t, page.Keyboard().Press(step.key))
+				remove := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: step.label})
+				require.NoError(t, expect.Locator(remove).ToBeFocused())
+				style, err := remove.Evaluate(`el => {
+					const s = getComputedStyle(el);
+					return [s.outlineStyle, s.outlineOffset, s.outlineColor, getComputedStyle(el.closest('[data-tag-field]')).boxShadow.includes("3px")].join("|");
+				}`, nil)
+				require.NoError(t, err)
+				require.Equal(t, "solid|-2px|rgb(58, 31, 61)|false", style, step.label)
+			}
+
+			require.NoError(t, page.Keyboard().Press("Tab"))
+			require.NoError(t, expect.Locator(tagInput).ToBeFocused())
+			ring, err := page.Locator("[data-tag-field]").Evaluate(`el => getComputedStyle(el).boxShadow`, nil)
+			require.NoError(t, err)
+			require.Contains(t, ring, fmt.Sprintf("%s 0px 0px 0px 3px", tc.wantRing))
+		})
+	}
+}
+
 func startOutfit(t *testing.T, page playwright.Page, name, itemName string) {
 	t.Helper()
 

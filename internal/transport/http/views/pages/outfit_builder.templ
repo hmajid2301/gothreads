@@ -751,12 +751,12 @@ templ OutfitDescriptionInput(value string, oob bool) {
 templ outfitTagsInput(suggestions []string) {
 	<div>
 		<label for="outfit-tags" class="text-muted-foreground mb-1.5 block text-xs font-medium">Tags</label>
-		<div class="border-border bg-card shadow-inset focus-within:ring-primary-strong flex flex-wrap items-center gap-1.5 rounded-xl border-2 px-2 py-2 focus-within:ring-3">
+		<div data-tag-field class="border-border bg-card shadow-inset field-focus:ring-primary-strong flex flex-wrap items-center gap-1.5 rounded-xl border-2 px-2 py-2 field-focus:ring-3">
 			<template x-for="t in tags" :key="t">
 				<span class="border-border bg-primary-light text-ink inline-flex items-center gap-1 rounded-full border-2 py-0.5 pr-1 pl-2.5 text-xs font-semibold">
 					<input type="hidden" name="tags" :value="t"/>
 					<span x-text="'#' + t"></span>
-					<button type="button" @click="removeTag(t)" :aria-label="'Remove tag ' + t" class="hover:bg-accent-light flex h-5 w-5 cursor-pointer items-center justify-center rounded-full">✕</button>
+					<button type="button" @click="removeTag(t)" :aria-label="'Remove tag ' + t" class="hover:bg-accent-light focus-visible:outline-ink flex h-5 w-5 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2">✕</button>
 				</span>
 			</template>
 			<input

@@ -45,17 +45,30 @@ func TestUnitCapInsights(t *testing.T) {
 
 	tests := []struct {
 		name       string
+		cards      []Insight
 		suppressed map[string]bool
 		want       []string
 	}{
 		{
-			name: "two per rule, seven in total",
-			want: []string{"cold_snap:0", "cold_snap:1", "stuck_wash:0", "stuck_wash:1", "repair_due:0", "repair_due:1", "high_cpw:0"},
+			name: "two per rule, seven in total, cost per wear last",
+			cards: all,
+			want:  []string{"cold_snap:0", "cold_snap:1", "stuck_wash:0", "stuck_wash:1", "repair_due:0", "repair_due:1", "never_worn:0"},
 		},
 		{
 			name:       "suppressed keys are skipped before the caps",
+			cards:      all,
 			suppressed: map[string]bool{"cold_snap:0": true, "cold_snap:1": true, "cold_snap:2": true, "stuck_wash:0": true},
-			want:       []string{"stuck_wash:1", "stuck_wash:2", "repair_due:0", "repair_due:1", "high_cpw:0", "high_cpw:1", "never_worn:0"},
+			want:       []string{"stuck_wash:1", "stuck_wash:2", "repair_due:0", "repair_due:1", "never_worn:0", "never_worn:1", "spend_spike:0"},
+		},
+		{
+			name:  "one cost per wear card fills a spare slot after the other rules",
+			cards: []Insight{{Key: "high_cpw:0", Rule: RuleHighCPW}, {Key: "high_cpw:1", Rule: RuleHighCPW}, {Key: "never_worn:0", Rule: RuleNeverWorn}},
+			want:  []string{"never_worn:0", "high_cpw:0"},
+		},
+		{
+			name:  "only cost per wear cards",
+			cards: []Insight{{Key: "high_cpw:0", Rule: RuleHighCPW}, {Key: "high_cpw:1", Rule: RuleHighCPW}, {Key: "high_cpw:2", Rule: RuleHighCPW}},
+			want:  []string{"high_cpw:0"},
 		},
 	}
 	for _, tt := range tests {
@@ -63,7 +76,7 @@ func TestUnitCapInsights(t *testing.T) {
 			t.Parallel()
 
 			var got []string
-			for _, c := range capInsights(all, tt.suppressed) {
+			for _, c := range capInsights(tt.cards, tt.suppressed) {
 				got = append(got, c.Key)
 			}
 			assert.Equal(t, tt.want, got)

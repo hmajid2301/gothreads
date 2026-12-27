@@ -29,6 +29,7 @@ const (
 	highCPWWindowDays = 90
 	planAheadDays     = 14
 	insightsPerRule   = 2
+	highCPWCap        = 1
 	insightsMax       = 7
 	minorPerMajor     = 100
 	wholeMoneyFrom    = 10 * minorPerMajor
@@ -125,10 +126,14 @@ func runRules(in RuleInput) []Insight {
 }
 
 func capInsights(all []Insight, suppressed map[string]bool) []Insight {
+	ordered := slices.Clone(all)
+	slices.SortStableFunc(ordered, func(a, b Insight) int {
+		return cmp.Compare(boolRank(a.Rule == RuleHighCPW), boolRank(b.Rule == RuleHighCPW))
+	})
 	perRule := map[string]int{}
 	var out []Insight
-	for _, c := range all {
-		if suppressed[c.Key] || perRule[c.Rule] >= insightsPerRule {
+	for _, c := range ordered {
+		if suppressed[c.Key] || perRule[c.Rule] >= rulePerCap(c.Rule) {
 			continue
 		}
 		perRule[c.Rule]++
@@ -138,6 +143,13 @@ func capInsights(all []Insight, suppressed map[string]bool) []Insight {
 		}
 	}
 	return out
+}
+
+func rulePerCap(rule string) int {
+	if rule == RuleHighCPW {
+		return highCPWCap
+	}
+	return insightsPerRule
 }
 
 func stuckWash(in RuleInput) []Insight {

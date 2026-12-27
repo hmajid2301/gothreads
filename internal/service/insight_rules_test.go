@@ -245,13 +245,13 @@ func TestUnitInboxPriorityAndSuppression(t *testing.T) {
 		suppressed func(all []service.Insight) map[string]bool
 		want       []string
 	}{
-		{name: "priority order, two per rule", want: []string{"stuck_wash", "Suit 2", "Suit 1", "Knit 2", "Knit 1"}},
+		{name: "priority order, cost per wear capped at one and last", want: []string{"stuck_wash", "Knit 2", "Knit 1", "Suit 2"}},
 		{
 			name: "a suppressed card lets the next one surface",
 			suppressed: func(all []service.Insight) map[string]bool {
-				return map[string]bool{all[0].Key: true, cardFor(all, "Knit 2").Key: true}
+				return map[string]bool{all[0].Key: true, cardFor(all, "Knit 2").Key: true, cardFor(all, "Suit 2").Key: true}
 			},
-			want: []string{"Suit 2", "Suit 1", "Knit 1", "Knit 0"},
+			want: []string{"Knit 1", "Knit 0", "Suit 1"},
 		},
 	}
 	for _, tt := range tests {

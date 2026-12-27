@@ -115,6 +115,7 @@ func TestUnitHistoryClient_Decode(t *testing.T) {
 
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
+				assert.NotContains(t, err.Error(), "Mars", "the provider's zone name is coarse location")
 				return
 			}
 			require.NoError(t, err)

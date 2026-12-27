@@ -167,7 +167,7 @@ func retryAfter(header string, now time.Time) time.Time {
 
 func historyZone(name string) (*time.Location, error) {
 	if !clock.Valid(name) {
-		return nil, fmt.Errorf("failed to decode weather history response: unusable timezone %q", name)
+		return nil, errors.New("failed to decode weather history response: unusable timezone")
 	}
 	return clock.Resolve(name), nil
 }

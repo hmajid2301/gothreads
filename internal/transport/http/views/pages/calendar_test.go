@@ -37,7 +37,7 @@ func TestUnitCalendarPage(t *testing.T) {
 				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-panel"`,
 				`hx-push-url="/calendar?day=2026-12-10"`, `hx-sync="#day-panel:replace"`,
 				`aria-label="Selected day"`, `id="day-panel"`, "data-day-pane", `hx-disinherit="*"`, `hx-trigger="load"`,
-				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", "Filling 20 days…", `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
+				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", `<span class="hidden htmx-request:inline">Filling 20 days…</span>`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
 				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
 				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
 				`data-this-week aria-label="This week"`,

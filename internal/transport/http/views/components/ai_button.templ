@@ -98,7 +98,7 @@ templ AIButton(in AIButtonInput) {
 					<span x-text={ in.LabelExpr }>{ in.label() }</span>
 				} else if in.BusyLabel != "" && in.State != AIError {
 					<span class="htmx-request:hidden">{ in.label() }</span>
-					<span class="hidden htmx-request:inline" aria-hidden="true">{ in.BusyLabel }</span>
+					<span class="hidden htmx-request:inline">{ in.BusyLabel }</span>
 				} else {
 					<span>{ in.label() }</span>
 				}

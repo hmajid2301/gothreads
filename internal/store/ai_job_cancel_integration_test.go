@@ -129,7 +129,7 @@ func TestIntegrationCancelledJobMigrationDownWithForcedRLS(t *testing.T) {
 	t.Parallel()
 
 	pool := gothreadstest.NewDB(t)
-	gothreadstest.MigrateDownTo(t, pool, 20261227120000)
+	gothreadstest.MigrateDownTo(t, pool, 20261227140000)
 	owner := createUser(t, pool)
 	ctx := authContext(t.Context(), owner)
 	jobs := store.NewItemUploadStore(db.New(pool))
@@ -147,7 +147,7 @@ func TestIntegrationCancelledJobMigrationDownWithForcedRLS(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(nonSuperuser.Close)
 
-	gothreadstest.MigrateDownTo(t, nonSuperuser, 20261227100000)
+	gothreadstest.MigrateDownTo(t, nonSuperuser, 20261227130100)
 
 	updated, err := jobs.GetJob(ctx, owner, job.ID)
 	require.NoError(t, err)

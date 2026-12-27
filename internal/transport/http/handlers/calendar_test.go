@@ -373,6 +373,27 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 			notInBody:  []string{"Outfit removed"},
 		},
 		{
+			name:   "make an entry main",
+			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(),
+			call: (*handlers.CalendarHandler).MakeMain,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().MakeMain(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{two[1], two[0]}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Main outfit changed", `id="day-editor-title"`, `id="day-2026-12-01" hx-swap-oob="true"`},
+		},
+		{
+			name:   "making a missing entry main is not found",
+			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(),
+			call: (*handlers.CalendarHandler).MakeMain,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().MakeMain(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(service.ErrOutfitDayNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"No outfit on this day"},
+		},
+		{
 			name:   "clearing a missing entry is not found",
 			method: http.MethodDelete, date: "2026-12-01", entry: entryB.String(),
 			call: (*handlers.CalendarHandler).ClearDay,

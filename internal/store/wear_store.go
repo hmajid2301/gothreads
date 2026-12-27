@@ -218,6 +218,7 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Cover:       ptrToString(r.PhotoUrl),
 			Swapped:     r.Swapped,
 			Occasions:   occasionsByEntry[r.ID],
+			Main:        r.IsMain,
 		}
 	}
 	return days, nil
@@ -419,6 +420,19 @@ func (s *WearStore) UnlogCalendarEntry(ctx context.Context, ref service.EntryRef
 		return 0, fmt.Errorf("failed to unlog outfit day: %w", err)
 	}
 	return outcome, nil
+}
+
+func (s *WearStore) SetCalendarEntryMain(ctx context.Context, ref service.EntryRef) error {
+	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
+		if err := q.ClearCalendarDayMain(ctx, pgtype.Date{Time: ref.Day, Valid: true}); err != nil {
+			return err
+		}
+		return q.SetCalendarEntryMain(ctx, id)
+	}})
+	if err != nil {
+		return fmt.Errorf("failed to set main calendar entry: %w", err)
+	}
+	return nil
 }
 
 func (s *WearStore) SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error {

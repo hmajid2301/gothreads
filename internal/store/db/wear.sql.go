@@ -12,6 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearCalendarDayMain = `-- name: ClearCalendarDayMain :exec
+UPDATE outfit_days SET is_main = false, updated_at = NOW()
+WHERE worn_on = $1::date AND is_main
+`
+
+func (q *Queries) ClearCalendarDayMain(ctx context.Context, wornOn pgtype.Date) error {
+	_, err := q.db.Exec(ctx, clearCalendarDayMain, wornOn)
+	return err
+}
+
 const clearOutfitDay = `-- name: ClearOutfitDay :exec
 WITH unworn AS (
     DELETE FROM wear_history WHERE calendar_entry_id = $1::uuid
@@ -553,13 +563,13 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 }
 
 const listOutfitDays = `-- name: ListOutfitDays :many
-SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label,
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label, d.is_main,
     coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover,
     EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN $1::date AND $2::date
-ORDER BY d.worn_on, d.created_at, d.id
+ORDER BY d.worn_on, d.is_main DESC, d.created_at, d.id
 `
 
 type ListOutfitDaysParams struct {
@@ -575,6 +585,7 @@ type ListOutfitDaysRow struct {
 	Status      string      `json:"status"`
 	PhotoUrl    *string     `json:"photo_url"`
 	Label       *string     `json:"label"`
+	IsMain      bool        `json:"is_main"`
 	OutfitCover string      `json:"outfit_cover"`
 	Swapped     bool        `json:"swapped"`
 }
@@ -596,6 +607,7 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 			&i.Status,
 			&i.PhotoUrl,
 			&i.Label,
+			&i.IsMain,
 			&i.OutfitCover,
 			&i.Swapped,
 		); err != nil {
@@ -699,7 +711,7 @@ const resolveCalendarEntry = `-- name: ResolveCalendarEntry :one
 SELECT id FROM outfit_days
 WHERE worn_on = $1::date
     AND ($2::uuid IS NULL OR id = $2::uuid)
-ORDER BY created_at, id LIMIT 1
+ORDER BY is_main DESC, created_at, id LIMIT 1
 `
 
 type ResolveCalendarEntryParams struct {
@@ -742,12 +754,22 @@ func (q *Queries) RevertOutfitDayToPlanned(ctx context.Context, entryID uuid.UUI
 	return err
 }
 
+const setCalendarEntryMain = `-- name: SetCalendarEntryMain :exec
+UPDATE outfit_days SET is_main = true, updated_at = NOW()
+WHERE id = $1::uuid
+`
+
+func (q *Queries) SetCalendarEntryMain(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, setCalendarEntryMain, entryID)
+	return err
+}
+
 const setOutfitDay = `-- name: SetOutfitDay :one
 WITH prev AS (
     SELECT id, outfit_id, status, label FROM outfit_days
     WHERE worn_on = $1::date AND NOT $2::boolean
         AND ($3::uuid IS NULL OR id = $3::uuid)
-    ORDER BY created_at, id LIMIT 1
+    ORDER BY is_main DESC, created_at, id LIMIT 1
 ), day AS (
     INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, label)
     SELECT coalesce(prev.id, gen_random_uuid()), o.user_id, $1::date, o.id,

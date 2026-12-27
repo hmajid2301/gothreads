@@ -549,6 +549,63 @@ func (_c *MockCalendarStore_SetCalendarEntryItems_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// SetCalendarEntryMain provides a mock function for the type MockCalendarStore
+func (_mock *MockCalendarStore) SetCalendarEntryMain(ctx context.Context, ref service.EntryRef) error {
+	ret := _mock.Called(ctx, ref)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetCalendarEntryMain")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) error); ok {
+		r0 = returnFunc(ctx, ref)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCalendarStore_SetCalendarEntryMain_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetCalendarEntryMain'
+type MockCalendarStore_SetCalendarEntryMain_Call struct {
+	*mock.Call
+}
+
+// SetCalendarEntryMain is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ref service.EntryRef
+func (_e *MockCalendarStore_Expecter) SetCalendarEntryMain(ctx any, ref any) *MockCalendarStore_SetCalendarEntryMain_Call {
+	return &MockCalendarStore_SetCalendarEntryMain_Call{Call: _e.mock.On("SetCalendarEntryMain", ctx, ref)}
+}
+
+func (_c *MockCalendarStore_SetCalendarEntryMain_Call) Run(run func(ctx context.Context, ref service.EntryRef)) *MockCalendarStore_SetCalendarEntryMain_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.EntryRef
+		if args[1] != nil {
+			arg1 = args[1].(service.EntryRef)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarStore_SetCalendarEntryMain_Call) Return(err error) *MockCalendarStore_SetCalendarEntryMain_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCalendarStore_SetCalendarEntryMain_Call) RunAndReturn(run func(ctx context.Context, ref service.EntryRef) error) *MockCalendarStore_SetCalendarEntryMain_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetCalendarEntryOccasions provides a mock function for the type MockCalendarStore
 func (_mock *MockCalendarStore) SetCalendarEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) error {
 	ret := _mock.Called(ctx, in)

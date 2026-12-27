@@ -474,6 +474,7 @@ type OutfitDay struct {
 	ID             uuid.UUID          `json:"id"`
 	Label          *string            `json:"label"`
 	LoggedFromPlan bool               `json:"logged_from_plan"`
+	IsMain         bool               `json:"is_main"`
 }
 
 type OutfitDayItem struct {

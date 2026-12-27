@@ -176,7 +176,7 @@ func TestUnitCalendarService_GetDay(t *testing.T) {
 	t.Parallel()
 
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	od := service.OutfitDay{Day: day, OutfitName: "Work"}
+	od := service.OutfitDay{Day: day, OutfitName: "Work", Main: true}
 
 	tests := []struct {
 		name string
@@ -206,7 +206,7 @@ func TestUnitCalendarService_SetDayOccasions(t *testing.T) {
 
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	work, date := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	stored := service.OutfitDay{Day: day, OutfitName: "Work", Occasions: []service.Occasion{{ID: work, Name: "Work"}}}
+	stored := service.OutfitDay{Day: day, OutfitName: "Work", Occasions: []service.Occasion{{ID: work, Name: "Work"}}, Main: true}
 
 	tests := []struct {
 		name      string

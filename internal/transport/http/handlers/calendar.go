@@ -39,6 +39,7 @@ type CalendarService interface {
 	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
 	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
 	PastPlans(ctx context.Context, today time.Time) ([]service.OutfitDay, error)
+	MakeMain(ctx context.Context, ref service.EntryRef) error
 }
 
 type CalendarOutfits interface {
@@ -660,6 +661,26 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) MakeMain(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	ref, ok := h.parseEntry(w, r)
+	if !ok {
+		return
+	}
+
+	err := h.calendar.MakeMain(ctx, ref)
+	if errors.Is(err, service.ErrOutfitDayNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to choose the main outfit", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to change the main outfit")
+		return
+	}
+	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(ctx, r.FormValue("today")), toast: "Main outfit changed"})
 }
 
 func (h *CalendarHandler) UnlogDay(w http.ResponseWriter, r *http.Request) {

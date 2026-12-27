@@ -38,6 +38,7 @@ type OutfitDay struct {
 	Cover       string
 	Swapped     bool
 	Occasions   []Occasion
+	Main        bool
 }
 
 type EntryRef struct {
@@ -91,6 +92,7 @@ type CalendarStore interface {
 	SetCalendarEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) error
 	SetCalendarEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error
 	ClearCalendarEntryPhoto(ctx context.Context, ref EntryRef) error
+	SetCalendarEntryMain(ctx context.Context, ref EntryRef) error
 }
 
 type CalendarService struct {
@@ -112,11 +114,29 @@ func (s *CalendarService) ListRange(ctx context.Context, from, to time.Time) ([]
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfit days: %w", err)
 	}
+	markMain(days)
 	return days, nil
 }
 
+// The store lists each day's main entry first.
+func markMain(days []OutfitDay) {
+	for i := range days {
+		days[i].Main = i == 0 || !days[i-1].Day.Equal(days[i].Day)
+	}
+}
+
+func (s *CalendarService) MakeMain(ctx context.Context, ref EntryRef) error {
+	if ref.ID == uuid.Nil {
+		return ErrOutfitDayNotFound
+	}
+	if err := s.store.SetCalendarEntryMain(ctx, ref); err != nil {
+		return fmt.Errorf("failed to make calendar entry main: %w", calendarEntryError(err))
+	}
+	return nil
+}
+
 func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay, error) {
-	days, err := s.store.ListOutfitDays(ctx, day, day)
+	days, err := s.ListRange(ctx, day, day)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get outfit day: %w", err)
 	}

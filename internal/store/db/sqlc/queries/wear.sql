@@ -92,13 +92,13 @@ SELECT wears_since_wash, laundry_threshold, laundry_inherited, category, materia
 
 
 -- name: ListOutfitDays :many
-SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label,
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label, d.is_main,
     coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover,
     EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
-ORDER BY d.worn_on, d.created_at, d.id;
+ORDER BY d.worn_on, d.is_main DESC, d.created_at, d.id;
 
 -- name: ListOutfitDayItems :many
 SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer
@@ -143,14 +143,14 @@ SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':'
 SELECT id FROM outfit_days
 WHERE worn_on = sqlc.arg(worn_on)::date
     AND (sqlc.narg(entry_id)::uuid IS NULL OR id = sqlc.narg(entry_id)::uuid)
-ORDER BY created_at, id LIMIT 1;
+ORDER BY is_main DESC, created_at, id LIMIT 1;
 
 -- name: SetOutfitDay :one
 WITH prev AS (
     SELECT id, outfit_id, status, label FROM outfit_days
     WHERE worn_on = sqlc.arg(worn_on)::date AND NOT sqlc.arg(append_entry)::boolean
         AND (sqlc.narg(entry_id)::uuid IS NULL OR id = sqlc.narg(entry_id)::uuid)
-    ORDER BY created_at, id LIMIT 1
+    ORDER BY is_main DESC, created_at, id LIMIT 1
 ), day AS (
     INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, label)
     SELECT coalesce(prev.id, gen_random_uuid()), o.user_id, sqlc.arg(worn_on)::date, o.id,
@@ -262,6 +262,14 @@ UPDATE items i
 SET wear_count = GREATEST(i.wear_count - locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - locked.n, 0)
 FROM locked
 WHERE i.id = locked.id;
+
+-- name: ClearCalendarDayMain :exec
+UPDATE outfit_days SET is_main = false, updated_at = NOW()
+WHERE worn_on = sqlc.arg(worn_on)::date AND is_main;
+
+-- name: SetCalendarEntryMain :exec
+UPDATE outfit_days SET is_main = true, updated_at = NOW()
+WHERE id = sqlc.arg(entry_id)::uuid;
 
 -- name: GetOutfitDayLogState :one
 SELECT status, logged_from_plan FROM outfit_days

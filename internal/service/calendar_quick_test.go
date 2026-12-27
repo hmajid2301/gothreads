@@ -34,7 +34,7 @@ func TestUnitCalendarService_WearToday(t *testing.T) {
 		{
 			name:    "already worn returns the entry",
 			entries: []service.OutfitDay{{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}},
-			want:    service.WearTodayResult{Entry: service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}},
+			want:    service.WearTodayResult{Entry: service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn, Main: true}},
 			wantErr: service.ErrAlreadyWorn,
 		},
 		{

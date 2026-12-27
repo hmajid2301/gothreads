@@ -252,7 +252,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.getOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_calendar", Annotations: readOnly,
-		Description: "List worn and planned outfits between two dates (inclusive, max 92 days).",
+		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first.",
 	}, t.getCalendar)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "suggest_outfits_for_day", Annotations: readOnly,

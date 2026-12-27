@@ -419,7 +419,7 @@ func (q *Queries) FindOutfitByExactItems(ctx context.Context, arg FindOutfitByEx
 
 const getCalendarDayOutfit = `-- name: GetCalendarDayOutfit :one
 SELECT outfit_id FROM outfit_days WHERE user_id = $1 AND worn_on = $2
-ORDER BY created_at, id LIMIT 1
+ORDER BY is_main DESC, created_at, id LIMIT 1
 `
 
 type GetCalendarDayOutfitParams struct {
@@ -487,7 +487,7 @@ SELECT d.photo_url, d.label,
     ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id ORDER BY di.position, di.item_id)::uuid[] AS swaps,
     ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.entry_id = d.id)::uuid[] AS occasions
 FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2
-ORDER BY d.created_at, d.id LIMIT 1
+ORDER BY d.is_main DESC, d.created_at, d.id LIMIT 1
 `
 
 type GetTripDayMoveDetailsParams struct {

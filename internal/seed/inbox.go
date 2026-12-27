@@ -36,19 +36,19 @@ type InboxStateSeed struct {
 
 var InboxItems = []InboxItemSeed{
 	{
-		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Formality: "casual", Swatch: "Navy"},
+		Item:            ItemSeed{Key: "selvedge", Name: "Raw Selvedge Jeans", Category: "Bottoms", Brand: "A.P.C.", Price: "£150", Image: "images/dark-jeans.jpg", Materials: []service.Material{{Name: "Cotton"}}, Formality: "casual", Swatch: "Navy"},
 		AcquiredDaysAgo: 75,
 	},
 	{
-		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Formality: "casual", Swatch: "Brown"},
+		Item:            ItemSeed{Key: "wheat-af1", Name: "Wheat Air Force 1", Category: "Shoes", Brand: "Nike", Price: "£115", Image: "images/tan-sneakers.jpg", Materials: []service.Material{{Name: "Suede"}}, Formality: "casual", Swatch: "Brown"},
 		AcquiredDaysAgo: 41,
 	},
 	{
-		Item:            ItemSeed{Key: "oxford", Name: "Blue Oxford Shirt", Category: "Tops", Brand: "Drake's", Price: "£85", Image: "images/chambray.jpg", Formality: "smart_casual", Swatch: "Light blue"},
+		Item:            ItemSeed{Key: "oxford", Name: "Blue Oxford Shirt", Category: "Tops", Brand: "Drake's", Price: "£85", Image: "images/chambray.jpg", Materials: []service.Material{{Name: "Cotton"}}, Formality: "smart_casual", Swatch: "Light blue"},
 		AcquiredDaysAgo: 0,
 	},
 	{
-		Item:            ItemSeed{Key: "pocket-tee", Name: "Off-White Pocket Tee", Category: "Tops", Brand: "Sunspel", Price: "£35", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
+		Item:            ItemSeed{Key: "pocket-tee", Name: "Off-White Pocket Tee", Category: "Tops", Brand: "Sunspel", Price: "£35", Image: "images/white-tee.jpg", Materials: []service.Material{{Name: "Cotton"}}, Threshold: 6, Formality: "casual", Swatch: "White"},
 		AcquiredDaysAgo: 0,
 	},
 	{
@@ -69,7 +69,7 @@ type ResoleSeed struct {
 
 var InboxResole = ResoleSeed{
 	Item: ItemSeed{
-		Key: "chelsea", Name: "Dark Brown Chelsea Boots", Category: "Shoes", Brand: "R.M. Williams", Price: "£395", Image: "images/boots.jpg",
+		Key: "chelsea", Name: "Dark Brown Chelsea Boots", Category: "Shoes", Brand: "R.M. Williams", Price: "£395", Image: "images/boots.jpg", Materials: []service.Material{{Name: "Leather"}},
 		Formality: "smart_casual", Swatch: "Brown",
 	},
 	OwnedDays: 700, ResoledDaysAgo: 240, WearsBefore: 90, WearsSince: 112, DoneBy: "The Camden Cobbler", Cost: "£95",

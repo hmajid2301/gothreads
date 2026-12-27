@@ -65,22 +65,22 @@ type CalendarDaySeed struct {
 }
 
 var Items = []ItemSeed{
-	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange", Retailer: "Selfridges"},
+	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Materials: []service.Material{{Name: "Nylon"}}, Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange", Retailer: "Selfridges"},
 	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Materials: []service.Material{{Name: "Lambskin leather"}}, Formality: "smart_casual", Swatch: "Black", Retailer: "Selfridges"},
-	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy", Pattern: "check", Retailer: "Suitsupply"},
+	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Materials: []service.Material{{Name: "Wool"}}, Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy", Pattern: "check", Retailer: "Suitsupply"},
 	{Key: "cardigan", Name: "White Shawl-Collar Cardigan", Category: "Outerwear", Brand: "Drake's", Price: "£195", Image: "images/cardigan.jpg", Materials: []service.Material{{Name: "Lambswool"}}, Formality: "casual", Swatch: "White", Pattern: "knit"},
-	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
-	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Formality: "casual", Swatch: "Grey"},
-	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
-	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Formality: "smart_casual", Swatch: "Light blue", Retailer: "End Clothing"},
-	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Formality: "casual", Swatch: "Navy", Retailer: "John Lewis"},
-	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Threshold: 9, Formality: "casual", Swatch: "Blue"},
+	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Materials: []service.Material{{Name: "Cotton"}}, Threshold: 6, Formality: "casual", Swatch: "White"},
+	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Materials: []service.Material{{Name: "Cotton", Percent: pct(95)}, {Name: "Elastane", Percent: pct(5)}}, Formality: "casual", Swatch: "Grey"},
+	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Materials: []service.Material{{Name: "Cotton"}}, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Materials: []service.Material{{Name: "Cotton"}}, Formality: "smart_casual", Swatch: "Light blue", Retailer: "End Clothing"},
+	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Materials: []service.Material{{Name: "Cotton", Percent: pct(99)}, {Name: "Elastane", Percent: pct(1)}}, Formality: "casual", Swatch: "Navy", Retailer: "John Lewis"},
+	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Materials: []service.Material{{Name: "Cotton"}}, Threshold: 9, Formality: "casual", Swatch: "Blue"},
 	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Materials: []service.Material{{Name: "Leather"}}, Formality: "smart_casual", Swatch: "Brown", Retailer: "Mr Porter"},
-	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Formality: "casual", Swatch: "White"},
-	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Formality: "casual", Swatch: "Grey"},
+	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Materials: []service.Material{{Name: "Leather"}}, Formality: "casual", Swatch: "White"},
+	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Materials: []service.Material{{Name: "Polyester"}, {Name: "Rubber"}}, Formality: "casual", Swatch: "Grey"},
 	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Materials: []service.Material{{Name: "Leather"}}, Formality: "smart_casual", Swatch: "Brown", Retailer: "Clutch Cafe"},
 	{Key: "briefcase", Name: "Navy Leather Briefcase", Category: "Accessories", Brand: "Antorini", Price: "£420", Image: "images/briefcase.jpg", Materials: []service.Material{{Name: "Leather"}}, Accessory: "Bag", Formality: "smart", Swatch: "Navy"},
-	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Accessory: "Hat", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Materials: []service.Material{{Name: "Cotton"}}, Accessory: "Hat", Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
 }
 
 type ArchivedSeed struct {
@@ -431,4 +431,8 @@ func validateRepair(repair RepairSeed, itemKeys map[string]bool) error {
 
 func readImage(name string) ([]byte, error) {
 	return fs.ReadFile(imagesFS, name)
+}
+
+func pct(n int) *int {
+	return &n
 }

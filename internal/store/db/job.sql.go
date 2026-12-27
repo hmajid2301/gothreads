@@ -112,6 +112,7 @@ UPDATE jobs j SET payload = j.payload || '{"ai_dismissed":true}'::jsonb
 WHERE j.id = $1::uuid AND j.user_id = $2::uuid AND j.kind = $3::text
   AND CASE j.kind
     WHEN 'outfit.rate' THEN j.resource_id = $4::uuid
+    WHEN 'outfit.suggest' THEN true
     WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = $4::uuid
     WHEN 'item.fit' THEN EXISTS (
         SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = $4::uuid AND f.status <> 'saved'

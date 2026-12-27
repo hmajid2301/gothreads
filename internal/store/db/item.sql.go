@@ -12,6 +12,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archiveCopies = `-- name: ArchiveCopies :execrows
+UPDATE items SET archived_at = NOW(), left_on = $1::date, updated_at = NOW()
+WHERE group_id = $2::uuid AND id = ANY($3::uuid[]) AND archived_at IS NULL
+`
+
+type ArchiveCopiesParams struct {
+	LeftOn  pgtype.Date `json:"left_on"`
+	GroupID uuid.UUID   `json:"group_id"`
+	Ids     []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) ArchiveCopies(ctx context.Context, arg ArchiveCopiesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCopies, arg.LeftOn, arg.GroupID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const bulkAddItemSeasons = `-- name: BulkAddItemSeasons :execrows
 UPDATE items
 SET seasons = ARRAY(
@@ -249,6 +268,17 @@ func (q *Queries) BulkUnarchiveItems(ctx context.Context, ids []uuid.UUID) (int6
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const countActiveCopies = `-- name: CountActiveCopies :one
+SELECT count(*)::int FROM items WHERE group_id = $1::uuid AND archived_at IS NULL
+`
+
+func (q *Queries) CountActiveCopies(ctx context.Context, groupID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveCopies, groupID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countArchivedByDestination = `-- name: CountArchivedByDestination :many
@@ -1082,6 +1112,41 @@ func (q *Queries) ListRetailers(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, retailer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockItemGroup = `-- name: LockItemGroup :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':item_group:' || $1::uuid::text, 0))
+`
+
+func (q *Queries) LockItemGroup(ctx context.Context, groupID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockItemGroup, groupID)
+	return err
+}
+
+const publishDraftCopies = `-- name: PublishDraftCopies :many
+UPDATE items SET is_draft = FALSE, updated_at = NOW()
+WHERE group_id = $1::uuid AND is_draft
+RETURNING id
+`
+
+func (q *Queries) PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, publishDraftCopies, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

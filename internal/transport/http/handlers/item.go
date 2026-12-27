@@ -49,6 +49,8 @@ type ItemService interface {
 	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error)
 	PublishItem(ctx context.Context, itemID uuid.UUID) error
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
+	ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error)
+	SetCopyCount(ctx context.Context, in service.SetCopyCountInput) (service.CopyCountResult, error)
 	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
 	SuggestSwatch(ctx context.Context, itemID uuid.UUID) (string, error)
 	SuggestFormality(ctx context.Context, itemID uuid.UUID) (string, error)
@@ -84,6 +86,7 @@ type createItemRequest struct {
 	Retailer         string                  `json:"retailer" validate:"max=100"`
 	SourceURL        string                  `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	CareInstructions []carelabel.Instruction `json:"care_instructions"`
+	Quantity         *int                    `json:"quantity" validate:"omitempty,min=1,max=12"`
 }
 
 type createByHandRequest struct {
@@ -92,6 +95,7 @@ type createByHandRequest struct {
 	Brand    string `json:"brand" validate:"max=100"`
 	Color    string `json:"color" validate:"max=50"`
 	Retailer string `json:"retailer" validate:"max=100"`
+	Quantity int    `json:"quantity" validate:"min=1,max=12"`
 }
 
 type updateItemRequest struct {
@@ -120,6 +124,8 @@ type updateItemRequest struct {
 	OutdoorLayerMode string                   `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
 	Seasons          []string                 `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
 	ReturnTo         string                   `json:"return_to"`
+	Quantity         *int                     `json:"quantity" validate:"omitempty,min=1,max=12"`
+	ArchiveIDs       []string                 `json:"archive_ids" validate:"max=11,dive,uuid"`
 }
 
 type itemResponse struct {
@@ -286,6 +292,7 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		Retailer:         reqBody.Retailer,
 		SourceURL:        reqBody.SourceURL,
 		CareInstructions: reqBody.CareInstructions,
+		Quantity:         derefInt(reqBody.Quantity),
 	})
 	if err != nil {
 		if errors.Is(err, carelabel.ErrInvalid) {
@@ -659,6 +666,12 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 		Retailers:           h.retailerSuggestions(ctx),
 		PendingPhotos:       h.photosPending(ctx, itemID),
 	}
+	input.Copies, err = h.service.ActiveCopies(ctx, item)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list copies", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+		return
+	}
 	if returnTo, ok := safeOutfitReturnTo(r.URL.Query().Get("return_to")); ok {
 		input.ReturnTo = returnTo
 		input.ReturnLabel = h.returnLabel(ctx, returnTo)
@@ -742,6 +755,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			OutdoorLayerMode: r.FormValue("outdoor_layer_mode"),
 			Seasons:          r.Form["seasons"],
 			ReturnTo:         r.FormValue("return_to"),
+			Quantity:         formQuantity(r.Form),
+			ArchiveIDs:       r.Form["archive_ids"],
 		}
 	}
 
@@ -792,6 +807,11 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	size := itemSizeFromRequest(reqBody.Size)
 	if !isJSON {
 		size = itemSizeFromForm(r)
+	}
+
+	copyCount, ok := h.checkCopyCount(w, r, itemID, reqBody)
+	if !ok {
+		return
 	}
 
 	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
@@ -850,6 +870,14 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return
+	}
+
+	if copyCount != nil {
+		next, ok := h.applyCopyCount(w, r, item, *copyCount)
+		if !ok {
+			return
+		}
+		item = next
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
@@ -1161,6 +1189,10 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		Brand:    r.FormValue("brand"),
 		Color:    r.FormValue("color"),
 		Retailer: strings.TrimSpace(r.FormValue("retailer")),
+		Quantity: 1,
+	}
+	if q := formQuantity(r.Form); q != nil {
+		req.Quantity = *q
 	}
 	if req.Category == "" {
 		req.Category = "Tops"
@@ -1190,6 +1222,7 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		Price:     price,
 		Retailer:  req.Retailer,
 		SourceURL: r.FormValue("source_url"),
+		Quantity:  req.Quantity,
 	})
 	if err != nil {
 		if msg, ok := sizeErrorMessage(err); ok {
@@ -1206,6 +1239,10 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
+	if item.CopyCount > 1 {
+		response.SuccessWithToast(w, r, fmt.Sprintf("%s ×%d added to wardrobe!", item.Name, item.CopyCount))
+		return
+	}
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
 }
 

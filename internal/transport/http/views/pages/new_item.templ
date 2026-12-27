@@ -177,6 +177,9 @@ templ NewItem(input NewItemInput) {
 						@components.Select("category", "Category", categories, newItemCategory(input.Category))
 						@components.InputField("brand", "Brand (optional)", input.Brand, false)
 						@components.InputField("color", "Colour (optional)", "", false)
+						<div class="mb-4">
+							@components.QuantityField(components.QuantityFieldInput{ID: "by-hand-quantity"})
+						</div>
 						if input.Prefill {
 							@components.SizeField(components.SizeFieldInput{IDPrefix: "by-hand-", Category: input.Category, Size: input.Size, HideExtras: true, HideFit: true})
 							<div class="mb-4 grid grid-cols-2 gap-3">

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"path"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -30,6 +29,7 @@ type ItemQueries interface {
 	ListItems(ctx context.Context, archived bool) ([]db.ListItemsRow, error)
 	ListCopies(ctx context.Context, groupID uuid.UUID) ([]db.ListCopiesRow, error)
 	SetItemGroup(ctx context.Context, input db.SetItemGroupParams) (db.Item, error)
+	PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error)
 	CountWardrobeFacets(ctx context.Context) ([]db.CountWardrobeFacetsRow, error)
 	ListLastWornDates(ctx context.Context) ([]db.ListLastWornDatesRow, error)
 	CountArchivedByDestination(ctx context.Context) ([]db.CountArchivedByDestinationRow, error)
@@ -60,7 +60,8 @@ type ItemTransactions interface {
 	ItemJobCompleter
 	CompleteItemPhotoJob(ctx context.Context, input CompleteItemPhotoJobInput) (CompleteItemPhotoJobResult, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
-	CreateClone(ctx context.Context, input CreateCloneInput) (Item, error)
+	CreateCopies(ctx context.Context, input CreateCopiesInput) ([]Item, error)
+	ArchiveCopies(ctx context.Context, input ArchiveCopiesInput) error
 	LinkCopy(ctx context.Context, input LinkCopyInput) error
 }
 
@@ -304,6 +305,7 @@ type CreateItemInput struct {
 	Seasons          []string
 	IsDraft          bool
 	GroupID          *uuid.UUID
+	Quantity         int
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -333,6 +335,12 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 		return Item{}, err
 	}
 	input.Size = size
+	if input.Quantity > MaxCopies {
+		return Item{}, ErrTooManyCopies
+	}
+	if input.Quantity > 1 {
+		return s.createWithCopies(ctx, userID, input)
+	}
 
 	item, err := s.insertItem(ctx, userID, input)
 	if err != nil {
@@ -617,6 +625,15 @@ func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
 		return err
 	}
 	s.queueEmbed(ctx, itemID)
+	if item.GroupID != nil {
+		published, err := s.queries.PublishDraftCopies(ctx, *item.GroupID)
+		if err != nil {
+			return fmt.Errorf("failed to publish draft copies: %w", err)
+		}
+		for _, id := range published {
+			s.queueEmbed(ctx, id)
+		}
+	}
 	return nil
 }
 
@@ -681,98 +698,6 @@ func (s *ItemService) checkAcquiredBeforeLeft(ctx context.Context, itemID uuid.U
 		return ErrAcquiredAfterLeftOn
 	}
 	return nil
-}
-
-type CreateCloneInput struct {
-	UserID     uuid.UUID
-	SourceID   uuid.UUID
-	GroupID    uuid.UUID
-	LinkSource bool
-	Item       CreateItemInput
-}
-
-func cloneName(anchor string, existing int) string {
-	if existing <= 1 {
-		return fmt.Sprintf("%s (copy)", anchor)
-	}
-	return fmt.Sprintf("%s (copy %d)", anchor, existing)
-}
-
-func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (Item, error) {
-	src, err := s.GetItem(ctx, itemID)
-	if err != nil {
-		return Item{}, err
-	}
-
-	groupID := src.ID
-	linkSource := src.GroupID == nil
-	if src.GroupID != nil {
-		groupID = *src.GroupID
-	}
-
-	anchor := src.Name
-	existing := 1
-	if !linkSource {
-		copies, err := s.ListCopies(ctx, &groupID)
-		if err != nil {
-			return Item{}, err
-		}
-		if len(copies) > 0 {
-			anchor = copies[0].Name
-			existing = len(copies)
-		}
-	}
-	name := cloneName(anchor, existing)
-
-	imageURL := src.ImageURL
-	copiedKey := ""
-	if srcKey, ok := strings.CutPrefix(src.ImageURL, imageProxyURL("")); ok && srcKey != "" {
-		copiedKey, err = s.copyImage(ctx, userID, srcKey)
-		if err != nil {
-			return Item{}, err
-		}
-		imageURL = imageProxyURL(copiedKey)
-	}
-
-	clone, err := s.transactions.CreateClone(ctx, CreateCloneInput{
-		UserID:     userID,
-		SourceID:   src.ID,
-		GroupID:    groupID,
-		LinkSource: linkSource,
-		Item: CreateItemInput{
-			Name:             name,
-			Description:      src.Description,
-			Category:         src.Category,
-			Brand:            src.Brand,
-			Color:            src.Color,
-			ColorSwatch:      src.ColorSwatch,
-			Size:             src.Size,
-			ImageURL:         imageURL,
-			Price:            src.Price,
-			Retailer:         src.Retailer,
-			SourceURL:        src.SourceURL,
-			AccessoryType:    src.AccessoryType,
-			OuterwearType:    src.OuterwearType,
-			Formality:        src.Formality,
-			Pattern:          src.Pattern,
-			Materials:        src.Materials,
-			WashingDetails:   src.WashingDetails,
-			CareInstructions: src.CareInstructions,
-			LaundryThreshold: src.LaundryThreshold,
-			OutdoorLayer:     src.OutdoorLayer,
-			// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
-			Seasons: src.Seasons,
-			GroupID: &groupID,
-		},
-	})
-	if err != nil {
-		if copiedKey != "" {
-			_ = s.photos.DeleteImage(ctx, copiedKey)
-		}
-		return Item{}, fmt.Errorf("failed to create cloned item: %w", err)
-	}
-
-	return clone, nil
 }
 
 func (s *ItemService) copyImage(ctx context.Context, userID uuid.UUID, srcKey string) (string, error) {

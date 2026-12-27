@@ -47,6 +47,63 @@ func (_m *MockItemTransactions) EXPECT() *MockItemTransactions_Expecter {
 	return &MockItemTransactions_Expecter{mock: &_m.Mock}
 }
 
+// ArchiveCopies provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) ArchiveCopies(ctx context.Context, input service.ArchiveCopiesInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ArchiveCopies")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ArchiveCopiesInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemTransactions_ArchiveCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ArchiveCopies'
+type MockItemTransactions_ArchiveCopies_Call struct {
+	*mock.Call
+}
+
+// ArchiveCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.ArchiveCopiesInput
+func (_e *MockItemTransactions_Expecter) ArchiveCopies(ctx any, input any) *MockItemTransactions_ArchiveCopies_Call {
+	return &MockItemTransactions_ArchiveCopies_Call{Call: _e.mock.On("ArchiveCopies", ctx, input)}
+}
+
+func (_c *MockItemTransactions_ArchiveCopies_Call) Run(run func(ctx context.Context, input service.ArchiveCopiesInput)) *MockItemTransactions_ArchiveCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ArchiveCopiesInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ArchiveCopiesInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_ArchiveCopies_Call) Return(err error) *MockItemTransactions_ArchiveCopies_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemTransactions_ArchiveCopies_Call) RunAndReturn(run func(ctx context.Context, input service.ArchiveCopiesInput) error) *MockItemTransactions_ArchiveCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CompleteItemJob provides a mock function for the type MockItemTransactions
 func (_mock *MockItemTransactions) CompleteItemJob(ctx context.Context, input service.CompleteItemJobInput) (service.CompleteItemJobResult, error) {
 	ret := _mock.Called(ctx, input)
@@ -179,25 +236,27 @@ func (_c *MockItemTransactions_CompleteItemPhotoJob_Call) RunAndReturn(run func(
 	return _c
 }
 
-// CreateClone provides a mock function for the type MockItemTransactions
-func (_mock *MockItemTransactions) CreateClone(ctx context.Context, input service.CreateCloneInput) (service.Item, error) {
+// CreateCopies provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) CreateCopies(ctx context.Context, input service.CreateCopiesInput) ([]service.Item, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CreateClone")
+		panic("no return value specified for CreateCopies")
 	}
 
-	var r0 service.Item
+	var r0 []service.Item
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateCloneInput) (service.Item, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateCopiesInput) ([]service.Item, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateCloneInput) service.Item); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateCopiesInput) []service.Item); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(service.Item)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateCloneInput) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateCopiesInput) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
@@ -205,27 +264,27 @@ func (_mock *MockItemTransactions) CreateClone(ctx context.Context, input servic
 	return r0, r1
 }
 
-// MockItemTransactions_CreateClone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateClone'
-type MockItemTransactions_CreateClone_Call struct {
+// MockItemTransactions_CreateCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateCopies'
+type MockItemTransactions_CreateCopies_Call struct {
 	*mock.Call
 }
 
-// CreateClone is a helper method to define mock.On call
+// CreateCopies is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input service.CreateCloneInput
-func (_e *MockItemTransactions_Expecter) CreateClone(ctx any, input any) *MockItemTransactions_CreateClone_Call {
-	return &MockItemTransactions_CreateClone_Call{Call: _e.mock.On("CreateClone", ctx, input)}
+//   - input service.CreateCopiesInput
+func (_e *MockItemTransactions_Expecter) CreateCopies(ctx any, input any) *MockItemTransactions_CreateCopies_Call {
+	return &MockItemTransactions_CreateCopies_Call{Call: _e.mock.On("CreateCopies", ctx, input)}
 }
 
-func (_c *MockItemTransactions_CreateClone_Call) Run(run func(ctx context.Context, input service.CreateCloneInput)) *MockItemTransactions_CreateClone_Call {
+func (_c *MockItemTransactions_CreateCopies_Call) Run(run func(ctx context.Context, input service.CreateCopiesInput)) *MockItemTransactions_CreateCopies_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 service.CreateCloneInput
+		var arg1 service.CreateCopiesInput
 		if args[1] != nil {
-			arg1 = args[1].(service.CreateCloneInput)
+			arg1 = args[1].(service.CreateCopiesInput)
 		}
 		run(
 			arg0,
@@ -235,12 +294,12 @@ func (_c *MockItemTransactions_CreateClone_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockItemTransactions_CreateClone_Call) Return(item service.Item, err error) *MockItemTransactions_CreateClone_Call {
-	_c.Call.Return(item, err)
+func (_c *MockItemTransactions_CreateCopies_Call) Return(items []service.Item, err error) *MockItemTransactions_CreateCopies_Call {
+	_c.Call.Return(items, err)
 	return _c
 }
 
-func (_c *MockItemTransactions_CreateClone_Call) RunAndReturn(run func(ctx context.Context, input service.CreateCloneInput) (service.Item, error)) *MockItemTransactions_CreateClone_Call {
+func (_c *MockItemTransactions_CreateCopies_Call) RunAndReturn(run func(ctx context.Context, input service.CreateCopiesInput) ([]service.Item, error)) *MockItemTransactions_CreateCopies_Call {
 	_c.Call.Return(run)
 	return _c
 }

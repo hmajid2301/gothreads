@@ -24,6 +24,21 @@ UPDATE items SET group_id = sqlc.narg(group_id), updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
 
+-- name: LockItemGroup :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':item_group:' || sqlc.arg(group_id)::uuid::text, 0));
+
+-- name: CountActiveCopies :one
+SELECT count(*)::int FROM items WHERE group_id = sqlc.arg(group_id)::uuid AND archived_at IS NULL;
+
+-- name: ArchiveCopies :execrows
+UPDATE items SET archived_at = NOW(), left_on = sqlc.arg(left_on)::date, updated_at = NOW()
+WHERE group_id = sqlc.arg(group_id)::uuid AND id = ANY(sqlc.arg(ids)::uuid[]) AND archived_at IS NULL;
+
+-- name: PublishDraftCopies :many
+UPDATE items SET is_draft = FALSE, updated_at = NOW()
+WHERE group_id = sqlc.arg(group_id)::uuid AND is_draft
+RETURNING id;
+
 -- name: GetItem :one
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited

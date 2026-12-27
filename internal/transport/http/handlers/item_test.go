@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"bytes"
 	"errors"
 	"fmt"
@@ -72,6 +73,9 @@ func setupMockTest(t *testing.T) (*handlers.ItemHandler, *mocks.MockItemService)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := mocks.NewMockItemService(t)
 	svc.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	svc.EXPECT().ActiveCopies(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, item service.Item) ([]service.Item, error) {
+		return []service.Item{item}, nil
+	}).Maybe()
 	svc.EXPECT().ListRetailers(mock.Anything).Return(nil, nil).Maybe()
 	handler := handlers.NewItemHandler(logger, svc)
 	return handler, svc
@@ -1415,6 +1419,7 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 					Category: "Tops",
 					Brand:    "Uniqlo",
 					Color:    "Blue",
+					Quantity: 1,
 				}).Return(service.Item{
 					ID:       newItemID,
 					UserID:   userID,
@@ -1438,6 +1443,7 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 				svc.EXPECT().CreateItem(mock.Anything, userID, service.CreateItemInput{
 					Name:     "Blue Shirt",
 					Category: "Tops",
+					Quantity: 1,
 				}).Return(service.Item{
 					ID:       newItemID,
 					UserID:   userID,
@@ -1523,12 +1529,42 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 					Size:      service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}},
 					Price:     &service.Money{Minor: 7500, Currency: "GBP"},
 					SourceURL: "https://shop.example/loafers",
+					Quantity:  1,
 				}).Return(service.Item{
 					ID: newItemID, UserID: userID, Name: "Brown Loafers", Category: "Shoes",
 				}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantHeader: fmt.Sprintf("/items/%s/edit", newItemID.String()),
+		},
+		{
+			name: "quantity creates copies in one go",
+			form: url.Values{"name": {"Navy socks"}, "category": {"Accessories"}, "quantity": {"4"}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, service.CreateItemInput{Name: "Navy socks", Category: "Accessories", Quantity: 4}).
+					Return(service.Item{ID: newItemID, Name: "Navy socks", CopyCount: 4}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: fmt.Sprintf("/items/%s/edit", newItemID.String()),
+			wantBody:   "Navy socks ×4 added",
+		},
+		{
+			name:       "quantity above twelve is refused",
+			form:       url.Values{"name": {"Navy socks"}, "category": {"Accessories"}, "quantity": {"13"}},
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "quantity zero is refused",
+			form:       url.Values{"name": {"Navy socks"}, "category": {"Accessories"}, "quantity": {"0"}},
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "non-numeric quantity is refused",
+			form:       url.Values{"name": {"Navy socks"}, "category": {"Accessories"}, "quantity": {"lots"}},
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
 		},
 	}
 

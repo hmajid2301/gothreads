@@ -167,6 +167,7 @@ func TestUnitItemForms_RetailerSuggestions(t *testing.T) {
 			svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Shirt", Category: "Tops"}, nil).Maybe()
 			svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(service.CommonMaterials, nil).Maybe()
 			allowPendingPhotos(svc, itemID)
+			svc.EXPECT().ActiveCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			var retailers []string
 			if tt.listErr == nil {
 				retailers = []string{"Arket", "Selfridges"}

@@ -144,7 +144,7 @@ func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
 	assert.False(t, got.Archived)
 }
 
-func TestIntegrationItemStore_CloneCopiesNameByCount(t *testing.T) {
+func TestIntegrationItemStore_CloneKeepsNameAndGroup(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
@@ -156,19 +156,118 @@ func TestIntegrationItemStore_CloneCopiesNameByCount(t *testing.T) {
 
 	first, err := env.items.CloneItem(ctx, userID, anchor.ID)
 	require.NoError(t, err)
-	assert.Equal(t, "Tee (copy)", first.Name)
-
 	second, err := env.items.CloneItem(ctx, userID, first.ID)
 	require.NoError(t, err)
-	assert.Equal(t, "Tee (copy 2)", second.Name)
 
-	third, err := env.items.CloneItem(ctx, userID, anchor.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "Tee (copy 3)", third.Name)
-
+	assert.Equal(t, "Tee", first.Name)
+	assert.Equal(t, "Tee", second.Name)
 	copies, err := env.items.ListCopies(ctx, &anchor.ID)
 	require.NoError(t, err)
-	require.Len(t, copies, 4)
+	require.Len(t, copies, 3)
+}
+
+func TestIntegrationItemStore_CreateItemQuantity(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		quantity int
+		wantErr  error
+	}{
+		{name: "one stays ungrouped", quantity: 1},
+		{name: "four share one group", quantity: 4},
+		{name: "twelve is the cap", quantity: 12},
+		{name: "thirteen is refused", quantity: 13, wantErr: service.ErrTooManyCopies},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupWearStore(t)
+			userID := createUser(t, env.pool)
+			ctx := authContext(t.Context(), userID)
+
+			first, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Navy socks", Category: "Accessories", Quantity: tt.quantity})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				items, err := env.items.ListItems(ctx)
+				require.NoError(t, err)
+				assert.Empty(t, items)
+				return
+			}
+			require.NoError(t, err)
+			items, err := env.items.ListItems(ctx)
+			require.NoError(t, err)
+			require.Len(t, items, tt.quantity)
+			if tt.quantity == 1 {
+				assert.Nil(t, first.GroupID)
+				return
+			}
+			require.NotNil(t, first.GroupID)
+			assert.Equal(t, first.ID, *first.GroupID)
+			for _, item := range items {
+				assert.Equal(t, "Navy socks", item.Name)
+				require.NotNil(t, item.GroupID)
+				assert.Equal(t, *first.GroupID, *item.GroupID)
+			}
+			assert.Len(t, service.GroupCopies(items), 1)
+		})
+	}
+}
+
+func TestIntegrationItemStore_CopyCap(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	first, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Navy socks", Category: "Accessories", Quantity: 10})
+	require.NoError(t, err)
+
+	_, err = env.items.AddItemCopies(ctx, service.AddItemCopiesInput{UserID: userID, ItemID: first.ID, Count: 3})
+	require.ErrorIs(t, err, service.ErrTooManyCopies)
+
+	added, err := env.items.AddItemCopies(ctx, service.AddItemCopiesInput{UserID: userID, ItemID: first.ID, Count: 2})
+	require.NoError(t, err)
+	assert.Len(t, added, 2)
+
+	copies, err := env.items.ListCopies(ctx, first.GroupID)
+	require.NoError(t, err)
+	assert.Len(t, copies, 12)
+}
+
+func TestIntegrationItemStore_SetCopyCountArchives(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	first, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Navy socks", Category: "Accessories", Quantity: 3})
+	require.NoError(t, err)
+	copies, err := env.items.ListCopies(ctx, first.GroupID)
+	require.NoError(t, err)
+	lost := copies[2].ID
+	other := createItem(t, ctx, env.items, userID)
+
+	_, err = env.items.SetCopyCount(ctx, service.SetCopyCountInput{UserID: userID, ItemID: first.ID, Count: 2, ArchiveIDs: []uuid.UUID{other.ID}})
+	require.ErrorIs(t, err, service.ErrCopySelection)
+
+	got, err := env.items.SetCopyCount(ctx, service.SetCopyCountInput{UserID: userID, ItemID: first.ID, Count: 2, ArchiveIDs: []uuid.UUID{lost}})
+	require.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{lost}, got.Archived)
+
+	archived, err := env.items.GetItem(ctx, lost)
+	require.NoError(t, err)
+	assert.True(t, archived.Archived)
+	assert.Empty(t, archived.Archive.Destination)
+	active, err := env.items.ActiveCopies(ctx, first)
+	require.NoError(t, err)
+	assert.Len(t, active, 2)
+
+	_, err = env.items.SetCopyCount(ctx, service.SetCopyCountInput{UserID: userID, ItemID: first.ID, Count: 1, ArchiveIDs: []uuid.UUID{first.ID, copies[1].ID}})
+	require.ErrorIs(t, err, service.ErrCopySelection)
 }
 
 func TestIntegrationItemStore_StructuredCare(t *testing.T) {

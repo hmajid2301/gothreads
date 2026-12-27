@@ -49,6 +49,74 @@ func (_m *MockItemService) EXPECT() *MockItemService_Expecter {
 	return &MockItemService_Expecter{mock: &_m.Mock}
 }
 
+// ActiveCopies provides a mock function for the type MockItemService
+func (_mock *MockItemService) ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error) {
+	ret := _mock.Called(ctx, item)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ActiveCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.Item) ([]service.Item, error)); ok {
+		return returnFunc(ctx, item)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.Item) []service.Item); ok {
+		r0 = returnFunc(ctx, item)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.Item) error); ok {
+		r1 = returnFunc(ctx, item)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ActiveCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ActiveCopies'
+type MockItemService_ActiveCopies_Call struct {
+	*mock.Call
+}
+
+// ActiveCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - item service.Item
+func (_e *MockItemService_Expecter) ActiveCopies(ctx any, item any) *MockItemService_ActiveCopies_Call {
+	return &MockItemService_ActiveCopies_Call{Call: _e.mock.On("ActiveCopies", ctx, item)}
+}
+
+func (_c *MockItemService_ActiveCopies_Call) Run(run func(ctx context.Context, item service.Item)) *MockItemService_ActiveCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.Item
+		if args[1] != nil {
+			arg1 = args[1].(service.Item)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ActiveCopies_Call) Return(items []service.Item, err error) *MockItemService_ActiveCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_ActiveCopies_Call) RunAndReturn(run func(ctx context.Context, item service.Item) ([]service.Item, error)) *MockItemService_ActiveCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AddItemPhoto provides a mock function for the type MockItemService
 func (_mock *MockItemService) AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error) {
 	ret := _mock.Called(ctx, input)
@@ -1342,6 +1410,72 @@ func (_c *MockItemService_SearchItems_Call) Return(items []service.Item, err err
 }
 
 func (_c *MockItemService_SearchItems_Call) RunAndReturn(run func(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)) *MockItemService_SearchItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetCopyCount provides a mock function for the type MockItemService
+func (_mock *MockItemService) SetCopyCount(ctx context.Context, in service.SetCopyCountInput) (service.CopyCountResult, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetCopyCount")
+	}
+
+	var r0 service.CopyCountResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetCopyCountInput) (service.CopyCountResult, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetCopyCountInput) service.CopyCountResult); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.CopyCountResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SetCopyCountInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_SetCopyCount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetCopyCount'
+type MockItemService_SetCopyCount_Call struct {
+	*mock.Call
+}
+
+// SetCopyCount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SetCopyCountInput
+func (_e *MockItemService_Expecter) SetCopyCount(ctx any, in any) *MockItemService_SetCopyCount_Call {
+	return &MockItemService_SetCopyCount_Call{Call: _e.mock.On("SetCopyCount", ctx, in)}
+}
+
+func (_c *MockItemService_SetCopyCount_Call) Run(run func(ctx context.Context, in service.SetCopyCountInput)) *MockItemService_SetCopyCount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetCopyCountInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SetCopyCountInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_SetCopyCount_Call) Return(copyCountResult service.CopyCountResult, err error) *MockItemService_SetCopyCount_Call {
+	_c.Call.Return(copyCountResult, err)
+	return _c
+}
+
+func (_c *MockItemService_SetCopyCount_Call) RunAndReturn(run func(ctx context.Context, in service.SetCopyCountInput) (service.CopyCountResult, error)) *MockItemService_SetCopyCount_Call {
 	_c.Call.Return(run)
 	return _c
 }

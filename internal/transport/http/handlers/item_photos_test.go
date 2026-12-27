@@ -190,7 +190,11 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				_, err = part.Write(f.data)
 				require.NoError(t, err)
 			}
-			require.NoError(t, writer.WriteField("keep_background", tt.keepBackground))
+			removeBackground := "1"
+			if tt.keepBackground == "1" {
+				removeBackground = ""
+			}
+			require.NoError(t, writer.WriteField("remove_background", removeBackground))
 			require.NoError(t, writer.Close())
 
 			req := authedRequest(t, http.MethodPost, "/items/"+tt.pathID+"/photos", &body, userID)

@@ -174,7 +174,7 @@ templ addPhotos(item service.Item) {
 					</span>
 					Keep background
 				</button>
-				<input type="hidden" name="keep_background" value="" :value="keep ? '1' : ''"/>
+				<input type="hidden" name="remove_background" value="1" :value="keep ? '' : '1'"/>
 				<p class="text-muted-foreground text-xs" x-show="!keep">Pick several at once. Each photo is saved on its own and the background is removed automatically; your details stay as they are.</p>
 				<p class="text-muted-foreground text-xs" x-show="keep" x-cloak>Pick several at once. Each photo is saved on its own, exactly as taken; your details stay as they are.</p>
 				<div id="gallery-upload-indicator" class="htmx-indicator" role="status" aria-live="polite">

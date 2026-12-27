@@ -47,7 +47,7 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	keep := r.FormValue("keep_background") == "1"
+	keep := keepBackground(r)
 	queued := 0
 	var firstErr error
 	for _, file := range files {

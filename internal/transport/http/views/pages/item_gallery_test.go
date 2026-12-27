@@ -47,7 +47,7 @@ func TestUnitItemGallery(t *testing.T) {
 			want: []string{
 				`aria-labelledby="add-photos-label"`, ">Add photos</p>", fmt.Sprintf(`hx-post="/items/%s/photos"`, itemID),
 				`aria-label="Choose photos"`, " multiple ", `aria-label="Take a photo"`, `capture="environment"`,
-				`role="switch"`, `aria-checked="false"`, `:aria-checked="keep.toString()"`, `name="keep_background"`,
+				`role="switch"`, `aria-checked="false"`, `:aria-checked="keep.toString()"`, `name="remove_background"`,
 				"the background is removed automatically", "exactly as taken",
 			},
 			missing: []string{"Replace photo", ":class", "＋"},
@@ -66,7 +66,7 @@ func TestUnitItemGallery(t *testing.T) {
 			name:    "a full item explains the limit instead of offering uploads",
 			input:   pages.ItemGalleryInput{Item: full, Editable: true},
 			want:    []string{"maximum of 8 extra photos"},
-			missing: []string{`name="keep_background"`},
+			missing: []string{`name="remove_background"`},
 		},
 		{
 			name:    "read-only gallery has no owner controls",

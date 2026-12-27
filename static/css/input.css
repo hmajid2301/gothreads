@@ -397,11 +397,14 @@
   background-size: 28px 28px;
 }
 
+/* Stockinette: one small V per 8px tile, drawn as two thin rays from its apex, so the Vs stack in columns with gaps between them. */
 @utility pattern-knit {
-  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-swatch-white) 3px 4px);
+  background-image: conic-gradient(from -31deg at 50% 70%, color-mix(in oklab, var(--color-swatch-white) 25%, transparent) 0 10deg, transparent 10deg 52deg, color-mix(in oklab, var(--color-swatch-white) 25%, transparent) 52deg 62deg, transparent 62deg);
+  background-size: 8px 8px;
 }
 @utility pattern-knit-soft {
-  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-photo) 3px 4px);
+  background-image: conic-gradient(from -31deg at 50% 70%, color-mix(in oklab, var(--color-photo) 25%, transparent) 0 10deg, transparent 10deg 52deg, color-mix(in oklab, var(--color-photo) 25%, transparent) 52deg 62deg, transparent 62deg);
+  background-size: 8px 8px;
 }
 
 @utility pattern-other {

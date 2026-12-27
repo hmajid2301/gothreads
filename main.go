@@ -536,7 +536,8 @@ func mainLogic() error {
 		TokenRefresher: authHandler,
 	})
 
-	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
+	recordedWeather := service.NewRecordedWeatherService(store.NewDayWeatherStore(pool))
+	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService).WithWeather(recordedWeather, settingsService)
 	httpHandlers := httptransport.Handlers{
 		AIOff:          !conf.AI.Enabled(),
 		AIJobCanceller: store.NewAIJobCancellation(pool, queueStore),

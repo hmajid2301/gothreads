@@ -54,6 +54,8 @@ packages:
       WearStore:
       WearItems:
       WearRepairs:
+      WearWeather:
+      WearUnits:
       RepairCostAttacher:
       CalendarStore:
       OccasionStore:

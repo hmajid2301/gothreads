@@ -26,6 +26,9 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 	{{ aside := len(h.OftenWornWith) > 0 }}
 	<div class="flex flex-col gap-5">
 		@WearHistory(WearHistoryInput{ItemID: in.ItemID, Events: h.Wears, Today: in.Today, Month: in.Month, Autofocus: in.Autofocus})
+		if h.Coat != nil {
+			@coatThermometer(*h.Coat, h.Units)
+		}
 		<div class={ "grid gap-5", templ.KV("lg:grid-cols-5", aside) }>
 			if aside {
 				@oftenWornWith(h.OftenWornWith)
@@ -51,10 +54,13 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 						@components.Eyebrow(group.Label, "")
 						<ol class="flex flex-col gap-4">
 							for _, row := range group.Rows {
-								@historyRowItem(row, historyRowCtx{ItemID: in.ItemID, Today: in.Today})
+								@historyRowItem(row, historyRowCtx{ItemID: in.ItemID, Today: in.Today, Units: h.Units})
 							}
 						</ol>
 					</div>
+				}
+				if legend := historyWeatherLegendFor(h); legend.Show {
+					@historyWeatherLegend(legend)
 				}
 			</section>
 		</div>
@@ -64,6 +70,7 @@ templ ItemHistoryTab(in ItemHistoryInput) {
 type historyRowCtx struct {
 	ItemID uuid.UUID
 	Today  time.Time
+	Units  service.Units
 }
 
 templ historyRowItem(row historyRow, rc historyRowCtx) {
@@ -77,6 +84,9 @@ templ historyRowItem(row historyRow, rc historyRowCtx) {
 				<span class="font-semibold">{ row.Title }</span>
 				if row.Detail != "" {
 					<span class="text-muted-foreground">{ fmt.Sprintf("· %s", row.Detail) }</span>
+				}
+				if row.Weather != nil {
+					@wearWeatherBadge(*row.Weather, rc.Units)
 				}
 			</p>
 			if len(row.WornWith) > 0 {
@@ -105,6 +115,74 @@ templ historyRowItem(row historyRow, rc historyRowCtx) {
 			>✕</button>
 		}
 	</li>
+}
+
+templ wearWeatherBadge(w service.RecordedWeather, units service.Units) {
+	{{ badge := w.HighBadge(units) }}
+	<span data-weather class="text-muted-foreground whitespace-nowrap" title={ fmt.Sprintf("Daily weather for %s", w.LocationName) }>
+		<span aria-hidden="true">{ fmt.Sprintf("· %s", badge.Visible) }</span>
+		<span class="sr-only">{ fmt.Sprintf("%s. Daily weather for %s", badge.Accessible, w.LocationName) }</span>
+	</span>
+}
+
+type historyWeatherLegendInput struct {
+	Show    bool
+	Assumed bool
+	Units   service.Units
+}
+
+func historyWeatherLegendFor(h service.ItemHistory) historyWeatherLegendInput {
+	legend := historyWeatherLegendInput{Units: h.Units}
+	for _, w := range h.Wears {
+		if w.Weather == nil {
+			continue
+		}
+		legend.Show = true
+		if w.Weather.LocationBasis == service.WeatherHomeAssumed {
+			legend.Assumed = true
+		}
+	}
+	return legend
+}
+
+func weatherUnitName(units service.Units) string {
+	if units == service.UnitsImperial {
+		return "Fahrenheit"
+	}
+	return "Celsius"
+}
+
+templ historyWeatherLegend(in historyWeatherLegendInput) {
+	<footer aria-label="Weather key" class="text-muted-foreground border-border flex flex-col gap-1 border-t-2 pt-3 text-xs">
+		<p>{ fmt.Sprintf("Weather shows each wear day's high in %s.", weatherUnitName(in.Units)) }</p>
+		if in.Assumed {
+			@components.WeatherHomeAssumption()
+		}
+		@components.WeatherAttribution(components.WeatherAttributionHistory)
+	</footer>
+}
+
+func coatRange(c service.CoatThermometer, units service.Units) string {
+	low := service.ExplicitRecordedTemperature(c.MinC, units)
+	high := service.ExplicitRecordedTemperature(c.MaxC, units)
+	if low == high {
+		return fmt.Sprintf("Worn on days around %s", low)
+	}
+	return fmt.Sprintf("Worn on days from %s to %s", low, high)
+}
+
+templ coatThermometer(c service.CoatThermometer, units service.Units) {
+	<section aria-labelledby="coat-thermometer-heading" class="border-border bg-card rounded-card shadow-card flex items-start gap-3 border-3 p-4">
+		<span class="shrink-0">
+			@components.IconTile(components.IconTileInput{Fill: components.IconTileInfo, Size: components.IconTileMedium, Glyph: "🌡️"})
+		</span>
+		<div class="flex min-w-0 flex-col gap-1">
+			<h2 id="coat-thermometer-heading" class="text-foreground font-bold">Coat thermometer</h2>
+			<p class="text-foreground text-lg font-semibold">{ coatRange(c, units) }</p>
+			<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Based on %d wear days with weather.", c.Days) }</p>
+			<p class="text-muted-foreground text-xs">Daily lows and highs, not temperatures at the time you wore it.</p>
+		</div>
+	</section>
 }
 
 templ oftenWornWith(counts []service.ItemCount) {
@@ -174,6 +252,7 @@ type historyRow struct {
 	Detail   string
 	Note     string
 	WornWith []service.ItemRef
+	Weather  *service.RecordedWeather
 	rank     int
 }
 
@@ -216,7 +295,7 @@ const (
 func historyTimeline(h service.ItemHistory, today time.Time) []monthGroup {
 	rows := make([]historyRow, 0, len(h.Wears)+len(h.Washes)+2*len(h.Repairs)+1)
 	for _, w := range h.Wears {
-		rows = append(rows, historyRow{Kind: historyWear, WearID: w.ID, On: w.WornOn, Title: "Worn", Detail: w.OutfitName, Note: w.Notes, WornWith: w.WornWith, rank: rankWear})
+		rows = append(rows, historyRow{Kind: historyWear, WearID: w.ID, On: w.WornOn, Title: "Worn", Detail: w.OutfitName, Note: w.Notes, WornWith: w.WornWith, Weather: w.Weather, rank: rankWear})
 	}
 	for _, w := range h.Washes {
 		rows = append(rows, historyRow{Kind: historyWash, On: w.WashedOn, Title: "Washed", Detail: washDetail(w.WearsBefore), rank: rankWash})

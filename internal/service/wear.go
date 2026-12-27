@@ -38,6 +38,7 @@ type WearEvent struct {
 	Item       *Item
 	Net        *NetCost
 	WornWith   []ItemRef
+	Weather    *RecordedWeather
 }
 
 type WashEvent struct {
@@ -64,6 +65,8 @@ type ItemHistory struct {
 	Repairs       []Repair
 	Purchase      Purchase
 	OftenWornWith []ItemCount
+	Units         Units
+	Coat          *CoatThermometer
 }
 
 type Laundry struct {
@@ -122,6 +125,8 @@ type WearService struct {
 	store   WearStore
 	items   WearItems
 	repairs WearRepairs
+	weather WearWeather
+	units   WearUnits
 	now     func() time.Time
 }
 
@@ -238,13 +243,16 @@ func (s *WearService) ItemHistory(ctx context.Context, itemID uuid.UUID) (ItemHi
 	for i := range wears {
 		wears[i].WornWith = byDay[wears[i].WornOn.Format(time.DateOnly)]
 	}
-	return ItemHistory{
+	history := ItemHistory{
 		Wears:         wears,
 		Washes:        washes,
 		Repairs:       repairs,
 		Purchase:      purchaseOf(ctx, item),
 		OftenWornWith: often,
-	}, nil
+		Units:         UnitsMetric,
+	}
+	s.addWeather(ctx, item, &history)
+	return history, nil
 }
 
 func purchaseOf(ctx context.Context, item Item) Purchase {

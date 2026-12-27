@@ -7,6 +7,11 @@
 
     playwright.url = "github:pietdevries94/playwright-web-flake/1.64.1";
 
+    playwright-cli = {
+      url = "github:takeaship/playwright-cli-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     git-hooks = {
       url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -26,6 +31,7 @@
       flake-utils,
       gomod2nix,
       playwright,
+      playwright-cli,
       git-hooks,
       ...
     }:
@@ -37,7 +43,6 @@
             playwright-test
             playwright-driver
             ;
-          playwright-cli = final.callPackage ./nix/playwright-cli.nix { };
         };
         pkgs = import nixpkgs {
           inherit system;
@@ -57,7 +62,6 @@
           go-mockery
 
           playwright-driver
-          playwright-cli
 
           tailwindcss_4
           templ
@@ -67,9 +71,14 @@
           concurrently
         ];
 
-        devShellPackages = myPackages ++ [
-          gomod2nix.packages.${system}.default
-        ];
+        devShellPackages =
+          myPackages
+          ++ [
+            gomod2nix.packages.${system}.default
+          ]
+          ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
+            playwright-cli.packages.${system}.default
+          ];
 
         pre-commit-check = git-hooks.lib.${system}.run {
           src = ./.;

@@ -176,22 +176,6 @@
             }
         },
         {
-            "description": "playwright-cli's Nix derivation pins version and npmDepsHash: refresh them before the dev shell is built",
-            "matchPackageNames": [
-                "@playwright/cli"
-            ],
-            "postUpgradeTasks": {
-                "commands": [
-                    "bash .renovate/playwright-cli.sh {{{newVersion}}}",
-                    "task generate"
-                ],
-                "fileFilters": [
-                    "**/*"
-                ],
-                "executionMode": "branch"
-            }
-        },
-        {
             "description": "playwright-go needs one exact driver version, which comes from the playwright-web-flake input: retag that input to match",
             "matchPackageNames": [
                 "github.com/mxschmitt/playwright-go"

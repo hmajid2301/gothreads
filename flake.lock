@@ -148,13 +148,34 @@
         "type": "github"
       }
     },
+    "playwright-cli": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797590826,
+        "narHash": "sha256-+PAdPrzICstobhEaX1pkSSa2mxN5vfYoTXepedEv9nM=",
+        "owner": "takeaship",
+        "repo": "playwright-cli-nix",
+        "rev": "6399d31b74547a07fa4026a03120b81f774bed3a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "takeaship",
+        "repo": "playwright-cli-nix",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
         "git-hooks": "git-hooks",
         "gomod2nix": "gomod2nix",
         "nixpkgs": "nixpkgs",
-        "playwright": "playwright"
+        "playwright": "playwright",
+        "playwright-cli": "playwright-cli"
       }
     },
     "systems": {

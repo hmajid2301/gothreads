@@ -47,12 +47,13 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				"November 2026", "Office Fit", "Spillover Fit", `id="day-2026-11-03"`, "/calendar?month=2026-10", "/calendar?month=2026-12",
+				"November 2026", "Office Fit", `id="day-2026-11-03"`, "/calendar?month=2026-10", "/calendar?month=2026-12",
 				`href="/calendar?view=week&amp;date=2026-11-01"`, `href="/calendar?month=2026-11" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-14 md:min-h-32", `hx-get="/calendar/days/2026-11-01/edit?panel=1"`,
+				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-14", "md:min-h-24", `hx-get="/calendar/days/2026-11-01/edit?panel=1"`,
 				`id="calendar-fill"`, `hx-post="/calendar/fill"`, "Fill 6 empty days",
 				`id="calendar-key"`, `hx-get="/calendar/summary?month=2026-11"`, `hx-trigger="calendar-day-changed from:body"`,
 			},
+			wantNotInBody: []string{"Spillover Fit"},
 		},
 		{
 			name:  "renders the week containing date",
@@ -68,7 +69,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?view=week&amp;date=2026-12-21"`, `href="/calendar?view=week&amp;date=2027-01-04"`,
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "min-h-20", `id="calendar-grid"`,
+				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "lg:min-h-64", `id="calendar-grid"`,
 				`hx-get="/calendar/summary?view=week&amp;date=2026-12-31"`,
 			},
 		},
@@ -92,7 +93,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(plannedWeek(today), nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"No empty days to fill", ` disabled hx-disabled-elt="this"`},
+			wantInBody: []string{"Nothing to fill", ` disabled aria-describedby="calendar-fill-why"`, "Every day ahead has an outfit."},
 		},
 		{
 			name:  "fill window error",
@@ -217,7 +218,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`id="calendar-fill" hx-swap-oob="true"`, "Fill 5 empty days",
-				`id="calendar-key" hx-swap-oob="true"`, "1 of 30 days logged",
+				`id="calendar-summary" hx-swap-oob="true"`, ">1 of 30</b> days logged",
 				`id="calendar-empty-days" hx-swap-oob="true"`,
 			},
 			wantNotInBody: []string{`id="calendar-grid"`},
@@ -241,7 +242,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(plannedWeek(today), nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{`id="calendar-fill" hx-swap-oob="true"`, "No empty days to fill"},
+			wantInBody:    []string{`id="calendar-fill" hx-swap-oob="true"`, "Nothing to fill", `id="calendar-summary" hx-swap-oob="true"`},
 			wantNotInBody: []string{`id="calendar-key"`, `id="calendar-empty-days"`},
 		},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
@@ -472,7 +473,7 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 				}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Gym Kit", "Office Fit", "Logged Office Fit as worn"},
+			wantInBody: []string{"Gym Kit", "+1 more", "Logged Office Fit as worn"},
 		},
 		{
 			name: "replace swaps the main outfit",
@@ -662,22 +663,24 @@ func TestUnitCalendarHandler_ShowForecast(t *testing.T) {
 			notInBody:  []string{"forecast-" + key(yesterday), "☀️"},
 		},
 		{
-			name:  "no forecast renders nothing",
+			name:  "no forecast clears the loading slots",
 			query: rangeQuery,
 			setupMock: func(weather *mocks.MockCalendarForecaster) {
 				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			notInBody:  []string{"forecast-"},
+			wantInBody: []string{fmt.Sprintf(`id="forecast-%s" hx-swap-oob="true"`, key(tomorrow))},
+			notInBody:  []string{"Forecast:", "forecast-" + key(yesterday), "data-forecast-loading"},
 		},
 		{
-			name:  "weather error renders nothing",
+			name:  "weather error clears the loading slots",
 			query: rangeQuery,
 			setupMock: func(weather *mocks.MockCalendarForecaster) {
 				weather.EXPECT().Forecast(mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
-			notInBody:  []string{"forecast-"},
+			wantInBody: []string{fmt.Sprintf(`id="forecast-%s" hx-swap-oob="true"`, key(tomorrow))},
+			notInBody:  []string{"Forecast:", "data-forecast-loading"},
 		},
 		{
 			name:  "month param still works",
@@ -793,8 +796,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week keeps compact cells", query: "?view=week", want: []string{"/edit?view=week", "flex-row items-center"}, missing: []string{"md:min-h-32"}},
-		{name: "month keeps small cells", query: "", want: []string{"min-h-14 md:min-h-32"}, missing: []string{"view=week"}},
+		{name: "week keeps column cells", query: "?view=week", want: []string{"/edit?view=week", "lg:flex-col lg:gap-2"}, missing: []string{"md:min-h-24"}},
+		{name: "month keeps small cells", query: "", want: []string{"md:min-h-24"}, missing: []string{"view=week"}},
 	}
 
 	for _, tt := range tests {

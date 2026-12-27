@@ -22,7 +22,7 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 
 	openCalendarDay(t, page, day)
 	editor := dayPanel(page)
-	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "+ Build new"}).Click())
+	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build new"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
 	waitForAlpine(t, page)
 
@@ -35,5 +35,5 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?month=%s$`, day.Format("2006-01")))))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned Ahead"))
-	require.NoError(t, expect.Locator(cell).ToContainText("Planned"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
 }

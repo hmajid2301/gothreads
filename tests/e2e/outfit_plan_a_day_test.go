@@ -44,5 +44,5 @@ func TestE2EOutfitPlanADay(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(cell).ToContainText("Planned"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
 }

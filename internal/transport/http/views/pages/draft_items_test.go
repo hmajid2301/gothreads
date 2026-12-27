@@ -56,7 +56,6 @@ func TestUnitDraftItemPages(t *testing.T) {
 	t.Parallel()
 
 	id := uuid.Must(uuid.NewV7())
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	draft := service.Item{ID: id, Name: "Imported Tee", Category: "Tops", IsDraft: true}
 	done := service.Item{ID: id, Name: "Imported Tee", Category: "Tops"}
 	noCategory := service.Item{ID: id, Name: "Imported Tee", IsDraft: true}
@@ -111,16 +110,6 @@ func TestUnitDraftItemPages(t *testing.T) {
 				return pages.OutfitDetail(pages.OutfitDetailInput{Outfit: service.Outfit{Name: "Fit", Items: []service.Item{i}}, Today: time.Time{}})
 			},
 			item: noCategory, want: []string{"Imported Tee"}, missing: []string{"text-foreground\"></span>"},
-		},
-		{
-			name: "calendar peek draft",
-			page: func(i service.Item) templ.Component {
-				return pages.Calendar(pages.CalendarView{
-					Anchor: day, Today: day, Grid: pages.MonthGrid(day),
-					Days: []service.OutfitDay{{Day: day, OutfitID: id, OutfitName: "Work", Status: service.OutfitDayWorn, Items: []service.Item{i}}},
-				})
-			},
-			item: draft, want: []string{">Draft<"},
 		},
 		{name: "edit draft banner", page: func(i service.Item) templ.Component { return pages.EditItem(pages.EditItemInput{Item: i}) }, item: draft, want: []string{
 			"This item was imported and hasn't been checked yet", "Mark as done", `hx-post="/items/` + id.String() + `/publish"`,

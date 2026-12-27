@@ -30,22 +30,46 @@ func TestUnitCalendarPage(t *testing.T) {
 	}{
 		{
 			name: "month view opens days in the panel beside the grid instead of a drawer",
-			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
+			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, FillDays: 3, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
 				{Day: today.AddDate(0, 0, -2), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 2), Status: service.OutfitDayPlanned},
 			}},
 			want: []string{
 				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-panel"`,
 				`hx-push-url="/calendar?day=2026-12-10"`, `hx-sync="#day-panel:replace"`,
 				`aria-label="Selected day"`, `id="day-panel"`, "data-day-pane", `hx-disinherit="*"`, `hx-trigger="load"`,
-				`hx-post="/calendar/fill"`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "1 of 10 days logged",
+				`hx-post="/calendar/fill"`, "Filling 3 days…", `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
+				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
+				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
+				`data-this-week aria-label="This week"`,
 			},
-			missing: []string{`aria-labelledby="day-editor-title"`, `id="day-editor"`, `hx-target="#day-editor"`},
+			missing: []string{`aria-labelledby="day-editor-title"`, `id="day-editor"`, `hx-target="#day-editor"`, ">Today</a>", ">This week</span>"},
 		},
 		{
-			name:    "week view stacks days on phones, lays them out in columns on desktop and keeps the drawer",
-			view:    pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
-			want:    []string{"grid-cols-1 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`},
-			missing: []string{" grid-cols-7", "Calendar key", "days logged", `id="day-panel"`, "hx-push-url"},
+			name:    "nothing to fill says why",
+			view:    pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month)},
+			want:    []string{"Nothing to fill", `aria-describedby="calendar-fill-why"`, `id="calendar-fill-why"`, "Every day ahead has an outfit."},
+			missing: []string{`hx-post="/calendar/fill"`, "Filling"},
+		},
+		{
+			name: "a month away from today links back to it",
+			view: pages.CalendarView{Anchor: month.AddDate(0, 1, 0), Today: today, Selected: month.AddDate(0, 1, 0), Grid: pages.MonthGrid(month.AddDate(0, 1, 0))},
+			want: []string{`>January 2027</h1>`, `>Today</a>`, `<b class="text-foreground font-semibold">31</b> empty days to plan`},
+			missing: []string{"data-this-week", "days logged"},
+		},
+		{
+			name: "week view stacks days on phones, lays them out in columns on desktop and keeps the drawer",
+			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
+			want: []string{
+				"grid-cols-1 gap-2 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`,
+				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
+			},
+			missing: []string{"Calendar key", `id="day-panel"`, "hx-push-url", ">Today</a>", "data-this-week"},
+		},
+		{
+			name: "another week links back to today",
+			view: pages.CalendarView{Anchor: today.AddDate(0, 0, 7), Today: today, Selected: today.AddDate(0, 0, 7), Week: true, Grid: pages.WeekGrid(today.AddDate(0, 0, 7))},
+			want: []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`},
+			missing: []string{">This week</span>"},
 		},
 	}
 
@@ -197,6 +221,27 @@ func TestUnitWeekTitle(t *testing.T) {
 	}
 }
 
+func TestUnitWeekHeading(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		day  time.Time
+		want string
+	}{
+		{name: "same month", day: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), want: "21 – 27 December"},
+		{name: "crosses month", day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), want: "30 Nov – 6 Dec"},
+		{name: "crosses year", day: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), want: "28 Dec – 3 Jan"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, pages.WeekHeading(pages.WeekGrid(tt.day)))
+		})
+	}
+}
+
 func TestUnitDayCell(t *testing.T) {
 	t.Parallel()
 
@@ -239,116 +284,109 @@ func TestUnitDayCell(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "empty past day selects itself with no chips or prompt",
+			name: "empty past day selects itself with no outfit or prompt",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true},
 			want: []string{
 				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-01"`, `@click="selected = &#34;2026-12-01&#34;"`,
 				"border-border-soft border-2", "has-aria-pressed:outline-3",
 			},
-			missing: []string{"/outfits/", "＋", ":class=", "data-worn-mark"},
+			missing: []string{"data-outfit-unit", "＋", ":class=", "data-worn-mark"},
 		},
 		{
-			name:    "empty future day offers to plan",
+			name:    "empty future day offers to plan with a forecast skeleton",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today, InMonth: true},
-			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit?panel=1"`},
+			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit?panel=1"`, "data-forecast-loading"},
 			missing: []string{"data-worn-mark", "data-attention"},
 		},
 		{
-			name:    "empty future days outside the month have no prompt",
-			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 30), Today: today},
-			missing: []string{"＋"},
+			name:    "days past the forecast horizon get no skeleton",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, service.ForecastDays), Today: today, InMonth: true},
+			want:    []string{fmt.Sprintf(`id="forecast-%s"`, today.AddDate(0, 0, service.ForecastDays).Format(time.DateOnly))},
+			missing: []string{"data-forecast-loading"},
 		},
 		{
-			name:    "today gets the orange date disc and a hard shadow",
+			name:    "days outside the month are bare",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 30), Today: today},
+			want:    []string{"border-transparent", "font-medium"},
+			missing: []string{"＋", "forecast-", "aria-label="},
+		},
+		{
+			name:    "today gets the orange date disc and a heavier border",
 			in:      pages.DayCellInput{Day: today, Today: today, InMonth: true, Entries: []service.OutfitDay{entry("Today fit", service.OutfitDayWorn)}},
-			want:    []string{"bg-primary text-ink border-border flex size-6", "shadow-card border-3", "data-worn-mark"},
-			missing: []string{"ring-primary ring-2"},
+			want:    []string{"bg-primary text-ink border-border flex size-6", "shadow-sm border-3", "data-worn-mark", `id="forecast-2026-12-10"`},
+			missing: []string{"data-more"},
 		},
 		{
 			name:    "planned day with a piece at repair needs attention",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: []service.OutfitDay{atRepair}},
-			want:    []string{"data-attention", `title="Desert Boots at repair"`, "⚠ Desert Boots at repair", "bg-highlight border-border", "hidden md:flex"},
+			want:    []string{"data-attention", `title="Desert Boots at repair"`, "⚠ Desert Boots at repair", "bg-highlight border-border"},
 			missing: []string{"data-repair-warning", "data-worn-mark"},
 		},
 		{
-			name: "every outfit is a chip linking to its page",
+			name: "only the main outfit shows, the rest fold into a chip",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: three},
 			want: []string{
-				"Going out", "Lounging", "Sleep",
-				fmt.Sprintf(`href="/outfits/%s"`, three[0].OutfitID), fmt.Sprintf(`href="/outfits/%s"`, three[2].OutfitID),
+				">Going out</span>", "+2 more", ">+2</span>", `aria-label="Show Tuesday 1 December, 3 outfits"`,
 			},
-			missing: []string{"+2", "more outfits"},
+			missing: []string{"Lounging", "Sleep", "/outfits/", `role="tooltip"`},
 		},
 		{
-			name: "hovering a chip lists every piece",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: three[:1]},
-			want: []string{`role="tooltip"`, `x-show="peek"`, "3 pieces", ">Oat Knit</p>", ">Dark Jeans</p>", ">Desert Boots</p>"},
-		},
-		{
-			name:    "planned day is dashed with a faded bar and the forecast slot",
+			name:    "planned day is dashed with a full bar and the forecast slot",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: planned},
-			want:    []string{"border-border border-2 border-dashed", `<span class="block opacity-50" data-planned-bar>`, `id="forecast-2026-12-12"`},
-			missing: []string{"data-worn-mark", "data-attention", "＋"},
+			want:    []string{"border-border bg-card border-2 border-dashed", "data-planned-bar", `id="forecast-2026-12-12"`},
+			missing: []string{"data-worn-mark", "data-attention", "＋", "opacity-50"},
 		},
 		{
-			name:    "worn day is a plain card with a mint tick, a full bar and no forecast slot",
+			name:    "worn day is a plain card with a mint tick and no forecast slot",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: three},
-			want:    []string{"border-border-soft bg-card border-2", "data-worn-mark", `<span class="block">`},
-			missing: []string{`id="forecast-2026-12-01"`, "bg-secondary text-ink shadow-sm", "md:border-2", "opacity-50", "data-planned-bar"},
+			want:    []string{"border-border-soft bg-card border-2", "data-worn-mark", "data-colour-bar"},
+			missing: []string{`id="forecast-2026-12-01"`, "data-planned-bar"},
 		},
 		{
-			name: "day photo leads the desktop preview",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{withPhoto}},
-			want: []string{`src="/images/day.png?w=480"`},
-		},
-		{
-			name:    "every core item gets a card and a bar segment",
+			name:    "the collage keeps fixed core slots",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{full}},
-			want:    []string{`alt="Rain Mac"`, `alt="Oat Knit"`, `alt="Dark Jeans"`, `alt="Runners"`, "bg-swatch-soft-navy", "bg-swatch-navy"},
-			missing: []string{`alt="Watch"`, `alt="Belt"`, ">+"},
+			want:    []string{`data-slot="outer layer"`, "/images/mac.png", "/images/knit.png", "/images/jeans.png", "/images/runners.png", "bg-swatch-navy", "bg-swatch-beige"},
+			missing: []string{"/images/watch.png", "/images/belt.png", "data-empty-slot"},
 		},
 		{
-			name: "swapped entries keep their mark",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{swapped}},
-			want: []string{">swapped</span>"},
-		},
-		{
-			name: "occasions show under the name",
+			name: "the first occasion shows beside the name with a count",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{occasions}},
-			want: []string{"Date · Prayer"},
+			want: []string{"Date +1</span>", `title="Night · Date · Prayer"`},
 		},
 		{
 			name:    "out of month days cannot be selected",
 			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
-			want:    []string{"text-muted-foreground", "Going out"},
-			missing: []string{`aria-label="Show Tuesday 1 December"`},
+			want:    []string{"text-muted-foreground"},
+			missing: []string{`aria-label="Show Tuesday 1 December`, "Going out"},
 		},
 		{
-			name: "week row lays chips out side by side",
+			name: "week day shows the main outfit and a more chip",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
-			want: []string{"flex-row items-center", "flex w-80 max-w-full items-center gap-3", `<li class="max-w-full min-w-0">`, `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			want: []string{"lg:flex-col", "data-outfit-collage", ">Going out</span>", "+2 more", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			missing: []string{"Lounging", "bg-secondary text-ink shadow-sm"},
 		},
 		{
-			name: "week day turns into a column on desktop with a card preview",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
-			want: []string{"lg:flex-col lg:items-stretch", "lg:w-full lg:flex-col", `<span class="block w-24 shrink-0 lg:hidden">`, `<span class="hidden lg:block">`},
+			name:    "today in the week gets the date disc",
+			in:      pages.DayCellInput{Day: today, Today: today, InMonth: true, Week: true, Entries: three[:1]},
+			want:    []string{"bg-primary text-ink border-border flex size-7", "shadow-sm border-3"},
+			missing: []string{"data-more"},
 		},
 		{
 			name:    "empty past week day offers to log",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
-			want:    []string{"+ Log", "border-dashed"},
-			missing: []string{"+ Plan"},
+			want:    []string{"＋ Log", "border-dashed"},
+			missing: []string{"＋ Plan"},
 		},
 		{
-			name:    "empty future week day offers to plan",
+			name:    "empty future week day offers to plan under the forecast",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 1), Today: today, InMonth: true, Week: true},
-			want:    []string{"+ Plan"},
-			missing: []string{"+ Log"},
+			want:    []string{"＋ Plan", "border-border text-foreground", "data-forecast-loading"},
+			missing: []string{"＋ Log"},
 		},
 		{
 			name:    "week day with outfits has no add prompt",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
-			missing: []string{"+ Log", "+ Plan"},
+			missing: []string{"＋ Log", "＋ Plan"},
 		},
 	}
 
@@ -362,58 +400,6 @@ func TestUnitDayCell(t *testing.T) {
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
-			}
-		})
-	}
-}
-
-func TestUnitDayCellPreviews(t *testing.T) {
-	t.Parallel()
-
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	entry := func(name string, prefix string) service.OutfitDay {
-		return service.OutfitDay{
-			ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: name, Status: service.OutfitDayWorn,
-			Items: []service.Item{
-				{Name: prefix + " Mac", Category: "Outerwear", ImageURL: "/images/mac.png"},
-				{Name: prefix + " Tee", Category: "Tops", ImageURL: "/images/tee.png"},
-				{Name: prefix + " Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png"},
-				{Name: prefix + " Boots", Category: "Shoes", ImageURL: "/images/boots.png"},
-			},
-		}
-	}
-	office, gig := entry("Office", "Office"), entry("Gig", "Gig")
-	const colourBar = "h-1.5 w-full overflow-hidden rounded-full"
-
-	tests := []struct {
-		name      string
-		entries   []service.OutfitDay
-		wantCount map[string]int
-	}{
-		{
-			name:      "one entry uses the grid",
-			entries:   []service.OutfitDay{office},
-			wantCount: map[string]int{"w-52/100": 4, "w-28/100": 0, "w-18/25": 0, `alt="Office Mac"`: 1, `font-semibold">Office<`: 1, colourBar: 1},
-		},
-		{
-			name:    "two entries use a strip each on desktop and stack their bars",
-			entries: []service.OutfitDay{office, gig},
-			wantCount: map[string]int{
-				"w-52/100": 0, "w-28/100": 8, "w-18/25": 0, `alt="Office Mac"`: 1, `alt="Gig Mac"`: 1,
-				`font-semibold">Office<`: 1, `font-semibold">Gig<`: 1, colourBar: 2,
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.DayCell(pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: tt.entries}))
-
-			for s, n := range tt.wantCount {
-				assert.Equal(t, n, strings.Count(html, s), s)
 			}
 		})
 	}

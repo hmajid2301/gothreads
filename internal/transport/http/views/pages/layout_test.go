@@ -130,7 +130,7 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 		{
 			name: "calendar cells drop the forecast temperature when narrow",
 			page: templ.Join(
-				pages.ForecastBadge(day, &weather, false),
+				pages.ForecastBadge(day, &weather, false, false),
 				pages.DayCell(pages.DayCellInput{Day: day, Today: day, InMonth: true}),
 			),
 			classes: [][]string{{"@max-day:hidden"}, {"hidden", "@max-day:inline"}, {"relative", "@container"}},

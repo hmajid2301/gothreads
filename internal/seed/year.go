@@ -245,7 +245,11 @@ func LoadYear(ctx context.Context, in LoadYearInput) error {
 			return fmt.Errorf("failed to log %s: %w", d.Day.Format(time.DateOnly), err)
 		}
 	}
-	return nil
+	occasionIDs, err := insertOccasions(ctx, store.NewOccasionStore(in.Pool))
+	if err != nil {
+		return err
+	}
+	return logCalendarExtras(ctx, logCalendarInput{WearStore: wears, OutfitIDs: outfitIDs, OccasionIDs: occasionIDs, Today: today})
 }
 
 func seededItemIDs(ctx context.Context, queries *db.Queries) (map[string]uuid.UUID, error) {

@@ -31,8 +31,6 @@ type forecastResponse struct {
 
 const hourLayout = "2006-01-02T15:04"
 
-const forecastDays = 16
-
 type cachedForecast struct {
 	forecast  service.Forecast
 	fetchedAt time.Time
@@ -52,7 +50,7 @@ func (c *Client) Forecast(ctx context.Context, lat, lon float64) (service.Foreca
 	params.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
 	params.Set("hourly", "weather_code,temperature_2m,precipitation_probability")
 	params.Set("timezone", "auto")
-	params.Set("forecast_days", strconv.Itoa(forecastDays))
+	params.Set("forecast_days", strconv.Itoa(service.ForecastDays))
 	reqURL := fmt.Sprintf("%s/v1/forecast?%s", c.forecastURL, params.Encode())
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)

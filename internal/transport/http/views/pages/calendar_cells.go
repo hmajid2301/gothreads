@@ -18,7 +18,19 @@ const (
 	cellWorn
 	cellPlanned
 	cellToday
+	cellOutside
 )
+
+func monthCellState(in DayCellInput, entries []service.OutfitDay) cellState {
+	if !in.InMonth {
+		return cellOutside
+	}
+	return dayCellState(entries, in.Day, in.Today)
+}
+
+func weekCellState(in DayCellInput, entries []service.OutfitDay) cellState {
+	return dayCellState(entries, in.Day, in.Today)
+}
 
 func dayCellState(entries []service.OutfitDay, day, today time.Time) cellState {
 	switch {
@@ -38,13 +50,15 @@ func dayCellState(entries []service.OutfitDay, day, today time.Time) cellState {
 func (s cellState) boxClass() string {
 	switch s {
 	case cellToday:
-		return "border-border bg-card shadow-card border-3"
+		return "border-border bg-card shadow-sm border-3"
 	case cellWorn:
 		return "border-border-soft bg-card border-2"
 	case cellPlanned:
-		return "border-border border-2 border-dashed"
+		return "border-border bg-card border-2 border-dashed"
 	case cellEmptyFuture:
 		return "border-border-soft border-2 border-dashed"
+	case cellOutside:
+		return "border-2 border-transparent"
 	default:
 		return "border-border-soft border-2"
 	}
@@ -53,28 +67,74 @@ func (s cellState) boxClass() string {
 func monthDateClass(day, today time.Time, inMonth bool) string {
 	switch {
 	case day.Equal(today):
-		return "bg-primary text-ink border-border flex size-6 items-center justify-center rounded-full border-2 font-bold"
+		return "bg-primary text-ink border-border flex size-6 shrink-0 items-center justify-center rounded-full border-2 font-bold"
 	case !inMonth:
-		return "text-muted-foreground flex size-6 items-center justify-center font-bold"
+		return "text-muted-foreground flex size-6 shrink-0 items-center justify-center font-medium"
 	default:
-		return "flex size-6 items-center justify-center font-bold"
+		return "flex size-6 shrink-0 items-center justify-center font-bold"
 	}
 }
 
-func entryBarClass(entry service.OutfitDay) string {
-	if entry.Status == service.OutfitDayPlanned {
-		return "block opacity-50"
+func weekDateClass(day, today time.Time) string {
+	if day.Equal(today) {
+		return "bg-primary text-ink border-border flex size-7 items-center justify-center rounded-full border-2 text-base font-bold"
 	}
-	return "block"
+	return "text-foreground flex size-7 items-center justify-center text-base font-bold"
 }
 
-func anyWorn(entries []service.OutfitDay) bool {
+func weekSlotClass(day, today time.Time) string {
+	if day.After(today) {
+		return "border-border text-foreground pointer-events-none relative flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold"
+	}
+	return "border-border-soft text-muted-foreground pointer-events-none relative flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold"
+}
+
+func monthBarsClass(attention string) string {
+	if attention != "" {
+		return "hidden"
+	}
+	return "flex"
+}
+
+func anyWornEntry(entries []service.OutfitDay) bool {
 	for _, e := range entries {
 		if e.Status != service.OutfitDayPlanned {
 			return true
 		}
 	}
 	return false
+}
+
+type MonthWeek struct {
+	Days    []time.Time
+	Current bool
+}
+
+func MonthWeeks(grid []time.Time, today time.Time) []MonthWeek {
+	weeks := make([]MonthWeek, 0, len(grid)/7)
+	for i := 0; i+7 <= len(grid); i += 7 {
+		days := grid[i : i+7]
+		weeks = append(weeks, MonthWeek{Days: days, Current: !today.Before(days[0]) && !today.After(days[6])})
+	}
+	return weeks
+}
+
+func monthWeekClass(current bool) string {
+	if current {
+		return "bg-surface ring-border-soft grid grid-cols-7 gap-1 rounded-xl p-1 ring-2 ring-inset md:gap-2 md:rounded-2xl md:p-1.5"
+	}
+	return "grid grid-cols-7 gap-1 rounded-xl p-1 md:gap-2 md:rounded-2xl md:p-1.5"
+}
+
+func forecastPending(day, today time.Time) bool {
+	return !day.Before(today) && day.Before(today.AddDate(0, 0, service.ForecastDays))
+}
+
+func forecastOn(forecast map[string]service.Weather, day time.Time) *service.Weather {
+	if w, ok := forecast[day.Format(time.DateOnly)]; ok {
+		return &w
+	}
+	return nil
 }
 
 type DayConflict struct {
@@ -164,24 +224,37 @@ func dayAttention(entries []service.OutfitDay, day, today time.Time) string {
 	return strings.Join(notes, " · ")
 }
 
-func (v CalendarView) loggedDays() (int, int) {
+type calendarSummary struct {
+	logged, elapsed, ahead int
+}
+
+func (v CalendarView) summary() calendarSummary {
 	worn := map[string]bool{}
+	taken := map[string]bool{}
 	for _, d := range v.Days {
+		key := d.Day.Format(time.DateOnly)
+		taken[key] = true
 		if d.Status != service.OutfitDayPlanned {
-			worn[d.Day.Format(time.DateOnly)] = true
+			worn[key] = true
 		}
 	}
-	logged, elapsed := 0, 0
+	var s calendarSummary
 	for _, d := range v.Grid {
-		if d.Month() != v.Anchor.Month() || d.After(v.Today) {
-			continue
-		}
-		elapsed++
-		if worn[d.Format(time.DateOnly)] {
-			logged++
+		key := d.Format(time.DateOnly)
+		switch {
+		case !v.inRange(d):
+		case d.After(v.Today):
+			if !taken[key] {
+				s.ahead++
+			}
+		default:
+			s.elapsed++
+			if worn[key] {
+				s.logged++
+			}
 		}
 	}
-	return logged, elapsed
+	return s
 }
 
 const emptyDaysShown = 5

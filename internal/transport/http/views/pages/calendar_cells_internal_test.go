@@ -26,9 +26,9 @@ func TestUnitDayCellState(t *testing.T) {
 	}{
 		{name: "worn day is a plain card", day: today.AddDate(0, 0, -1), entries: []service.OutfitDay{worn}, want: cellWorn, wantClass: "border-border-soft bg-card border-2"},
 		{name: "worn and planned on one day counts as worn", day: today.AddDate(0, 0, -1), entries: []service.OutfitDay{planned, worn}, want: cellWorn, wantClass: "border-border-soft bg-card border-2"},
-		{name: "planned day is dashed", day: today.AddDate(0, 0, 4), entries: []service.OutfitDay{planned}, want: cellPlanned, wantClass: "border-border border-2 border-dashed"},
-		{name: "today has a hard shadow", day: today, entries: []service.OutfitDay{worn}, want: cellToday, wantClass: "border-border bg-card shadow-card border-3"},
-		{name: "empty today is still today", day: today, want: cellToday, wantClass: "border-border bg-card shadow-card border-3"},
+		{name: "planned day is dashed", day: today.AddDate(0, 0, 4), entries: []service.OutfitDay{planned}, want: cellPlanned, wantClass: "border-border bg-card border-2 border-dashed"},
+		{name: "today has a hard shadow", day: today, entries: []service.OutfitDay{worn}, want: cellToday, wantClass: "border-border bg-card shadow-sm border-3"},
+		{name: "empty today is still today", day: today, want: cellToday, wantClass: "border-border bg-card shadow-sm border-3"},
 		{name: "empty future day is dashed and soft", day: today.AddDate(0, 0, 1), want: cellEmptyFuture, wantClass: "border-border-soft border-2 border-dashed"},
 		{name: "empty past day is soft", day: today.AddDate(0, 0, -3), want: cellEmptyPast, wantClass: "border-border-soft border-2"},
 	}
@@ -144,7 +144,7 @@ func TestUnitDayConflicts(t *testing.T) {
 	}
 }
 
-func TestUnitCalendarLoggedDays(t *testing.T) {
+func TestUnitCalendarSummary(t *testing.T) {
 	t.Parallel()
 
 	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -159,26 +159,81 @@ func TestUnitCalendarLoggedDays(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		today       time.Time
-		wantLogged  int
-		wantElapsed int
+		name  string
+		view  CalendarView
+		today time.Time
+		want  calendarSummary
 	}{
-		{name: "current month counts days up to today", today: day(26), wantLogged: 2, wantElapsed: 26},
-		{name: "past month counts every day", today: time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), wantLogged: 2, wantElapsed: 31},
-		{name: "future month has nothing to log", today: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), wantLogged: 0, wantElapsed: 0},
+		{
+			name: "current month counts logged days up to today and empty days after",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december)}, today: day(26),
+			want: calendarSummary{logged: 2, elapsed: 26, ahead: 4},
+		},
+		{
+			name: "past month counts every day",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december)}, today: time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC),
+			want: calendarSummary{logged: 2, elapsed: 31},
+		},
+		{
+			name: "future month only has days to plan",
+			view: CalendarView{Anchor: december, Grid: MonthGrid(december)}, today: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
+			want: calendarSummary{ahead: 27},
+		},
+		{
+			name: "week counts its own days",
+			view: CalendarView{Anchor: day(27), Grid: WeekGrid(day(1)), Week: true}, today: day(2),
+			want: calendarSummary{logged: 2, elapsed: 3, ahead: 3},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			view := CalendarView{Anchor: december, Today: tt.today, Grid: MonthGrid(december), Days: days}
+			view := tt.view
+			view.Today, view.Days = tt.today, days
 
-			logged, elapsed := view.loggedDays()
+			assert.Equal(t, tt.want, view.summary())
+		})
+	}
+}
 
-			assert.Equal(t, tt.wantLogged, logged)
-			assert.Equal(t, tt.wantElapsed, elapsed)
+func TestUnitMonthWeeks(t *testing.T) {
+	t.Parallel()
+
+	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
+
+	tests := []struct {
+		name      string
+		today     time.Time
+		wantStart time.Time
+		wantNone  bool
+	}{
+		{name: "a Sunday belongs to the week that started on Monday", today: day(12, 27), wantStart: day(12, 21)},
+		{name: "a Monday starts its own week", today: day(12, 21), wantStart: day(12, 21)},
+		{name: "the leading November days share the first row", today: day(11, 30), wantStart: day(11, 30)},
+		{name: "a day outside the grid marks no week", today: day(11, 20), wantNone: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			weeks := MonthWeeks(MonthGrid(december), tt.today)
+
+			var current []time.Time
+			for _, w := range weeks {
+				assert.Len(t, w.Days, 7)
+				if w.Current {
+					current = append(current, w.Days[0])
+				}
+			}
+			if tt.wantNone {
+				assert.Empty(t, current)
+				return
+			}
+			assert.Equal(t, []time.Time{tt.wantStart}, current)
 		})
 	}
 }

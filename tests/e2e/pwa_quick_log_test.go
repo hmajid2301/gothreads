@@ -45,7 +45,7 @@ func TestE2EPWAQuickLogTapToLog(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/calendar")
 	cell := page.Locator("#day-" + today)
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(cell).ToContainText("Worn"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-worn-mark]")).ToHaveCount(1))
 }
 
 func TestE2EPWAInstallPrompt(t *testing.T) {

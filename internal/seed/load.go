@@ -521,6 +521,29 @@ func logCalendar(ctx context.Context, input logCalendarInput) error {
 	return nil
 }
 
+func logCalendarExtras(ctx context.Context, input logCalendarInput) error {
+	occasionsByOutfit := make(map[string][]uuid.UUID, len(Outfits))
+	for _, outfit := range Outfits {
+		for _, name := range outfit.Occasions {
+			occasionsByOutfit[outfit.Key] = append(occasionsByOutfit[outfit.Key], input.OccasionIDs[name])
+		}
+	}
+	for _, day := range YearExtras {
+		wornOn := input.Today.AddDate(0, 0, -day.DaysAgo)
+		entry, err := input.WearStore.SetOutfitDay(ctx, service.SetOutfitDayParams{
+			Day: wornOn, OutfitID: input.OutfitIDs[day.OutfitKey], Status: service.OutfitDayWorn, Append: true,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to add %q %d days ago: %w", day.OutfitKey, day.DaysAgo, err)
+		}
+		ref := service.EntryRef{Day: wornOn, ID: entry.ID}
+		if err := input.WearStore.SetCalendarEntryOccasions(ctx, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: occasionsByOutfit[day.OutfitKey]}); err != nil {
+			return fmt.Errorf("failed to tag %q %d days ago: %w", day.OutfitKey, day.DaysAgo, err)
+		}
+	}
+	return nil
+}
+
 var seedCurrencies = []struct{ symbol, code string }{{"£", "GBP"}, {"€", "EUR"}}
 
 func parseSeedMoney(amount string) (int64, string, error) {

@@ -328,7 +328,6 @@ func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	forecast, err := h.weather.Forecast(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
-		return
 	}
 
 	templ.Handler(pages.ForecastBadges(from, to, clock.Today(ctx), forecast)).ServeHTTP(w, r)
@@ -354,7 +353,6 @@ func (h *CalendarHandler) showAheadForecast(w http.ResponseWriter, r *http.Reque
 	forecast, err := h.weather.Forecast(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
-		return
 	}
 
 	templ.Handler(pages.AheadForecasts(days, clock.Today(ctx), forecast)).ServeHTTP(w, r)

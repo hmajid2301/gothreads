@@ -88,6 +88,8 @@ func (w Weather) Phrase() string {
 	return fmt.Sprintf("%s, with rain likely", phrase)
 }
 
+const ForecastDays = 16
+
 func (w Weather) Wet() bool {
 	switch c := w.Code; {
 	case c >= 51 && c <= 67, c >= 71 && c <= 77, c >= 80 && c <= 86, c >= 95 && c <= 99:

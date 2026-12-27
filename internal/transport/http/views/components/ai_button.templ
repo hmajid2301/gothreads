@@ -29,6 +29,7 @@ type AIButtonInput struct {
 	Label        string
 	LabelExpr    string
 	PendingLabel string
+	BusyLabel    string
 	Action       service.AIAction
 	Attrs        templ.Attributes
 	State        AIState
@@ -95,6 +96,9 @@ templ AIButton(in AIButtonInput) {
 				<span aria-hidden="true">@AIBadge()</span>
 				if in.LabelExpr != "" && in.State != AIError {
 					<span x-text={ in.LabelExpr }>{ in.label() }</span>
+				} else if in.BusyLabel != "" && in.State != AIError {
+					<span class="htmx-request:hidden">{ in.label() }</span>
+					<span class="hidden htmx-request:inline" aria-hidden="true">{ in.BusyLabel }</span>
 				} else {
 					<span>{ in.label() }</span>
 				}

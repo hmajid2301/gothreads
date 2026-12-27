@@ -2,7 +2,7 @@
 SELECT id FROM jobs
 WHERE id = sqlc.arg(job_id)::uuid AND user_id = sqlc.arg(user_id)::uuid
   AND river_job_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(river_job_id)::bigint, 0)
-  AND kind IN ('item.analyze_upload', 'item.import_link')
+  AND kind IN ('item.analyze_upload', 'item.import_link', 'item.photo')
   AND status IN ('pending', 'queued', 'processing', 'retrying', 'failed')
   AND result IS NULL AND resource_id IS NULL
   AND COALESCE(payload->>'retried_as', '') = ''

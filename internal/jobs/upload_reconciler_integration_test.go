@@ -361,6 +361,21 @@ func TestIntegrationUploadReconciler_BoundedPassAndMetrics(t *testing.T) {
 	require.Equal(t, int64(1), counters["uploads_reconcile_operator_flagged_total"])
 }
 
+func TestIntegrationUploadReconciler_RepairsItemPhotoJobs(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	ctx := reconcileUser(t, pool)
+	job := seedReconcileUpload(t, ctx, pool, reconcileFixture{"processing", "discarded", `{}`})
+	_, err := pool.Exec(ctx, `UPDATE jobs SET kind = $1 WHERE id = $2`, service.ItemPhotoJobKind, job.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, newUploadReconciler(t, pool).RunOnce(t.Context()))
+
+	row, err := db.New(pool).GetJob(ctx, db.GetJobParams{ID: job.ID, UserID: job.UserID})
+	require.NoError(t, err)
+	require.Equal(t, "failed", string(row.Status))
+}
+
 func startUploadReconciler(t *testing.T, pool *pgxpool.Pool, interval time.Duration) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())

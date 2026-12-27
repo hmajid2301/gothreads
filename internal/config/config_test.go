@@ -247,9 +247,10 @@ func TestUnitImportConfig(t *testing.T) {
 
 func TestUnitWeatherHistoryConfig(t *testing.T) {
 	tests := []struct {
-		name string
-		env  map[string]string
-		want Weather
+		name    string
+		env     map[string]string
+		want    Weather
+		wantErr string
 	}{
 		{
 			name: "defaults keep history off",
@@ -260,9 +261,34 @@ func TestUnitWeatherHistoryConfig(t *testing.T) {
 			env: map[string]string{
 				"GOTHREADS_WEATHER_ARCHIVE_URL": "http://smocker:9024", "GOTHREADS_WEATHER_API_KEY": "key",
 				"GOTHREADS_WEATHER_HISTORY_ENABLED": "true", "GOTHREADS_WEATHER_HISTORY_MIN_INTERVAL": "30s",
-				"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "100",
+				"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "100", "GOTHREADS_WEATHER_HISTORY_SECRET": weatherSecret,
 			},
-			want: Weather{ArchiveURL: "http://smocker:9024", APIKey: "key", HistoryEnabled: true, HistoryMinInterval: 30 * time.Second, HistoryDailyLimit: 100},
+			want: Weather{ArchiveURL: "http://smocker:9024", APIKey: "key", HistoryEnabled: true, HistoryMinInterval: 30 * time.Second, HistoryDailyLimit: 100, HistorySecret: weatherSecret},
+		},
+		{
+			name:    "zero daily limit is rejected",
+			env:     map[string]string{"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "0"},
+			wantErr: "GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT",
+		},
+		{
+			name:    "negative daily limit is rejected",
+			env:     map[string]string{"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "-5"},
+			wantErr: "GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT",
+		},
+		{
+			name:    "daily limit above the default is rejected",
+			env:     map[string]string{"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "2001"},
+			wantErr: "GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT",
+		},
+		{
+			name:    "interval below the default is rejected",
+			env:     map[string]string{"GOTHREADS_WEATHER_HISTORY_MIN_INTERVAL": "1s"},
+			wantErr: "GOTHREADS_WEATHER_HISTORY_MIN_INTERVAL",
+		},
+		{
+			name:    "enabled history needs a secret",
+			env:     map[string]string{"GOTHREADS_WEATHER_HISTORY_ENABLED": "true", "GOTHREADS_WEATHER_HISTORY_SECRET": "short"},
+			wantErr: "GOTHREADS_WEATHER_HISTORY_SECRET",
 		},
 	}
 
@@ -274,8 +300,12 @@ func TestUnitWeatherHistoryConfig(t *testing.T) {
 			}
 
 			cfg, err := LoadConfig(t.Context())
-			require.NoError(t, err)
 
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
 			got := cfg.Weather
 			got.GeocodingURL, got.ForecastURL, got.CacheTTL = "", "", 0
 			require.Equal(t, tt.want, got)
@@ -318,3 +348,5 @@ func setRequiredEnv(t *testing.T) {
 
 	t.Setenv("GOTHREADS_REMBG_URL", "http://rembg")
 }
+
+const weatherSecret = "0123456789abcdef0123456789abcdef"

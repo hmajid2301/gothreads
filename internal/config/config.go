@@ -121,10 +121,30 @@ type Weather struct {
 	CacheTTL     time.Duration `env:"CACHE_TTL, default=30m"`
 	ArchiveURL   string        `env:"ARCHIVE_URL, default=https://archive-api.open-meteo.com"`
 	APIKey       string        `env:"API_KEY"`
-	// History budget knobs can only lower the defaults (one request per 5s, 2000 a UTC day).
+
 	HistoryEnabled     bool          `env:"HISTORY_ENABLED, default=false"`
 	HistoryMinInterval time.Duration `env:"HISTORY_MIN_INTERVAL, default=5s"`
 	HistoryDailyLimit  int           `env:"HISTORY_DAILY_LIMIT, default=2000"`
+	HistorySecret      string        `env:"HISTORY_SECRET"`
+}
+
+const (
+	weatherHistoryMinInterval = 5 * time.Second
+	weatherHistoryDailyLimit  = 2000
+	weatherHistorySecretBytes = 32
+)
+
+func validateWeatherConfig(cfg Weather) error {
+	if cfg.HistoryMinInterval < weatherHistoryMinInterval {
+		return fmt.Errorf("expected GOTHREADS_WEATHER_HISTORY_MIN_INTERVAL to be at least %s but received: %s", weatherHistoryMinInterval, cfg.HistoryMinInterval)
+	}
+	if cfg.HistoryDailyLimit <= 0 || cfg.HistoryDailyLimit > weatherHistoryDailyLimit {
+		return fmt.Errorf("expected GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT to be between 1 and %d but received: %d", weatherHistoryDailyLimit, cfg.HistoryDailyLimit)
+	}
+	if cfg.HistoryEnabled && len(cfg.HistorySecret) < weatherHistorySecretBytes {
+		return fmt.Errorf("expected GOTHREADS_WEATHER_HISTORY_SECRET to be at least %d bytes when history is enabled", weatherHistorySecretBytes)
+	}
+	return nil
 }
 
 type ProductPage struct {
@@ -198,6 +218,10 @@ func LoadConfig(ctx context.Context) (*Config, error) {
 	}
 
 	if err := validateMCPConfig(cfg.MCP); err != nil {
+		return nil, err
+	}
+
+	if err := validateWeatherConfig(cfg.Weather); err != nil {
 		return nil, err
 	}
 

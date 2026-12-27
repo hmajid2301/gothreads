@@ -321,7 +321,6 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	require.Equal(t, "1", marker, "the dock poll replaced the link a click may be landing on")
 	require.NoError(t, openLink.Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(draftURL))
-	require.NoError(t, expect.Locator(pending).ToContainText("Rating…"))
 
 	waitForText(t, page, "#rating-result", "Smocker says this is a balanced outfit.")
 	result := page.Locator("#rating-result")

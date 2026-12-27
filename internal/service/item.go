@@ -58,7 +58,6 @@ type RepairCostAttacher interface {
 type ItemTransactions interface {
 	RecordReplacementImage(ctx context.Context, key string) error
 	ItemJobCompleter
-	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
 	CompleteItemPhotoJob(ctx context.Context, input CompleteItemPhotoJobInput) (CompleteItemPhotoJobResult, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
 	CreateClone(ctx context.Context, input CreateCloneInput) (Item, error)

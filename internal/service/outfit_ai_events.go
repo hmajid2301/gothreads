@@ -99,6 +99,9 @@ func (s *OutfitService) ListRecentOutfitAIEvents(ctx context.Context, userID uui
 }
 
 func outfitSuggestEventFromSnapshot(row JobSnapshot, itemMap map[string]Item) (OutfitAIEvent, bool, error) {
+	if jobDismissed(row.Payload) {
+		return OutfitAIEvent{}, false, nil
+	}
 	switch row.Status {
 	case JobStatusFailed:
 		return OutfitAIEvent{

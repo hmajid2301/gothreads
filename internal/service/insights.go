@@ -726,6 +726,8 @@ type NewInsightsServiceInput struct {
 	Calendar InsightsCalendar
 	States   InsightsStates
 	Weather  InsightsWeather
+	History  InsightsHistory
+	Settings InsightsSettings
 	Now      func() time.Time
 }
 
@@ -740,6 +742,8 @@ type InsightsService struct {
 	calendar InsightsCalendar
 	states   InsightsStates
 	weather  InsightsWeather
+	history  InsightsHistory
+	settings InsightsSettings
 	now      func() time.Time
 }
 
@@ -750,7 +754,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	}
 	return &InsightsService{
 		store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs,
-		trips: in.Trips, calendar: in.Calendar, states: in.States, weather: in.Weather, now: now,
+		trips: in.Trips, calendar: in.Calendar, states: in.States, weather: in.Weather, history: in.History, settings: in.Settings, now: now,
 	}
 }
 

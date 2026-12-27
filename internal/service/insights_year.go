@@ -63,6 +63,8 @@ type BuildYearReviewInput struct {
 	OutfitWears []OutfitWear
 	Trips       []TripSpan
 	Pieces      []TripPieceFlag
+	Weather     map[time.Time]RecordedWeather
+	Units       Units
 }
 
 type YearReview struct {
@@ -73,9 +75,11 @@ type YearReview struct {
 	Uniform  *YearUniform
 	Colour   *YearColour
 	Money    *YearMoney
-	Road     *YearRoad
-	Goodbyes *YearGoodbyes
-	Next     *YearNext
+	Road       *YearRoad
+	Weather    *YearWeather
+	WeatherErr error
+	Goodbyes   *YearGoodbyes
+	Next       *YearNext
 }
 
 type YearDays struct {
@@ -181,6 +185,7 @@ func BuildYearReview(in BuildYearReviewInput) YearReview {
 	out.Money = yearMoney(in.Items, ledger, r)
 	road, tally := yearRoad(yearRoadInput{today: in.Today, items: byID, trips: in.Trips, pieces: in.Pieces, ledger: ledger})
 	out.Road = road
+	out.Weather = yearWeather(yearWeatherInput{today: in.Today, days: days, weather: in.Weather, units: in.Units})
 	out.Goodbyes = yearGoodbyes(in.Items, r)
 	out.Next = yearNext(yearNextInput{
 		money: out.Money, uniform: out.Uniform, colour: rareColour(rareColourInput{items: in.Items, worn: worn, day: r.end, ledger: ledger}), items: byID, tally: tally,
@@ -592,10 +597,13 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 		}
 	}
 
+	weather, units, weatherErr := s.yearWeatherRows(ctx, year, today)
 	review := BuildYearReview(BuildYearReviewInput{
 		Today: today, Year: year, Items: all, Outfits: outfits, ItemWears: itemWears, OutfitWears: outfitWears, Trips: trips, Pieces: pieces,
+		Weather: weather, Units: units,
 	})
 	review.Years = years
+	review.WeatherErr = weatherErr
 	return review, nil
 }
 

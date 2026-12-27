@@ -76,18 +76,17 @@ func TestE2EPWA_OfflineFallback(t *testing.T) {
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-offline@example.com"))
 	gotoAndWait(t, page, webappURL+"/")
 
-	_, err := page.WaitForFunction(
-		`() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "service worker did not become ready")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
+		Timeout:    15000,
+		Message:    "service worker did not become ready",
+	})
 
 	gotoAndWait(t, page, webappURL+"/")
 
 	require.NoError(t, page.Context().SetOffline(true))
 
-	_, err = page.Goto(webappURL+"/settings", playwright.PageGotoOptions{
+	_, err := page.Goto(webappURL+"/settings", playwright.PageGotoOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	require.NoError(t, err, "offline navigation should be served by the service worker")
@@ -114,28 +113,26 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-readonly@example.com"))
 	gotoAndWait(t, page, webappURL+"/")
 
-	_, err := page.WaitForFunction(
-		`() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "service worker did not become ready")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
+		Timeout:    15000,
+		Message:    "service worker did not become ready",
+	})
 
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 	gotoAndWait(t, page, webappURL+"/calendar")
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 
-	_, err = page.WaitForFunction(
-		`() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) =>
+	waitForTrue(t, page, trueWait{
+		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) =>
 			keys.some((k) => k.url.includes("/wardrobe")) && keys.some((k) => k.url.includes("/calendar")))`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
-	)
-	require.NoError(t, err, "pages should be cached before going offline")
+		Timeout: 10000,
+		Message: "pages should be cached before going offline",
+	})
 
 	require.NoError(t, page.Context().SetOffline(true))
 
-	_, err = page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
+	_, err := page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	require.NoError(t, err, "offline reload should be served from cache")
@@ -147,12 +144,11 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 
 	require.NoError(t, page.Locator("header a[href='/calendar']").Click())
 
-	_, err = page.WaitForFunction(
-		`() => document.title.includes("Calendar")`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "hx-boost navigation should be served from cache")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => document.title.includes("Calendar")`,
+		Timeout:    15000,
+		Message:    "hx-boost navigation should be served from cache",
+	})
 
 	html, err = page.Content()
 	require.NoError(t, err)
@@ -168,31 +164,43 @@ func TestE2EPWA_LogoutClearsCache(t *testing.T) {
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-logout@example.com"))
 	gotoAndWait(t, page, webappURL+"/")
 
-	_, err := page.WaitForFunction(
-		`() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "service worker did not become ready")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
+		Timeout:    15000,
+		Message:    "service worker did not become ready",
+	})
 
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 
-	_, err = page.WaitForFunction(
-		`() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.some((k) => k.url.includes("/wardrobe")))`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
-	)
-	require.NoError(t, err, "wardrobe page should be cached")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.some((k) => k.url.includes("/wardrobe")))`,
+		Timeout:    10000,
+		Message:    "wardrobe page should be cached",
+	})
 
-	_, err = page.Evaluate(`() => fetch("/logout", { redirect: "manual" }).then(() => true)`, nil)
+	_, err := page.Evaluate(`() => fetch("/logout", { redirect: "manual" }).then(() => true)`, nil)
 	require.NoError(t, err)
 
-	_, err = page.WaitForFunction(
-		`() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.length === 0)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
-	)
-	require.NoError(t, err, "pages cache should be cleared after logout")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.length === 0)`,
+		Timeout:    10000,
+		Message:    "pages cache should be cleared after logout",
+	})
+}
+
+type trueWait struct {
+	Expression string
+	Timeout    float64
+	Message    string
+}
+
+func waitForTrue(t *testing.T, page playwright.Page, w trueWait) {
+	t.Helper()
+	handle, err := page.WaitForFunction(w.Expression, nil, playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(w.Timeout)})
+	require.NoError(t, err, w.Message)
+	value, err := handle.JSONValue()
+	require.NoError(t, err, w.Message)
+	require.Equal(t, true, value, w.Message)
 }
 
 func skipFirefoxOffline(t *testing.T) {

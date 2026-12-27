@@ -219,7 +219,7 @@ func SharedCollectionDetail(view layouts.ShareView, collection service.Collectio
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"group flex w-28 cursor-pointer flex-col items-center text-center md:w-36\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"group flex w-28 cursor-pointer flex-col items-center text-center focus-visible:outline-none md:w-36\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

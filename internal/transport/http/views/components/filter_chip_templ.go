@@ -452,7 +452,7 @@ func filterChipToggleLabel(in FilterChipInput) templ.Component {
 	})
 }
 
-const filterChipToggleBase = "border-border focus-visible:ring-primary-strong inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-3"
+const filterChipToggleBase = "border-border inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors"
 
 func filterChipLinkClass(kind FilterKind, active bool) string {
 	if !active {

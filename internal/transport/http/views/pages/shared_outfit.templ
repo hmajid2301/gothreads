@@ -156,7 +156,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 						<div class="flex flex-wrap justify-center gap-4 md:gap-6">
 							for _, idx := range line {
 								{{ item := outfit.Items[idx] }}
-								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
+								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center focus-visible:outline-none md:w-36">
 									if item.ImageURL != "" {
 										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-photo group-focus-visible:ring-primary-strong aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
 									} else {

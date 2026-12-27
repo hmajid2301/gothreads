@@ -339,7 +339,7 @@ func (s *ItemService) RetryUpload(ctx context.Context, input RetryUploadInput) (
 		KeepBackground: state.KeepBackground, OutfitID: outfitID, CategoryHint: state.CategoryHint,
 		Replaces: job.ID, AdoptSource: true,
 	})
-	return s.retriedUpload(ctx, job, queued, err)
+	return s.retriedUpload(ctx, retriedUploadInput{job: job, queued: queued, err: err})
 }
 
 func (s *ItemService) retryItemPhoto(ctx context.Context, job JobSnapshot) (ItemUpload, error) {
@@ -366,19 +366,25 @@ func (s *ItemService) retryItemPhoto(ctx context.Context, job JobSnapshot) (Item
 		ItemID: itemID, SourceImageKey: state.SourceImageKey, KeepBackground: state.KeepBackground, MakeCover: state.MakeCover,
 		Replaces: job.ID, AdoptSource: true,
 	})
-	return s.retriedUpload(ctx, job, queued, err)
+	return s.retriedUpload(ctx, retriedUploadInput{job: job, queued: queued, err: err})
 }
 
-func (s *ItemService) retriedUpload(ctx context.Context, job, queued JobSnapshot, err error) (ItemUpload, error) {
+type retriedUploadInput struct {
+	job, queued JobSnapshot
+	err         error
+}
+
+func (s *ItemService) retriedUpload(ctx context.Context, input retriedUploadInput) (ItemUpload, error) {
+	err := input.err
 	if errors.Is(err, ErrUploadPhotoGone) {
-		if _, recheck := s.retryableJob(ctx, job.UserID, job.ID); errors.Is(recheck, ErrUploadNotRetryable) {
+		if _, recheck := s.retryableJob(ctx, input.job.UserID, input.job.ID); errors.Is(recheck, ErrUploadNotRetryable) {
 			err = recheck
 		}
 	}
 	if err != nil {
-		return ItemUpload{}, fmt.Errorf("failed to retry upload %s: %w", job.ID, err)
+		return ItemUpload{}, fmt.Errorf("failed to retry upload %s: %w", input.job.ID, err)
 	}
-	return itemUploadFromSnapshot(queued), nil
+	return itemUploadFromSnapshot(input.queued), nil
 }
 
 type ReuploadPhotoInput struct {

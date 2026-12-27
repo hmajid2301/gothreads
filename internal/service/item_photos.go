@@ -213,6 +213,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 	}
 	if result.BecameCover {
 		s.queueEmbed(ctx, input.ItemID)
+		purgeOGCards(ctx, s.logger, s.ogCards, user.UserID)
 	}
 	return result.Photo, nil
 }
@@ -270,5 +271,6 @@ func (s *ItemService) SetItemPhotoAsCover(ctx context.Context, itemID, photoID u
 		return fmt.Errorf("failed to set item photo as cover: %w", err)
 	}
 	s.queueEmbed(ctx, itemID)
+	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 	return nil
 }

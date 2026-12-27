@@ -2,8 +2,10 @@ package e2e
 
 import (
 	"fmt"
+	"net/http"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -33,8 +35,11 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged wear #1"))
 
 	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged wear #1"))
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, expect.Locator(wearCount).ToHaveText("Worn once, today."), "a second wear on the same day counts once")
 
+	logWearOn(t, page, href, time.Now().UTC().AddDate(0, 0, -1))
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
 }
@@ -64,4 +69,14 @@ func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 	require.NoError(t, expect.Locator(history).Not().ToContainText("Not worn yet"))
 	require.NoError(t, expect.Locator(history.Locator(`[role="gridcell"] [aria-current="date"]`)).ToHaveAttribute("aria-label", regexp.MustCompile(`, worn, today$`)))
 	require.NoError(t, expect.Locator(history.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark as worn today"})).ToHaveCount(0))
+}
+
+func logWearOn(t *testing.T, page playwright.Page, itemPath string, day time.Time) {
+	t.Helper()
+
+	resp, err := page.Request().Post(fmt.Sprintf("%s%s/wear", webappURL, itemPath), playwright.APIRequestContextPostOptions{
+		Data: map[string]string{"worn_on": day.Format(time.DateOnly)},
+	})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.Status())
 }

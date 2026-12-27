@@ -94,12 +94,15 @@ func TestIntegrationImportStore_ReplaceAccountRecomputesWearCounts(t *testing.T)
 	export.Items[0].WearCount = 40
 	export.Items[0].WearsSinceWash = 9
 	export.Items[2].WearsSinceWash = 0
+	sameDay := export.WearHistory[0]
+	sameDay.ID, sameDay.CalendarEntryID, sameDay.Source = uuid.Must(uuid.NewV7()), nil, string(service.WearSourceManual)
+	export.WearHistory = append(export.WearHistory, sameDay)
 	err = env.imports.ReplaceAccount(ctx, service.ReplaceAccountInput{UserID: userID, Export: roundTripExport(t, export)})
 	require.NoError(t, err)
 
 	after, err := env.exports.Export(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 1, after.Items[0].WearCount, "wear count comes from wear history")
+	assert.Equal(t, 1, after.Items[0].WearCount, "wear count comes from wear history, once per day")
 	assert.Equal(t, 1, after.Items[0].WearsSinceWash, "wears since wash is clamped to the wear count")
 	assert.Equal(t, 1, after.Items[2].WearCount)
 	assert.Equal(t, 0, after.Items[2].WearsSinceWash)

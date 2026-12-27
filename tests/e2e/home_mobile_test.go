@@ -30,9 +30,9 @@ func TestE2EHomeNoHorizontalOverflowOnMobile(t *testing.T) {
 	href, err := item.GetAttribute("href")
 	require.NoError(t, err)
 	require.NotEmpty(t, href)
-	for range 5 {
+	for i := range 5 {
 		resp, err := page.Request().Post(fmt.Sprintf("%s%s/wear", webappURL, href), playwright.APIRequestContextPostOptions{
-			Data: map[string]string{"worn_on": time.Now().UTC().Format(time.DateOnly)},
+			Data: map[string]string{"worn_on": time.Now().UTC().AddDate(0, 0, -i).Format(time.DateOnly)},
 		})
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, resp.Status())

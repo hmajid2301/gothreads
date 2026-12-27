@@ -25,12 +25,18 @@ func NewWearStore(pool *pgxpool.Pool) *WearStore {
 }
 
 func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error) {
-	row, err := s.queries.CreateWearEvent(ctx, db.CreateWearEventParams{
-		ItemID: input.ItemID,
-		WornOn: pgtype.Date{Time: input.WornOn, Valid: true},
-		Source: string(input.Source),
-		Notes:  firstNonEmptyPtr(input.Notes),
-	})
+	date := pgtype.Date{Time: input.WornOn, Valid: true}
+	var row db.CreateWearEventRow
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		var err error
+		row, err = q.CreateWearEvent(ctx, db.CreateWearEventParams{
+			ItemID: input.ItemID,
+			WornOn: date,
+			Source: string(input.Source),
+			Notes:  firstNonEmptyPtr(input.Notes),
+		})
+		return err
+	}})
 	if err != nil {
 		return service.WearEvent{}, fmt.Errorf("failed to create wear event: %w", mapNotFound(err))
 	}

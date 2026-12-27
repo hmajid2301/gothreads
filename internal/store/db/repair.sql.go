@@ -302,7 +302,7 @@ func (q *Queries) ListRepairCalendarConflictsForItems(ctx context.Context, arg L
 const listRepairCareRows = `-- name: ListRepairCareRows :many
 SELECT i.id AS item_id, last.done_on::date AS last_done_on,
        (CASE WHEN last.done_on IS NULL THEN i.wear_count
-             ELSE (SELECT count(*) FROM wear_history w WHERE w.item_id = i.id AND w.worn_on > last.done_on) END)::int AS wears
+             ELSE (SELECT count(DISTINCT w.worn_on) FROM wear_history w WHERE w.item_id = i.id AND w.worn_on > last.done_on) END)::int AS wears
 FROM items i
 LEFT JOIN LATERAL (SELECT max(r.done_on) AS done_on FROM item_repairs r WHERE r.item_id = i.id) last ON true
 WHERE i.archived_at IS NULL

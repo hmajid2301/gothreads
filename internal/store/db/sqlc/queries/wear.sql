@@ -5,10 +5,12 @@ WITH inserted AS (
     FROM items i
     WHERE i.id = sqlc.arg(item_id)::uuid
     RETURNING id, user_id, item_id, worn_on, source, notes, created_at
+), fresh AS (
+    SELECT (NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.item_id = sqlc.arg(item_id)::uuid AND w.worn_on = sqlc.arg(worn_on)::date))::int AS n
 ), bumped AS (
     UPDATE items i
-    SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
-    FROM users u
+    SET wear_count = i.wear_count + fresh.n, wears_since_wash = i.wears_since_wash + fresh.n
+    FROM users u, fresh
     WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
     RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited, i.category, i.materials, i.price_minor, i.currency
@@ -60,11 +62,14 @@ WITH deleted AS (
         SELECT 1 FROM wash_events w, deleted d
         WHERE w.item_id = d.item_id AND (w.washed_on, w.created_at) > (d.worn_on, d.created_at)
     ) AS yes
+), last_of_day AS (
+    SELECT (count(*) = 1)::int AS n FROM wear_history w, deleted d
+    WHERE w.item_id = d.item_id AND w.worn_on = d.worn_on
 ), dropped AS (
     UPDATE items i
-    SET wear_count = GREATEST(i.wear_count - 1, 0),
-        wears_since_wash = CASE WHEN washed_since.yes THEN i.wears_since_wash ELSE GREATEST(i.wears_since_wash - 1, 0) END
-    FROM users u, washed_since
+    SET wear_count = GREATEST(i.wear_count - last_of_day.n, 0),
+        wears_since_wash = CASE WHEN washed_since.yes THEN i.wears_since_wash ELSE GREATEST(i.wears_since_wash - last_of_day.n, 0) END
+    FROM users u, washed_since, last_of_day
     WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
     RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited, i.category, i.materials, i.price_minor, i.currency
@@ -200,10 +205,17 @@ WITH prev AS (
         AND prev.status = 'worn'
         AND NOT (prev.outfit_id = day.outfit_id AND day.status = 'worn')
     RETURNING w.item_id
-), delta AS (
-    SELECT item_id, SUM(n) AS n
-    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) changes
+), changes AS (
+    SELECT item_id, SUM(n)::int AS n
+    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) c
     GROUP BY item_id
+), delta AS (
+    -- An item counts once per day: compare its rows for the day before and after this write.
+    SELECT changes.item_id, (before.n + changes.n > 0)::int - (before.n > 0)::int AS n
+    FROM changes
+    CROSS JOIN LATERAL (
+        SELECT count(*)::int AS n FROM wear_history w WHERE w.item_id = changes.item_id AND w.worn_on = sqlc.arg(worn_on)::date
+    ) before
 ), locked AS MATERIALIZED (
     SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
     WHERE delta.n <> 0
@@ -248,6 +260,7 @@ WITH day AS (
     UPDATE items
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
+        AND NOT EXISTS (SELECT 1 FROM wear_history w, day WHERE w.item_id = items.id AND w.worn_on = day.worn_on)
 )
 SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(kept.swapped, false)::bool AS swapped
 FROM day
@@ -257,11 +270,12 @@ JOIN outfits o ON o.id = day.outfit_id;
 -- name: ClearOutfitDay :exec
 WITH unworn AS (
     DELETE FROM wear_history WHERE calendar_entry_id = sqlc.arg(entry_id)::uuid
-    RETURNING item_id
+    RETURNING item_id, worn_on
 ), removed AS (
     DELETE FROM outfit_days WHERE id = sqlc.arg(entry_id)::uuid AND (SELECT count(*) FROM unworn) >= 0
 ), delta AS (
-    SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+    SELECT u.item_id, 1 AS n FROM unworn u GROUP BY u.item_id, u.worn_on
+    HAVING count(*) = (SELECT count(*) FROM wear_history w WHERE w.item_id = u.item_id AND w.worn_on = u.worn_on)
 ), locked AS MATERIALIZED (
     SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
     ORDER BY i.id FOR NO KEY UPDATE OF i
@@ -292,11 +306,12 @@ WITH day AS (
     RETURNING id
 ), unworn AS (
     DELETE FROM wear_history w USING day WHERE w.calendar_entry_id = day.id
-    RETURNING w.item_id
+    RETURNING w.item_id, w.worn_on
 ), unsnapshot AS (
     DELETE FROM outfit_day_worn_items wi USING day WHERE wi.entry_id = day.id
 ), delta AS (
-    SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+    SELECT u.item_id, 1 AS n FROM unworn u GROUP BY u.item_id, u.worn_on
+    HAVING count(*) = (SELECT count(*) FROM wear_history w WHERE w.item_id = u.item_id AND w.worn_on = u.worn_on)
 ), locked AS MATERIALIZED (
     SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
     ORDER BY i.id FOR NO KEY UPDATE OF i
@@ -362,10 +377,16 @@ WITH req AS (
     WHERE day.status = 'worn'
         AND NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.calendar_entry_id = day.id AND w.item_id = target.item_id)
     RETURNING item_id
-), delta AS (
-    SELECT item_id, SUM(n) AS n
-    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) changes
+), changes AS (
+    SELECT item_id, SUM(n)::int AS n
+    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) c
     GROUP BY item_id
+), delta AS (
+    SELECT changes.item_id, (before.n + changes.n > 0)::int - (before.n > 0)::int AS n
+    FROM changes
+    CROSS JOIN LATERAL (
+        SELECT count(*)::int AS n FROM wear_history w, day WHERE w.item_id = changes.item_id AND w.worn_on = day.worn_on
+    ) before
 ), locked AS MATERIALIZED (
     SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
     WHERE delta.n <> 0

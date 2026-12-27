@@ -54,7 +54,7 @@ func TestIntegrationCalendarEntries_CoexistOnDate(t *testing.T) {
 
 	_, err = env.wear.ConfirmCalendarEntry(ctx, service.ConfirmCalendarEntryInput{Ref: ref})
 	require.NoError(t, err)
-	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 2})
+	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 1})
 	events, err := env.wear.ListItemWearEvents(ctx, item.ID)
 	require.NoError(t, err)
 	var names []string

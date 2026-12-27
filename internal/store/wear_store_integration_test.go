@@ -80,10 +80,10 @@ func TestIntegrationWearStore_CreateWearEventIncrementsCount(t *testing.T) {
 	ctx := authContext(t.Context(), userID)
 	item := createItem(t, ctx, env.items, userID)
 
-	for range 3 {
+	for _, day := range []int{1, 2, 2, 3} {
 		_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
 			ItemID: item.ID,
-			WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			WornOn: time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC),
 			Source: service.WearSourceManual,
 		})
 		require.NoError(t, err)
@@ -281,10 +281,10 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	_, err = env.owner.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
 	require.NoError(t, err)
 
-	for range 2 {
+	for day := range 2 {
 		event, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
 			ItemID: item.ID,
-			WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			WornOn: time.Date(2026, 12, 1+day, 0, 0, 0, 0, time.UTC),
 			Source: service.WearSourceManual,
 		})
 		require.NoError(t, err)

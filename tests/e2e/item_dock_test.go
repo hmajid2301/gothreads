@@ -2,8 +2,10 @@ package e2e
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -40,7 +42,10 @@ func TestE2EItemDockWashButton(t *testing.T) {
 	require.NoError(t, expect.Locator(laundry).ToContainText("Clean · "))
 	require.NoError(t, expect.Locator(laundry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Already washed it"})).ToHaveCount(0))
 
-	require.NoError(t, dockButton("Wear today").Click())
+	itemURL, err := url.Parse(page.URL())
+	require.NoError(t, err)
+	logWearOn(t, page, itemURL.Path, time.Now().UTC().AddDate(0, 0, -1))
+	gotoAndWait(t, page, page.URL())
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
 	require.NoError(t, laundry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Already washed it"}).Click())
 	require.NoError(t, expect.Locator(laundry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Already washed it"})).ToHaveCount(0))

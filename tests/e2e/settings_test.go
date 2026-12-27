@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -83,10 +84,10 @@ func TestE2ESettings_LaundryThreshold(t *testing.T) {
 	wearBtn := page.Locator("button:has-text('Wear today')")
 	require.NoError(t, wearBtn.Click())
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("once"))
-	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
+	logWearOn(t, page, href, time.Now().UTC().AddDate(0, 0, -1))
 
 	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
 	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Due a wash"))
 }
 

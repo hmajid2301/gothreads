@@ -28,6 +28,9 @@ type ItemService interface {
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error)
+	ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)
+	AddItemCopies(ctx context.Context, in service.AddItemCopiesInput) ([]service.Item, error)
+	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
 }
 
 type OutfitService interface {
@@ -237,11 +240,14 @@ func (t *tools) register(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "search_items", Annotations: readOnly,
 		Description: "Search wardrobe items by free text and filters, or archived items by where they went. Returns up to `limit` items (default 50). " +
-			"With visual search on, a plain text query of 3+ characters also appends items that look like it (match looks_like, with score) after the keyword hits (match keyword).",
+			"Copies of the same thing come back as one result with copy_count (how many you own); set expand_copies to list each copy. " +
+			"With visual search on, a plain text query of 3+ characters also appends items that look like it (match looks_like, with score) after the keyword hits (match keyword); " +
+			"look-alikes never include copies of a keyword hit.",
 	}, t.searchItems)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_item", Annotations: readOnly,
-		Description: "Get one wardrobe item with full details, including net_cost (price + repairs − sale or refund, per wear) when it has a price.",
+		Description: "Get one wardrobe item with full details, including net_cost (price + repairs − sale or refund, per wear) when it has a price, " +
+			"copy_count (how many of it you own) and copies (the other items in its copy group with their wears, wash and archive state).",
 	}, t.getItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "list_outfits", Annotations: readOnly,
@@ -316,13 +322,14 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerImports(srv, readOnly)
 	t.registerPhotoUploads(srv, readOnly)
 	t.registerItems(srv, write)
+	t.registerCopies(srv, write)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
 	t.registerGaps(srv, readOnly)
 	t.registerInsights(srv, readOnly)
 	t.registerTaste(srv, readOnly, write)
-	t.registerVisual(srv, readOnly)
+	t.registerVisual(srv, readOnly, write)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -357,6 +364,9 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrFitInvalid),
 		errors.Is(err, service.ErrFitNoteTooLong),
 		errors.Is(err, service.ErrInvalidItem),
+		errors.Is(err, service.ErrTooManyCopies),
+		errors.Is(err, service.ErrMixedCategories),
+		errors.Is(err, service.ErrCopySelection),
 		errors.Is(err, service.ErrInvalidFormality),
 		errors.Is(err, service.ErrInvalidMoney),
 		errors.Is(err, service.ErrAcquiredAfterLeftOn),

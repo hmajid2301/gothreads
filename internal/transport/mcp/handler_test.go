@@ -1050,6 +1050,8 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		{name: "update_item is blocked", tool: "update_item", args: fmt.Sprintf(`{"id":%q,"name":"Grey tee"}`, itemID), wantError: "import in progress"},
 		{name: "import_item_from_url is blocked", tool: "import_item_from_url", args: `{"url":"https://shop.example.com/loafers"}`, wantError: "import in progress"},
 		{name: "update_taste_profile is blocked", tool: "update_taste_profile", args: `{"bullets":["Navy"]}`, wantError: "import in progress"},
+		{name: "add_item_copies is blocked", tool: "add_item_copies", args: fmt.Sprintf(`{"item_id":%q,"count":1}`, itemID), wantError: "import in progress"},
+		{name: "group_items_as_copies is blocked", tool: "group_items_as_copies", args: fmt.Sprintf(`{"item_ids":[%q,%q]}`, itemID, userID), wantError: "import in progress"},
 		{
 			name: "read tool still works", tool: "list_wishlist", args: `{}`,
 			setup: func(env *testEnv) { env.wantsR.EXPECT().ListWants(mock.Anything).Return(nil, nil) },
@@ -1092,6 +1094,8 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "update_item", wantDestructive: true, wantOpenWorld: true},
 		{tool: "create_item", wantOpenWorld: true},
 		{tool: "update_outfit"},
+		{tool: "add_item_copies"},
+		{tool: "group_items_as_copies"},
 	}
 
 	env := newTestEnv(t)

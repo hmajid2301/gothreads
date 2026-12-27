@@ -48,6 +48,74 @@ func (_m *MockItemService) EXPECT() *MockItemService_Expecter {
 	return &MockItemService_Expecter{mock: &_m.Mock}
 }
 
+// AddItemCopies provides a mock function for the type MockItemService
+func (_mock *MockItemService) AddItemCopies(ctx context.Context, in service.AddItemCopiesInput) ([]service.Item, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddItemCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddItemCopiesInput) ([]service.Item, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddItemCopiesInput) []service.Item); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.AddItemCopiesInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_AddItemCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddItemCopies'
+type MockItemService_AddItemCopies_Call struct {
+	*mock.Call
+}
+
+// AddItemCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.AddItemCopiesInput
+func (_e *MockItemService_Expecter) AddItemCopies(ctx any, in any) *MockItemService_AddItemCopies_Call {
+	return &MockItemService_AddItemCopies_Call{Call: _e.mock.On("AddItemCopies", ctx, in)}
+}
+
+func (_c *MockItemService_AddItemCopies_Call) Run(run func(ctx context.Context, in service.AddItemCopiesInput)) *MockItemService_AddItemCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.AddItemCopiesInput
+		if args[1] != nil {
+			arg1 = args[1].(service.AddItemCopiesInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_AddItemCopies_Call) Return(items []service.Item, err error) *MockItemService_AddItemCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_AddItemCopies_Call) RunAndReturn(run func(ctx context.Context, in service.AddItemCopiesInput) ([]service.Item, error)) *MockItemService_AddItemCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AddItemPhoto provides a mock function for the type MockItemService
 func (_mock *MockItemService) AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error) {
 	ret := _mock.Called(ctx, input)
@@ -320,6 +388,142 @@ func (_c *MockItemService_GetItemUpload_Call) Return(itemUpload service.ItemUplo
 }
 
 func (_c *MockItemService_GetItemUpload_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, jobID uuid.UUID) (service.ItemUpload, error)) *MockItemService_GetItemUpload_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GroupItemsAsCopies provides a mock function for the type MockItemService
+func (_mock *MockItemService) GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GroupItemsAsCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GroupCopiesInput) ([]service.Item, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GroupCopiesInput) []service.Item); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.GroupCopiesInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_GroupItemsAsCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GroupItemsAsCopies'
+type MockItemService_GroupItemsAsCopies_Call struct {
+	*mock.Call
+}
+
+// GroupItemsAsCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.GroupCopiesInput
+func (_e *MockItemService_Expecter) GroupItemsAsCopies(ctx any, in any) *MockItemService_GroupItemsAsCopies_Call {
+	return &MockItemService_GroupItemsAsCopies_Call{Call: _e.mock.On("GroupItemsAsCopies", ctx, in)}
+}
+
+func (_c *MockItemService_GroupItemsAsCopies_Call) Run(run func(ctx context.Context, in service.GroupCopiesInput)) *MockItemService_GroupItemsAsCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.GroupCopiesInput
+		if args[1] != nil {
+			arg1 = args[1].(service.GroupCopiesInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_GroupItemsAsCopies_Call) Return(items []service.Item, err error) *MockItemService_GroupItemsAsCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_GroupItemsAsCopies_Call) RunAndReturn(run func(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)) *MockItemService_GroupItemsAsCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListCopies provides a mock function for the type MockItemService
+func (_mock *MockItemService) ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error) {
+	ret := _mock.Called(ctx, groupID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID) ([]service.Item, error)); ok {
+		return returnFunc(ctx, groupID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID) []service.Item); ok {
+		r0 = returnFunc(ctx, groupID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, groupID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ListCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCopies'
+type MockItemService_ListCopies_Call struct {
+	*mock.Call
+}
+
+// ListCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - groupID *uuid.UUID
+func (_e *MockItemService_Expecter) ListCopies(ctx any, groupID any) *MockItemService_ListCopies_Call {
+	return &MockItemService_ListCopies_Call{Call: _e.mock.On("ListCopies", ctx, groupID)}
+}
+
+func (_c *MockItemService_ListCopies_Call) Run(run func(ctx context.Context, groupID *uuid.UUID)) *MockItemService_ListCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ListCopies_Call) Return(items []service.Item, err error) *MockItemService_ListCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_ListCopies_Call) RunAndReturn(run func(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)) *MockItemService_ListCopies_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -382,7 +383,7 @@ func newIntegrationEnvWith(t *testing.T, deps integrationDeps) *integrationEnv {
 
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	items := gothreadstest.NewItemService(pool)
+	items := service.NewItemService(service.NewItemServiceInput{Queries: db.New(pool), Transactions: store.NewItemTransactions(pool)})
 	if deps.items != nil {
 		items = deps.items(pool)
 	}
@@ -440,4 +441,78 @@ func (env *integrationEnv) createItem(t *testing.T, userID uuid.UUID, name strin
 	item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: name, Category: "tops"})
 	require.NoError(t, err)
 	return item
+}
+
+func TestIntegrationMCPCopies(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	jo := env.createUser(t, "jo")
+	kim := env.createUser(t, "kim")
+	first := env.createItem(t, jo, "White oxford (1 of 2)")
+	second := env.createItem(t, jo, "White oxford (2 of 2)")
+	strangers := env.createItem(t, kim, "Kim's oxford")
+	token := env.provider.IssueToken(t, map[string]any{"sub": "jo", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+	created := env.callTool(t, token, "create_item", `{"name":"Navy socks","category":"Accessories","quantity":4}`)
+	require.False(t, created.IsError, textOf(created))
+	var socks struct {
+		ID        string `json:"id"`
+		CopyCount int    `json:"copy_count"`
+		Copies    []struct {
+			ID string `json:"id"`
+		} `json:"copies"`
+	}
+	decodeStructured(t, created, &socks)
+	assert.Equal(t, 4, socks.CopyCount)
+	assert.Len(t, socks.Copies, 3)
+
+	added := env.callTool(t, token, "add_item_copies", fmt.Sprintf(`{"item_id":%q,"count":2}`, socks.Copies[0].ID))
+	require.False(t, added.IsError, textOf(added))
+	decodeStructured(t, added, &socks)
+	assert.Equal(t, 6, socks.CopyCount)
+
+	tooMany := env.callTool(t, token, "add_item_copies", fmt.Sprintf(`{"item_id":%q,"count":7}`, socks.ID))
+	require.True(t, tooMany.IsError)
+	assert.Contains(t, textOf(tooMany), "at most 12")
+
+	search := env.callTool(t, token, "search_items", `{"query":"socks"}`)
+	require.False(t, search.IsError, textOf(search))
+	var found struct {
+		Items []struct {
+			CopyCount int `json:"copy_count"`
+		} `json:"items"`
+		Total int `json:"total"`
+	}
+	decodeStructured(t, search, &found)
+	require.Equal(t, 1, found.Total, "copies collapse to one result")
+	assert.Equal(t, 6, found.Items[0].CopyCount)
+	expanded := env.callTool(t, token, "search_items", `{"query":"socks","expand_copies":true}`)
+	decodeStructured(t, expanded, &found)
+	assert.Equal(t, 6, found.Total)
+
+	stolen := env.callTool(t, token, "group_items_as_copies", fmt.Sprintf(`{"item_ids":[%q,%q]}`, first.ID, strangers.ID))
+	require.True(t, stolen.IsError)
+	assert.Contains(t, textOf(stolen), "item not found")
+
+	grouped := env.callTool(t, token, "group_items_as_copies", fmt.Sprintf(`{"item_ids":[%q,%q],"name":"White oxford"}`, first.ID, second.ID))
+	require.False(t, grouped.IsError, textOf(grouped))
+	var group struct {
+		CopyCount int `json:"copy_count"`
+		Items     []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	decodeStructured(t, grouped, &group)
+	assert.Equal(t, 2, group.CopyCount)
+	for _, it := range group.Items {
+		assert.Equal(t, "White oxford", it.Name)
+	}
+}
+
+func decodeStructured(t *testing.T, result mcp.CallToolResult, into any) {
+	t.Helper()
+	raw, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, into))
 }

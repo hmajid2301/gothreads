@@ -41,6 +41,8 @@ type item struct {
 	Archived    bool            `json:"archived,omitempty"`
 	AtRepair    bool            `json:"at_repair,omitempty"`
 	WearCount   int             `json:"wear_count"`
+	CopyCount   int             `json:"copy_count,omitempty" jsonschema:"how many of this you own: the active items in its copy group"`
+	Copies      []itemCopy      `json:"copies,omitempty" jsonschema:"the other items in its copy group, each with its own wears and wash state"`
 	ImageURL    string          `json:"image_url,omitempty"`
 	Photos      []itemPhoto     `json:"photos,omitempty" jsonschema:"the cover first (no id), then the other photos; not listed in search results"`
 	Description string          `json:"description,omitempty"`
@@ -140,8 +142,9 @@ type searchItemsInput struct {
 	Formality   string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
 	Favourite   bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
 	Archived    bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
-	Destination string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
-	Limit       int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+	Destination  string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
+	ExpandCopies bool   `json:"expand_copies,omitempty" jsonschema:"list every copy of a copy group instead of one result per group"`
+	Limit        int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
 }
 
 type itemsOutput struct {
@@ -177,10 +180,16 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
 	}
 	limit := clampLimit(in.Limit)
-	limited := found[:min(len(found), limit)]
-	out := itemsOutput{Items: make([]item, len(limited)), Total: len(found)}
+	counts := copyCounts(found)
+	listed := found
+	if !in.ExpandCopies {
+		listed = service.GroupCopies(found)
+	}
+	limited := listed[:min(len(listed), limit)]
+	out := itemsOutput{Items: make([]item, len(limited)), Total: len(listed)}
 	for i, it := range limited {
 		out.Items[i] = toItem(it, false)
+		out.Items[i].CopyCount = searchCopyCount(it, counts)
 		if t.visual != nil {
 			out.Items[i].Match = matchKeyword
 		}
@@ -210,6 +219,9 @@ func (t *tools) itemDetail(ctx context.Context, tool string, id uuid.UUID) (*mcp
 	}
 	out := toItem(it, true)
 	out.Photos = toItemPhotos(it)
+	if err := t.attachCopies(ctx, &out, it); err != nil {
+		return nil, item{}, t.toolError(ctx, tool, err)
+	}
 	if out.Repairs, err = t.itemRepairs(ctx, it); err != nil {
 		return nil, item{}, err
 	}
@@ -857,7 +869,7 @@ func toItem(it service.Item, detailed bool) item {
 		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
 		Outerwear: it.OuterwearType, Formality: it.Formality, Pattern: it.Pattern,
 		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived, AtRepair: it.AtRepair,
-		WearCount: it.WearCount, ImageURL: it.ImageURL,
+		WearCount: it.WearCount, CopyCount: it.CopyCount, ImageURL: it.ImageURL,
 	}
 	if it.Archived {
 		out.Archive = toArchive(it)

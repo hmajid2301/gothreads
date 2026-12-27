@@ -29,6 +29,8 @@ type VisualSearch interface {
 	Similar(ctx context.Context, itemID uuid.UUID) ([]visual.Hit, error)
 	SearchText(ctx context.Context, in visual.SearchTextInput) ([]visual.Hit, error)
 	SearchPhoto(ctx context.Context, image []byte) ([]visual.HitGroup, error)
+	Duplicates(ctx context.Context, itemID uuid.UUID) (visual.DuplicateState, error)
+	DismissDuplicate(ctx context.Context, in visual.DismissInput) error
 }
 
 type findSimilarInput struct {
@@ -41,14 +43,16 @@ type imageSearchInput struct {
 	Limit       int    `json:"limit,omitempty" jsonschema:"max results, default and max 8"`
 }
 
-func (t *tools) registerVisual(srv *mcp.Server, readOnly *mcp.ToolAnnotations) {
+func (t *tools) registerVisual(srv *mcp.Server, readOnly *mcp.ToolAnnotations, write func(string, bool) *mcp.ToolAnnotations) {
 	if t.visual == nil {
 		return
 	}
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "find_similar_items", Annotations: readOnly,
-		Description: "Find wardrobe items whose photos look like the given item, most similar first, each with a cosine `score`.",
+		Description: "Find wardrobe items whose photos look like the given item, most similar first, each with a cosine `score`. " +
+			"The item's own copies are left out, and another copy group shows once with its copy_count.",
 	}, t.findSimilarItems)
+	t.registerDuplicates(srv, readOnly, write)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "search_items_by_image", Annotations: readOnly,
 		Description: "Find wardrobe items that look like a photo (JPEG, PNG or WebP, at most 700 KB decoded; downscale larger photos first). Each hit has a cosine `score`.",

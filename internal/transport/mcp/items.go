@@ -25,7 +25,8 @@ func (t *tools) registerItems(srv *mcp.Server, write func(string, bool) *mcp.Too
 		Name: "create_item", Annotations: &mcp.ToolAnnotations{Title: "Create item", DestructiveHint: new(false), OpenWorldHint: new(true)},
 		Description: fmt.Sprintf("Add an item to the wardrobe from its details, without reading a shop page. Needs a name and category. %s"+
 			"The first photo to finish processing becomes the cover unless one sets make_cover. The item is created even when a photo fails. "+
-			"Returns the item. Requires write access.", photosHelp),
+			"%s Set quantity instead: it creates that many items in one copy group under the same name (photos attach to the first). "+
+			"Returns the item with copy_count and its copies' ids. Requires write access.", photosHelp, copiesHelp),
 	}, t.createItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "update_item",
@@ -83,7 +84,8 @@ type updateItemInput struct {
 
 type createItemInput struct {
 	itemFields
-	Photos []photoInput `json:"photos,omitempty" jsonschema:"photos to attach"`
+	Quantity *int        `json:"quantity,omitempty" jsonschema:"how many identical ones you own, 1-12, default 1"`
+	Photos   []photoInput `json:"photos,omitempty" jsonschema:"photos to attach"`
 }
 
 func (t *tools) updateItem(ctx context.Context, _ *mcp.CallToolRequest, in updateItemInput) (*mcp.CallToolResult, itemWithPhotos, error) {
@@ -134,6 +136,13 @@ func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in creat
 	if in.Category == nil {
 		in.Category = new("")
 	}
+	quantity := 0
+	if in.Quantity != nil {
+		if *in.Quantity < 1 || *in.Quantity > service.MaxCopies {
+			return nil, itemWithPhotos{}, fmt.Errorf("%w: quantity must be 1 to %d", errInvalidInput, service.MaxCopies)
+		}
+		quantity = *in.Quantity
+	}
 	fields, err := t.parseItemFields(ctx, in.itemFields)
 	if err != nil {
 		return nil, itemWithPhotos{}, err
@@ -152,7 +161,7 @@ func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in creat
 		ColorSwatch: draft.ColorSwatch, Size: draft.Size, Price: draft.Price, Retailer: draft.Retailer, SourceURL: draft.SourceURL,
 		AccessoryType: draft.AccessoryType, OuterwearType: draft.OuterwearType, Formality: draft.Formality, Pattern: draft.Pattern,
 		Materials: draft.Materials, WashingDetails: draft.WashingDetails, AcquiredOn: draft.AcquiredOn,
-		LaundryThreshold: draft.LaundryThreshold, OutdoorLayer: draft.OutdoorLayer, Seasons: draft.Seasons,
+		LaundryThreshold: draft.LaundryThreshold, OutdoorLayer: draft.OutdoorLayer, Seasons: draft.Seasons, Quantity: quantity,
 	})
 	if err != nil {
 		return nil, itemWithPhotos{}, t.toolError(ctx, "create_item", err)

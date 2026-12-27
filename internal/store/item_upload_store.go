@@ -59,10 +59,14 @@ func (s *ItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID
 	if err != nil {
 		return fmt.Errorf("failed to check job status after processing update: %w", err)
 	}
-	if job.Status == service.JobStatusCompleted {
+	switch job.Status {
+	case service.JobStatusCompleted:
 		return service.ErrJobAlreadyCompleted
+	case service.JobStatusCancelled:
+		return service.ErrJobCancelled
+	default:
+		return service.ErrNotFound
 	}
-	return service.ErrNotFound
 }
 
 func (s *ItemUploadStore) MarkJobCompleted(ctx context.Context, input service.MarkJobCompletedInput) error {
@@ -80,7 +84,7 @@ func (s *ItemUploadStore) MarkJobCompleted(ctx context.Context, input service.Ma
 	}
 
 	_, err := s.queries.MarkJobCompleted(ctx, params)
-	return err
+	return s.checkCancelledTransition(ctx, input.ID, err)
 }
 
 func (s *ItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, message string) (service.JobSnapshot, error) {
@@ -89,9 +93,19 @@ func (s *ItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, me
 		ErrorMessage: toPtr(message),
 	})
 	if err != nil {
-		return service.JobSnapshot{}, mapNotFound(err)
+		return service.JobSnapshot{}, mapNotFound(s.checkCancelledTransition(ctx, jobID, err))
 	}
 	return snapshotFromJob(job), nil
+}
+
+func (s *ItemUploadStore) checkCancelledTransition(ctx context.Context, id uuid.UUID, updateErr error) error {
+	if errors.Is(updateErr, pgx.ErrNoRows) {
+		job, err := s.GetJob(ctx, identity.GetFromContext(ctx).UserID, id)
+		if err == nil && job.Status == service.JobStatusCancelled {
+			return service.ErrJobCancelled
+		}
+	}
+	return updateErr
 }
 
 func (s *ItemUploadStore) MarkJobOutcome(ctx context.Context, input service.MarkJobOutcomeInput) error {
@@ -164,17 +178,6 @@ func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (
 		return service.JobSnapshot{}, mapNotFound(err)
 	}
 	return snapshotFromJob(job), nil
-}
-
-func (s *ItemUploadStore) DismissAIJob(ctx context.Context, in service.DismissAIJobInput) error {
-	n, err := s.queries.DismissAIJob(ctx, db.DismissAIJobParams{ID: in.ID, UserID: in.UserID, ResourceID: in.ResourceID, Kind: in.Kind})
-	if err != nil {
-		return fmt.Errorf("failed to dismiss AI job: %w", err)
-	}
-	if n == 0 {
-		return service.ErrNotFound
-	}
-	return nil
 }
 
 func (s *ItemUploadStore) GetCurrentOutfitRatingAttempt(ctx context.Context, userID, outfitID uuid.UUID) (service.JobSnapshot, error) {

@@ -206,7 +206,7 @@ func (q *Queries) DeleteFitRule(ctx context.Context, arg DeleteFitRuleParams) (i
 	return position, err
 }
 
-const finishFitCheck = `-- name: FinishFitCheck :execrows
+const finishFitCheck = `-- name: FinishFitCheck :one
 UPDATE item_fit_checks SET
     status = $1::text,
     level = $2::smallint,
@@ -215,6 +215,7 @@ UPDATE item_fit_checks SET
     findings = $5::jsonb,
     finished_at = now()
 WHERE id = $6::uuid AND status = 'pending'
+RETURNING job_id, item_id
 `
 
 type FinishFitCheckParams struct {
@@ -226,8 +227,13 @@ type FinishFitCheckParams struct {
 	ID       uuid.UUID `json:"id"`
 }
 
-func (q *Queries) FinishFitCheck(ctx context.Context, arg FinishFitCheckParams) (int64, error) {
-	result, err := q.db.Exec(ctx, finishFitCheck,
+type FinishFitCheckRow struct {
+	JobID  uuid.NullUUID `json:"job_id"`
+	ItemID uuid.UUID     `json:"item_id"`
+}
+
+func (q *Queries) FinishFitCheck(ctx context.Context, arg FinishFitCheckParams) (FinishFitCheckRow, error) {
+	row := q.db.QueryRow(ctx, finishFitCheck,
 		arg.Status,
 		arg.Level,
 		arg.Verdict,
@@ -235,10 +241,9 @@ func (q *Queries) FinishFitCheck(ctx context.Context, arg FinishFitCheckParams) 
 		arg.Findings,
 		arg.ID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i FinishFitCheckRow
+	err := row.Scan(&i.JobID, &i.ItemID)
+	return i, err
 }
 
 const fitRuleStats = `-- name: FitRuleStats :one
@@ -655,6 +660,18 @@ func (q *Queries) ListFitRules(ctx context.Context, category string) ([]ListFitR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockFitCheckJob = `-- name: LockFitCheckJob :one
+SELECT j.status FROM jobs j JOIN item_fit_checks f ON f.job_id = j.id
+WHERE f.id = $1::uuid FOR UPDATE OF j
+`
+
+func (q *Queries) LockFitCheckJob(ctx context.Context, checkID uuid.UUID) (JobStatus, error) {
+	row := q.db.QueryRow(ctx, lockFitCheckJob, checkID)
+	var status JobStatus
+	err := row.Scan(&status)
+	return status, err
 }
 
 const lockFitRules = `-- name: LockFitRules :exec

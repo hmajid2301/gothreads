@@ -109,14 +109,14 @@ func TestE2EOutfitSuggestionCancel(t *testing.T) {
 	require.NoError(t, expect.Locator(finish).ToBeEnabled())
 	require.NoError(t, expect.Locator(cancel).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("AI suggestion cancelled"))
-	var dismissed bool
-	require.NoError(t, seedPool.QueryRow(ctx, "SELECT payload ? 'ai_dismissed' FROM jobs WHERE user_id = $1 AND kind = 'outfit.suggest'", owner).Scan(&dismissed))
-	require.True(t, dismissed)
 	require.Eventually(t, func() bool {
-		var status string
-		err := seedPool.QueryRow(ctx, "SELECT status FROM jobs WHERE user_id = $1 AND kind = 'outfit.suggest'", owner).Scan(&status)
-		return err == nil && status == "completed"
-	}, 20*time.Second, 250*time.Millisecond, "the AI reply should still land server-side")
+		var status, riverState string
+		var dismissed, noResult bool
+		err := seedPool.QueryRow(ctx, `SELECT j.status, r.state, j.payload ? 'ai_dismissed', j.result IS NULL
+			FROM jobs j JOIN river_job r ON r.id = j.river_job_id WHERE j.user_id = $1 AND j.kind = 'outfit.suggest'`, owner).
+			Scan(&status, &riverState, &dismissed, &noResult)
+		return err == nil && status == "cancelled" && riverState == "cancelled" && dismissed && noResult
+	}, 10*time.Second, 100*time.Millisecond, "cancellation should stop the River job without saving the suggestion")
 	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).Not().ToHaveValue("Too Late Look"))
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove Oxford Shirt", Exact: playwright.Bool(true)})).ToHaveCount(0))
 

@@ -12,6 +12,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelAIJob = `-- name: CancelAIJob :one
+WITH target AS (
+    SELECT j.id, j.status, j.river_job_id FROM jobs j
+    WHERE j.id = $1::uuid AND j.user_id = $2::uuid AND j.kind = $3::text
+      AND CASE j.kind
+        WHEN 'outfit.rate' THEN j.resource_id = $4::uuid
+        WHEN 'outfit.suggest' THEN true
+        WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = $4::uuid
+        WHEN 'item.fit' THEN EXISTS (
+            SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = $4::uuid AND f.status <> 'saved'
+        )
+        ELSE false
+      END
+    FOR UPDATE OF j
+), cancelled AS (
+    UPDATE jobs j SET
+        status = 'cancelled', payload = j.payload || '{"ai_dismissed":true}'::jsonb,
+        failure_confirmed = false, needs_operator_at = NULL, operator_reason = NULL, error_message = NULL,
+        updated_at = now()
+    FROM target t WHERE j.id = t.id AND t.status NOT IN ('completed', 'failed', 'cancelled')
+    RETURNING j.id
+)
+SELECT t.river_job_id FROM target t WHERE EXISTS (SELECT 1 FROM cancelled)
+UNION ALL
+SELECT NULL::bigint FROM target t WHERE t.status IN ('completed', 'failed', 'cancelled')
+`
+
+type CancelAIJobParams struct {
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+	Kind       string    `json:"kind"`
+	ResourceID uuid.UUID `json:"resource_id"`
+}
+
+func (q *Queries) CancelAIJob(ctx context.Context, arg CancelAIJobParams) (*int64, error) {
+	row := q.db.QueryRow(ctx, cancelAIJob,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.ResourceID,
+	)
+	var river_job_id *int64
+	err := row.Scan(&river_job_id)
+	return river_job_id, err
+}
+
 const claimJobRetry = `-- name: ClaimJobRetry :execrows
 UPDATE jobs
 SET payload = jsonb_set(payload, '{retried_as}', to_jsonb($1::text)), updated_at = now()
@@ -105,40 +151,6 @@ DELETE FROM jobs WHERE id = $1
 func (q *Queries) DeleteJob(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteJob, id)
 	return err
-}
-
-const dismissAIJob = `-- name: DismissAIJob :execrows
-UPDATE jobs j SET payload = j.payload || '{"ai_dismissed":true}'::jsonb
-WHERE j.id = $1::uuid AND j.user_id = $2::uuid AND j.kind = $3::text
-  AND CASE j.kind
-    WHEN 'outfit.rate' THEN j.resource_id = $4::uuid
-    WHEN 'outfit.suggest' THEN true
-    WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = $4::uuid
-    WHEN 'item.fit' THEN EXISTS (
-        SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = $4::uuid AND f.status <> 'saved'
-    )
-    ELSE false
-  END
-`
-
-type DismissAIJobParams struct {
-	ID         uuid.UUID `json:"id"`
-	UserID     uuid.UUID `json:"user_id"`
-	Kind       string    `json:"kind"`
-	ResourceID uuid.UUID `json:"resource_id"`
-}
-
-func (q *Queries) DismissAIJob(ctx context.Context, arg DismissAIJobParams) (int64, error) {
-	result, err := q.db.Exec(ctx, dismissAIJob,
-		arg.ID,
-		arg.UserID,
-		arg.Kind,
-		arg.ResourceID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const getCurrentOutfitRatingAttempt = `-- name: GetCurrentOutfitRatingAttempt :one
@@ -685,7 +697,7 @@ FROM (
     FROM jobs j
     LEFT JOIN river_job r ON r.id = j.river_job_id
     WHERE j.user_id = $1 AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
-      AND NOT (j.payload ? 'ai_dismissed')
+      AND (j.status = 'cancelled' OR NOT (j.payload ? 'ai_dismissed'))
     ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
         j.created_at DESC, j.id DESC
 ) latest
@@ -781,7 +793,7 @@ SET
     operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'cancelled'
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
@@ -827,7 +839,7 @@ SET
     status = 'failed',
     error_message = $2,
     updated_at = NOW()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
@@ -869,7 +881,7 @@ SET
     operator_reason = NULL,
     error_message = $2,
     updated_at = NOW()
-WHERE id = $3 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = $3 AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
@@ -912,7 +924,7 @@ SET
     operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
@@ -983,7 +995,7 @@ func (q *Queries) SetJobQueued(ctx context.Context, arg SetJobQueuedParams) (Job
 
 const updateJobPayload = `-- name: UpdateJobPayload :exec
 UPDATE jobs SET payload = jobs.payload || $2::jsonb, updated_at = now()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(jobs.payload->>'retried_as', '') = ''
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(jobs.payload->>'retried_as', '') = ''
 `
 
 type UpdateJobPayloadParams struct {

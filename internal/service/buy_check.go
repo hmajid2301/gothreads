@@ -459,6 +459,8 @@ func (s *BuyCheckService) States(ctx context.Context, wants []Want) (map[uuid.UU
 			state.Running, state.Failed = false, ""
 		case JobStatusFailed:
 			state.Running, state.Failed = false, row.Job.ErrorMessage
+		case JobStatusCancelled:
+			state.Running, state.Failed = false, ""
 		default:
 			if time.Since(row.Job.CreatedAt) > buyCheckStuckAfter {
 				state.Running, state.Failed = false, buyCheckFailedMessage
@@ -485,21 +487,30 @@ func (s *BuyCheckService) States(ctx context.Context, wants []Want) (map[uuid.UU
 func (s *BuyCheckService) Process(ctx context.Context, jobID, wantID uuid.UUID) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, jobID); err != nil {
-		if errors.Is(err, ErrJobAlreadyCompleted) {
-			return nil
+		if errors.Is(err, ErrJobAlreadyCompleted) || aiJobCancelled(ctx, err) {
+			return aiJobCancellationResult(err)
 		}
 		return fmt.Errorf("failed to mark buy check processing: %w", err)
 	}
 	defer func() {
+		if aiJobCancelled(ctx, err) {
+			err = aiJobCancellationResult(err)
+			return
+		}
 		if err != nil {
 			statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			defer cancel()
-			_, _ = workflow.markFailed(statusCtx, jobID, buyCheckFailedMessage)
+			if _, failedErr := workflow.markFailed(statusCtx, jobID, buyCheckFailedMessage); aiJobCancelled(ctx, failedErr) {
+				err = aiJobCancellationResult(failedErr)
+			}
 		}
 	}()
 
 	result, err := s.check(ctx, wantID)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	encoded, err := json.Marshal(result)
@@ -552,6 +563,9 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 	raw, err := s.ai.CheckPurchase(ctx, input)
 	if err != nil {
 		return BuyCheckResult{}, fmt.Errorf("failed to check purchase: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return BuyCheckResult{}, err
 	}
 	known := make(map[uuid.UUID]bool, len(items))
 	for _, item := range items {

@@ -58,6 +58,42 @@ func TestIntegrationItemFitJob(t *testing.T) {
 	assert.Equal(t, service.FitNone, got.Fit.Level, "a check alone never changes the item's fit")
 }
 
+func TestIntegrationCancelledFitJobRejectsLateResults(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	item, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Rust Bomber Jacket", Category: "Outerwear"})
+	require.NoError(t, err)
+	_, err = env.fit.UploadFitPhoto(env.ctx, service.UploadFitPhotoInput{UserID: env.userID, ItemID: item.ID, Pose: service.FitPoseFront, ImageData: mustCreateProcessorTestPNG(t)})
+	require.NoError(t, err)
+	check, err := env.fit.StartCheck(env.ctx, env.userID, item.ID)
+	require.NoError(t, err)
+	jobs := appstore.NewItemUploadStore(db.New(env.pool))
+	queue, err := storequeue.New(env.pool)
+	require.NoError(t, err)
+	cancel := appstore.NewAIJobCancellation(env.pool, queue)
+	in := service.CancelAIJobInput{ID: check.JobID, UserID: env.userID, ResourceID: uuid.Must(uuid.NewV7()), Kind: service.ItemFitJobKind}
+	require.ErrorIs(t, cancel.CancelAIJob(env.ctx, in), service.ErrNotFound)
+	in.ResourceID = item.ID
+	require.NoError(t, cancel.CancelAIJob(env.ctx, in))
+
+	fit := appstore.NewFitStore(env.pool)
+	err = fit.FinishFitCheck(env.ctx, service.FinishFitCheckParams{ID: check.ID, Status: "done", Level: service.FitBadly, Verdict: "Too tight"})
+	require.ErrorIs(t, err, service.ErrJobCancelled)
+	_, err = jobs.MarkJobFailed(env.ctx, check.JobID, "late failure")
+	require.ErrorIs(t, err, service.ErrJobCancelled)
+	processor := &jobprocessors.ItemFit{Svc: env.fit}
+	require.ErrorIs(t, processor.Process(env.ctx, mustJSON(t, jobpayloads.ItemFitJob{JobID: check.JobID, CheckID: check.ID})), service.ErrJobCancelled)
+
+	unchanged, err := fit.GetFitCheck(env.ctx, check.ID)
+	require.NoError(t, err)
+	require.Equal(t, "pending", unchanged.Status)
+	require.True(t, unchanged.Dismissed)
+	require.Empty(t, unchanged.Verdict)
+	require.Nil(t, unchanged.FinishedAt)
+	require.Equal(t, service.JobStatusCancelled, fetchProcessorJob(t, env.ctx, env.pool, check.JobID).Status)
+}
+
 func TestIntegrationItemFitStartIsAtomic(t *testing.T) {
 	t.Parallel()
 

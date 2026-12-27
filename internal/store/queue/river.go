@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -122,6 +123,19 @@ func (s *Store) Cancel(ctx context.Context, jobID int64) (CancelResult, error) {
 	}
 
 	return CancelResult{JobID: job.ID, State: job.State}, nil
+}
+
+type CancelTxInput struct {
+	Tx    pgx.Tx
+	JobID int64
+}
+
+func (s *Store) CancelTx(ctx context.Context, in CancelTxInput) error {
+	_, err := s.client.JobCancelTx(ctx, in.Tx, in.JobID)
+	if err != nil && !errors.Is(err, rivertype.ErrNotFound) {
+		return fmt.Errorf("failed to cancel river job %d: %w", in.JobID, err)
+	}
+	return nil
 }
 
 func InsertParams(input EnqueueInput) (*JobArgs, *river.InsertOpts, error) {

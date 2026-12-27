@@ -72,6 +72,8 @@ func ratingActivityStatus(status string) string {
 		return "Rating ready"
 	case service.JobStatusFailed:
 		return "Rating failed"
+	case service.JobStatusCancelled:
+		return "Cancelled"
 	default:
 		return "Outfit rating"
 	}

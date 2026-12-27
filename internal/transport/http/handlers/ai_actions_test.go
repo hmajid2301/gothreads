@@ -1,7 +1,6 @@
 package handlers_test
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 
 	"gothreads/internal/config"
 	"gothreads/internal/service"
+	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -59,18 +59,53 @@ func TestUnitAIActionsOff(t *testing.T) {
 	}
 }
 
+func TestUnitCancelAI(t *testing.T) {
+	t.Parallel()
+	userID, id, jobID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	for _, tt := range []struct {
+		kind     string
+		redirect bool
+	}{
+		{kind: service.BuyCheckJobKind},
+		{kind: service.OutfitRateJobKind},
+		{kind: service.ItemFitJobKind, redirect: true},
+	} {
+		t.Run(tt.kind, func(t *testing.T) {
+			t.Parallel()
+			cancel := servicemocks.NewMockAIJobCanceller(t)
+			cancel.EXPECT().CancelAIJob(mock.Anything, service.CancelAIJobInput{ID: jobID, UserID: userID, ResourceID: id, Kind: tt.kind}).Return(nil).Once()
+			handle := handlers.CancelAI(handlers.CancelAIInput{Canceller: cancel, Kind: tt.kind, Next: func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusAccepted)
+			}})
+			r := authedRequest(t, http.MethodPost, "/", nil, userID)
+			r.SetPathValue("id", id.String())
+			r.SetPathValue("jobID", jobID.String())
+			w := httptest.NewRecorder()
+
+			handle(w, r)
+
+			if tt.redirect {
+				assert.Equal(t, http.StatusNoContent, w.Code)
+				assert.NotEmpty(t, w.Header().Get("HX-Redirect"))
+			} else {
+				assert.Equal(t, http.StatusAccepted, w.Code)
+			}
+		})
+	}
+}
+
 func TestUnitCancelSuggestion(t *testing.T) {
 	t.Parallel()
 
 	userID, jobID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	tests := []struct {
-		name        string
-		form        url.Values
-		dismissErr  error
-		wantDismiss bool
-		wantStatus  int
-		wantBody    string
-		wantRetarget   string
+		name         string
+		form         url.Values
+		dismissErr   error
+		wantDismiss  bool
+		wantStatus   int
+		wantBody     string
+		wantRetarget string
 	}{
 		{name: "dismisses the running suggestion", form: url.Values{"job_id": {jobID.String()}}, wantDismiss: true, wantStatus: http.StatusOK, wantBody: "AI suggestion cancelled"},
 		{name: "missing job id", form: url.Values{}, wantStatus: http.StatusBadRequest, wantRetarget: "#outfit-suggestion-errors"},
@@ -83,14 +118,11 @@ func TestUnitCancelSuggestion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var got []service.DismissAIJobInput
-			handle := handlers.CancelSuggestion(handlers.CancelSuggestionInput{
-				Dismiss: func(_ context.Context, in service.DismissAIJobInput) error {
-					got = append(got, in)
-					return tt.dismissErr
-				},
-				Validate: validator.New(),
-			})
+			canceller := servicemocks.NewMockAIJobCanceller(t)
+			if tt.wantDismiss {
+				canceller.EXPECT().CancelAIJob(mock.Anything, service.CancelAIJobInput{ID: jobID, UserID: userID, Kind: service.OutfitSuggestJobKind}).Return(tt.dismissErr).Once()
+			}
+			handle := handlers.CancelSuggestion(handlers.CancelSuggestionInput{Canceller: canceller, Validate: validator.New()})
 			r := authedRequest(t, http.MethodPost, "/outfits/suggest/cancel", strings.NewReader(tt.form.Encode()), userID)
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			w := httptest.NewRecorder()
@@ -100,11 +132,6 @@ func TestUnitCancelSuggestion(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantBody)
 			assert.Equal(t, tt.wantRetarget, w.Header().Get("HX-Retarget"))
-			if !tt.wantDismiss {
-				assert.Empty(t, got)
-				return
-			}
-			assert.Equal(t, []service.DismissAIJobInput{{ID: jobID, UserID: userID, Kind: service.OutfitSuggestJobKind}}, got)
 		})
 	}
 }

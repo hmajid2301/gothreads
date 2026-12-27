@@ -108,6 +108,7 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 		{name: "already finished is skipped", check: service.FitCheck{ID: checkID, ItemID: itemID, Status: "done"}},
 		{name: "deleted item fails without retry", check: pending, itemErr: service.ErrItemNotFound},
 		{name: "ai failure fails the check", check: pending, aiErr: assert.AnError, wantErr: true},
+		{name: "cancelled AI leaves the check untouched", check: pending, aiErr: context.Canceled},
 		{name: "success finishes the check", check: pending},
 	}
 
@@ -147,17 +148,16 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 				}).Return(ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
 					{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: "arms_up", X: &x},
 				}}, tt.aiErr)
-				if tt.aiErr != nil {
+				switch tt.aiErr {
+				case context.Canceled:
+				case assert.AnError:
 					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
 					d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
-				} else {
+				default:
 					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{
 						ID: checkID, Status: "done", Level: service.FitBadly, Verdict: "Too tight", Tip: "Size up",
 						Findings: []service.FitFinding{{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: service.FitPoseArmsUp, X: &x}},
 					}).Return(nil)
-					d.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
-						return in.ID == jobID && in.ResourceType == "item" && in.ResourceID == itemID
-					})).Return(nil)
 				}
 			}
 

@@ -33,7 +33,7 @@ import (
 
 type Handlers struct {
 	AIOff               bool
-	DismissAIJob        func(context.Context, service.DismissAIJobInput) error
+	AIJobCanceller      service.AIJobCanceller
 	Health              *handlers.HealthHandler
 	RequestMetrics      middleware.RequestRecorder
 	Timezone            *middleware.TimezoneMiddleware
@@ -272,11 +272,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /search/looks-like", s.handlers.Visual.LooksLike)
 	authed.HandleFunc("POST /search/photo", s.handlers.Visual.SearchPhoto)
 	registerWishlistRoutes(authed, s.handlers.Wishlist)
-	if dismiss := s.handlers.DismissAIJob; dismiss != nil {
-		authed.HandleFunc("POST /wishlist/{id}/buy-check/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.BuyCheckJobKind, Next: s.handlers.Wishlist.BuyCheckStatus}))
-		authed.HandleFunc("POST /items/{id}/fit/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.ItemFitJobKind}))
-		authed.HandleFunc("POST /outfits/{id}/rating/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.OutfitRateJobKind, Next: s.handlers.Outfit.ShowRating}))
-		authed.HandleFunc("POST /outfits/suggest/cancel", handlers.CancelSuggestion(handlers.CancelSuggestionInput{Dismiss: dismiss, Validate: NewRequestValidator()}))
+	if canceller := s.handlers.AIJobCanceller; canceller != nil {
+		authed.HandleFunc("POST /wishlist/{id}/buy-check/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Canceller: canceller, Kind: service.BuyCheckJobKind, Next: s.handlers.Wishlist.BuyCheckStatus}))
+		authed.HandleFunc("POST /items/{id}/fit/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Canceller: canceller, Kind: service.ItemFitJobKind}))
+		authed.HandleFunc("POST /outfits/{id}/rating/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Canceller: canceller, Kind: service.OutfitRateJobKind, Next: s.handlers.Outfit.ShowRating}))
+		authed.HandleFunc("POST /outfits/suggest/cancel", handlers.CancelSuggestion(handlers.CancelSuggestionInput{Canceller: canceller, Validate: NewRequestValidator()}))
 	}
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)

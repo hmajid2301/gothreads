@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,9 +27,9 @@ func aiActionOff(w http.ResponseWriter, r *http.Request) bool {
 }
 
 type CancelAIInput struct {
-	Dismiss func(context.Context, service.DismissAIJobInput) error
-	Kind    string
-	Next    http.HandlerFunc
+	Canceller service.AIJobCanceller
+	Kind      string
+	Next      http.HandlerFunc
 }
 
 func CancelAI(in CancelAIInput) http.HandlerFunc {
@@ -40,13 +39,13 @@ func CancelAI(in CancelAIInput) http.HandlerFunc {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid AI check")
 			return
 		}
-		err := in.Dismiss(r.Context(), service.DismissAIJobInput{ID: jobID, UserID: auth.MustGetFromContext(r.Context()).UserID, ResourceID: id, Kind: in.Kind})
+		err := in.Canceller.CancelAIJob(r.Context(), service.CancelAIJobInput{ID: jobID, UserID: auth.MustGetFromContext(r.Context()).UserID, ResourceID: id, Kind: in.Kind})
 		if errors.Is(err, service.ErrNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "AI check not found")
 			return
 		}
 		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to dismiss AI check", slog.Any("error", err))
+			slog.ErrorContext(r.Context(), "failed to cancel AI check", slog.Any("error", err))
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn’t cancel the AI check. Try again.")
 			return
 		}
@@ -72,8 +71,8 @@ func suggestionStarted(w http.ResponseWriter, r *http.Request, jobID uuid.UUID) 
 }
 
 type CancelSuggestionInput struct {
-	Dismiss  func(context.Context, service.DismissAIJobInput) error
-	Validate *validator.Validate
+	Canceller service.AIJobCanceller
+	Validate  *validator.Validate
 }
 
 func CancelSuggestion(in CancelSuggestionInput) http.HandlerFunc {
@@ -96,7 +95,7 @@ func CancelSuggestion(in CancelSuggestionInput) http.HandlerFunc {
 			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
 			return
 		}
-		err := in.Dismiss(r.Context(), service.DismissAIJobInput{
+		err := in.Canceller.CancelAIJob(r.Context(), service.CancelAIJobInput{
 			ID: uuid.FromStringOrNil(form.JobID), UserID: auth.MustGetFromContext(r.Context()).UserID, Kind: service.OutfitSuggestJobKind,
 		})
 		if errors.Is(err, service.ErrNotFound) {

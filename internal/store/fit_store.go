@@ -374,19 +374,36 @@ func (s *FitStore) FinishFitCheck(ctx context.Context, in service.FinishFitCheck
 		l := int16(in.Level) //nolint:gosec // FitLevel is 1–5
 		level = &l
 	}
-	n, err := s.queries.FinishFitCheck(ctx, db.FinishFitCheckParams{
+	params := db.FinishFitCheckParams{
 		ID:       in.ID,
 		Status:   in.Status,
 		Level:    level,
 		Verdict:  nullableText(in.Verdict),
 		Tip:      nullableText(in.Tip),
 		Findings: data,
+	}
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		// Serialize fit result writes with cancellation on the parent job row.
+		status, err := q.LockFitCheckJob(ctx, in.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		hasJob := err == nil
+		if status == db.JobStatusCancelled {
+			return service.ErrJobCancelled
+		}
+		check, err := q.FinishFitCheck(ctx, params)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return service.ErrFitCheckState
+		}
+		if err != nil || in.Status != "done" || !hasJob {
+			return err
+		}
+		return (&ItemUploadStore{queries: q}).MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: check.JobID.UUID, ResourceType: "item", ResourceID: check.ItemID})
 	})
 	if err != nil {
 		return fmt.Errorf("failed to finish fit check: %w", err)
-	}
-	if n == 0 {
-		return service.ErrFitCheckState
 	}
 	return nil
 }

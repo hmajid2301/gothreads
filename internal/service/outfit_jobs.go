@@ -134,13 +134,17 @@ type ProcessSuggestOutfitJobInput struct {
 func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input ProcessSuggestOutfitJobInput) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
-		if errors.Is(err, ErrJobAlreadyCompleted) {
-			return nil
+		if errors.Is(err, ErrJobAlreadyCompleted) || aiJobCancelled(ctx, err) {
+			return aiJobCancellationResult(err)
 		}
 		return fmt.Errorf("failed to mark suggest job processing: %w", err)
 	}
 
 	defer func() {
+		if aiJobCancelled(ctx, err) {
+			err = aiJobCancellationResult(err)
+			return
+		}
 		if err == nil {
 			return
 		}
@@ -148,11 +152,16 @@ func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input Proce
 		if errors.Is(err, ErrEmptySuggestion) {
 			message = outfitSuggestEmptyMessage
 		}
-		_, _ = workflow.markFailed(ctx, input.JobID, message)
+		if _, failedErr := workflow.markFailed(ctx, input.JobID, message); aiJobCancelled(ctx, failedErr) {
+			err = aiJobCancellationResult(failedErr)
+		}
 	}()
 
 	suggestion, err := s.SuggestOutfit(ctx, input.Request)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if len(suggestion.Items) == 0 {
@@ -182,6 +191,9 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 		return ErrNotFound
 	}
 	job, err := s.jobs.GetJob(ctx, owner.UserID, input.JobID)
+	if aiJobCancelled(ctx, err) {
+		return aiJobCancellationResult(err)
+	}
 	if err != nil {
 		return fmt.Errorf("failed to get rating job: %w", err)
 	}
@@ -191,21 +203,30 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 	if job.Status == JobStatusCompleted {
 		return nil
 	}
+	if job.Status == JobStatusCancelled {
+		return ErrJobCancelled
+	}
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
-		if errors.Is(err, ErrJobAlreadyCompleted) {
-			return nil
+		if errors.Is(err, ErrJobAlreadyCompleted) || aiJobCancelled(ctx, err) {
+			return aiJobCancellationResult(err)
 		}
 		return fmt.Errorf("failed to mark rate job processing: %w", err)
 	}
 
 	defer func() {
+		if aiJobCancelled(ctx, err) {
+			err = aiJobCancellationResult(err)
+			return
+		}
 		if err == nil {
 			return
 		}
 		statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
-		_, _ = workflow.markFailed(statusCtx, input.JobID, outfitRateFailedMessage)
+		if _, failedErr := workflow.markFailed(statusCtx, input.JobID, outfitRateFailedMessage); aiJobCancelled(ctx, failedErr) {
+			err = aiJobCancellationResult(failedErr)
+		}
 	}()
 
 	result, err := s.rateStoredSelection(ctx, RateOutfitRequest{UserID: owner.UserID, OutfitID: job.ResourceID, ItemIDs: input.ItemIDs}, job.Payload)
@@ -213,6 +234,9 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 		return err
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	resultJSON, err := json.Marshal(result)
 	if err != nil {
 		return fmt.Errorf("failed to marshal rating result: %w", err)

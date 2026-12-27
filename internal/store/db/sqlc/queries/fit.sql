@@ -115,7 +115,11 @@ WHERE item_id = sqlc.arg(item_id)::uuid AND status = 'saved'
 ORDER BY finished_at DESC NULLS LAST, created_at DESC
 LIMIT 1;
 
--- name: FinishFitCheck :execrows
+-- name: LockFitCheckJob :one
+SELECT j.status FROM jobs j JOIN item_fit_checks f ON f.job_id = j.id
+WHERE f.id = sqlc.arg(check_id)::uuid FOR UPDATE OF j;
+
+-- name: FinishFitCheck :one
 UPDATE item_fit_checks SET
     status = sqlc.arg(status)::text,
     level = sqlc.narg(level)::smallint,
@@ -123,7 +127,8 @@ UPDATE item_fit_checks SET
     tip = sqlc.narg(tip)::text,
     findings = sqlc.arg(findings)::jsonb,
     finished_at = now()
-WHERE id = sqlc.arg(id)::uuid AND status = 'pending';
+WHERE id = sqlc.arg(id)::uuid AND status = 'pending'
+RETURNING job_id, item_id;
 
 -- name: MarkFitCheck :execrows
 UPDATE item_fit_checks SET status = sqlc.arg(to_status)::text

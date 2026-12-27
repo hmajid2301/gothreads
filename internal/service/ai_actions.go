@@ -1,12 +1,20 @@
 package service
 
-import "github.com/gofrs/uuid/v5"
+import (
+	"context"
 
-type DismissAIJobInput struct {
+	"github.com/gofrs/uuid/v5"
+)
+
+type CancelAIJobInput struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
 	ResourceID uuid.UUID
 	Kind       string
+}
+
+type AIJobCanceller interface {
+	CancelAIJob(ctx context.Context, in CancelAIJobInput) error
 }
 
 type AIAction uint8

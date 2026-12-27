@@ -23,12 +23,15 @@ import (
 	storequeue "gothreads/internal/store/queue"
 )
 
-func TestIntegrationDismissRatingKeepsPreviousResult(t *testing.T) {
+func TestIntegrationCancelRatingKeepsPreviousResult(t *testing.T) {
 	t.Parallel()
 	pool := gothreadstest.NewDB(t)
 	jobs := store.NewItemUploadStore(db.New(pool))
 	owner := createProcessorUser(t, pool)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	queue, err := storequeue.New(pool)
+	require.NoError(t, err)
+	cancel := store.NewAIJobCancellation(pool, queue)
 	outfitID := uuid.Must(uuid.NewV7())
 	for _, tc := range []struct {
 		name    string
@@ -40,14 +43,18 @@ func TestIntegrationDismissRatingKeepsPreviousResult(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: owner, Kind: service.OutfitRateJobKind, Status: service.JobStatusPending, ResourceType: "outfit", ResourceID: outfitID, Payload: []byte(`{}`)})
 			require.NoError(t, err)
+			wantStatus := service.JobStatusCompleted
+			var wantErr error
 			if tc.dismiss {
-				require.NoError(t, jobs.DismissAIJob(ctx, service.DismissAIJobInput{ID: job.ID, UserID: owner, ResourceID: outfitID, Kind: service.OutfitRateJobKind}))
+				require.NoError(t, cancel.CancelAIJob(ctx, service.CancelAIJobInput{ID: job.ID, UserID: owner, ResourceID: outfitID, Kind: service.OutfitRateJobKind}))
+				wantStatus, wantErr = service.JobStatusCancelled, service.ErrJobCancelled
 			}
 
-			require.NoError(t, jobs.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, ResourceID: outfitID, ResourceType: "outfit", Result: []byte(`{"v":1,"score":8,"feedback":"Rated"}`)}))
-			completed, err := jobs.GetJob(ctx, owner, job.ID)
+			err = jobs.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, ResourceID: outfitID, ResourceType: "outfit", Result: []byte(`{"v":1,"score":8,"feedback":"Rated"}`)})
+			require.ErrorIs(t, err, wantErr)
+			updated, err := jobs.GetJob(ctx, owner, job.ID)
 			require.NoError(t, err)
-			require.Equal(t, service.JobStatusCompleted, completed.Status)
+			require.Equal(t, wantStatus, updated.Status)
 			visible, err := jobs.ListCompletedOutfitRatings(ctx, owner, outfitID)
 			require.NoError(t, err)
 			require.Len(t, visible, 1)

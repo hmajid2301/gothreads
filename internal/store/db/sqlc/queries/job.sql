@@ -26,7 +26,7 @@ SET
     operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
 
 -- name: LockItemJob :one
@@ -46,7 +46,7 @@ SET
     operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'cancelled'
 RETURNING *;
 
 -- name: MarkJobFailed :one
@@ -55,7 +55,7 @@ SET
     status = 'failed',
     error_message = $2,
     updated_at = NOW()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
 
 -- name: MarkJobOutcome :one
@@ -67,7 +67,7 @@ SET
     operator_reason = NULL,
     error_message = sqlc.narg(error_message),
     updated_at = NOW()
-WHERE id = sqlc.arg(id) AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+WHERE id = sqlc.arg(id) AND status NOT IN ('completed', 'cancelled') AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
 
 -- name: ListRecentJobsByKind :many
@@ -134,7 +134,7 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: UpdateJobPayload :exec
 UPDATE jobs SET payload = jobs.payload || sqlc.arg(payload)::jsonb, updated_at = now()
-WHERE id = $1 AND status <> 'completed' AND COALESCE(jobs.payload->>'retried_as', '') = '';
+WHERE id = $1 AND status NOT IN ('completed', 'cancelled') AND COALESCE(jobs.payload->>'retried_as', '') = '';
 
 -- name: ClaimJobRetry :execrows
 UPDATE jobs
@@ -152,18 +152,31 @@ DELETE FROM jobs WHERE id = $1;
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
 
--- name: DismissAIJob :execrows
-UPDATE jobs j SET payload = j.payload || '{"ai_dismissed":true}'::jsonb
-WHERE j.id = sqlc.arg(id)::uuid AND j.user_id = sqlc.arg(user_id)::uuid AND j.kind = sqlc.arg(kind)::text
-  AND CASE j.kind
-    WHEN 'outfit.rate' THEN j.resource_id = sqlc.arg(resource_id)::uuid
-    WHEN 'outfit.suggest' THEN true
-    WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = sqlc.arg(resource_id)::uuid
-    WHEN 'item.fit' THEN EXISTS (
-        SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = sqlc.arg(resource_id)::uuid AND f.status <> 'saved'
-    )
-    ELSE false
-  END;
+-- name: CancelAIJob :one
+WITH target AS (
+    SELECT j.id, j.status, j.river_job_id FROM jobs j
+    WHERE j.id = sqlc.arg(id)::uuid AND j.user_id = sqlc.arg(user_id)::uuid AND j.kind = sqlc.arg(kind)::text
+      AND CASE j.kind
+        WHEN 'outfit.rate' THEN j.resource_id = sqlc.arg(resource_id)::uuid
+        WHEN 'outfit.suggest' THEN true
+        WHEN 'wishlist.buy_check' THEN COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = sqlc.arg(resource_id)::uuid
+        WHEN 'item.fit' THEN EXISTS (
+            SELECT 1 FROM item_fit_checks f WHERE f.job_id = j.id AND f.item_id = sqlc.arg(resource_id)::uuid AND f.status <> 'saved'
+        )
+        ELSE false
+      END
+    FOR UPDATE OF j
+), cancelled AS (
+    UPDATE jobs j SET
+        status = 'cancelled', payload = j.payload || '{"ai_dismissed":true}'::jsonb,
+        failure_confirmed = false, needs_operator_at = NULL, operator_reason = NULL, error_message = NULL,
+        updated_at = now()
+    FROM target t WHERE j.id = t.id AND t.status NOT IN ('completed', 'failed', 'cancelled')
+    RETURNING j.id
+)
+SELECT t.river_job_id FROM target t WHERE EXISTS (SELECT 1 FROM cancelled)
+UNION ALL
+SELECT NULL::bigint FROM target t WHERE t.status IN ('completed', 'failed', 'cancelled');
 
 -- name: GetCurrentOutfitRatingAttempt :one
 SELECT sqlc.embed(j),
@@ -199,7 +212,7 @@ FROM (
     FROM jobs j
     LEFT JOIN river_job r ON r.id = j.river_job_id
     WHERE j.user_id = sqlc.arg(user_id) AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
-      AND NOT (j.payload ? 'ai_dismissed')
+      AND (j.status = 'cancelled' OR NOT (j.payload ? 'ai_dismissed'))
     ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
         j.created_at DESC, j.id DESC
 ) latest

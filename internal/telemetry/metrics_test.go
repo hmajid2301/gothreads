@@ -86,9 +86,14 @@ func TestUnitAIMetrics(t *testing.T) {
 	m.Record(t.Context(), "vision", nil, time.Second)
 	m.Record(t.Context(), "vision", errors.New("410"), time.Second)
 	m.Record(t.Context(), "text", nil, time.Second)
+	cause := errors.New("River cancelled the job")
+	cancelledCtx, cancel := context.WithCancelCause(t.Context())
+	cancel(cause)
+	m.Record(cancelledCtx, "text", cause, time.Second)
+	m.Record(t.Context(), "vision", context.Canceled, time.Second)
 
 	counts := counterByAttrs(collect(t, reader), "gothreads.ai.calls", "model", "outcome")
-	assert.Equal(t, map[string]int64{"vision/ok": 1, "vision/error": 1, "text/ok": 1}, counts)
+	assert.Equal(t, map[string]int64{"vision/ok": 1, "vision/error": 1, "vision/cancelled": 1, "text/ok": 1, "text/cancelled": 1}, counts)
 }
 
 func TestUnitSetupWithoutEndpointIsNoop(t *testing.T) {

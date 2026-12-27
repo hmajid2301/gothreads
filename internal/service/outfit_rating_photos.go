@@ -65,7 +65,7 @@ func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitR
 	}
 	in.Photos = batch.photos
 	result, err := s.rater.RateOutfit(ctx, in)
-	if err != nil && len(in.Photos) > 0 && ctx.Err() == nil {
+	if err != nil && len(in.Photos) > 0 && ctx.Err() == nil && !aiJobCancelled(ctx, err) {
 		s.logger.WarnContext(ctx, "vision outfit rating failed, retrying from item details", "error", err)
 		in.Photos = nil
 		result, err = s.rater.RateOutfit(ctx, in)

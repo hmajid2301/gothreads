@@ -538,8 +538,8 @@ func mainLogic() error {
 
 	wearService := service.NewWearService(wearStore).WithItems(itemService).WithRepairs(repairService)
 	httpHandlers := httptransport.Handlers{
-		AIOff:        !conf.AI.Enabled(),
-		DismissAIJob: itemUploadStore.DismissAIJob,
+		AIOff:          !conf.AI.Enabled(),
+		AIJobCanceller: store.NewAIJobCancellation(pool, queueStore),
 		Health: handlers.NewHealthHandler(handlers.NewHealthHandlerInput{
 			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
 		}),

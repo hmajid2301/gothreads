@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
@@ -35,7 +36,18 @@ type appWorker struct {
 
 func (w *appWorker) Work(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
 	ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts, CreatedAt: job.CreatedAt, JobID: job.ID})
-	return w.handler.Work(ctx, job.Args)
+	err := w.handler.Work(ctx, job.Args)
+	if errors.Is(err, service.ErrJobCancelled) {
+		return river.JobCancel(err)
+	}
+	if err == nil && errors.Is(ctx.Err(), context.Canceled) {
+		switch job.Args.JobKind {
+		case service.OutfitSuggestJobKind, service.OutfitRateJobKind, service.ItemFitJobKind, service.BuyCheckJobKind:
+			// River needs a non-nil error to distinguish cancellation or shutdown from success.
+			return ctx.Err()
+		}
+	}
+	return err
 }
 
 func (w *appWorker) NextRetry(job *river.Job[storequeue.JobArgs]) time.Time {

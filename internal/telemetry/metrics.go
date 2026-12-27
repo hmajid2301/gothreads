@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -150,7 +151,11 @@ func NewAIMetrics(provider metric.MeterProvider) (*AIMetrics, error) {
 
 func (m *AIMetrics) Record(ctx context.Context, model string, err error, elapsed time.Duration) {
 	outcome := "ok"
-	if err != nil {
+	switch {
+	case err == nil:
+	case errors.Is(err, context.Canceled), errors.Is(ctx.Err(), context.Canceled):
+		outcome = "cancelled"
+	default:
 		outcome = "error"
 	}
 	attrs := metric.WithAttributes(attribute.String("model", model), attribute.String("outcome", outcome))

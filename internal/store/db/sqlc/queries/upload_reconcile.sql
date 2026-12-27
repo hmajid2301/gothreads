@@ -15,7 +15,7 @@ SELECT state::text FROM river_job WHERE id = $1 FOR SHARE SKIP LOCKED;
 WITH decision AS (
     SELECT id, public.upload_reconcile_rule(status, NULLIF(sqlc.arg(river_state)::text, ''),
         COALESCE(payload->>'fail_reason', '') = 'blocked', needs_operator_at IS NOT NULL, failure_confirmed)::text AS rule
-    FROM jobs WHERE id = sqlc.arg(job_id)::uuid
+    FROM jobs WHERE id = sqlc.arg(job_id)::uuid AND status <> 'cancelled'
 )
 UPDATE jobs j SET
     status = CASE WHEN d.rule IN ('retrying', 'failed', 'needs_help') THEN d.rule::job_status ELSE j.status END,

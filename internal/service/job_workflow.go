@@ -15,12 +15,25 @@ const (
 	JobStatusProcessing = "processing"
 	JobStatusCompleted  = "completed"
 	JobStatusFailed     = "failed"
+	JobStatusCancelled  = "cancelled"
 )
 
 var (
 	ErrJobDispatchCommitUnknown = errors.New("job dispatch commit outcome is unknown")
 	ErrJobAlreadyCompleted      = errors.New("job already completed")
+	ErrJobCancelled             = errors.New("job cancelled")
 )
+
+func aiJobCancelled(ctx context.Context, err error) bool {
+	return errors.Is(err, ErrJobCancelled) || errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled)
+}
+
+func aiJobCancellationResult(err error) error {
+	if errors.Is(err, ErrJobCancelled) {
+		return ErrJobCancelled
+	}
+	return nil
+}
 
 type CreateJobInput struct {
 	UserID           uuid.UUID

@@ -5,6 +5,7 @@ pkgname: "mocks"
 packages:
   gothreads/internal/service:
     interfaces:
+      AIJobCanceller:
       UserStore:
       TasteStore:
       TastePrompter:

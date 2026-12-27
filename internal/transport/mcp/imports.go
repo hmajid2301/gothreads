@@ -49,7 +49,7 @@ type importJob struct {
 	ID         string        `json:"id"`
 	SourceURL  string        `json:"source_url,omitempty"`
 	Stage      string        `json:"stage,omitempty" jsonschema:"queued, fetching, reading, saving_photo or done"`
-	Status     string        `json:"status" jsonschema:"pending, queued, processing, completed, failed, retrying or needs_help"`
+	Status     string        `json:"status" jsonschema:"pending, queued, processing, completed, failed, cancelled, retrying or needs_help"`
 	FailReason string        `json:"fail_reason,omitempty" jsonschema:"blocked, not_found, timeout or no_details"`
 	Error      string        `json:"error,omitempty"`
 	Item       *importedItem `json:"item,omitempty" jsonschema:"the created item once the import is done"`

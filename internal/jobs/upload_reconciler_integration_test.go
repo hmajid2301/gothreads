@@ -40,6 +40,7 @@ func TestIntegrationUploadReconciler_RepairsDurableOutcomes(t *testing.T) {
 		{"missing", "processing", "discarded", `{}`, "processing", "river_missing"},
 		{"contradiction", "failed", "completed", `{}`, "failed", "river_completed_without_result"},
 		{"committed", "completed", "discarded", `{}`, "completed", ""},
+		{"cancelled", "cancelled", "cancelled", `{"fail_reason":"blocked"}`, "cancelled", ""},
 		{"superseded", "failed", "retryable", `{"retried_as":"replacement"}`, "failed", ""},
 		{"not dispatched", "failed", "", `{}`, "failed", ""},
 		{"confirmed failure remains failed after River retention", "failed", "discarded", `{}`, "failed", ""},
@@ -106,6 +107,7 @@ func TestIntegrationUploadReconciler_RechecksRacesUnderRLS(t *testing.T) {
 		want    string
 	}{
 		{"completion won", retryable, `UPDATE jobs SET status = 'completed', result = '{"created_item_id":"saved"}' WHERE id = $1`, "completed"},
+		{"cancellation won", retryable, `UPDATE jobs SET status = 'cancelled' WHERE id = $1`, "cancelled"},
 		{"manual retry won", retryable, `UPDATE jobs SET payload = '{"retried_as":"replacement"}' WHERE id = $1`, "failed"},
 		{"River link changed", retryable, `UPDATE jobs SET river_job_id = NULL WHERE id = $1`, "failed"},
 		{"persisted result", retryable, `UPDATE jobs SET result = '{"created_item_id":"saved"}' WHERE id = $1`, "failed"},

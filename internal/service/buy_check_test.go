@@ -233,6 +233,7 @@ func TestUnitBuyCheckProcess(t *testing.T) {
 		},
 		{name: "AI error marks the job failed", aiErr: assert.AnError},
 		{name: "timeout still marks the job failed", aiErr: context.DeadlineExceeded},
+		{name: "cancellation does not fail or complete the job", aiErr: context.Canceled},
 	}
 
 	for _, tt := range tests {
@@ -246,16 +247,20 @@ func TestUnitBuyCheckProcess(t *testing.T) {
 			deps.wishlist.EXPECT().FillFromProduct(mock.Anything, want, service.ProductDetails{})
 			deps.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{shirt, jeans}, nil)
 			deps.sizes.EXPECT().Page(mock.Anything).Return(sizes, nil)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
+			ctx, cancel := context.WithCancelCause(t.Context())
+			defer cancel(nil)
 			deps.ai.EXPECT().CheckPurchase(mock.Anything, mock.Anything).
 				RunAndReturn(func(context.Context, ai.PurchaseInput) (ai.PurchaseVerdict, error) {
-					if tt.aiErr != nil {
-						cancel()
+					if tt.aiErr == context.Canceled {
+						cancel(tt.aiErr)
 					}
 					return tt.raw, tt.aiErr
 				})
 
+			if tt.aiErr == context.Canceled {
+				require.NoError(t, svc.Process(ctx, jobID, want.ID))
+				return
+			}
 			if tt.aiErr != nil {
 				deps.jobs.EXPECT().MarkJobFailed(mock.MatchedBy(func(c context.Context) bool { return c.Err() == nil }), jobID, mock.Anything).
 					Return(service.JobSnapshot{}, nil)

@@ -218,7 +218,7 @@ var wearGridLegend = []struct {
 	{"worn", "bg-primary-light border-2 border-border"},
 	{"worn twice", "bg-primary border-2 border-border"},
 	{"future", "border-2 border-dashed border-border-soft"},
-	{"today", "bg-primary-light border-2 border-ink"},
+	{"today", "bg-surface outline-2 outline-offset-1 outline-today"},
 }
 
 var wearGridBarWidths = []string{"w-1/12", "w-2/12", "w-3/12", "w-4/12", "w-5/12", "w-6/12", "w-7/12", "w-8/12", "w-9/12", "w-10/12", "w-11/12", "w-full"}
@@ -340,11 +340,8 @@ func wearGridCellClass(c WearGridCell) string {
 	case c.Count == 1:
 		fill, border = "bg-primary-light", "border-2 border-border"
 	}
-	switch {
-	case c.Today && c.Count > 0:
-		border = "border-3 border-ink"
-	case c.Today:
-		border = "border-3 border-foreground"
+	if c.Today {
+		border = fmt.Sprintf("%s outline-2 outline-offset-2 outline-today group-aria-selected:-outline-offset-2", border)
 	}
 	return fmt.Sprintf("%s %s %s", wearGridCellBase, fill, border)
 }

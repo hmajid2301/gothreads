@@ -55,6 +55,7 @@
   --color-border: #3A1F3D;
   --color-border-strong: #3A1F3D;
   --color-border-soft: #E6D3D9;
+  --color-today: #3A1F3D;
 
   --color-primary: #FF9A4D;
   --color-primary-hover: #FF8A33;
@@ -215,6 +216,7 @@
   --color-border: #6E5876;
   --color-border-strong: #8A7392;
   --color-border-soft: #4A3850;
+  --color-today: #FFE380;
 
   --color-success: #8FDCA8;
   --color-error: #FF8FA3;

@@ -222,7 +222,8 @@ func TestUnitWearGrid(t *testing.T) {
 				`id="wear-grid-month" name="month" value=""`,
 				"not worn", "worn twice", "future", "today",
 				"Tap a day to see what you wore.",
-				`id="wear-grid" class="@container flex flex-col gap-3"`, "@3xl:flex-row",
+				`id="wear-grid" class="@container flex flex-col gap-3"`, `class="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:gap-6"`,
+				`<div aria-live="polite">`,
 			},
 			missing: []string{":class", "querySelector", "lg:flex-row", "Back to recent weeks", `href="/calendar`},
 			counts: map[string]int{
@@ -261,7 +262,7 @@ func TestUnitWearGrid(t *testing.T) {
 				`aria-label="Tue 22 Dec, worn"[^>]*class="[^"]*\bbg-primary-light border-2 border-border\b`,
 				`aria-label="Mon 21 Dec, not worn"[^>]*class="[^"]*\bbg-surface border-2 border-transparent\b`,
 				`aria-label="Sun 27 Dec, future"[^>]*class="[^"]*\bborder-2 border-dashed border-border-soft\b`,
-				`aria-label="Sat 26 Dec, not worn, today"[^>]*class="[^"]*\bbg-surface border-3 border-foreground\b`,
+				`aria-label="Sat 26 Dec, not worn, today"[^>]*class="[^"]*\bbg-surface border-2 border-transparent outline-2 outline-offset-2 outline-today group-aria-selected:-outline-offset-2\b`,
 				`class="[^"]*group-aria-selected:ring-3[^"]*"`,
 			},
 			counts: map[string]int{fmt.Sprintf(`href="/items/%s"`, shirt.ID): 1, fmt.Sprintf(`href="/items/%s"`, jeans.ID): 1},
@@ -292,13 +293,14 @@ func TestUnitWearGrid(t *testing.T) {
 			match:  []string{`aria-label="Sat 26 Dec, not worn, today"[^>]*tabindex="0"[^>]*autofocus`},
 		},
 		{
-			name: "today worn keeps a plum outline that shows on the peach fill in dark mode",
+			name: "today worn gets an outline outside the cell so it shows against either theme's page",
 			in:   components.WearGridInput{ItemID: itemID, Today: sat, Wears: []service.WearEvent{{WornOn: sat}}},
 			match: []string{
-				`aria-label="Sat 26 Dec, worn, today"[^>]*class="[^"]*\bbg-primary-light border-3 border-ink\b`,
-				`rounded bg-primary-light border-2 border-ink"></span> today`,
+				`aria-label="Sat 26 Dec, worn, today"[^>]*class="[^"]*\bbg-primary-light border-2 border-border outline-2 outline-offset-2 outline-today group-aria-selected:-outline-offset-2\b`,
+				`rounded bg-surface outline-2 outline-offset-1 outline-today"></span> today`,
 			},
-			missing: []string{"border-3 border-foreground"},
+			missing: []string{"border-3", "border-ink"},
+			counts:  map[string]int{"outline-today": 2},
 		},
 		{
 			name: "months show a bar sized to the busiest month, future months are disabled",

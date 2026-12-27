@@ -148,6 +148,7 @@ func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
 		wantStatus     string
 		wantMessage    string
 		wantPermanent  bool
+		wantReason     service.ImportFailReason
 	}{
 		{name: "removes the background and saves the photo", image: testPNG, attempt: lastTry},
 		{name: "keep background skips rembg", image: testPNG, keepBackground: true, attempt: lastTry},
@@ -161,10 +162,12 @@ func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
 		{
 			name: "photo limit fails without retrying", image: testPNG, completeErr: service.ErrItemPhotoLimit, attempt: earlyTry,
 			wantStatus: service.JobStatusFailed, wantMessage: "This item already has the maximum number of photos.", wantPermanent: true,
+			wantReason: service.ItemPhotoFailLimit,
 		},
 		{
 			name: "deleted item fails without retrying", image: testPNG, completeErr: service.ErrItemNotFound, attempt: earlyTry,
 			wantStatus: service.JobStatusFailed, wantMessage: "This item was deleted.", wantPermanent: true,
+			wantReason: service.ItemPhotoFailItemDeleted,
 		},
 		{name: "a missing job row is not reported as a deleted item", image: testPNG, completeErr: service.ErrNotFound, attempt: earlyTry, wantStatus: service.JobStatusRetrying},
 		{name: "store failure retries while attempts remain", image: testPNG, completeErr: dbErr, attempt: earlyTry, wantStatus: service.JobStatusRetrying},
@@ -208,6 +211,9 @@ func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
 			}
 			if tt.wantStatus != "" {
 				uploads.EXPECT().MarkJobOutcome(mock.Anything, service.MarkJobOutcomeInput{ID: jobID, Status: tt.wantStatus, Message: tt.wantMessage}).Return(nil)
+			}
+			if tt.wantReason != "" {
+				uploads.EXPECT().UpdateJobPayload(mock.Anything, jobID, fmt.Appendf(nil, `{"fail_reason":%q}`, tt.wantReason)).Return(nil)
 			}
 
 			got, err := svc.ProcessItemPhoto(ctx, service.ProcessItemPhotoInput{

@@ -317,13 +317,19 @@ func uploadThumb(u service.ItemUpload) string {
 }
 
 func photoItemURL(u service.ItemUpload) string {
-	if u.Photo == nil || u.Photo.ItemID == uuid.Nil || u.Status != service.ItemUploadStatusCompleted {
+	if u.Photo == nil || u.Photo.ItemID == uuid.Nil {
+		return ""
+	}
+	if u.Status != service.ItemUploadStatusCompleted && u.FailReason != service.ItemPhotoFailLimit {
 		return ""
 	}
 	return fmt.Sprintf("/items/%s", u.Photo.ItemID)
 }
 
 func canRetryPhoto(u service.ItemUpload) bool {
+	if u.FailReason == service.ItemPhotoFailLimit || u.FailReason == service.ItemPhotoFailItemDeleted {
+		return false
+	}
 	return (u.Kind == service.ItemAnalyzeUploadJobKind || u.Kind == service.ItemPhotoJobKind) && !u.RetriedAs && !u.NeedsOperator &&
 		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }

@@ -253,6 +253,7 @@ type ItemPhotoState struct {
 	KeepBackground    bool   `json:"keep_background,omitempty"`
 	MakeCover         bool   `json:"make_cover,omitempty"`
 	RetriedAs         string `json:"retried_as,omitempty"`
+	FailReason        string `json:"fail_reason,omitempty"`
 }
 
 type ItemPhotoResult struct {

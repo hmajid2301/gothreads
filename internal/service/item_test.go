@@ -823,6 +823,24 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		assert.Equal(t, &service.ItemUploadPhoto{ItemID: itemID, ItemName: "Navy Oxford Shirt", KeepBackground: true, PhotoURL: "/images/items/u/photos/i/back.png", Cover: true}, result[0].Photo)
 	})
 
+	t.Run("should map why an item photo job failed", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, uploads, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, mock.Anything, int32(20)).Return([]service.JobSnapshot{{
+			ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.JobStatusFailed,
+			Payload: []byte(`{"item_id":"x","fail_reason":"limit"}`),
+		}}, nil)
+
+		result, err := svc.ListRecentItemUploads(t.Context(), userID, 0)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.Equal(t, service.ItemPhotoFailLimit, result[0].FailReason)
+	})
+
 	t.Run("should return wrapped error when list fails", func(t *testing.T) {
 		t.Parallel()
 

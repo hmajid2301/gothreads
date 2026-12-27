@@ -238,6 +238,7 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		upload.SourceFilename = firstNonEmpty(state.SourceFilename, row.Label)
 		upload.RetriedAs = state.RetriedAs != ""
 		upload.PhotoRetryable = row.PhotoRetryable
+		upload.FailReason = ImportFailReason(state.FailReason)
 		result := itemPhotoResult(row.Result)
 		upload.Photo = &ItemUploadPhoto{
 			ItemID: parseUUIDOrNil(state.ItemID), ItemName: state.ItemName, KeepBackground: state.KeepBackground,

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -41,6 +42,11 @@ var errItemPhotoItemGone = errors.New("item photo item deleted")
 const (
 	itemPhotoFailedLimit   = "This item already has the maximum number of photos."
 	itemPhotoFailedDeleted = "This item was deleted."
+)
+
+const (
+	ItemPhotoFailLimit       ImportFailReason = "limit"
+	ItemPhotoFailItemDeleted ImportFailReason = "item_deleted"
 )
 
 type AddItemPhotoInput struct {
@@ -126,6 +132,7 @@ func (s *ItemService) queueItemPhoto(ctx context.Context, input queueItemPhotoIn
 	state.SourceImageKey = ItemImageKey(input.userID, media.Extension)
 	state.SourceContentType = media.ContentType
 	state.RetriedAs = ""
+	state.FailReason = ""
 	payload, err := jobpayloads.MarshalItemPhotoState(state)
 	if err != nil {
 		return ItemUpload{}, err
@@ -182,6 +189,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 			return
 		}
 		retErr = recordUploadFailure(ctx, s.uploads, recordUploadFailureInput{jobID: input.JobID, err: retErr, message: itemPhotoFailureMessage(retErr)})
+		s.recordItemPhotoFailReason(ctx, input.JobID, retErr)
 	}()
 
 	source, _, err := s.photos.GetImage(ctx, input.SourceImageKey)
@@ -235,6 +243,26 @@ func (s *ItemService) CountPendingItemPhotos(ctx context.Context, userID, itemID
 		}
 	}
 	return pending, nil
+}
+
+func (s *ItemService) recordItemPhotoFailReason(ctx context.Context, jobID uuid.UUID, err error) {
+	var reason ImportFailReason
+	switch {
+	case errors.Is(err, ErrItemPhotoLimit):
+		reason = ItemPhotoFailLimit
+	case errors.Is(err, errItemPhotoItemGone):
+		reason = ItemPhotoFailItemDeleted
+	default:
+		return
+	}
+	patch, marshalErr := json.Marshal(map[string]ImportFailReason{"fail_reason": reason})
+	if marshalErr != nil {
+		s.logger.ErrorContext(ctx, "failed to marshal item photo fail reason", "job_id", jobID, "error", marshalErr)
+		return
+	}
+	if updateErr := s.uploads.UpdateJobPayload(ctx, jobID, patch); updateErr != nil {
+		s.logger.ErrorContext(ctx, "failed to record item photo fail reason", "job_id", jobID, "error", updateErr)
+	}
 }
 
 func itemPhotoFailureMessage(err error) string {

@@ -321,6 +321,14 @@ func TestUnitUploadDockItemPhotos(t *testing.T) {
 	failed.ErrorMessage = "Couldn't read that photo. Try a JPG, PNG or WebP."
 	failed.PhotoRetryable = true
 	itemURL := fmt.Sprintf(`href="/items/%s"`, itemID)
+	full := photo("ninth.jpg", service.ItemUploadStatusFailed)
+	full.ErrorMessage = "This item already has the maximum number of photos."
+	full.PhotoRetryable = true
+	full.FailReason = service.ItemPhotoFailLimit
+	gone := photo("orphan.jpg", service.ItemUploadStatusFailed)
+	gone.ErrorMessage = "This item was deleted."
+	gone.PhotoRetryable = true
+	gone.FailReason = service.ItemPhotoFailItemDeleted
 
 	tests := []struct {
 		name    string
@@ -349,6 +357,18 @@ func TestUnitUploadDockItemPhotos(t *testing.T) {
 			name:    "failed photo shows the reason and a retry",
 			uploads: []service.ItemUpload{failed, done},
 			want:    []string{"1 done, 1 failed", "Couldn&#39;t read that photo", fmt.Sprintf(`hx-post="/items/uploads/%s/retry"`, failed.ID), ">Retry</button>"},
+		},
+		{
+			name:    "a photo over the limit offers the item instead of a retry that would fail again",
+			uploads: []service.ItemUpload{full},
+			want:    []string{"maximum number of photos", itemURL, `aria-label="Open Navy Oxford Shirt"`},
+			missing: []string{"/retry", "Re-upload"},
+		},
+		{
+			name:    "a photo for a deleted item offers nothing",
+			uploads: []service.ItemUpload{gone},
+			want:    []string{"This item was deleted."},
+			missing: []string{"/retry", "Re-upload", itemURL},
 		},
 	}
 

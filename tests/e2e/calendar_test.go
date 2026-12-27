@@ -32,32 +32,34 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	cell := openCalendarDay(t, page, day)
 	pane := dayPanel(page)
 	require.NoError(t, expect.Locator(pane).ToContainText(day.Format("Monday 2 January")))
-	require.NoError(t, expect.Locator(pane).ToContainText("Nothing on this day yet"))
+	require.NoError(t, expect.Locator(pane).ToContainText("Nothing logged. Add what you wore."))
 
 	tickOutfit(t, pane, "Office Oxford")
 	tickOutfit(t, pane, "Sofa Joggers")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (2)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged 2 outfits as worn"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Office Oxford"))
-	require.NoError(t, expect.Locator(cell).ToContainText("Sofa Joggers"))
-	require.NoError(t, expect.Locator(cell).Not().ToContainText("+1"))
+	require.NoError(t, expect.Locator(cell).ToContainText("+1 more"))
+	require.NoError(t, expect.Locator(cell).Not().ToContainText("Sofa Joggers"))
 	require.NoError(t, expect.Locator(pane.Locator(`li[data-name="Office Oxford"]`)).ToHaveCount(0))
 	require.NoError(t, expectWearCount(t, page, itemName, "Worn once"))
 
 	cell = openCalendarDay(t, page, day)
 	entry := pane.Locator("article").Filter(playwright.LocatorFilterOptions{HasText: "Sofa Joggers"})
-	require.NoError(t, entry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "+ occasion (optional)"}).Click())
+	require.NoError(t, entry.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "＋ occasion"}).Click())
 	newOccasion := entry.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "New occasion"})
 	require.NoError(t, newOccasion.Fill("Gaming night"))
 	require.NoError(t, newOccasion.Press("Enter"))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Added Gaming night"))
-	require.NoError(t, expect.Locator(cell).ToContainText("Gaming night"))
+	require.NoError(t, expect.Locator(pane.Locator("article").Filter(playwright.LocatorFilterOptions{HasText: "Sofa Joggers"})).ToContainText("Gaming night"))
 
 	office := pane.Locator("article").Filter(playwright.LocatorFilterOptions{HasText: "Office Oxford"})
 	require.NoError(t, office.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Office Oxford from this day"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Outfit removed"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Office Oxford"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Sofa Joggers"))
+	require.NoError(t, expect.Locator(cell).ToContainText("Gaming night"))
+	require.NoError(t, expect.Locator(cell).Not().ToContainText("more"))
 	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
@@ -84,7 +86,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, expect.Locator(pane).ToContainText("Planned"))
 	require.NoError(t, expect.Locator(pane).Not().ToContainText("Mark worn"))
 
-	require.NoError(t, cell.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: outfitName}).Click())
+	require.NoError(t, dayEntries(pane).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: outfitName}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]{36}$`)))
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText(outfitName))
 	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
@@ -129,11 +131,11 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 6 empty days"))
 	require.NoError(t, expect.Locator(fill).ToBeEnabled())
-	require.NoError(t, expect.Locator(pane).ToContainText("Nothing on this day yet"))
+	require.NoError(t, expect.Locator(pane).ToContainText("Nothing planned yet."))
 
 	require.NoError(t, fill.Click())
 	require.NoError(t, expect.Locator(dayEntries(pane)).ToContainText("Fill Count Fit"))
-	require.NoError(t, expect.Locator(pane).Not().ToContainText("Nothing on this day yet"))
+	require.NoError(t, expect.Locator(pane).Not().ToContainText("Nothing planned yet."))
 }
 
 func TestE2ECalendar_PanelUnderGridOnPhones(t *testing.T) {
@@ -257,7 +259,7 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 		await document.fonts.ready;
 		const { scrollWidth, clientWidth } = document.documentElement;
 		const right = cell.getBoundingClientRect().right;
-		const chips = [...cell.querySelectorAll('a[href^="/outfits/"]')].map(a => Math.round(a.getBoundingClientRect().right));
+		const chips = [...cell.querySelectorAll('[data-outfit-collage], [data-colour-bar], [title]')].map(a => Math.round(a.getBoundingClientRect().right));
 		return { fitsViewport: scrollWidth <= clientWidth, cellRight: Math.round(right), chips, chipsInside: chips.every(r => r <= right) };
 	}`, nil)
 	require.NoError(t, err)
@@ -310,7 +312,7 @@ func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
 	require.True(t, ok, "unexpected layout result: %v", result)
 	assert.Equal(t, true, layout["oneRow"], "week days should sit side by side: %v", layout)
 	assert.Equal(t, true, layout["fitsViewport"], "week columns should fit the viewport: %v", layout)
-	require.NoError(t, expect.Locator(page.Locator("#day-"+nextWeek.Format(time.DateOnly))).ToContainText("+ Plan"))
+	require.NoError(t, expect.Locator(page.Locator("#day-"+nextWeek.Format(time.DateOnly))).ToContainText("＋ Plan"))
 }
 
 func TestE2ECalendar_PanelBesideGridOnDesktop(t *testing.T) {
@@ -449,14 +451,13 @@ func TestE2ECalendar_MonthCellShowsCoreItems(t *testing.T) {
 
 	cell := logOutfitsToday(t, page, "Market Plus Cap")
 
-	for _, name := range []string{"Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans", "Tan Leather Sneakers"} {
-		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("img[alt=%q]:visible", name))).ToHaveCount(1))
-	}
-	require.NoError(t, expect.Locator(cell.Locator(`img[alt="White Trucker Cap"]`)).ToHaveCount(0))
+	collage := cell.Locator("[data-outfit-collage]:visible")
+	require.NoError(t, expect.Locator(collage).ToHaveAttribute("aria-label", "Rust Bomber Jacket, White Crew Tee, Dark Straight Jeans, Tan Leather Sneakers"))
+	require.NoError(t, expect.Locator(collage.Locator("img")).ToHaveCount(4))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText(regexp.MustCompile(`\+\d`)))
 }
 
-func TestE2ECalendar_TwoOutfitsShowStrips(t *testing.T) {
+func TestE2ECalendar_TwoOutfitsShowMainAndMore(t *testing.T) {
 	t.Parallel()
 
 	email := uniqueEmail("calendar-strips@example.com")
@@ -468,14 +469,10 @@ func TestE2ECalendar_TwoOutfitsShowStrips(t *testing.T) {
 	cell := logOutfitsToday(t, page, "Strip Market", "Strip Gig")
 
 	require.NoError(t, expect.Locator(cell).ToContainText("Strip Market"))
-	require.NoError(t, expect.Locator(cell).ToContainText("Strip Gig"))
-	for _, name := range []string{
-		"Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans", "Tan Leather Sneakers",
-		"Black Leather Jacket", "Grey Everyday Tee", "Levi's 501 Stack", "White Court Sneakers",
-	} {
-		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("img[alt=%q]:visible", name))).ToHaveCount(1))
-	}
-	require.NoError(t, expect.Locator(cell.Locator("img:visible")).ToHaveCount(8))
+	require.NoError(t, expect.Locator(cell).ToContainText("+1 more"))
+	require.NoError(t, expect.Locator(cell).Not().ToContainText("Strip Gig"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-outfit-collage]:visible")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("img:visible")).ToHaveCount(4))
 }
 
 func TestE2EOutfitPreview_HomeAndOutfitsShowEveryCoreItem(t *testing.T) {
@@ -565,6 +562,10 @@ func dayButtonID(day time.Time) string {
 func tickOutfit(t *testing.T, scope playwright.Locator, name string) {
 	t.Helper()
 
+	add := scope.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "＋ Add another outfit"})
+	if visible, err := add.IsVisible(); err == nil && visible {
+		require.NoError(t, add.Click())
+	}
 	require.NoError(t, scope.Locator(fmt.Sprintf(`li[data-name=%q] button`, name)).Click())
 }
 

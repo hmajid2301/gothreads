@@ -232,9 +232,9 @@ var Calendar = buildCalendar(Outfits)
 
 var YearExtras = []CalendarDaySeed{
 	{OutfitKey: "gig", DaysAgo: 0, Worn: true},
-	{OutfitKey: "cosy", DaysAgo: 2, Worn: true},
-	{OutfitKey: "gig", DaysAgo: 2, Worn: true},
-	{OutfitKey: "roast", DaysAgo: 4, Worn: true},
+	{OutfitKey: "roast", DaysAgo: 1, Worn: true},
+	{OutfitKey: "gig", DaysAgo: 1, Worn: true},
+	{OutfitKey: "market", DaysAgo: 3, Worn: true},
 }
 
 func buildCalendar(outfits []OutfitSeed) []CalendarDaySeed {

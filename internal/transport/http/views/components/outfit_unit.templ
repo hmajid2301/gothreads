@@ -108,7 +108,7 @@ templ OutfitCollage(in OutfitCollageInput) {
 				if item == nil {
 					<span class="bg-ink/15 h-0.5 w-1/4 rounded-full"></span>
 				} else if item.ImageURL != "" {
-					<img src={ Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain p-0.5 mix-blend-multiply"/>
+					<img src={ Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="h-full w-full object-contain p-0.5 mix-blend-multiply"/>
 				} else {
 					<span class="text-ink text-3xs line-clamp-3 p-0.5 text-center leading-tight">{ item.Name }</span>
 				}

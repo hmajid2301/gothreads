@@ -420,6 +420,9 @@ func TestUnitDayPane(t *testing.T) {
 	plannedToday := entry(today, sleep, service.OutfitDayPlanned)
 	plannedToday.Occasions = []service.Occasion{date}
 	future := today.AddDate(0, 0, 3)
+	mainWorn := entry(today, work, service.OutfitDayWorn)
+	mainWorn.Main = true
+	secondWorn := entry(today, gym, service.OutfitDayWorn)
 
 	tests := []struct {
 		name    string
@@ -431,8 +434,8 @@ func TestUnitDayPane(t *testing.T) {
 			name: "future day plans outfits",
 			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}},
 			want: []string{
-				"Upcoming", "Sunday 13 December", "Nothing on this day yet", `hx-post="/calendar/entries"`,
-				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `alt="Work Shirt"`, "bg-surface",
+				"Upcoming", "Sunday 13 December", "Nothing planned yet.", "Plan outfits", `hx-post="/calendar/entries"`,
+				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `aria-label="Work Shirt`, "data-outfit-collage",
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
 			},
 			missing: []string{"Wore it", "Mark worn"},
@@ -445,9 +448,31 @@ func TestUnitDayPane(t *testing.T) {
 				fmt.Sprintf(`hx-post="/calendar/days/2026-12-10/entries/%s/worn"`, plannedToday.ID),
 				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-10/entries/%s"`, plannedToday.ID),
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/occasions"`, plannedToday.ID),
-				`hx-target="closest [data-day-pane]"`, "+ occasion (optional)", "Date night", "Friday prayer",
+				`hx-target="closest [data-day-pane]"`, "＋ occasion", "Date night", "Friday prayer",
 				fmt.Sprintf(`href="/outfits/%s"`, sleep.ID),
 			},
+		},
+		{
+			name: "several outfits mark the main one and offer to switch",
+			in:   pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn, secondWorn}, Outfits: []service.Outfit{sleep}},
+			want: []string{
+				"data-main ", "data-main-badge", ">Main</span>", ">Make main</button>", `aria-pressed="false"`,
+				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/main"`, secondWorn.ID), `aria-label="Make Gym the main outfit"`,
+				"＋ Add another outfit", `x-show="adding"`, "Add another outfit</h4>", "adding: false",
+			},
+			missing: []string{fmt.Sprintf(`entries/%s/main"`, mainWorn.ID), "Make Work the main outfit"},
+		},
+		{
+			name:    "one outfit needs no main controls but folds the picker",
+			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn}, Outfits: []service.Outfit{sleep}},
+			want:    []string{"＋ Add another outfit", "adding: false"},
+			missing: []string{"Make main", "data-main-badge", "data-main "},
+		},
+		{
+			name:    "an empty day keeps the picker open",
+			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -1), Cutoff: today, Outfits: []service.Outfit{sleep}},
+			want:    []string{"Nothing logged. Add what you wore.", "Add outfits</h4>", "adding: true", ">Wore it</button>"},
+			missing: []string{"＋ Add another outfit", `x-show="adding"`},
 		},
 		{
 			name: "panel keeps its mode on every write",
@@ -475,7 +500,7 @@ func TestUnitDayPane(t *testing.T) {
 		{
 			name: "suggestions come first",
 			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}, Suggestions: []service.OutfitSuggestion{{Outfit: gym, Reason: "Not worn lately"}}},
-			want: []string{`title="Not worn lately"`},
+			want: []string{">Not worn lately</span>"},
 		},
 		{
 			name:    "worn entries have no mark worn button",
@@ -601,7 +626,7 @@ func TestUnitDayPaneDeck(t *testing.T) {
 				`x-show="i === 0"`, `x-show="i === 2"`, "bg-accent absolute", "bg-secondary absolute",
 				fmt.Sprintf(`&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;`, work.ID, gym.ID, sleep.ID),
 				`:hx-vals="JSON.stringify({ date: &#34;2026-12-12&#34;, outfit_ids: [ids[i]], today })"`,
-				`@click="i = (i + 1) % 3"`, "Plan this", "↻</span> Next", `alt="Work Shirt"`,
+				`@click="i = (i + 1) % 3"`, "Plan this", "↻</span> Next", `aria-label="Work Shirt`,
 			},
 			cards: 3,
 		},

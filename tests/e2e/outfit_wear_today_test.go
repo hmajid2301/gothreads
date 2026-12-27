@@ -40,7 +40,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/calendar")
 	cell := page.Locator("#day-" + today)
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(cell).ToContainText("Worn"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-worn-mark]")).ToHaveCount(1))
 
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 	itemHref, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")

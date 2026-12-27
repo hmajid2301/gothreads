@@ -139,7 +139,7 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			name: "day pane controls are tappable on phones",
 			page: pane,
 			classes: [][]string{
-				{"h-10", "w-10", "md:h-8", "md:w-8"},
+				{"size-10", "md:size-8"},
 				{"has-checked:bg-highlight", "py-2.5", "md:py-0.5"},
 				{"border-dashed", "py-2.5", "md:py-0.5"},
 			},

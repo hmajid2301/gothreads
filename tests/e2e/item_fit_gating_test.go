@@ -65,6 +65,6 @@ func openDayPane(t *testing.T, page playwright.Page, day string) playwright.Loca
 	})
 	require.NoError(t, err)
 	pane := page.Locator("body")
-	require.NoError(t, expect.Locator(pane).ToContainText("Add outfits"))
+	require.NoError(t, expect.Locator(pane).ToContainText("Plan outfits"))
 	return pane
 }

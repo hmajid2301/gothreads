@@ -34,6 +34,7 @@ type OutfitService interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	SuggestSavedForDay(ctx context.Context, in service.SuggestForDayInput) ([]service.OutfitSuggestion, error)
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 }
 
@@ -268,6 +269,11 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "create_outfit", Annotations: write("Create outfit", false),
 		Description: "Save a new outfit from item IDs. Requires write access.",
 	}, t.createOutfit)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "update_outfit", Annotations: write("Update outfit", true),
+		Description: "Edit a saved outfit. Only the fields you send change: an empty description clears it, and tags, seasons or item_ids replace the whole list " +
+			"(empty tags or seasons clear them; item_ids needs at least one item). The name can't be empty. Returns the updated outfit. Requires write access.",
+	}, t.updateOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
 		Description: "Put an outfit on a calendar day: future days are planned, today or earlier are marked worn. Requires write access.",

@@ -1003,6 +1003,7 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		{name: "update_wishlist is blocked", tool: "update_wishlist", args: fmt.Sprintf(`{"id":%q,"name":"Loafers"}`, itemID), wantError: "import in progress"},
 		{name: "delete_wishlist is blocked", tool: "delete_wishlist", args: fmt.Sprintf(`{"id":%q}`, itemID), wantError: "import in progress"},
 		{name: "create_item is blocked", tool: "create_item", args: `{"name":"Grey tee","category":"Tops"}`, wantError: "import in progress"},
+		{name: "update_outfit is blocked", tool: "update_outfit", args: fmt.Sprintf(`{"id":%q,"name":"Office"}`, itemID), wantError: "import in progress"},
 		{name: "update_item is blocked", tool: "update_item", args: fmt.Sprintf(`{"id":%q,"name":"Grey tee"}`, itemID), wantError: "import in progress"},
 		{name: "import_item_from_url is blocked", tool: "import_item_from_url", args: `{"url":"https://shop.example.com/loafers"}`, wantError: "import in progress"},
 		{name: "update_taste_profile is blocked", tool: "update_taste_profile", args: `{"bullets":["Navy"]}`, wantError: "import in progress"},
@@ -1046,6 +1047,7 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "delete_wishlist", wantDestructive: true},
 		{tool: "import_item_from_url", wantOpenWorld: true},
 		{tool: "update_item", wantDestructive: true},
+		{tool: "update_outfit"},
 	}
 
 	env := newTestEnv(t)

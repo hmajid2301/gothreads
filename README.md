@@ -84,7 +84,7 @@ Set `GOTHREADS_MCP_ENABLED=true` and `GOTHREADS_MCP_RESOURCE_URL` to serve an [M
 
 Read tools: `search_items`, `search_items_by_image`, `find_similar_items`, `get_item`, `list_outfits`, `get_outfit`, `get_calendar`, `suggest_outfits_for_day`, `list_wishlist`, `get_outfit_gaps`, `list_open_repairs`, `repair_spend`, `list_collections`, `get_collection`, `list_colour_overrides`, `list_insights`, `get_taste_profile`, `get_import`. The two image tools appear only when visual search is on.
 
-Write tools: `create_item`, `update_item`, `import_item_from_url`, `log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `update_wishlist`, `delete_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`, `set_item_pattern`, `log_repair`, `complete_repair`, `create_collection`, `add_to_collection`, `remove_from_collection`, `delete_collection`, `set_colour_override`, `remove_colour_override`, `update_taste_profile`. No tool deletes items, outfits or repairs.
+Write tools: `create_item`, `update_item`, `import_item_from_url`, `log_wear`, `create_outfit`, `update_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `update_wishlist`, `delete_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`, `set_item_pattern`, `log_repair`, `complete_repair`, `create_collection`, `add_to_collection`, `remove_from_collection`, `delete_collection`, `set_colour_override`, `remove_colour_override`, `update_taste_profile`. No tool deletes items, outfits or repairs.
 
 Security:
 

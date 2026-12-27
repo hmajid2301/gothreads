@@ -302,6 +302,65 @@ func TestIntegrationMCPCreateItem(t *testing.T) {
 	assert.Contains(t, textOf(invalid), "invalid input: size system not allowed for category")
 }
 
+func TestIntegrationMCPUpdateOutfit(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	hana := env.createUser(t, "hana")
+	env.createUser(t, "ivan")
+	shirt := env.createItem(t, hana, "Oxford shirt")
+	chinos := env.createItem(t, hana, "Navy chinos")
+	token := env.provider.IssueToken(t, map[string]any{"sub": "hana", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+	intruder := env.provider.IssueToken(t, map[string]any{"sub": "ivan", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+	created := env.callTool(t, token, "create_outfit", fmt.Sprintf(
+		`{"name":"Office","description":"Monday look","item_ids":[%q,%q],"tags":["work"],"seasons":["autumn"]}`, shirt.ID, chinos.ID))
+	require.False(t, created.IsError, textOf(created))
+	var before struct {
+		ID string `json:"id"`
+	}
+	raw, err := json.Marshal(created.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &before))
+
+	result := env.callTool(t, token, "update_outfit", fmt.Sprintf(`{"id":%q,"name":"Friday office","tags":["Smart","date night"]}`, before.ID))
+
+	require.False(t, result.IsError, textOf(result))
+	fetched := env.callTool(t, token, "get_outfit", fmt.Sprintf(`{"id":%q}`, before.ID))
+	require.False(t, fetched.IsError, textOf(fetched))
+	var updated, got map[string]any
+	raw, err = json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &updated))
+	raw, err = json.Marshal(fetched.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &got))
+	assert.Equal(t, got, updated)
+	assert.Equal(t, "Friday office", got["name"])
+	assert.Equal(t, "Monday look", got["description"])
+	assert.Equal(t, []any{"date night", "smart"}, got["tags"])
+	assert.Equal(t, []any{"autumn"}, got["seasons"])
+	items, ok := got["items"].([]any)
+	require.True(t, ok)
+	require.Len(t, items, 2)
+	assert.Equal(t, shirt.ID.String(), items[0].(map[string]any)["id"])
+	assert.Equal(t, chinos.ID.String(), items[1].(map[string]any)["id"])
+
+	cleared := env.callTool(t, token, "update_outfit", fmt.Sprintf(`{"id":%q,"description":"","item_ids":[%q]}`, before.ID, chinos.ID))
+
+	require.False(t, cleared.IsError, textOf(cleared))
+	raw, err = json.Marshal(cleared.StructuredContent)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"description"`)
+	assert.NotContains(t, string(raw), shirt.ID.String())
+	assert.Contains(t, string(raw), `"name":"Friday office"`)
+
+	foreign := env.callTool(t, intruder, "update_outfit", fmt.Sprintf(`{"id":%q,"name":"Hijacked"}`, before.ID))
+
+	require.True(t, foreign.IsError)
+	assert.Contains(t, textOf(foreign), "outfit not found")
+}
+
 type integrationEnv struct {
 	*testEnv
 	pool  *pgxpool.Pool

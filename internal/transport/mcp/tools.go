@@ -438,30 +438,13 @@ func (t *tools) createOutfit(ctx context.Context, _ *mcp.CallToolRequest, in cre
 	if err := t.writeAllowed(ctx); err != nil {
 		return nil, outfit{}, err
 	}
-	if len(in.ItemIDs) == 0 || len(in.ItemIDs) > 30 {
-		return nil, outfit{}, fmt.Errorf("%w: an outfit needs between 1 and 30 items", errInvalidInput)
+	seasons, err := parseSeasons(in.Seasons)
+	if err != nil {
+		return nil, outfit{}, err
 	}
-	ids := make([]uuid.UUID, len(in.ItemIDs))
-	for i, raw := range in.ItemIDs {
-		id, err := parseID(raw)
-		if err != nil {
-			return nil, outfit{}, err
-		}
-		ids[i] = id
-	}
-	seasons := make([]string, 0, len(in.Seasons))
-	for _, raw := range in.Seasons {
-		s, err := optionalSeason(raw)
-		if err != nil {
-			return nil, outfit{}, err
-		}
-		seasons = append(seasons, s)
-	}
-	// Items are looked up under the caller's RLS context, so foreign IDs simply don't resolve.
-	for _, id := range ids {
-		if _, err := t.items.GetItem(ctx, id); err != nil {
-			return nil, outfit{}, t.toolError(ctx, "create_outfit", err)
-		}
+	ids, err := t.outfitItemIDs(ctx, "create_outfit", in.ItemIDs)
+	if err != nil {
+		return nil, outfit{}, err
 	}
 	user := identity.MustGetFromContext(ctx)
 	created, err := t.outfits.CreateOutfit(ctx, user.UserID, service.CreateOutfitInput{

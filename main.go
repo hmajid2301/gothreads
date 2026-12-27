@@ -443,9 +443,9 @@ func mainLogic() error {
 	}
 
 	workerConfig := jobs.WorkerConfig{
-		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
-		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
-		Retries:  map[string][]time.Duration{service.WeatherHistoryFetchJobKind: jobprocessors.WeatherFetchRetries},
+		Plugins:     []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
+		Timeouts:    map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
+		Retries:     map[string][]time.Duration{service.WeatherHistoryFetchJobKind: jobprocessors.WeatherFetchRetries},
 		ExtraQueues: map[string]int{service.WeatherHistoryQueue: 1},
 		Periodic: []jobs.Periodic{
 			{
@@ -469,10 +469,6 @@ func mainLogic() error {
 				Processor: weatherHistorySweep,
 			},
 		},
-	}
-	if conf.Weather.HistoryEnabled {
-		// Weekly archive retries are gated by River uniqueness over completed and discarded jobs.
-		workerConfig.CompletedRetention, workerConfig.DiscardedRetention = 8*24*time.Hour, 8*24*time.Hour
 	}
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper

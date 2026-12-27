@@ -22,10 +22,7 @@ type WorkerConfig struct {
 	Periodic    []Periodic
 	Plugins     []rivertype.Plugin
 	Timeouts    map[string]time.Duration
-	// Retries replaces River's default backoff per job kind; the last delay repeats.
-	Retries            map[string][]time.Duration
-	CompletedRetention time.Duration
-	DiscardedRetention time.Duration
+	Retries     map[string][]time.Duration
 }
 
 type appWorker struct {
@@ -37,7 +34,7 @@ type appWorker struct {
 }
 
 func (w *appWorker) Work(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
-	ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts, CreatedAt: job.CreatedAt})
+	ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts, CreatedAt: job.CreatedAt, JobID: job.ID})
 	return w.handler.Work(ctx, job.Args)
 }
 
@@ -69,6 +66,15 @@ func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, cfg WorkerConfig) 
 	workers := river.NewWorkers()
 	river.AddWorker[storequeue.JobArgs](workers, &appWorker{handler: handler, timeouts: cfg.Timeouts, retries: cfg.Retries, now: time.Now})
 
+	client, err := river.NewClient(riverpgxv5.New(pool), riverConfig(cfg, workers, periodic))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create river worker client: %w", err)
+	}
+
+	return client, nil
+}
+
+func riverConfig(cfg WorkerConfig, workers *river.Workers, periodic []*river.PeriodicJob) *river.Config {
 	queues := map[string]river.QueueConfig{
 		"ai":               {MaxWorkers: 10},
 		river.QueueDefault: {MaxWorkers: 2},
@@ -76,19 +82,11 @@ func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, cfg WorkerConfig) 
 	for name, maxWorkers := range cfg.ExtraQueues {
 		queues[name] = river.QueueConfig{MaxWorkers: maxWorkers}
 	}
-	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Schema:  "public",
-		Queues:  queues,
-		Workers: workers,
+	return &river.Config{
+		Schema:       "public",
+		Queues:       queues,
+		Workers:      workers,
 		Plugins:      cfg.Plugins,
 		PeriodicJobs: periodic,
-
-		CompletedJobRetentionPeriod: cfg.CompletedRetention,
-		DiscardedJobRetentionPeriod: cfg.DiscardedRetention,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to create river worker client: %w", err)
 	}
-
-	return client, nil
 }

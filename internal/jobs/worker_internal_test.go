@@ -71,3 +71,29 @@ func TestUnitAppWorker_Timeout(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitRiverConfig_KeepsDefaultRetention(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		cfg  WorkerConfig
+	}{
+		{name: "no extra queues", cfg: WorkerConfig{}},
+		{name: "weather history queue", cfg: WorkerConfig{ExtraQueues: map[string]int{"weather_history": 1}, Retries: map[string][]time.Duration{"weather_history_fetch": {time.Minute}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := riverConfig(tt.cfg, river.NewWorkers(), nil).WithDefaults()
+
+			assert.Equal(t, 24*time.Hour, got.CompletedJobRetentionPeriod)
+			assert.Equal(t, 24*time.Hour, got.CancelledJobRetentionPeriod)
+			assert.Equal(t, 7*24*time.Hour, got.DiscardedJobRetentionPeriod)
+			for name, maxWorkers := range tt.cfg.ExtraQueues {
+				assert.Equal(t, maxWorkers, got.Queues[name].MaxWorkers)
+			}
+		})
+	}
+}

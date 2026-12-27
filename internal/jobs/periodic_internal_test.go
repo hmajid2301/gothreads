@@ -42,11 +42,13 @@ func TestUnitPeriodicJobs(t *testing.T) {
 
 	processor := &fakeProcessor{}
 	tests := []struct {
-		name    string
-		entries []Periodic
-		wantErr string
+		name     string
+		entries  []Periodic
+		wantErr  string
+		attempts int
 	}{
 		{name: "valid entry", entries: []Periodic{{Name: "nightly", Schedule: Daily(3, 0), Processor: processor}}},
+		{name: "bounded attempts", entries: []Periodic{{Name: "nightly", Schedule: Daily(3, 0), Processor: processor, MaxAttempts: 5}}, attempts: 5},
 		{name: "empty name", entries: []Periodic{{Schedule: Daily(3, 0), Processor: processor}}, wantErr: "name is required"},
 		{
 			name: "duplicate name",
@@ -77,6 +79,7 @@ func TestUnitPeriodicJobs(t *testing.T) {
 			assert.Equal(t, "nightly", specs[0].Args.DedupKey)
 			assert.Empty(t, specs[0].Args.UserID)
 			assert.Equal(t, river.UniqueOpts{ByArgs: true, ByPeriod: 24 * time.Hour}, specs[0].Opts.UniqueOpts)
+			assert.Equal(t, tt.attempts, specs[0].Opts.MaxAttempts)
 		})
 	}
 }

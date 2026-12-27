@@ -36,6 +36,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 		setupMock      func(*mocks.MockItemService)
 		wantStatus     int
 		wantInBody     []string
+		wantNotInBody  []string
 	}{
 		{
 			name:   "queues one job per photo and shows them in the dock",
@@ -112,6 +113,34 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			wantStatus: http.StatusNotFound,
 		},
 		{
+			name:   "a failed photo still shows the ones that were queued",
+			pathID: itemID.String(),
+			files:  []photoFile{png, {name: "detail.png", data: testLargePNGBytes}, {name: "label.png", data: testLargePNGBytes}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.MatchedBy(func(in service.AddItemPhotoInput) bool { return in.Filename != "detail.png" })).Return(queued, nil).Twice()
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.MatchedBy(func(in service.AddItemPhotoInput) bool { return in.Filename == "detail.png" })).Return(service.ItemUpload{}, assert.AnError).Once()
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`hx-trigger="every 2s"`, `id="item-upload-queue-panel"`, "Added 2 of 3 photos; 1 couldn&#39;t be added"},
+		},
+		{
+			name:   "a failed upload list leaves the dock alone",
+			pathID: itemID.String(),
+			files:  []photoFile{png},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(0, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(queued, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, assert.AnError)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{`hx-trigger="every 2s"`},
+			wantNotInBody: []string{`id="item-upload-queue-panel"`},
+		},
+		{
 			name:   "service error",
 			pathID: itemID.String(),
 			files:  []photoFile{png},
@@ -173,6 +202,9 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}

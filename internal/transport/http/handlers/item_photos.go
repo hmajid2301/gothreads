@@ -48,24 +48,38 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	keep := r.FormValue("keep_background") == "1"
+	queued := 0
+	var firstErr error
 	for _, file := range files {
 		if _, err := h.service.AddItemPhoto(ctx, service.AddItemPhotoInput{
 			UserID: user.UserID, ItemID: itemID, Filename: file.Filename, ImageData: file.ImageData, KeepBackground: keep,
 		}); err != nil {
-			h.photoUploadError(w, r, err)
-			return
+			h.logger.WarnContext(ctx, "failed to queue item photo", slog.String("filename", file.Filename), slog.Any("error", err))
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
+		queued++
+	}
+	if queued == 0 {
+		h.photoUploadError(w, r, firstErr)
+		return
 	}
 
+	parts := []templ.Component{pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: true})}
 	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list uploads after queueing item photos", slog.Any("error", err))
+	} else {
+		parts = append(parts, components.ItemUploadQueuePanelOOB(uploads))
 	}
-	templ.Handler(templ.Join(
-		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: true}),
-		components.ItemUploadQueuePanelOOB(uploads),
-		components.Toast(photosQueuedMessage(len(files)), components.ToastSuccess),
-	)).ServeHTTP(w, r)
+	if failed := len(files) - queued; failed > 0 {
+		parts = append(parts, components.Toast(photosPartlyQueuedMessage(queued, len(files)), components.ToastWarning))
+	} else {
+		parts = append(parts, components.Toast(photosQueuedMessage(len(files)), components.ToastSuccess))
+	}
+	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) photoUploadError(w http.ResponseWriter, r *http.Request, err error) {
@@ -89,6 +103,14 @@ func photoRoomMessage(room int) string {
 	default:
 		return fmt.Sprintf("You can add %d more photos to this item", room)
 	}
+}
+
+func photosPartlyQueuedMessage(queued, total int) string {
+	failed := total - queued
+	if failed == 1 {
+		return fmt.Sprintf("Added %d of %d photos; 1 couldn't be added", queued, total)
+	}
+	return fmt.Sprintf("Added %d of %d photos; %d couldn't be added", queued, total, failed)
 }
 
 func photosQueuedMessage(n int) string {

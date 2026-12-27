@@ -577,7 +577,7 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 			name:  "trip label switches once something is picked and keeps the picks",
 			input: inTrip(pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")}),
 			want: []string{
-				`'✨ Finish with AI' : '✨ Dress with AI'`,
+				`x-text="bagOnly ? &#39;Finish from bag&#39; : (selectedItems.length ? &#39;Finish with AI&#39; : &#39;Dress with AI&#39;)"`,
 				"picks and fills what's missing.",
 				`<input type="hidden" name="keep_item_ids" :value="item.id">`,
 				`applySuggestion(items, name = `,

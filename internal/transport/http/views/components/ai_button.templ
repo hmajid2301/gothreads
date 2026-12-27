@@ -27,6 +27,7 @@ const (
 
 type AIButtonInput struct {
 	Label        string
+	LabelExpr    string
 	PendingLabel string
 	Action       service.AIAction
 	Attrs        templ.Attributes
@@ -92,7 +93,11 @@ templ AIButton(in AIButtonInput) {
 				}
 			>
 				<span aria-hidden="true">@AIBadge()</span>
-				<span>{ in.label() }</span>
+				if in.LabelExpr != "" && in.State != AIError {
+					<span x-text={ in.LabelExpr }>{ in.label() }</span>
+				} else {
+					<span>{ in.label() }</span>
+				}
 			</button>
 			if disclosure, ok := service.AIActions[in.Action]; ok {
 				@aiDisclosure(in.Label, disclosure)

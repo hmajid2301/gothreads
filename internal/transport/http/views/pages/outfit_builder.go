@@ -454,14 +454,14 @@ func builderNameSuggest() components.AIButtonInput {
 	}
 }
 
-func builderFinishButton() components.AIButtonInput {
-	return components.AIButtonInput{
+func builderFinishButton(trip *BuilderTrip) components.AIButtonInput {
+	in := components.AIButtonInput{
 		Label:        "Finish with AI",
 		PendingLabel: "Thinking…",
 		Action:       service.AIOutfitSuggest,
 		Attrs: templ.Attributes{
-			"hx-post":             builderSuggestURL(nil),
-			"hx-include":          builderSuggestFields(nil),
+			"hx-post":             builderSuggestURL(trip),
+			"hx-include":          builderSuggestFields(trip),
 			"hx-swap":             "none",
 			"@click":              "startSuggest()",
 			"@htmx:after-request": builderSuggestRecover,
@@ -470,6 +470,12 @@ func builderFinishButton() components.AIButtonInput {
 		},
 		Cancel: builderSuggestCancel,
 	}
+	if trip != nil {
+		in.Label = "Dress with AI"
+		in.LabelExpr = "bagOnly ? 'Finish from bag' : (selectedItems.length ? 'Finish with AI' : 'Dress with AI')"
+		in.Action = service.AITripSuggest
+	}
+	return in
 }
 
 var builderSuggestCancel = templ.Attributes{"@click": "cancelSuggest()", ":disabled": "!aiJob"}

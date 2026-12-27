@@ -10,7 +10,7 @@ import (
 func TestUnitAIActions(t *testing.T) {
 	photos := map[AIAction]int{
 		AIStyleMatches: 6, AIBuyCheck: 4, AIOutfitRate: 8, AIItemFit: 5,
-		AIOutfitName: 3, AIOutfitSuggest: 0, AIOutfitGapsRank: 0, AICalendarFill: 0, AIHomeSurprise: 0, AIStylistChat: 0, AITasteRefresh: 0,
+		AIOutfitName: 3, AIOutfitSuggest: 0, AIOutfitGapsRank: 0, AICalendarFill: 0, AIHomeSurprise: 0, AIStylistChat: 0, AITasteRefresh: 0, AITripSuggest: 0,
 	}
 	require.Len(t, AIActions, int(aiActionEnd)-1)
 	require.Len(t, photos, len(AIActions))
@@ -31,7 +31,7 @@ func TestUnitAIStylistChatSummary(t *testing.T) {
 }
 
 func TestUnitAIActionsDiscloseTaste(t *testing.T) {
-	for _, action := range []AIAction{AIStylistChat, AIOutfitSuggest, AIOutfitGapsRank} {
+	for _, action := range []AIAction{AIStylistChat, AIOutfitSuggest, AIOutfitGapsRank, AITripSuggest} {
 		t.Run(fmt.Sprint(action), func(t *testing.T) {
 			require.Contains(t, AIActions[action].Sends, tasteSends)
 		})

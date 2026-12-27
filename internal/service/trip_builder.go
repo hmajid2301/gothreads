@@ -12,6 +12,16 @@ type TripBuilderDay struct {
 	Day           time.Time
 }
 
+var tripSuggestDisclosure = AIDisclosure{
+	Summary: "threads sees your wardrobe, the trip destination and date, that day's weather and your taste notes",
+	Sends: []string{
+		"Wardrobe item details, or only your packed pieces when Bag is on, plus selected pieces, saved outfit examples, and any tags or styling brief.",
+		"The trip destination, the day you are dressing for and that day's forecast.",
+		tasteSends,
+	},
+	NotSent: []string{"Wardrobe covers, fit photos, outfit photos and calendar photos."},
+}
+
 type TripBuilderSaveInput struct {
 	TripPlanEdit
 	Day, Today   time.Time

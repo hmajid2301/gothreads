@@ -223,7 +223,7 @@ templ builderAIButton(flag string, in components.AIButtonInput) {
 templ builderFinish(input OutfitBuilderInput) {
 	<section aria-label="Finish with AI" class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-			@builderAIButton("aiLoading", builderFinishButton())
+			@builderAIButton("aiLoading", builderFinishButton(nil))
 			<p x-show="!aiLoading" x-cloak class="text-muted-foreground min-w-0 grow basis-40 text-xs">Fills the empty slots around what you picked.</p>
 		</div>
 		@builderAIStatus(len(input.Items))
@@ -272,29 +272,7 @@ templ builderWeatherLine(input OutfitBuilderInput) {
 templ builderAISection(input OutfitBuilderInput) {
 	@builderBrief()
 	<div class="flex flex-wrap items-center gap-2">
-		<button
-			@click="startSuggest()"
-			@htmx:after-request={ builderSuggestRecover }
-			hx-post={ builderSuggestURL(input.Trip) }
-			hx-swap="none"
-			hx-include={ builderSuggestFields(input.Trip) }
-			:disabled="aiLoading"
-			:aria-busy="aiLoading.toString()"
-			type="button"
-			title="Uses your preferences, tags and selected pieces."
-			class="text-foreground bg-card border-border rounded-btn hover:bg-surface inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-wait disabled:opacity-70"
-		>
-			if input.Trip != nil {
-				<span x-show="!aiLoading" x-cloak x-text="bagOnly ? '✨ Finish from bag' : (selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI')">✨ Dress with AI</span>
-			} else {
-				<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
-			}
-			<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
-				@aiSpinner()
-				Thinking…
-			</span>
-		</button>
-		<button type="button" x-show="aiLoading" x-cloak { builderSuggestCancel... } class="text-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline disabled:cursor-wait disabled:opacity-60">Cancel</button>
+		@builderAIButton("aiLoading", builderFinishButton(input.Trip))
 		<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted-foreground basis-full text-xs">
 			AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
 		</p>
@@ -813,10 +791,6 @@ templ outfitTagsInput(suggestions []string) {
 			</div>
 		}
 	</div>
-}
-
-templ aiSpinner() {
-	@components.Gopher(components.GopherHappy, "h-4 w-auto animate-pulse")
 }
 
 templ builderAIStatus(itemCount int) {

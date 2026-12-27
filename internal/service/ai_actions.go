@@ -23,6 +23,7 @@ const (
 	AIHomeSurprise
 	AIStylistChat
 	AITasteRefresh
+	AITripSuggest
 	aiActionEnd
 )
 
@@ -46,4 +47,5 @@ var AIActions = map[AIAction]AIDisclosure{
 	AIHomeSurprise:   localOutfitDisclosure,
 	AIStylistChat:    stylistChatDisclosure,
 	AITasteRefresh:   tasteRefreshDisclosure,
+	AITripSuggest:    tripSuggestDisclosure,
 }

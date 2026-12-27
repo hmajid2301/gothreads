@@ -86,10 +86,13 @@ func TestUnitOutfitBuilderDetailsAI(t *testing.T) {
 			order: []string{`id="builder-suggest-one"`, `id="builder-picker-body"`},
 		},
 		{
-			name:    "trip builder keeps its AI section and header weather",
-			input:   inTrip(pages.OutfitBuilderInput{Items: []service.Item{tee}}),
-			want:    []string{"✨ Dress with AI", `aria-label="Suggest a name"`},
-			notWant: []string{"data-builder-details", `id="builder-suggest-one"`},
+			name:  "trip builder keeps its AI section and header weather",
+			input: inTrip(pages.OutfitBuilderInput{Items: []service.Item{tee}}),
+			want: []string{
+				"Dress with AI", `aria-label="Suggest a name"`, "What threads sends",
+				"The trip destination, the day you are dressing for and that day",
+			},
+			notWant: []string{"data-builder-details", `id="builder-suggest-one"`, "✨ Dress with AI"},
 		},
 	}
 

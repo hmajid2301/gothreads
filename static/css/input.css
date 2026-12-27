@@ -28,6 +28,9 @@
 }
 
 @layer base {
+  ::placeholder {
+    color: var(--color-muted-foreground);
+  }
   /* outline: auto paints in currentColor, which is plum ink on pastel controls and vanishes in dark mode. */
   :focus-visible {
     outline: 3px solid var(--color-primary-strong);
@@ -227,7 +230,7 @@
   --color-foreground: #FFEFE4;
   --color-muted-foreground: #C2AEBF;
 
-  --color-border: #6E5876;
+  --color-border: #8A7392;
   --color-border-strong: #8A7392;
   --color-border-soft: #4A3850;
   --color-today: #FFE380;

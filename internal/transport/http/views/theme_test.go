@@ -213,6 +213,7 @@ func TestUnitDarkModeIsQuiet(t *testing.T) {
 		{name: "item tiles dim in dark mode", ok: strings.Contains(templates["components/item_tiles.templ"], "dark:brightness-90")},
 		{name: "item gallery photos dim in dark mode", ok: strings.Count(templates["pages/item_gallery.templ"], "dark:brightness-90") >= 3},
 		{name: "default focus ring does not use plum ink", ok: regexp.MustCompile(`:focus-visible \{\s*outline: 3px solid var\(--color-primary-strong\);`).Match(css)},
+		{name: "placeholders use the muted token", ok: regexp.MustCompile(`::placeholder \{\s*color: var\(--color-muted-foreground\);`).Match(css)},
 		{name: "dark photo backdrop is light", ok: strings.Contains(darkBlock[1], "--color-photo: #EDE6EF")},
 		{name: "item card cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_thumb.templ"], "bg-photo")},
 		{name: "item tile cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_tiles.templ"], "bg-photo")},

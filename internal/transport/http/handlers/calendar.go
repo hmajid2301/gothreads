@@ -639,6 +639,11 @@ func (h *CalendarHandler) MakeMain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var local localTodayRequest
+	if err := json.NewDecoder(r.Body).Decode(&local); err != nil && !errors.Is(err, io.EOF) {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
 
 	err := h.calendar.MakeMain(ctx, ref)
 	if errors.Is(err, service.ErrOutfitDayNotFound) {
@@ -650,7 +655,7 @@ func (h *CalendarHandler) MakeMain(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to change the main outfit")
 		return
 	}
-	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(ctx, r.FormValue("today")), toast: "Main outfit changed"})
+	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(ctx, local.Today), toast: "Main outfit changed"})
 }
 
 func (h *CalendarHandler) UnlogDay(w http.ResponseWriter, r *http.Request) {

@@ -386,6 +386,28 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 			wantInBody: []string{"Main outfit changed", `id="day-editor-title"`, `id="day-2026-12-01" hx-swap-oob="true"`},
 		},
 		{
+			name:   "making an entry main keeps the browser's today",
+			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(), body: `{"today":"2026-12-01"}`,
+			call: (*handlers.CalendarHandler).MakeMain,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().MakeMain(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{
+					{ID: entryB, Day: day, OutfitID: outfitID, OutfitName: "Gym", Status: service.OutfitDayPlanned},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Main outfit changed", "text-xs\"> Planned</p>"},
+			notInBody:  []string{"whitespace-nowrap\">Not confirmed</span>"},
+		},
+		{
+			name:   "making an entry main with a bad body is rejected",
+			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(), body: `{`,
+			call:       (*handlers.CalendarHandler).MakeMain,
+			setupMock:  func(*mocks.MockCalendarService) {},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Invalid request"},
+		},
+		{
 			name:   "making a missing entry main is not found",
 			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(),
 			call: (*handlers.CalendarHandler).MakeMain,
@@ -411,13 +433,15 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, cal, outfits, _ := setupCalendarTest(t)
+			handler, cal, outfits, weather := setupCalendarTest(t)
 			tt.setupMock(cal)
+			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Work"}}, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, tt.method, fmt.Sprintf("/calendar/days/%s/entries/%s%s", tt.date, tt.entry, tt.query), strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req = req.WithContext(clock.WithNow(req.Context(), time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)))
 			req.SetPathValue("date", tt.date)
 			req.SetPathValue("entry", tt.entry)
 			w := httptest.NewRecorder()

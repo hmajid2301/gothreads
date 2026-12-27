@@ -389,7 +389,7 @@ func TestUnitItemHandler_PagesPollPendingPhotos(t *testing.T) {
 				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(nil, nil)
 				handler.EditItem(w, req)
 			} else {
-				svc.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+				svc.EXPECT().ActiveCopies(mock.Anything, mock.Anything).Return(nil, nil)
 				handler.GetItem(w, req)
 			}
 

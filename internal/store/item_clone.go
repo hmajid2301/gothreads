@@ -1,8 +1,10 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -93,6 +95,64 @@ func (s *ItemTransactions) ArchiveCopies(ctx context.Context, input service.Arch
 		}
 		return nil
 	})
+}
+
+func (s *ItemTransactions) GroupCopies(ctx context.Context, input service.GroupCopiesInput) (uuid.UUID, error) {
+	var target uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		rows, err := q.ListGroupKeys(ctx, input.ItemIDs)
+		if err != nil {
+			return fmt.Errorf("failed to load items to group: %w", err)
+		}
+		if len(rows) != len(input.ItemIDs) {
+			return service.ErrItemNotFound
+		}
+		keys := make([]uuid.UUID, 0, len(rows))
+		for _, row := range rows {
+			if row.Category != rows[0].Category {
+				return service.ErrMixedCategories
+			}
+			if row.ID == input.ItemIDs[0] {
+				target = row.GroupKey
+			}
+			if !slices.Contains(keys, row.GroupKey) {
+				keys = append(keys, row.GroupKey)
+			}
+		}
+		slices.SortFunc(keys, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+		for _, key := range keys {
+			if err := q.LockItemGroup(ctx, key); err != nil {
+				return fmt.Errorf("failed to lock item group: %w", err)
+			}
+		}
+		merged, err := q.MergeItemGroups(ctx, db.MergeItemGroupsParams{Target: target, Keys: keys})
+		if err != nil {
+			return fmt.Errorf("failed to merge item groups: %w", err)
+		}
+		active := 0
+		for _, row := range merged {
+			if row.Category != rows[0].Category {
+				return service.ErrMixedCategories
+			}
+			if !row.Archived {
+				active++
+			}
+		}
+		if active > service.MaxCopies {
+			return service.ErrTooManyCopies
+		}
+		if input.Name != "" {
+			if err := q.RenameItemGroup(ctx, db.RenameItemGroupParams{Name: input.Name, GroupID: target}); err != nil {
+				return fmt.Errorf("failed to rename copies: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return target, nil
 }
 
 func (s *ItemTransactions) LinkCopy(ctx context.Context, input service.LinkCopyInput) error {

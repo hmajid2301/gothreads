@@ -323,7 +323,7 @@ func TestUnitItemTabs(t *testing.T) {
 			items := mocks.NewMockItemService(t)
 			fit := mocks.NewMockFitService(t)
 			if tt.wantStatus != http.StatusFound {
-				items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+				items.EXPECT().ActiveCopies(mock.Anything, mock.Anything).Return(nil, nil)
 				items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 				allowPendingPhotos(items, itemID)
 				var found service.FitCheck
@@ -678,7 +678,7 @@ func TestUnitGetItemSentence(t *testing.T) {
 
 			items := mocks.NewMockItemService(t)
 			items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
-			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+			items.EXPECT().ActiveCopies(mock.Anything, mock.Anything).Return(nil, nil)
 			allowPendingPhotos(items, itemID)
 			lister := mocks.NewMockItemWearLister(t)
 			lister.EXPECT().ListItemWear(mock.Anything, itemID).Return(wears, tt.err)
@@ -733,7 +733,7 @@ func TestUnitGetItemStateBanner(t *testing.T) {
 
 			items := mocks.NewMockItemService(t)
 			items.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, nil)
-			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+			items.EXPECT().ActiveCopies(mock.Anything, mock.Anything).Return(nil, nil)
 			allowPendingPhotos(items, itemID)
 			lister := mocks.NewMockItemRepairLister(t)
 			if tt.item.AtRepair {

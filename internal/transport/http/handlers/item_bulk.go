@@ -8,19 +8,25 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/pages"
 )
 
 const bulkItemsDone = `{"bulk-items-done":{"target":"body"}}`
 
 type ItemBulkService interface {
 	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error)
+	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
+	ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)
 }
+
+const groupCopiesAction = "group_copies"
 
 type InsightStateSetter interface {
 	Set(ctx context.Context, in service.SetInsightStateInput) (service.InsightState, error)
@@ -61,7 +67,7 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 }
 
 type bulkItemsRequest struct {
-	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality set_pattern add_to_collection"`
+	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality set_pattern add_to_collection group_copies"`
 	IDs          stringList `json:"ids" validate:"required,min=1,max=500"`
 	Seasons      stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
 	Category     string     `json:"category" validate:"required_if=Action set_category"`
@@ -71,6 +77,7 @@ type bulkItemsRequest struct {
 	Pattern      string     `json:"pattern" validate:"omitempty,oneof=none stripes pinstripe check gingham houndstooth herringbone polka_dot floral camo leopard paisley knit other"`
 	CollectionID string     `json:"collection_id" validate:"required_if=Action add_to_collection,omitempty,uuid"`
 	Insight      string     `json:"insight" validate:"omitempty,max=200"`
+	CopyName     string     `json:"copy_name" validate:"max=255"`
 }
 
 func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +112,11 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ids = append(ids, id)
+	}
+
+	if req.Action == groupCopiesAction {
+		h.groupCopies(w, r, ids, req.CopyName)
+		return
 	}
 
 	action := service.BulkAction(req.Action)
@@ -171,4 +183,59 @@ func (h *ItemBulkHandler) clearInsight(ctx context.Context, key string, action s
 	if _, err := h.insights.Set(ctx, service.SetInsightStateInput{Key: key, State: service.InsightCleared, Action: "marked_washed"}); err != nil {
 		h.logger.ErrorContext(ctx, "failed to clear insight after bulk update", slog.Any("error", err), slog.String("insight", key))
 	}
+}
+
+func (h *ItemBulkHandler) groupCopies(w http.ResponseWriter, r *http.Request, ids []uuid.UUID, name string) {
+	ctx := r.Context()
+	copies, err := h.service.GroupItemsAsCopies(ctx, service.GroupCopiesInput{ItemIDs: ids, Name: name})
+	switch {
+	case errors.Is(err, service.ErrMixedCategories):
+		templ.Handler(components.FormError("Pick items from one category to group as copies"), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		return
+	case errors.Is(err, service.ErrTooManyCopies):
+		templ.Handler(components.FormError(fmt.Sprintf("A group holds at most %d copies", service.MaxCopies)), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		return
+	case errors.Is(err, service.ErrInvalidItem):
+		templ.Handler(components.FormError("Pick two or more items to group"), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		return
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to group items as copies", slog.Any("error", err), slog.Int("count", len(ids)))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to group the items")
+		return
+	}
+	w.Header().Set("HX-Trigger", bulkItemsDone)
+	response.SuccessWithToast(w, r, fmt.Sprintf("Grouped as copies · ×%d", len(copies)))
+}
+
+func (h *ItemBulkHandler) CopiesPanel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	ids := parseIDs(r.URL.Query()["ids"])
+	if len(ids) < 2 {
+		templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{Error: "Pick two or more items to group"})).ServeHTTP(w, r)
+		return
+	}
+	if len(ids) > service.MaxCopies {
+		templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{Error: fmt.Sprintf("A group holds at most %d copies", service.MaxCopies)})).ServeHTTP(w, r)
+		return
+	}
+	items, err := h.service.ListItemsByID(ctx, ids)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to load items to group", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load the items")
+		return
+	}
+	if len(items) == 0 {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	}
+	for _, item := range items {
+		if item.Category != items[0].Category {
+			templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{Error: "Pick items from one category to group as copies"})).ServeHTTP(w, r)
+			return
+		}
+	}
+	templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{Name: service.CopyName(items[0].Name)})).ServeHTTP(w, r)
 }

@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -10,11 +12,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/pages"
 )
 
 func formQuantity(form url.Values) *int {
@@ -105,4 +111,124 @@ func copyErrorMessage(err error) (string, bool) {
 		return "Item not found", true
 	}
 	return "", false
+}
+
+type archiveCopiesRequest struct {
+	ArchiveIDs stringList `json:"archive_ids" validate:"required,min=1,max=11,dive,uuid"`
+}
+
+func (h *ItemHandler) Copies(w http.ResponseWriter, r *http.Request) {
+	item, copies, ok := h.loadCopies(w, r)
+	if !ok {
+		return
+	}
+	templ.Handler(pages.ItemCopies(item, copies)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) AddCopy(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	if _, err := h.service.AddItemCopies(ctx, service.AddItemCopiesInput{UserID: auth.MustGetFromContext(ctx).UserID, ItemID: itemID, Count: 1}); err != nil {
+		if msg, ok := copyErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to add a copy", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to add a copy")
+		return
+	}
+	item, copies, ok := h.loadCopies(w, r)
+	if !ok {
+		return
+	}
+	templ.Handler(templ.Join(
+		pages.ItemCopiesOOB(item, copies),
+		components.Toast(fmt.Sprintf("Now ×%d", len(copies)), components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) ArchiveCopy(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	var req archiveCopiesRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick which copies to archive")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			templ.Handler(components.FormErrors(errs), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick which copies to archive")
+		return
+	}
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to archive the copy")
+		return
+	}
+	ids := parseIDs(req.ArchiveIDs)
+	if err := h.service.ArchiveCopies(ctx, item, ids); err != nil {
+		if msg, ok := copyErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to archive copies", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to archive the copy")
+		return
+	}
+	copies, err := h.service.ActiveCopies(ctx, item)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list copies", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to list copies")
+		return
+	}
+	msg := fmt.Sprintf("Archived · now ×%d", len(copies))
+	if slices.Contains(ids, item.ID) && len(copies) > 0 {
+		w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", copies[0].ID))
+		response.SuccessWithToast(w, r, msg)
+		return
+	}
+	templ.Handler(templ.Join(pages.ItemCopiesOOB(item, copies), components.Toast(msg, components.ToastSuccess))).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) loadCopies(w http.ResponseWriter, r *http.Request) (service.Item, []service.Item, bool) {
+	ctx := r.Context()
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return service.Item{}, nil, false
+	}
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return service.Item{}, nil, false
+		}
+		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+		return service.Item{}, nil, false
+	}
+	copies, err := h.service.ActiveCopies(ctx, item)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list copies", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to list copies")
+		return service.Item{}, nil, false
+	}
+	return item, copies, true
 }

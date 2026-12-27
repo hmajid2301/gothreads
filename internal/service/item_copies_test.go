@@ -182,3 +182,27 @@ func TestUnitItemService_SetCopyCount(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitCopyName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "plain name stays", in: "Navy socks", want: "Navy socks"},
+		{name: "bracketed count goes", in: "Navy socks (1 of 4)", want: "Navy socks"},
+		{name: "en dash count goes", in: "White oxford – 2 of 2", want: "White oxford"},
+		{name: "hyphen count goes", in: "White oxford - 2 of 2", want: "White oxford"},
+		{name: "count in the middle stays", in: "Pack (2 of 3) socks", want: "Pack (2 of 3) socks"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.CopyName(tt.in))
+		})
+	}
+}

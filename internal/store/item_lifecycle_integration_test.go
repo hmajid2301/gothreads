@@ -1,11 +1,13 @@
 package store_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -266,7 +268,7 @@ func TestIntegrationItemStore_SetCopyCountArchives(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, active, 2)
 
-	_, err = env.items.SetCopyCount(ctx, service.SetCopyCountInput{UserID: userID, ItemID: first.ID, Count: 1, ArchiveIDs: []uuid.UUID{first.ID, copies[1].ID}})
+	_, err = env.items.SetCopyCount(ctx, service.SetCopyCountInput{UserID: userID, ItemID: first.ID, Count: 1, ArchiveIDs: []uuid.UUID{active[0].ID, active[1].ID}})
 	require.ErrorIs(t, err, service.ErrCopySelection)
 }
 
@@ -349,4 +351,111 @@ func itemIDs(items []service.Item) []uuid.UUID {
 		ids[i] = item.ID
 	}
 	return ids
+}
+
+func TestIntegrationItemStore_GroupItemsAsCopies(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		setup     func(t *testing.T, env groupCopiesEnv) []uuid.UUID
+		rename    string
+		wantErr   error
+		wantCount int
+		wantName  string
+	}{
+		{
+			name: "two singles become one group",
+			setup: func(t *testing.T, env groupCopiesEnv) []uuid.UUID {
+				return []uuid.UUID{env.create(t, "White oxford (1 of 2)", "Tops", 1).ID, env.create(t, "White oxford (2 of 2)", "Tops", 1).ID}
+			},
+			rename:    "White oxford",
+			wantCount: 2,
+			wantName:  "White oxford",
+		},
+		{
+			name: "two existing groups merge into one",
+			setup: func(t *testing.T, env groupCopiesEnv) []uuid.UUID {
+				return []uuid.UUID{env.create(t, "Navy socks", "Accessories", 2).ID, env.create(t, "Navy socks", "Accessories", 3).ID}
+			},
+			wantCount: 5,
+			wantName:  "Navy socks",
+		},
+		{
+			name: "mixed categories are refused",
+			setup: func(t *testing.T, env groupCopiesEnv) []uuid.UUID {
+				return []uuid.UUID{env.create(t, "Navy socks", "Accessories", 1).ID, env.create(t, "Navy tee", "Tops", 1).ID}
+			},
+			wantErr: service.ErrMixedCategories,
+		},
+		{
+			name: "more than twelve copies are refused",
+			setup: func(t *testing.T, env groupCopiesEnv) []uuid.UUID {
+				return []uuid.UUID{env.create(t, "Navy socks", "Accessories", 8).ID, env.create(t, "Navy socks", "Accessories", 5).ID}
+			},
+			wantErr: service.ErrTooManyCopies,
+		},
+		{
+			name: "another user's item is not found",
+			setup: func(t *testing.T, env groupCopiesEnv) []uuid.UUID {
+				strangerID := createUser(t, env.pool)
+				stranger, err := env.items.CreateItem(authContext(t.Context(), strangerID), strangerID, service.CreateItemInput{Name: "Navy socks", Category: "Accessories"})
+				require.NoError(t, err)
+				return []uuid.UUID{env.create(t, "Navy socks", "Accessories", 1).ID, stranger.ID}
+			},
+			wantErr: service.ErrItemNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			wear := setupWearStore(t)
+			userID := createUser(t, wear.pool)
+			env := groupCopiesEnv{pool: wear.pool, items: wear.items, userID: userID, ctx: authContext(t.Context(), userID)}
+			ids := tt.setup(t, env)
+			if tt.wantErr == nil {
+				_, err := wear.wear.CreateWearEvent(env.ctx, service.CreateWearEventInput{ItemID: ids[1], WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Source: service.WearSourceManual})
+				require.NoError(t, err)
+			}
+
+			copies, err := env.items.GroupItemsAsCopies(env.ctx, service.GroupCopiesInput{ItemIDs: ids, Name: tt.rename})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				first, err := env.items.GetItem(env.ctx, ids[0])
+				require.NoError(t, err)
+				if second, err := env.items.GetItem(env.ctx, ids[1]); err == nil && first.GroupID != nil && second.GroupID != nil {
+					assert.NotEqual(t, *first.GroupID, *second.GroupID, "a refused merge leaves the groups apart")
+				}
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, copies, tt.wantCount)
+			first, err := env.items.GetItem(env.ctx, ids[0])
+			require.NoError(t, err)
+			for _, c := range copies {
+				assert.Equal(t, first.GroupID, c.GroupID)
+				assert.Equal(t, tt.wantName, c.Name)
+			}
+			worn, err := env.items.GetItem(env.ctx, ids[1])
+			require.NoError(t, err)
+			assert.Equal(t, 1, worn.WearCount, "wears stay on their own copy")
+		})
+	}
+}
+
+type groupCopiesEnv struct {
+	pool   *pgxpool.Pool
+	items  *service.ItemService
+	userID uuid.UUID
+	ctx    context.Context
+}
+
+func (e groupCopiesEnv) create(t *testing.T, name, category string, quantity int) service.Item {
+	t.Helper()
+	item, err := e.items.CreateItem(e.ctx, e.userID, service.CreateItemInput{Name: name, Category: category, Quantity: quantity})
+	require.NoError(t, err)
+	return item
 }

@@ -598,6 +598,20 @@ templ bulkBar(view WardrobeView) {
 						<button type="button" @click="panel = panel === 'pattern' ? null : 'pattern'" :aria-expanded="panel === 'pattern'" class={ bulkButton }>Pattern…</button>
 					}
 					<button type="button" @click="panel = panel === 'collection' ? null : 'collection'" :aria-expanded="panel === 'collection'" class={ bulkButton }>Add to collection…</button>
+					if !view.ShowArchived {
+						<button
+							type="button"
+							hx-get="/items/bulk/copies"
+							hx-include="#bulk-items"
+							hx-target="#bulk-copies"
+							hx-swap="innerHTML"
+							@click="panel = panel === 'copies' ? null : 'copies'"
+							:aria-expanded="panel === 'copies'"
+							:disabled="selected.length < 2"
+							aria-controls="bulk-copies"
+							class={ bulkButton, "disabled:opacity-50" }
+						>Group as copies…</button>
+					}
 					@bulkAction("favourite", "★ Favourite")
 					@bulkAction("unfavourite", "Unfavourite")
 					@bulkAction("washed", "Mark washed")
@@ -659,6 +673,9 @@ templ bulkBar(view WardrobeView) {
 					</fieldset>
 				}
 				@bulkCollectionPanel(view.Collections)
+				if !view.ShowArchived {
+					<div id="bulk-copies" x-show="panel === 'copies'" x-cloak aria-live="polite"></div>
+				}
 			</div>
 		</form>
 	</div>
@@ -745,4 +762,41 @@ templ formalityNudge(missing int) {
 		</p>
 		<button type="button" @click="shown = false" aria-label="Hide formality suggestion" class="shrink-0 cursor-pointer font-bold">✕</button>
 	</div>
+}
+
+type BulkCopiesPanelInput struct {
+	Name  string
+	Error string
+}
+
+templ BulkCopiesPanel(in BulkCopiesPanelInput) {
+	if in.Error != "" {
+		@components.FormError(in.Error)
+	} else {
+		<div class="flex flex-wrap items-end gap-3">
+			<label class="text-foreground flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
+				Name them all
+				<input
+					type="text"
+					name="copy_name"
+					value={ in.Name }
+					maxlength="255"
+					:disabled="panel !== 'copies'"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-1.5 text-sm font-normal focus:ring-3 focus:outline-none"
+				/>
+			</label>
+			<button
+				type="button"
+				name="action"
+				value="group_copies"
+				hx-post="/items/bulk"
+				hx-target="#bulk-copies-error"
+				hx-swap="innerHTML"
+				:disabled="selected.length < 2"
+				class={ bulkButton, "disabled:opacity-50" }
+			>Group as copies</button>
+		</div>
+		<p class="text-muted-foreground mt-1 text-xs">Same thing, more than one: they become one card with a count. Clear the name to keep each one's own.</p>
+		<div id="bulk-copies-error" class="mt-2 empty:hidden"></div>
+	}
 }

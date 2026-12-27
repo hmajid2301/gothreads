@@ -556,7 +556,7 @@ func TestUnitItemDetailActions(t *testing.T) {
 				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape.window="if (open) { open = false; trigger?.focus() }"`,
 				`@item-more-open.window="trigger = $event.detail.trigger; open = true; $nextTick(() => $refs.firstAction.focus())"`, `x-ref="firstAction"`,
-				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/clone"`, itemID),
+				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/copies"`, itemID),
 				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/wishlist"`, itemID), "Add to wishlist",
 				`@click="open = false; archive = true"`,
 				fmt.Sprintf(`role="menuitem" hx-delete="/items/%s"`, itemID),

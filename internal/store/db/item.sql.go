@@ -796,6 +796,40 @@ func (q *Queries) ListDraftItems(ctx context.Context, rowLimit int32) ([]Item, e
 	return items, nil
 }
 
+const listGroupKeys = `-- name: ListGroupKeys :many
+SELECT id, COALESCE(group_id, id)::uuid AS group_key, category
+FROM items
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+type ListGroupKeysRow struct {
+	ID       uuid.UUID `json:"id"`
+	GroupKey uuid.UUID `json:"group_key"`
+	Category string    `json:"category"`
+}
+
+func (q *Queries) ListGroupKeys(ctx context.Context, ids []uuid.UUID) ([]ListGroupKeysRow, error) {
+	rows, err := q.db.Query(ctx, listGroupKeys, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGroupKeysRow
+	for rows.Next() {
+		var i ListGroupKeysRow
+		if err := rows.Scan(&i.ID, &i.GroupKey, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listItemFilterValues = `-- name: ListItemFilterValues :many
 SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value
 FROM (
@@ -1128,6 +1162,43 @@ func (q *Queries) LockItemGroup(ctx context.Context, groupID uuid.UUID) error {
 	return err
 }
 
+const mergeItemGroups = `-- name: MergeItemGroups :many
+UPDATE items SET group_id = $1::uuid, updated_at = NOW()
+WHERE id = ANY($2::uuid[]) OR group_id = ANY($2::uuid[])
+RETURNING id, category, (archived_at IS NOT NULL)::bool AS archived
+`
+
+type MergeItemGroupsParams struct {
+	Target uuid.UUID   `json:"target"`
+	Keys   []uuid.UUID `json:"keys"`
+}
+
+type MergeItemGroupsRow struct {
+	ID       uuid.UUID `json:"id"`
+	Category string    `json:"category"`
+	Archived bool      `json:"archived"`
+}
+
+func (q *Queries) MergeItemGroups(ctx context.Context, arg MergeItemGroupsParams) ([]MergeItemGroupsRow, error) {
+	rows, err := q.db.Query(ctx, mergeItemGroups, arg.Target, arg.Keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MergeItemGroupsRow
+	for rows.Next() {
+		var i MergeItemGroupsRow
+		if err := rows.Scan(&i.ID, &i.Category, &i.Archived); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const publishDraftCopies = `-- name: PublishDraftCopies :many
 UPDATE items SET is_draft = FALSE, updated_at = NOW()
 WHERE group_id = $1::uuid AND is_draft
@@ -1152,6 +1223,21 @@ func (q *Queries) PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const renameItemGroup = `-- name: RenameItemGroup :exec
+UPDATE items SET name = $1, updated_at = NOW()
+WHERE group_id = $2::uuid
+`
+
+type RenameItemGroupParams struct {
+	Name    string    `json:"name"`
+	GroupID uuid.UUID `json:"group_id"`
+}
+
+func (q *Queries) RenameItemGroup(ctx context.Context, arg RenameItemGroupParams) error {
+	_, err := q.db.Exec(ctx, renameItemGroup, arg.Name, arg.GroupID)
+	return err
 }
 
 const reviewItemFormality = `-- name: ReviewItemFormality :one

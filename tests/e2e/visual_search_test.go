@@ -43,7 +43,8 @@ func TestE2EVisualSimilarItems(t *testing.T) {
 	ids := seedEmbeddedItems(t, email, "cat-tee", "chambray", "white-tee")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", base, ids["cat-tee"]))
-	require.NoError(t, page.Locator("#item-similar").ScrollIntoViewIfNeeded())
+	// The empty placeholder loads when scrolled to; the copies row keeps it below the fold.
+	require.NoError(t, page.Mouse().Wheel(0, 2000))
 
 	similar := page.Locator("#item-similar")
 	require.NoError(t, expect.Locator(similar.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Looks similar"})).ToBeVisible())

@@ -51,6 +51,8 @@ type ItemService interface {
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error)
 	SetCopyCount(ctx context.Context, in service.SetCopyCountInput) (service.CopyCountResult, error)
+	AddItemCopies(ctx context.Context, in service.AddItemCopiesInput) ([]service.Item, error)
+	ArchiveCopies(ctx context.Context, item service.Item, ids []uuid.UUID) error
 	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
 	SuggestSwatch(ctx context.Context, itemID uuid.UUID) (string, error)
 	SuggestFormality(ctx context.Context, itemID uuid.UUID) (string, error)
@@ -350,14 +352,11 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	copies, err := h.service.ListCopies(ctx, item.GroupID)
+	copies, err := h.service.ActiveCopies(ctx, item)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list copies", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
 		return
-	}
-	if len(copies) == 0 {
-		copies = []service.Item{item}
 	}
 
 	today := clock.Today(ctx)

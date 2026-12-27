@@ -407,7 +407,7 @@ templ itemMoreMenu(item service.Item, today string) {
 			aria-label="More actions"
 			class="border-border bg-card shadow-card pb-safe fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden rounded-t-card border-3 py-1 md:absolute md:inset-x-auto md:top-full md:right-0 md:bottom-auto md:mt-2 md:w-48 md:rounded-2xl md:pb-1"
 		>
-			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" x-ref="firstAction" @click="open = false; trigger?.focus()" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
+			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/copies", item.ID) } hx-swap="none" x-ref="firstAction" @click="open = false; trigger?.focus()" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Add a copy</button>
 			<button type="button" role="menuitem" @click="open = false; collections = true; $dispatch('item-collections-open')" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Collections…</button>
 			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/wishlist", item.ID) } hx-swap="none" @click="open = false; trigger?.focus()" class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Add to wishlist</button>
 			if item.Archived {
@@ -458,56 +458,157 @@ func archiveDialogLabel(item service.Item) string {
 }
 
 templ ItemCopies(item service.Item, copies []service.Item) {
-	if len(copies) > 1 {
-		<section aria-label="Copies" class="border-border bg-card rounded-card border-3 p-4">
-			<h2 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ fmt.Sprintf("Copies · %d", len(copies)) }</h2>
-			<div class="mt-2 flex flex-col gap-2">
-				for i, copy := range copies {
-					@itemCopyRow(copy, i+1, copy.ID == item.ID)
-				}
+	@itemCopies(item, copies, false)
+}
+
+templ ItemCopiesOOB(item service.Item, copies []service.Item) {
+	@itemCopies(item, copies, true)
+}
+
+templ itemCopies(item service.Item, copies []service.Item, oob bool) {
+	if !item.Archived {
+		<section
+			id="item-copies"
+			aria-labelledby="item-copies-heading"
+			hx-get={ fmt.Sprintf("/items/%s/copies", item.ID) }
+			hx-trigger="wear-changed from:body, bulk-items-done from:body"
+			hx-swap="outerHTML"
+			if oob {
+				hx-swap-oob="true"
+			}
+			x-data="{ choosing: false }"
+			class="border-border bg-card rounded-card border-3 p-4"
+		>
+			<div class="flex items-center gap-3">
+				<h2 id="item-copies-heading" class="text-foreground min-w-0 flex-1 font-bold">
+					I own <span class="border-border bg-highlight text-ink ml-1 inline-block rounded-full border-2 px-2.5 py-0.5 text-sm font-bold">{ fmt.Sprintf("×%d", len(copies)) }</span>
+				</h2>
+				<button
+					type="button"
+					aria-label="Archive a copy"
+					aria-controls="item-copies-chooser"
+					@click="choosing = !choosing"
+					:aria-expanded="choosing.toString()"
+					disabled?={ len(copies) <= 1 }
+					class={ copyStepClass }
+				>−</button>
+				<button
+					type="button"
+					aria-label="Add a copy"
+					hx-post={ fmt.Sprintf("/items/%s/copies", item.ID) }
+					hx-swap="none"
+					hx-disabled-elt="this"
+					disabled?={ len(copies) >= service.MaxCopies }
+					class={ copyStepClass }
+				>＋</button>
 			</div>
-			<button
-				type="button"
-				hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) }
-				hx-swap="none"
-				class="border-border bg-highlight text-ink mt-3 cursor-pointer rounded-full border-2 px-4 py-1.5 text-xs font-semibold shadow-sm"
-			>＋ Add another copy</button>
+			if len(copies) > 1 {
+				<div id="item-copies-chooser" x-show="choosing" x-cloak role="group" aria-label="Which copy goes?" class="border-border bg-surface mt-3 flex flex-col gap-2 rounded-xl border-2 p-3">
+					<p class="text-foreground text-sm font-semibold">Which copy goes?</p>
+					for i, copy := range copies {
+						<button
+							type="button"
+							hx-post={ fmt.Sprintf("/items/%s/copies/archive", item.ID) }
+							hx-vals={ fmt.Sprintf(`{"archive_ids":%q}`, copy.ID.String()) }
+							hx-swap="none"
+							class="border-border bg-card text-foreground hover:bg-background flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm"
+						>
+							<span class="font-semibold">{ copyLabel(i+1, copy.ID == item.ID) }</span>
+							<span class="text-muted-foreground text-xs">{ components.CopyWearLabel(copy) }</span>
+							<span class="text-muted-foreground ml-auto text-xs font-semibold">Archive</span>
+						</button>
+					}
+					<p class="text-muted-foreground text-xs">It's archived, not deleted, and keeps its wear history.</p>
+				</div>
+				<div class="mt-3 flex flex-col gap-2">
+					for i, copy := range copies {
+						@itemCopyRow(item.ID, copy, i+1)
+					}
+				</div>
+			} else {
+				<p class="text-muted-foreground mt-1 text-sm">Own more than one? Add a copy to track each one's wears and washes.</p>
+			}
 		</section>
 	}
 }
 
-templ itemCopyRow(copy service.Item, number int, current bool) {
+const copyStepClass = "border-border bg-card text-foreground hover:shadow-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-3 text-lg font-bold shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
+
+func copyLabel(number int, current bool) string {
+	if current {
+		return fmt.Sprintf("Copy %d · this one", number)
+	}
+	return fmt.Sprintf("Copy %d", number)
+}
+
+templ itemCopyRow(pageID uuid.UUID, copy service.Item, number int) {
+	{{ current := copy.ID == pageID }}
 	<div class="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border-2 p-3 shadow-sm">
-		if copy.Laundry.Threshold > 0 && copy.Laundry.WearsSinceWash >= copy.Laundry.Threshold {
+		if copy.InWash {
+			<span class="text-2xs border-border bg-info text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">in the wash</span>
+		} else if copy.Laundry.Threshold > 0 && copy.Laundry.WearsSinceWash >= copy.Laundry.Threshold {
 			<span class="text-2xs border-border bg-accent text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">wash me!</span>
 		} else {
 			<span class="text-2xs border-border bg-secondary text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">fresh</span>
 		}
-		<span class="min-w-0 flex-1">
+		<span class="min-w-28 flex-1">
 			<p class="text-foreground text-sm font-semibold">
 				{ fmt.Sprintf("Copy %d", number) }
 				if current {
 					<span class="text-muted-foreground text-xs font-semibold">· this one</span>
 				}
 			</p>
-			<p class="text-muted-foreground text-xs">{ fmt.Sprintf("%d wears", copy.WearCount) }</p>
+			<p class="text-muted-foreground text-xs">{ components.CopyWearLabel(copy) }</p>
 		</span>
-		if !copy.Archived {
+		<div class="flex flex-wrap gap-2">
 			<button
 				type="button"
 				hx-post={ fmt.Sprintf("/items/%s/wear", copy.ID) }
 				hx-swap="none"
-				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-xs font-semibold"
-			>Wear today</button>
+				aria-label={ fmt.Sprintf("Wear copy %d today", number) }
+				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-3 py-1.5 text-xs font-semibold"
+			>Wear</button>
 			<button
 				type="button"
-				hx-post={ fmt.Sprintf("/items/%s/wash", copy.ID) }
+				hx-post="/items/bulk"
+				hx-vals={ copyWashVals(copy) }
 				hx-swap="none"
 				hx-disabled-elt="this"
-				class="rounded-btn border-border bg-card text-foreground shadow-btn cursor-pointer border-3 px-4 py-2 text-xs font-semibold disabled:opacity-50"
-			>Mark washed</button>
-		}
+				aria-label={ copyWashLabel(copy, number) }
+				class="rounded-btn border-border bg-card text-foreground shadow-btn cursor-pointer border-3 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+			>
+				if copy.InWash {
+					Out of wash
+				} else {
+					Wash
+				}
+			</button>
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/copies/archive", pageID) }
+				hx-vals={ fmt.Sprintf(`{"archive_ids":%q}`, copy.ID.String()) }
+				hx-confirm={ fmt.Sprintf("Archive copy %d? It keeps its wear history.", number) }
+				hx-swap="none"
+				aria-label={ fmt.Sprintf("Archive copy %d", number) }
+				class="rounded-btn border-border bg-card text-muted-foreground hover:text-foreground cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold"
+			>Archive</button>
+		</div>
 	</div>
+}
+
+func copyWashVals(copy service.Item) string {
+	action := service.BulkInWash
+	if copy.InWash {
+		action = service.BulkWashed
+	}
+	return fmt.Sprintf(`{"action":%q,"ids":%q}`, action, copy.ID.String())
+}
+
+func copyWashLabel(copy service.Item, number int) string {
+	if copy.InWash {
+		return fmt.Sprintf("Take copy %d out of the wash", number)
+	}
+	return fmt.Sprintf("Put copy %d in the wash", number)
 }
 
 type WearHistoryInput struct {

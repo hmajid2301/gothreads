@@ -73,6 +73,29 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantToast: "Choose items to update",
 		},
 		{
+			name: "group as copies merges and renames",
+			body: `{"action":"group_copies","ids":["` + a.String() + `","` + b.String() + `"],"copy_name":"White oxford"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().GroupItemsAsCopies(mock.Anything, service.GroupCopiesInput{ItemIDs: []uuid.UUID{a, b}, Name: "White oxford"}).
+					Return([]service.Item{{ID: a}, {ID: b}}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Grouped as copies · ×2", wantTrigger: true,
+		},
+		{
+			name: "group as copies refuses mixed categories with a form error",
+			body: `{"action":"group_copies","ids":["` + a.String() + `","` + b.String() + `"]}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().GroupItemsAsCopies(mock.Anything, service.GroupCopiesInput{ItemIDs: []uuid.UUID{a, b}}).Return(nil, service.ErrMixedCategories)
+			},
+			wantStatus: http.StatusBadRequest, wantToast: "Pick items from one category",
+		},
+		{
+			name:       "group as copies name is capped",
+			body:       `{"action":"group_copies","ids":["` + a.String() + `","` + b.String() + `"],"copy_name":"` + strings.Repeat("x", 256) + `"}`,
+			setup:      func(*mocks.MockItemBulkService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "unknown destination",
 			body:       `{"action":"archive","ids":"` + a.String() + `","destination":"eaten"}`,
 			setup:      func(*mocks.MockItemBulkService) {},
@@ -314,6 +337,68 @@ func TestUnitItemBulkHandler_ClearsInsight(t *testing.T) {
 
 			require.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantToast)
+		})
+	}
+}
+
+func TestUnitItemBulkHandler_CopiesPanel(t *testing.T) {
+	t.Parallel()
+
+	a := uuid.Must(uuid.NewV7())
+	b := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		query    string
+		items    []service.Item
+		want     string
+		wantNot  string
+		lookedUp bool
+	}{
+		{
+			name:     "prefills the first name without its count",
+			query:    "?ids=" + a.String() + "&ids=" + b.String(),
+			items:    []service.Item{{ID: a, Name: "Navy socks (1 of 4)", Category: "Accessories"}, {ID: b, Name: "Navy socks (2 of 4)", Category: "Accessories"}},
+			want:     `value="Navy socks"`,
+			lookedUp: true,
+		},
+		{
+			name:     "mixed categories show a form error",
+			query:    "?ids=" + a.String() + "&ids=" + b.String(),
+			items:    []service.Item{{ID: a, Name: "Navy socks", Category: "Accessories"}, {ID: b, Name: "Navy tee", Category: "Tops"}},
+			want:     "Pick items from one category",
+			wantNot:  `name="copy_name"`,
+			lookedUp: true,
+		},
+		{
+			name:    "one item is not enough",
+			query:   "?ids=" + a.String(),
+			want:    "Pick two or more items",
+			wantNot: `name="copy_name"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockItemBulkService(t)
+			if tt.lookedUp {
+				svc.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{a, b}).Return(tt.items, nil)
+			}
+			h := handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: svc, Validate: httptransport.NewRequestValidator(),
+			})
+			req := httptest.NewRequest(http.MethodGet, "/items/bulk/copies"+tt.query, nil)
+			w := httptest.NewRecorder()
+
+			h.CopiesPanel(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, w.Body.String(), tt.want)
+			if tt.wantNot != "" {
+				assert.NotContains(t, w.Body.String(), tt.wantNot)
+			}
 		})
 	}
 }

@@ -115,7 +115,7 @@ func TestE2EItemMobileDockClearsDetails(t *testing.T) {
 	menu := page.GetByRole("menu", playwright.PageGetByRoleOptions{Name: "More actions"})
 	require.NoError(t, expect.Locator(menu).ToBeInViewport())
 	require.NoError(t, expect.Locator(more).ToHaveAttribute("aria-expanded", "true"))
-	require.NoError(t, expect.Locator(menu.GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Clone"})).ToBeFocused())
+	require.NoError(t, expect.Locator(menu.GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Add a copy"})).ToBeFocused())
 	require.NoError(t, expect.Locator(menu.GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Add to wishlist"})).ToBeVisible())
 
 	require.NoError(t, page.Keyboard().Press("Escape"))

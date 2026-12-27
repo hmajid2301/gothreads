@@ -8,6 +8,7 @@ import (
 	"context"
 	"gothreads/internal/service"
 
+	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -357,6 +358,74 @@ func (_c *MockItemTransactions_DeleteItemPhoto_Call) Return(err error) *MockItem
 }
 
 func (_c *MockItemTransactions_DeleteItemPhoto_Call) RunAndReturn(run func(ctx context.Context, input service.DeleteItemPhotoInput) error) *MockItemTransactions_DeleteItemPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GroupCopies provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) GroupCopies(ctx context.Context, input service.GroupCopiesInput) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GroupCopies")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GroupCopiesInput) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GroupCopiesInput) uuid.UUID); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.GroupCopiesInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemTransactions_GroupCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GroupCopies'
+type MockItemTransactions_GroupCopies_Call struct {
+	*mock.Call
+}
+
+// GroupCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.GroupCopiesInput
+func (_e *MockItemTransactions_Expecter) GroupCopies(ctx any, input any) *MockItemTransactions_GroupCopies_Call {
+	return &MockItemTransactions_GroupCopies_Call{Call: _e.mock.On("GroupCopies", ctx, input)}
+}
+
+func (_c *MockItemTransactions_GroupCopies_Call) Run(run func(ctx context.Context, input service.GroupCopiesInput)) *MockItemTransactions_GroupCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.GroupCopiesInput
+		if args[1] != nil {
+			arg1 = args[1].(service.GroupCopiesInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_GroupCopies_Call) Return(uUID uuid.UUID, err error) *MockItemTransactions_GroupCopies_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockItemTransactions_GroupCopies_Call) RunAndReturn(run func(ctx context.Context, input service.GroupCopiesInput) (uuid.UUID, error)) *MockItemTransactions_GroupCopies_Call {
 	_c.Call.Return(run)
 	return _c
 }

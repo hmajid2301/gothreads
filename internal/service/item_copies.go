@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,8 +16,16 @@ const MaxCopies = 12
 
 var (
 	ErrTooManyCopies = fmt.Errorf("you can own at most %d copies of an item", MaxCopies)
-	ErrCopySelection = errors.New("pick copies of this item to archive")
+	ErrCopySelection   = errors.New("pick copies of this item to archive")
+	ErrMixedCategories = errors.New("copies must all be in one category")
 )
+
+var numberedCopySuffix = regexp.MustCompile(`(?i)\s*(\(\s*\d+\s+of\s+\d+\s*\)|[–—-]\s*\d+\s+of\s+\d+)\s*$`)
+
+type GroupCopiesInput struct {
+	ItemIDs []uuid.UUID
+	Name    string
+}
 
 type CreateCopiesInput struct {
 	UserID     uuid.UUID
@@ -48,6 +57,26 @@ type SetCopyCountInput struct {
 type CopyCountResult struct {
 	Added    []Item
 	Archived []uuid.UUID
+}
+
+func CopyName(name string) string {
+	return strings.TrimSpace(numberedCopySuffix.ReplaceAllString(name, ""))
+}
+
+func (s *ItemService) GroupItemsAsCopies(ctx context.Context, in GroupCopiesInput) ([]Item, error) {
+	ids := uniqueIDs(in.ItemIDs)
+	ids = slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id == uuid.Nil })
+	if len(ids) < 2 {
+		return nil, ErrInvalidItem
+	}
+	group, err := s.transactions.GroupCopies(ctx, GroupCopiesInput{ItemIDs: ids, Name: strings.TrimSpace(in.Name)})
+	if err != nil {
+		if errors.Is(err, ErrMixedCategories) || errors.Is(err, ErrTooManyCopies) || errors.Is(err, ErrItemNotFound) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("failed to group items as copies: %w", err)
+	}
+	return s.ListCopies(ctx, &group)
 }
 
 func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (Item, error) {

@@ -566,7 +566,7 @@ func TestUnitBuildInsights(t *testing.T) {
 			},
 			check: func(t *testing.T, got service.Insights) {
 				t.Helper()
-				assert.Equal(t, 25, got.SavedOutfitPct)
+				assert.Equal(t, 25, got.OutfitRepeat.SavedPct())
 				require.NotNil(t, got.MostOverdue)
 				assert.Equal(t, "Chinos", got.MostOverdue.Name)
 				assert.Equal(t, 1, got.NeverWorn)

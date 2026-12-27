@@ -122,7 +122,6 @@ type Insights struct {
 	RangeDays        int
 	Previous         *PeriodSummary
 	Weekly           []int
-	SavedOutfitPct   int
 	MostOverdue      *Item
 	NeverWorn        int
 	SeasonFavourites []SeasonFavourites
@@ -228,7 +227,6 @@ func BuildInsights(in BuildInsightsInput) Insights {
 
 	days := dressedDays(wears, outfitWears)
 	out.DaysDressed = len(days)
-	out.SavedOutfitPct = savedOutfitPct(outfitWears, out.DaysDressed)
 	out.Previous = previousPeriod(in.Range, since, activeWears, in.OutfitWears, len(items))
 	out.Weekly = weekly(in.Range, in.Today, since, activeWears, in.OutfitWears)
 	if due := DueForWash(items, 1); len(due) > 0 {
@@ -309,17 +307,6 @@ func dressedDays(wears []ItemWear, outfitWears []OutfitWear) map[time.Time]bool 
 		days[w.WornOn] = true
 	}
 	return days
-}
-
-func savedOutfitPct(outfitWears []OutfitWear, daysDressed int) int {
-	if daysDressed == 0 {
-		return 0
-	}
-	days := map[time.Time]bool{}
-	for _, w := range outfitWears {
-		days[w.WornOn] = true
-	}
-	return len(days) * percent / daysDressed
 }
 
 func previousPeriod(r InsightsRange, since time.Time, wears []ItemWear, outfitWears []OutfitWear, totalItems int) *PeriodSummary {

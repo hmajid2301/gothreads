@@ -78,6 +78,49 @@ func costPerWearSubline(in service.Insights) string {
 	return line
 }
 
+func outfitRepeatSubline(r service.OutfitRepeat) string {
+	return fmt.Sprintf("%s · %s", plural(r.SavedDays, "saved-outfit day"), plural(r.NewDays, "new combination"))
+}
+
+func inOutSubline(io service.InOut) string {
+	net := io.Net()
+	line := fmt.Sprintf("net %d", net)
+	switch {
+	case net > 0:
+		line = fmt.Sprintf("net +%d", net)
+	case net < 0:
+		line = fmt.Sprintf("net −%d", -net)
+	}
+	if len(io.Spend) > 0 {
+		line = fmt.Sprintf("%s · %s on new pieces", line, recoveredLabel(io.Spend))
+	}
+	return line
+}
+
+var weekdayNames = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+
+func weekdayShort(i int) string {
+	return weekdayNames[i]
+}
+
+func weekdayPercent(n int, days [7]int) int {
+	return categoryBarPercent(n, slices.Max(days[:]))
+}
+
+func weekdayFill(i int, days [7]int) string {
+	if days[i] == slices.Max(days[:]) {
+		return "bg-primary"
+	}
+	return "bg-info"
+}
+
+func brandCount(row service.BrandCount, byWears bool) string {
+	if byWears {
+		return plural(row.Wears, "wear")
+	}
+	return plural(row.Pieces, "piece")
+}
+
 func weekBarFill(current bool) string {
 	if current {
 		return "bg-primary"

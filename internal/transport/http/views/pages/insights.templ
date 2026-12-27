@@ -28,7 +28,12 @@ templ Insights(view InsightsView) {
 			@insightsStrip(view)
 			@InsightCards(view.Inbox, false)
 			@insightsCleared(view.Inbox, false)
-			@weeklyChart(in)
+			if in.DaysDressed > 0 {
+				<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+					@weeklyChart(in)
+					@weekdayChart(in.Weekdays)
+				</div>
+			}
 			<h2 class="text-foreground mb-3 text-xl font-bold">Top rotation</h2>
 			<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 				@mostWornItems(in)
@@ -42,9 +47,11 @@ templ Insights(view InsightsView) {
 				<div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 					<div class="flex flex-col gap-5">
 						@colourBreakdown(in.Swatches)
+						@topBrands(in.Brands, in.Range)
 					</div>
 					<div class="flex flex-col gap-5 empty:hidden">
 						@occasionWears(view.Occasions)
+						@materialMix(in.Materials)
 						@funFacts(in.Facts)
 					</div>
 				</div>
@@ -94,7 +101,7 @@ templ insightsStrip(view InsightsView) {
 	} else {
 		<section aria-label="Your numbers" class="mb-6 flex flex-col gap-2">
 			<p class="text-muted-foreground text-sm font-semibold">{ stripCaption(in) }</p>
-			<dl class="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+			<dl class="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
 				@stripTile("Days dressed") {
 					{{ label, ok, up := daysDelta(in) }}
 					<p class="text-foreground text-2xl font-bold">{ fmt.Sprint(in.DaysDressed) } @delta(label, ok, up)</p>
@@ -137,6 +144,27 @@ templ insightsStrip(view InsightsView) {
 						<p class="text-muted-foreground text-xs">Log wears to see this</p>
 					}
 				}
+				@stripTile("Outfit repeats") {
+					if in.OutfitRepeat.SavedDays+in.OutfitRepeat.NewDays == 0 {
+						<p class="text-foreground text-2xl font-bold">—</p>
+						<p class="text-muted-foreground text-xs">No days logged in this range</p>
+					} else {
+						<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("%d%%", in.OutfitRepeat.SavedPct()) }</p>
+						<p class="text-muted-foreground text-xs">{ outfitRepeatSubline(in.OutfitRepeat) }</p>
+					}
+				}
+				@stripTile("In vs out") {
+					if in.InOut.Added == 0 && in.InOut.Left == 0 {
+						<p class="text-foreground text-2xl font-bold">—</p>
+						<p class="text-muted-foreground text-xs">Nothing came or went</p>
+					} else {
+						<p class="text-foreground text-2xl font-bold">
+							{ fmt.Sprintf("+%d", in.InOut.Added) } <span class="text-muted-foreground text-sm font-medium">in</span>
+							· { fmt.Sprintf("−%d", in.InOut.Left) } <span class="text-muted-foreground text-sm font-medium">out</span>
+						</p>
+						<p class="text-muted-foreground text-xs">{ inOutSubline(in.InOut) }</p>
+					}
+				}
 				@stripTile("Away") {
 					<p class="text-foreground text-2xl font-bold">
 						{ fmt.Sprint(s.Washing) } <span class="text-muted-foreground text-sm font-medium">washing</span>
@@ -165,7 +193,7 @@ templ delta(label string, ok bool, up bool) {
 
 templ weeklyChart(in service.Insights) {
 	if len(in.Weekly) > 0 && in.DaysDressed > 0 {
-		<section id="weekly" aria-label="Days dressed per week" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
+		<section id="weekly" aria-label="Days dressed per week" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-2">
 			<div class="mb-3 flex items-baseline justify-between gap-2">
 				<h2 class="text-foreground font-bold">Days dressed per week</h2>
 				<span class="text-muted-foreground text-xs">{ plural(len(in.Weekly), "week") }</span>
@@ -215,12 +243,19 @@ templ rankedRow(rank int) {
 	</li>
 }
 
-templ rankedLabel(name, href string, lastWorn time.Time, wears int) {
+type rankedLabelInput struct {
+	Name     string
+	Href     string
+	LastWorn time.Time
+	Wears    int
+}
+
+templ rankedLabel(in rankedLabelInput) {
 	<span class="min-w-0 flex-1">
-		<a href={ templ.SafeURL(href) } class="text-foreground block truncate font-semibold hover:underline">{ name }</a>
-		<span class="text-muted-foreground block text-xs">{ fmt.Sprintf("last worn %s", lastWorn.Format("2 Jan")) }</span>
+		<a href={ templ.SafeURL(in.Href) } class="text-foreground block truncate font-semibold hover:underline">{ in.Name }</a>
+		<span class="text-muted-foreground block text-xs">{ fmt.Sprintf("last worn %s", in.LastWorn.Format("2 Jan")) }</span>
 	</span>
-	<b class="text-foreground shrink-0 text-sm whitespace-nowrap">{ plural(wears, "wear") }</b>
+	<b class="text-foreground shrink-0 text-sm whitespace-nowrap">{ plural(in.Wears, "wear") }</b>
 }
 
 templ mostWornItems(in service.Insights) {
@@ -238,7 +273,7 @@ templ mostWornItems(in service.Insights) {
 						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } tabindex="-1" aria-hidden="true">
 							@photoTile(row.Item, "border-border h-14 w-14 shrink-0 rounded-xl border-2")
 						</a>
-						@rankedLabel(row.Item.Name, fmt.Sprintf("/items/%s", row.Item.ID), row.LastWorn, row.Wears)
+						@rankedLabel(rankedLabelInput{Name: row.Item.Name, Href: fmt.Sprintf("/items/%s", row.Item.ID), LastWorn: row.LastWorn, Wears: row.Wears})
 					}
 				}
 			</ol>
@@ -264,16 +299,10 @@ templ mostWornOutfits(in service.Insights) {
 						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", row.Outfit.ID)) } tabindex="-1" aria-hidden="true">
 							@outfitCollage(row.Outfit.Items)
 						</a>
-						@rankedLabel(row.Outfit.Name, fmt.Sprintf("/outfits/%s", row.Outfit.ID), row.LastWorn, row.Wears)
+						@rankedLabel(rankedLabelInput{Name: row.Outfit.Name, Href: fmt.Sprintf("/outfits/%s", row.Outfit.ID), LastWorn: row.LastWorn, Wears: row.Wears})
 					}
 				}
 			</ol>
-		}
-		if in.DaysDressed > 0 && in.SavedOutfitPct < 100 {
-			<p class="bg-info text-ink mt-3 rounded-xl p-3 text-sm">
-				{ fmt.Sprintf("%d%% of your dressed days used a saved outfit.", in.SavedOutfitPct) }
-				<a href="/outfits/new" class="font-semibold underline">Save one →</a>
-			</p>
 		}
 	</section>
 }
@@ -513,7 +542,7 @@ templ occasionWears(counts []service.OccasionCount) {
 			</div>
 			<div class="border-border flex h-5 overflow-hidden rounded-full border-2" aria-hidden="true">
 				for i, c := range counts {
-					<div class={ "border-border h-full not-last:border-r-2", occasionFill(i) } style={ fmt.Sprintf("width: %d%%", occasionSharePercent(c.Count, counts)) }></div>
+					<div class={ "border-border h-full not-last:border-r-2 last:flex-1", occasionFill(i) } style={ fmt.Sprintf("width: %d%%", occasionSharePercent(c.Count, counts)) }></div>
 				}
 			</div>
 			<ul class="text-muted-foreground mt-2 grid grid-cols-2 gap-x-3 text-xs">
@@ -533,8 +562,95 @@ templ occasionWears(counts []service.OccasionCount) {
 	}
 }
 
+templ weekdayChart(days [7]int) {
+	<section id="by-weekday" aria-label="Days dressed by weekday" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<div class="mb-3 flex items-baseline justify-between gap-2">
+			<h2 class="text-foreground font-bold">Days dressed by weekday</h2>
+		</div>
+		<ol class="flex h-32 items-end gap-1.5">
+			for i, n := range days {
+				<li data-weekday={ weekdayShort(i) } aria-label={ fmt.Sprintf("%s: %s", weekdayShort(i), plural(n, "day")) } class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+					<span class="text-muted-foreground text-xs tabular-nums" aria-hidden="true">{ fmt.Sprint(n) }</span>
+					if n == 0 {
+						<span class="border-border-soft bg-surface h-1 w-full rounded-t-sm border border-dashed" aria-hidden="true"></span>
+					} else {
+						<span class={ "border-border w-full rounded-t-md border-2", weekdayFill(i, days) } style={ fmt.Sprintf("height: %d%%", weekdayPercent(n, days)) } aria-hidden="true"></span>
+					}
+				</li>
+			}
+		</ol>
+		<ol class="text-muted-foreground mt-1 flex gap-1.5 text-center text-xs font-semibold" aria-hidden="true">
+			for i := range days {
+				<li class="flex-1">{ weekdayShort(i)[:1] }</li>
+			}
+		</ol>
+	</section>
+}
+
+templ topBrands(b service.Brands, r service.InsightsRange) {
+	if len(b.ByPieces) > 0 {
+		<section id="top-brands" aria-label="Top brands" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+			<div class="mb-3 flex items-baseline justify-between gap-2">
+				<h3 class="text-foreground font-bold">Top brands</h3>
+				<span class="text-muted-foreground text-xs">{ fmt.Sprintf("wears in the %s", r.Label()) }</span>
+			</div>
+			<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+				if len(b.ByWears) > 0 {
+					@brandList(brandListInput{Title: "By wears", Rows: b.ByWears, ByWears: true})
+				}
+				@brandList(brandListInput{Title: "By pieces", Rows: b.ByPieces})
+			</div>
+		</section>
+	}
+}
+
+type brandListInput struct {
+	Title   string
+	Rows    []service.BrandCount
+	ByWears bool
+}
+
+templ brandList(in brandListInput) {
+	<div>
+		<h4 class="text-muted-foreground mb-1 text-xs font-semibold tracking-wider uppercase">{ in.Title }</h4>
+		<ol class="divide-border-soft divide-y text-sm">
+			for i, row := range in.Rows {
+				<li class="flex items-baseline gap-2 py-1.5">
+					<span class="text-muted-foreground w-3 shrink-0 text-xs font-bold tabular-nums">{ fmt.Sprint(i + 1) }</span>
+					<span class="text-foreground min-w-0 flex-1 truncate font-semibold">{ row.Brand }</span>
+					<b class="text-foreground shrink-0 text-xs">{ brandCount(row, in.ByWears) }</b>
+				</li>
+			}
+		</ol>
+	</div>
+}
+
+templ materialMix(shares []service.MaterialShare) {
+	if len(shares) > 0 {
+		<section id="material-mix" aria-label="Material mix" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+			<div class="mb-3 flex items-baseline justify-between gap-2">
+				<h3 class="text-foreground font-bold">Material mix</h3>
+				<span class="text-muted-foreground text-xs">by wears</span>
+			</div>
+			<div class="border-border flex h-5 overflow-hidden rounded-full border-2" aria-hidden="true">
+				for i, m := range shares {
+					<div class={ "border-border h-full not-last:border-r-2 last:flex-1", occasionFill(i) } style={ fmt.Sprintf("width: %d%%", m.Percent) }></div>
+				}
+			</div>
+			<ul class="text-muted-foreground mt-2 grid grid-cols-2 gap-x-3 text-xs">
+				for i, m := range shares {
+					<li data-material-row class="flex items-center gap-1.5">
+						<span class={ "border-border h-2.5 w-2.5 shrink-0 rounded-full border", occasionFill(i) } aria-hidden="true"></span>
+						<span class="truncate">{ fmt.Sprintf("%s %d%%", m.Name, m.Percent) }</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
 templ funFacts(f service.Facts) {
-	if f.HasFavourites || f.HasWeekday || f.TopColour != "" {
+	if f.HasFavourites || f.HasWeekday || f.TopColour != "" || f.TopBrand != "" || f.TopMaterial != "" {
 		<section id="fun-facts" aria-label="Fun facts" class="rounded-card border-border bg-card shadow-card border-3 p-5">
 			<h3 class="text-foreground mb-3 font-bold">Fun facts</h3>
 			<div class="grid grid-cols-2 gap-2 text-sm *:last:odd:col-span-2">
@@ -545,20 +661,33 @@ templ funFacts(f service.Facts) {
 					</div>
 				}
 				if f.TopColour != "" {
-					<div class="bg-accent text-ink rounded-xl p-3">
-						<p class="text-2xl font-bold">{ f.TopColour }</p>
-						<p class="text-xs">most worn colour</p>
-					</div>
+					@factTile(factTileInput{Class: "bg-accent text-ink rounded-xl p-3", Value: f.TopColour, Label: "Most worn colour"})
 				}
 				if f.HasWeekday {
-					<div class="bg-info text-ink rounded-xl p-3">
-						<p class="text-xs">You get dressed most on</p>
-						<p class="font-bold">{ fmt.Sprintf("%ss", f.BusiestWeekday) }</p>
-					</div>
+					@factTile(factTileInput{Class: "bg-info text-ink rounded-xl p-3", Value: fmt.Sprintf("%ss", f.BusiestWeekday), Label: "You get dressed most on"})
+				}
+				if f.TopBrand != "" {
+					@factTile(factTileInput{Class: "bg-secondary text-ink rounded-xl p-3", Value: f.TopBrand, Label: "Top brand"})
+				}
+				if f.TopMaterial != "" {
+					@factTile(factTileInput{Class: "bg-primary-light text-ink rounded-xl p-3", Value: f.TopMaterial, Label: "Most worn material"})
 				}
 			</div>
 		</section>
 	}
+}
+
+type factTileInput struct {
+	Class string
+	Value string
+	Label string
+}
+
+templ factTile(in factTileInput) {
+	<div class={ in.Class }>
+		<p class="text-xs">{ in.Label }</p>
+		<p class="truncate text-lg font-bold">{ in.Value }</p>
+	</div>
 }
 
 templ closetGhosts(in service.Insights) {
@@ -732,7 +861,7 @@ templ stackedBreakdown(in stackedBreakdownInput) {
 		<h3 class="text-foreground mb-1.5 text-sm font-bold">{ in.Title }</h3>
 		<div class="border-border flex h-4 overflow-hidden rounded-full border-2" aria-hidden="true">
 			for i, row := range in.Rows {
-				<div class={ "border-border h-full not-last:border-r-2", occasionFill(i) } style={ fmt.Sprintf("width: %d%%", categoryBarPercent(row.Count, in.Total)) }></div>
+				<div class={ "border-border h-full not-last:border-r-2 last:flex-1", occasionFill(i) } style={ fmt.Sprintf("width: %d%%", categoryBarPercent(row.Count, in.Total)) }></div>
 			}
 		</div>
 		<ul class="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -751,7 +880,7 @@ func recoveredLabel(amounts []service.Money) string {
 	for i, m := range amounts {
 		labels[i] = components.MoneyTotal(m)
 	}
-	return strings.Join(labels, " + ")
+	return strings.Join(labels, " · ")
 }
 
 func keptLabel(days int) string {

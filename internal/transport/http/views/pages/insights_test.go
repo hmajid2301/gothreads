@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ func TestUnitInsightsPage(t *testing.T) {
 
 	full := service.Insights{
 		Range: service.InsightsRange90d, RangeDays: 90, DaysDressed: 68, Wears: 120, ItemsWorn: 3, TotalItems: 4, ClosetInUse: 75,
-		Streak: 6, BestStreak: 21, DueCount: 2, NeverWorn: 1, SavedOutfitPct: 41,
+		Streak: 6, BestStreak: 21, DueCount: 2, NeverWorn: 1,
 		Previous:    &service.PeriodSummary{DaysDressed: 59, ClosetInUse: 71},
 		Weekly:      []int{3, 0, 7},
 		Stats:       service.WardrobeStats{TotalItems: 4, TotalWears: 93, Spend: []service.CurrencySpend{{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93}}},
@@ -47,7 +48,7 @@ func TestUnitInsightsPage(t *testing.T) {
 		Ghosts: []service.Ghost{{Item: dress}, {Item: coat, LastWorn: day.AddDate(0, -5, 0), DaysUnworn: 153}},
 		Facts: service.Facts{
 			HasFavourites: true, FavouriteItemsPct: 25, FavouriteWearsPct: 38,
-			HasWeekday: true, BusiestWeekday: time.Friday, TopColour: "Navy",
+			HasWeekday: true, BusiestWeekday: time.Friday, TopColour: "Navy", TopBrand: "Uniqlo", TopMaterial: "Cotton",
 			PairA: &chinos, PairB: &tee, PairCount: 22,
 		},
 		Categories: []service.CategoryCount{{Category: "Dresses", Items: 1}, {Category: "Tops", Items: 1, ItemsWorn: 1, Wears: 25}},
@@ -59,11 +60,21 @@ func TestUnitInsightsPage(t *testing.T) {
 			{Season: service.SeasonAutumn},
 		},
 		YearRoundCore: []service.Item{chinos},
+		Weekdays:      [7]int{2, 3, 1, 0, 9, 4, 0},
+		OutfitRepeat:  service.OutfitRepeat{SavedDays: 28, NewDays: 40},
+		InOut:         service.InOut{Added: 5, Left: 2, Spend: []service.Money{{Minor: 45000, Currency: "GBP"}, {Minor: 5000, Currency: "EUR"}}},
+		Brands: service.Brands{
+			ByWears:  []service.BrandCount{{Brand: "Uniqlo", Wears: 40, Pieces: 1}, {Brand: "Levi's", Wears: 30, Pieces: 2}},
+			ByPieces: []service.BrandCount{{Brand: "Levi's", Wears: 30, Pieces: 2}, {Brand: "Uniqlo", Wears: 40, Pieces: 1}},
+		},
+		Materials: []service.MaterialShare{{Name: "Cotton", Percent: 70}, {Name: "Wool", Percent: 30}},
 	}
 	allTime := full
 	allTime.Range, allTime.RangeDays, allTime.Previous = service.InsightsRangeAll, 0, nil
-	allSaved := full
-	allSaved.SavedOutfitPct = 100
+	quiet := full
+	quiet.InOut, quiet.Brands, quiet.Materials = service.InOut{}, service.Brands{}, nil
+	tied := full
+	tied.Weekdays, tied.Facts.HasWeekday = [7]int{3, 0, 3, 1, 0, 0, 0}, false
 
 	tests := []struct {
 		name    string
@@ -83,7 +94,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Log wears to see your favourites rise.",
 				`<section id="insight-cards" hidden></section>`,
 			},
-			notWant: []string{"Fun facts", `id="weekly"`, `id="season-favourites"`, "▲", "▼"},
+			notWant: []string{"Fun facts", `id="weekly"`, `id="by-weekday"`, `id="top-brands"`, `id="material-mix"`, `id="season-favourites"`, "▲", "▼"},
 		},
 		{
 			name: "full page",
@@ -107,7 +118,12 @@ func TestUnitInsightsPage(t *testing.T) {
 				`id="most-worn-items"`, `id="most-worn-outfits"`, "Mint Chinos", "30 wears", "last worn 14 Dec", "Friday office", "14 wears",
 				"bg-surface text-muted-foreground flex items-center justify-center overflow-hidden",
 				"Best pair: <b>Mint Chinos + Bubblegum Tee</b>, worn together 22 times", "bg-secondary text-ink mt-3",
-				"41% of your dressed days used a saved outfit", "Save one",
+				"Outfit repeats", "41%", "28 saved-outfit days · 40 new combinations",
+				"In vs out", "+5", "−2", "net +3 · £450 · €50 on new pieces",
+				`id="by-weekday"`, "Days dressed by weekday", `data-weekday="Fri"`, `aria-label="Fri: 9 days"`, "bg-primary",
+				`id="top-brands"`, "By wears", "By pieces", "Uniqlo", "40 wears", "2 pieces",
+				`id="material-mix"`, "Material mix", "Cotton 70%", "Wool 30%",
+				"Top brand", "Most worn material",
 				`id="season-favourites"`, "Winter", "NOW", "Go-to outfit", "Nothing logged yet", "Year-round core",
 				`id="cost-per-wear"`, "All-time wears, after repairs and sales, each in its own currency. Paid off = under £1.00 per wear.", ">Net cost<", "£220", "£55.00", "216 to go", "Paid off", "best value",
 				"data-cost-per-wear-card",
@@ -135,9 +151,16 @@ func TestUnitInsightsPage(t *testing.T) {
 			notWant: []string{"Compared with", "▲", "▼", "% of days"},
 		},
 		{
-			name:    "every day used a saved outfit",
-			view:    pages.InsightsView{Insights: allSaved},
-			notWant: []string{"Save one"},
+			name:    "tied weekdays highlight every top bar and name no busiest day",
+			view:    pages.InsightsView{Insights: tied},
+			want:    []string{`aria-label="Mon: 3 days"`, `aria-label="Wed: 3 days"`},
+			notWant: []string{"You get dressed most on"},
+		},
+		{
+			name:    "nothing came or went and no brands or materials",
+			view:    pages.InsightsView{Insights: quiet},
+			want:    []string{"In vs out", "Nothing came or went"},
+			notWant: []string{`id="top-brands"`, `id="material-mix"`, "on new pieces"},
 		},
 		{
 			name: "paid off copy uses the main currency and singular deltas",
@@ -161,7 +184,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				},
 				Inbox: service.InboxView{HasWears: true},
 			},
-			want: []string{"£85 spent, wear your priced items to see this"},
+			want: []string{"£85 spent, wear your priced items to see this", "No days logged in this range"},
 		},
 	}
 
@@ -178,6 +201,15 @@ func TestUnitInsightsPage(t *testing.T) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, 1, strings.Count(html, `id="wardrobe-analysis"`))
+			if tt.view.Insights.DaysDressed > 0 {
+				top, ties := slices.Max(tt.view.Insights.Weekdays[:]), 0
+				for _, n := range tt.view.Insights.Weekdays {
+					if n == top && n > 0 {
+						ties++
+					}
+				}
+				assert.Equal(t, ties, strings.Count(html, "w-full rounded-t-md border-2 bg-primary"), "every top weekday bar is highlighted")
+			}
 			assert.NotContains(t, html, ":class", "htmx snapshots this page for Back, so Alpine toggles attributes, not classes")
 		})
 	}

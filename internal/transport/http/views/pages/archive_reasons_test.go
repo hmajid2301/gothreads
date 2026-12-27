@@ -104,7 +104,7 @@ func TestUnitInsights(t *testing.T) {
 			name:    "leaving card renders after the ghosts",
 			leaving: leaving,
 			want: []string{
-				"Leaving the wardrobe", "3 items left", "Recovered £120 + €30", `data-leaving-dest="sold"`, `data-leaving-dest="none"`, "No destination",
+				"Leaving the wardrobe", "3 items left", "Recovered £120 · €30", `data-leaving-dest="sold"`, `data-leaving-dest="none"`, "No destination",
 				`data-leaving-why="doesnt_fit"`, "Kept on average:", "1 yr 4 mo (1 item)", "3 wk (2 items)", "Doesn&#39;t fit <b class=\"text-foreground\">3</b>", "Worn 4.5 times on average before leaving", "1 left unworn",
 			},
 		},

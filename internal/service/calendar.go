@@ -46,12 +46,18 @@ type EntryRef struct {
 }
 
 type SetOutfitDayParams struct {
-	Day      time.Time
-	OutfitID uuid.UUID
-	Status   OutfitDayStatus
-	EntryID  uuid.UUID
-	Label    *string
-	Append   bool
+	Day            time.Time
+	OutfitID       uuid.UUID
+	Status         OutfitDayStatus
+	EntryID        uuid.UUID
+	Label          *string
+	Append         bool
+	IdempotencyKey uuid.UUID
+}
+
+type ConfirmCalendarEntryInput struct {
+	Ref            EntryRef
+	IdempotencyKey uuid.UUID
 }
 
 type SetCalendarEntryItemsInput struct {
@@ -78,7 +84,7 @@ type CalendarStore interface {
 	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 	SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error
-	ConfirmCalendarEntry(ctx context.Context, ref EntryRef) (OutfitDay, error)
+	ConfirmCalendarEntry(ctx context.Context, in ConfirmCalendarEntryInput) (OutfitDay, error)
 	ClearCalendarEntry(ctx context.Context, ref EntryRef) error
 	UnlogCalendarEntry(ctx context.Context, ref EntryRef) (UnlogOutcome, error)
 	SetCalendarEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error)
@@ -138,11 +144,12 @@ func (s *CalendarService) GetEntry(ctx context.Context, ref EntryRef) (*OutfitDa
 }
 
 type CalendarSetEntryInput struct {
-	Ref      EntryRef
-	Today    time.Time
-	OutfitID uuid.UUID
-	Label    *string
-	Append   bool
+	Ref            EntryRef
+	Today          time.Time
+	OutfitID       uuid.UUID
+	Label          *string
+	Append         bool
+	IdempotencyKey uuid.UUID
 }
 
 func (s *CalendarService) SetEntry(ctx context.Context, in CalendarSetEntryInput) (OutfitDay, error) {
@@ -153,6 +160,7 @@ func (s *CalendarService) SetEntry(ctx context.Context, in CalendarSetEntryInput
 	}
 	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{
 		Day: in.Ref.Day, EntryID: in.Ref.ID, OutfitID: in.OutfitID, Status: OutfitDayStatusForDate(in.Ref.Day, in.Today), Label: in.Label, Append: in.Append,
+		IdempotencyKey: in.IdempotencyKey,
 	})
 	if errors.Is(err, ErrNotFound) {
 		return OutfitDay{}, ErrOutfitNotFound
@@ -164,15 +172,16 @@ func (s *CalendarService) SetEntry(ctx context.Context, in CalendarSetEntryInput
 }
 
 type ConfirmEntryInput struct {
-	Ref   EntryRef
-	Today time.Time
+	Ref            EntryRef
+	Today          time.Time
+	IdempotencyKey uuid.UUID
 }
 
 func (s *CalendarService) ConfirmEntry(ctx context.Context, in ConfirmEntryInput) (OutfitDay, error) {
 	if in.Ref.Day.After(in.Today) {
 		return OutfitDay{}, ErrFutureDay
 	}
-	od, err := s.store.ConfirmCalendarEntry(ctx, in.Ref)
+	od, err := s.store.ConfirmCalendarEntry(ctx, ConfirmCalendarEntryInput{Ref: in.Ref, IdempotencyKey: in.IdempotencyKey})
 	return od, calendarEntryError(err)
 }
 

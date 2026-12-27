@@ -278,8 +278,8 @@ func (_c *MockCalendarStore_ClearOutfitDayPhoto_Call) RunAndReturn(run func(ctx 
 }
 
 // ConfirmCalendarEntry provides a mock function for the type MockCalendarStore
-func (_mock *MockCalendarStore) ConfirmCalendarEntry(ctx context.Context, ref service.EntryRef) (service.OutfitDay, error) {
-	ret := _mock.Called(ctx, ref)
+func (_mock *MockCalendarStore) ConfirmCalendarEntry(ctx context.Context, in service.ConfirmCalendarEntryInput) (service.OutfitDay, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ConfirmCalendarEntry")
@@ -287,16 +287,16 @@ func (_mock *MockCalendarStore) ConfirmCalendarEntry(ctx context.Context, ref se
 
 	var r0 service.OutfitDay
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) (service.OutfitDay, error)); ok {
-		return returnFunc(ctx, ref)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ConfirmCalendarEntryInput) (service.OutfitDay, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EntryRef) service.OutfitDay); ok {
-		r0 = returnFunc(ctx, ref)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ConfirmCalendarEntryInput) service.OutfitDay); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		r0 = ret.Get(0).(service.OutfitDay)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EntryRef) error); ok {
-		r1 = returnFunc(ctx, ref)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ConfirmCalendarEntryInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -310,20 +310,20 @@ type MockCalendarStore_ConfirmCalendarEntry_Call struct {
 
 // ConfirmCalendarEntry is a helper method to define mock.On call
 //   - ctx context.Context
-//   - ref service.EntryRef
-func (_e *MockCalendarStore_Expecter) ConfirmCalendarEntry(ctx any, ref any) *MockCalendarStore_ConfirmCalendarEntry_Call {
-	return &MockCalendarStore_ConfirmCalendarEntry_Call{Call: _e.mock.On("ConfirmCalendarEntry", ctx, ref)}
+//   - in service.ConfirmCalendarEntryInput
+func (_e *MockCalendarStore_Expecter) ConfirmCalendarEntry(ctx any, in any) *MockCalendarStore_ConfirmCalendarEntry_Call {
+	return &MockCalendarStore_ConfirmCalendarEntry_Call{Call: _e.mock.On("ConfirmCalendarEntry", ctx, in)}
 }
 
-func (_c *MockCalendarStore_ConfirmCalendarEntry_Call) Run(run func(ctx context.Context, ref service.EntryRef)) *MockCalendarStore_ConfirmCalendarEntry_Call {
+func (_c *MockCalendarStore_ConfirmCalendarEntry_Call) Run(run func(ctx context.Context, in service.ConfirmCalendarEntryInput)) *MockCalendarStore_ConfirmCalendarEntry_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 service.EntryRef
+		var arg1 service.ConfirmCalendarEntryInput
 		if args[1] != nil {
-			arg1 = args[1].(service.EntryRef)
+			arg1 = args[1].(service.ConfirmCalendarEntryInput)
 		}
 		run(
 			arg0,
@@ -338,7 +338,7 @@ func (_c *MockCalendarStore_ConfirmCalendarEntry_Call) Return(outfitDay service.
 	return _c
 }
 
-func (_c *MockCalendarStore_ConfirmCalendarEntry_Call) RunAndReturn(run func(ctx context.Context, ref service.EntryRef) (service.OutfitDay, error)) *MockCalendarStore_ConfirmCalendarEntry_Call {
+func (_c *MockCalendarStore_ConfirmCalendarEntry_Call) RunAndReturn(run func(ctx context.Context, in service.ConfirmCalendarEntryInput) (service.OutfitDay, error)) *MockCalendarStore_ConfirmCalendarEntry_Call {
 	_c.Call.Return(run)
 	return _c
 }

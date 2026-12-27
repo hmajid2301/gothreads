@@ -52,7 +52,7 @@ func TestIntegrationCalendarEntries_CoexistOnDate(t *testing.T) {
 	assert.Empty(t, entries[0].Cover)
 	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 1})
 
-	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	_, err = env.wear.ConfirmCalendarEntry(ctx, service.ConfirmCalendarEntryInput{Ref: ref})
 	require.NoError(t, err)
 	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 2})
 	events, err := env.wear.ListItemWearEvents(ctx, item.ID)
@@ -330,7 +330,7 @@ func TestIntegrationWearStore_UnlogCalendarEntry(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, env.wear.SetCalendarEntryOccasions(ctx, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: []uuid.UUID{office.ID}}))
 	require.NoError(t, env.wear.SetCalendarEntryPhoto(ctx, service.SetCalendarEntryPhotoInput{Ref: ref, PhotoURL: "/images/pitch.jpg"}))
-	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	_, err = env.wear.ConfirmCalendarEntry(ctx, service.ConfirmCalendarEntryInput{Ref: ref})
 	require.NoError(t, err)
 	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1, chinos.ID: 1, jeans.ID: 0})
 
@@ -353,7 +353,7 @@ func TestIntegrationWearStore_UnlogCalendarEntry(t *testing.T) {
 
 	_, err = env.wear.UnlogCalendarEntry(ctx, ref)
 	require.ErrorIs(t, err, service.ErrOutfitDayNotWorn, "a plan has nothing to unlog")
-	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	_, err = env.wear.ConfirmCalendarEntry(ctx, service.ConfirmCalendarEntryInput{Ref: ref})
 	require.NoError(t, err, "the reverted plan can be logged again")
 	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1, chinos.ID: 1})
 

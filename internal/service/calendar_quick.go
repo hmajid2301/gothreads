@@ -15,6 +15,7 @@ var ErrAlreadyWorn = errors.New("outfit already worn on day")
 type WearTodayInput struct {
 	Day      time.Time
 	OutfitID uuid.UUID
+	Key      uuid.UUID
 }
 
 type WearTodayResult struct {
@@ -33,13 +34,13 @@ func (s *CalendarService) WearToday(ctx context.Context, in WearTodayInput) (Wea
 		if entry.Status == OutfitDayWorn {
 			return WearTodayResult{Entry: entry}, ErrAlreadyWorn
 		}
-		od, err := s.ConfirmEntry(ctx, ConfirmEntryInput{Ref: EntryRef{Day: in.Day, ID: entry.ID}, Today: in.Day})
+		od, err := s.ConfirmEntry(ctx, ConfirmEntryInput{Ref: EntryRef{Day: in.Day, ID: entry.ID}, Today: in.Day, IdempotencyKey: in.Key})
 		if err != nil {
 			return WearTodayResult{}, fmt.Errorf("failed to confirm planned outfit: %w", err)
 		}
 		return WearTodayResult{Entry: od}, nil
 	}
-	od, err := s.SetEntry(ctx, CalendarSetEntryInput{Ref: EntryRef{Day: in.Day}, Today: in.Day, OutfitID: in.OutfitID, Append: true})
+	od, err := s.SetEntry(ctx, CalendarSetEntryInput{Ref: EntryRef{Day: in.Day}, Today: in.Day, OutfitID: in.OutfitID, Append: true, IdempotencyKey: in.Key})
 	if err != nil {
 		return WearTodayResult{}, err
 	}

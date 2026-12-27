@@ -21,6 +21,7 @@ func TestUnitCalendarService_WearToday(t *testing.T) {
 	outfitID := uuid.Must(uuid.NewV7())
 	otherID := uuid.Must(uuid.NewV7())
 	entryID := uuid.Must(uuid.NewV7())
+	key := uuid.Must(uuid.NewV4())
 	boom := errors.New("boom")
 
 	tests := []struct {
@@ -40,7 +41,7 @@ func TestUnitCalendarService_WearToday(t *testing.T) {
 			name:    "a planned entry is confirmed",
 			entries: []service.OutfitDay{{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayPlanned}},
 			setup: func(store *mocks.MockCalendarStore) {
-				store.EXPECT().ConfirmCalendarEntry(mock.Anything, service.EntryRef{Day: day, ID: entryID}).
+				store.EXPECT().ConfirmCalendarEntry(mock.Anything, service.ConfirmCalendarEntryInput{Ref: service.EntryRef{Day: day, ID: entryID}, IdempotencyKey: key}).
 					Return(service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}, nil)
 			},
 			want: service.WearTodayResult{Entry: service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}},
@@ -49,7 +50,7 @@ func TestUnitCalendarService_WearToday(t *testing.T) {
 			name:    "another outfit is appended as worn",
 			entries: []service.OutfitDay{{ID: entryID, Day: day, OutfitID: otherID, Status: service.OutfitDayPlanned}},
 			setup: func(store *mocks.MockCalendarStore) {
-				store.EXPECT().SetOutfitDay(mock.Anything, service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn, Append: true}).
+				store.EXPECT().SetOutfitDay(mock.Anything, service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn, Append: true, IdempotencyKey: key}).
 					Return(service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}, nil)
 			},
 			want: service.WearTodayResult{Entry: service.OutfitDay{ID: entryID, Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}},
@@ -80,7 +81,7 @@ func TestUnitCalendarService_WearToday(t *testing.T) {
 				tt.setup(store)
 			}
 
-			got, err := service.NewCalendarService(store).WearToday(t.Context(), service.WearTodayInput{Day: day, OutfitID: outfitID})
+			got, err := service.NewCalendarService(store).WearToday(t.Context(), service.WearTodayInput{Day: day, OutfitID: outfitID, Key: key})
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

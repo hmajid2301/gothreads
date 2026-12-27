@@ -226,7 +226,7 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {
 	date := pgtype.Date{Time: params.Day, Valid: true}
 	var row db.SetOutfitDayRow
-	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, key: params.IdempotencyKey, apply: func(q *db.Queries) error {
 		var err error
 		row, err = setCalendarOutfit(ctx, q, params)
 		return err
@@ -306,12 +306,12 @@ func snapshotWornItems(ctx context.Context, q *db.Queries, entryID uuid.UUID) er
 }
 
 func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
-	return s.ConfirmCalendarEntry(ctx, service.EntryRef{Day: day})
+	return s.ConfirmCalendarEntry(ctx, service.ConfirmCalendarEntryInput{Ref: service.EntryRef{Day: day}})
 }
 
-func (s *WearStore) ConfirmCalendarEntry(ctx context.Context, ref service.EntryRef) (service.OutfitDay, error) {
+func (s *WearStore) ConfirmCalendarEntry(ctx context.Context, in service.ConfirmCalendarEntryInput) (service.OutfitDay, error) {
 	var row db.ConfirmOutfitDayRow
-	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
+	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: in.Ref, key: in.IdempotencyKey, apply: func(q *db.Queries, id uuid.UUID) error {
 		var err error
 		if row, err = q.ConfirmOutfitDay(ctx, id); err != nil {
 			return err
@@ -357,6 +357,7 @@ func (s *WearStore) SetCalendarEntryOccasions(ctx context.Context, in service.Se
 
 type calendarDayWrite struct {
 	date  pgtype.Date
+	key   uuid.UUID
 	apply func(*db.Queries) error
 }
 
@@ -366,6 +367,9 @@ func (s *WearStore) writeCalendarDay(ctx context.Context, write calendarDayWrite
 		if err := q.LockCalendarDay(ctx, write.date); err != nil {
 			return fmt.Errorf("failed to lock calendar day: %w", err)
 		}
+		if err := claimIdempotencyKey(ctx, q, write.key); err != nil {
+			return err
+		}
 		// Use a fresh snapshot after acquiring the lock.
 		return write.apply(q)
 	})
@@ -373,6 +377,7 @@ func (s *WearStore) writeCalendarDay(ctx context.Context, write calendarDayWrite
 
 type calendarEntryWrite struct {
 	ref   service.EntryRef
+	key   uuid.UUID
 	apply func(*db.Queries, uuid.UUID) error
 }
 
@@ -382,7 +387,7 @@ func calendarNullableID(id uuid.UUID) uuid.NullUUID {
 
 func (s *WearStore) writeCalendarEntry(ctx context.Context, in calendarEntryWrite) error {
 	date := pgtype.Date{Time: in.ref.Day, Valid: true}
-	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, key: in.key, apply: func(q *db.Queries) error {
 		id, err := q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: date, EntryID: calendarNullableID(in.ref.ID)})
 		if err != nil {
 			return err

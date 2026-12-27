@@ -231,6 +231,12 @@ type FitRule struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type IdempotencyKey struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	Key       uuid.UUID          `json:"key"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Import struct {
 	ID              uuid.UUID          `json:"id"`
 	UserID          uuid.UUID          `json:"user_id"`

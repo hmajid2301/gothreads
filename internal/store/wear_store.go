@@ -224,7 +224,6 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Cover:       ptrToString(r.PhotoUrl),
 			Swapped:     r.Swapped,
 			Occasions:   occasionsByEntry[r.ID],
-			Main:        r.IsMain,
 		}
 	}
 	return days, nil
@@ -260,7 +259,7 @@ func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOut
 		existing, err := q.GetCalendarEntryForOutfit(ctx, db.GetCalendarEntryForOutfitParams{WornOn: date, OutfitID: params.OutfitID})
 		switch {
 		case err == nil:
-			return keepCalendarOutfit(ctx, q, existing, params.Status)
+			return keepCalendarOutfit(ctx, q, keptEntry{existing: existing, status: params.Status})
 		case !errors.Is(err, pgx.ErrNoRows):
 			return db.SetOutfitDayRow{}, err
 		}
@@ -291,15 +290,20 @@ func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOut
 	return row, nil
 }
 
-func keepCalendarOutfit(ctx context.Context, q *db.Queries, existing db.GetCalendarEntryForOutfitRow, status service.OutfitDayStatus) (db.SetOutfitDayRow, error) {
-	if existing.Status != string(service.OutfitDayPlanned) || status != service.OutfitDayWorn {
-		return db.SetOutfitDayRow(existing), nil
+type keptEntry struct {
+	existing db.GetCalendarEntryForOutfitRow
+	status   service.OutfitDayStatus
+}
+
+func keepCalendarOutfit(ctx context.Context, q *db.Queries, in keptEntry) (db.SetOutfitDayRow, error) {
+	if in.existing.Status != string(service.OutfitDayPlanned) || in.status != service.OutfitDayWorn {
+		return db.SetOutfitDayRow(in.existing), nil
 	}
-	row, err := q.ConfirmOutfitDay(ctx, existing.ID)
+	row, err := q.ConfirmOutfitDay(ctx, in.existing.ID)
 	if err != nil {
 		return db.SetOutfitDayRow{}, err
 	}
-	return db.SetOutfitDayRow(row), snapshotWornItems(ctx, q, existing.ID)
+	return db.SetOutfitDayRow(row), snapshotWornItems(ctx, q, in.existing.ID)
 }
 
 func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error) {

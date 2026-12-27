@@ -85,11 +85,11 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 			return nil
 		}
 		if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
-			return fmt.Errorf("failed to lock item for photo: %w", mapNotFound(err))
+			return fmt.Errorf("failed to lock item for photo: %w", mapItemNotFound(err))
 		}
 		item, err := q.GetItem(ctx, input.ItemID)
 		if err != nil {
-			return fmt.Errorf("failed to get item for photo: %w", mapNotFound(err))
+			return fmt.Errorf("failed to get item for photo: %w", mapItemNotFound(err))
 		}
 		if err := adoptItemImage(ctx, q, input.UploadKey); err != nil {
 			return err
@@ -130,4 +130,11 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 		return service.CompleteItemPhotoJobResult{}, fmt.Errorf("failed to save item photo job result: %w", err)
 	}
 	return result, nil
+}
+
+func mapItemNotFound(err error) error {
+	if errors.Is(mapNotFound(err), service.ErrNotFound) {
+		return service.ErrItemNotFound
+	}
+	return err
 }

@@ -163,9 +163,10 @@ func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
 			wantStatus: service.JobStatusFailed, wantMessage: "This item already has the maximum number of photos.", wantPermanent: true,
 		},
 		{
-			name: "deleted item fails without retrying", image: testPNG, completeErr: service.ErrNotFound, attempt: earlyTry,
+			name: "deleted item fails without retrying", image: testPNG, completeErr: service.ErrItemNotFound, attempt: earlyTry,
 			wantStatus: service.JobStatusFailed, wantMessage: "This item was deleted.", wantPermanent: true,
 		},
+		{name: "a missing job row is not reported as a deleted item", image: testPNG, completeErr: service.ErrNotFound, attempt: earlyTry, wantStatus: service.JobStatusRetrying},
 		{name: "store failure retries while attempts remain", image: testPNG, completeErr: dbErr, attempt: earlyTry, wantStatus: service.JobStatusRetrying},
 		{
 			name: "store failure fails on the last attempt", image: testPNG, completeErr: dbErr, attempt: lastTry,

@@ -206,7 +206,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 	switch {
 	case errors.Is(err, ErrItemPhotoLimit):
 		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w: %w", ErrJobPermanent, err)
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, ErrItemNotFound):
 		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w: %w: %w", ErrJobPermanent, errItemPhotoItemGone, err)
 	case err != nil:
 		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w", err)

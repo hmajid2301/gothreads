@@ -3,6 +3,7 @@ package store_test
 import (
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -156,4 +157,45 @@ func TestIntegrationItemPhotoStore_Isolation(t *testing.T) {
 	require.Len(t, shared.Photos, 1, "share viewers see photos of shared items")
 	_, err = queries.DeleteItemPhoto(shareContext(t.Context(), "live"), deletion)
 	require.ErrorIs(t, err, pgx.ErrNoRows, "share viewers cannot delete")
+}
+
+func TestIntegrationItemPhotoStore_CompleteJobNotFound(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		deleteItem  bool
+		missingJob  bool
+		wantErr     error
+		wantNotItem bool
+	}{
+		{name: "a deleted item is reported as a missing item", deleteItem: true, wantErr: service.ErrItemNotFound},
+		{name: "a missing job is not reported as a missing item", missingJob: true, wantErr: service.ErrNotFound, wantNotItem: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := setupShareRLS(t)
+			ctx := env.ownerCtx
+			transactions := store.NewItemTransactions(env.pool)
+			job, err := store.NewItemUploadStore(db.New(env.pool)).CreateJob(ctx, service.CreateJobInput{
+				UserID: env.ownerID, Kind: service.ItemPhotoJobKind, Label: "back.png", Status: service.JobStatusProcessing, Payload: []byte(`{}`),
+			})
+			require.NoError(t, err)
+			jobID := job.ID
+			if tc.missingJob {
+				jobID = uuid.Must(uuid.NewV7())
+			}
+			if tc.deleteItem {
+				require.NoError(t, db.New(env.pool).DeleteItem(ctx, env.item.ID))
+			}
+
+			_, err = transactions.CompleteItemPhotoJob(ctx, service.CompleteItemPhotoJobInput{
+				JobID: jobID, UserID: env.ownerID, ItemID: env.item.ID, UploadKey: "items/back.png", MaxPhotos: service.MaxItemPhotos,
+			})
+
+			require.ErrorIs(t, err, tc.wantErr)
+			if tc.wantNotItem {
+				require.NotErrorIs(t, err, service.ErrItemNotFound)
+			}
+		})
+	}
 }

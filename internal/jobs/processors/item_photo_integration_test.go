@@ -44,23 +44,25 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Grey Flannel Trousers", Category: "Bottoms", ImageURL: tt.cover})
-		require.NoError(t, err)
-		jobID := createProcessorJob(t, ctx, queries, userID, service.ItemPhotoJobKind, "back.png")
-		require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), "items/source.png", "image/png"))
+		t.Run(tt.name, func(t *testing.T) {
+			item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Grey Flannel Trousers", Category: "Bottoms", ImageURL: tt.cover})
+			require.NoError(t, err)
+			jobID := createProcessorJob(t, ctx, queries, userID, service.ItemPhotoJobKind, "back.png")
+			require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), "items/source.png", "image/png"))
 
-		require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.ItemPhotoJob{
-			JobID: jobID, ItemID: item.ID, SourceImageKey: "items/source.png", MakeCover: tt.makeCover,
-		})), tt.name)
+			require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.ItemPhotoJob{
+				JobID: jobID, ItemID: item.ID, SourceImageKey: "items/source.png", MakeCover: tt.makeCover,
+			})))
 
-		saved, err := itemService.GetItem(ctx, item.ID)
-		require.NoError(t, err)
-		require.Contains(t, saved.ImageURL, "/photos/", tt.name)
-		if tt.cover == "" {
-			require.Empty(t, saved.Photos, tt.name)
-		} else {
-			require.Len(t, saved.Photos, 1, tt.name)
-			require.Equal(t, tt.cover, saved.Photos[0].ImageURL, tt.name)
-		}
+			saved, err := itemService.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			require.Contains(t, saved.ImageURL, "/photos/")
+			if tt.cover == "" {
+				require.Empty(t, saved.Photos)
+			} else {
+				require.Len(t, saved.Photos, 1)
+				require.Equal(t, tt.cover, saved.Photos[0].ImageURL)
+			}
+		})
 	}
 }

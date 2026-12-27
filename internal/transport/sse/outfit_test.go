@@ -60,7 +60,9 @@ func TestOutfitHandler_RenderOutfitAIEvent(t *testing.T) {
 		t.Parallel()
 
 		handler := NewOutfitHandler(logger, nil)
+		jobID := uuid.Must(uuid.NewV7())
 		html, err := handler.renderOutfitAIEvent(t.Context(), service.OutfitAIEvent{
+			ID:   jobID,
 			Type: service.OutfitAIEventSuggestApplied,
 			Suggestion: &service.OutfitAISuggestionView{
 				Name:        "Weekend Fit",
@@ -71,6 +73,7 @@ func TestOutfitHandler_RenderOutfitAIEvent(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, html, "Weekend Fit")
 		require.Contains(t, html, "Oxford Shirt")
+		require.Contains(t, html, jobID.String())
 	})
 
 	t.Run("suggest failed uses message", func(t *testing.T) {

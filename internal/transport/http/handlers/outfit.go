@@ -708,13 +708,14 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		req.KeepItemIDs = ids
 	}
 
-	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, req); err != nil {
+	jobID, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, req)
+	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to enqueue suggest outfit")
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
 		return
 	}
 
-	response.SuccessWithToast(w, r, "Outfit suggestion started")
+	suggestionStarted(w, r, jobID)
 }
 
 func (h *OutfitHandler) collectionSuggestItems(w http.ResponseWriter, r *http.Request, raw string) ([]uuid.UUID, bool) {

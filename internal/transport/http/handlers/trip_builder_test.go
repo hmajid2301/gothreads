@@ -170,7 +170,7 @@ func TestUnitTripBuilderAutosave(t *testing.T) {
 
 func TestUnitTripBuilderSuggest(t *testing.T) {
 	env := newTripBuilderEnv()
-	packed := uuid.Must(uuid.NewV7())
+	packed, jobID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	trip := env.trip
 	trip.Pieces = []service.TripPiece{{Item: service.Item{ID: packed}}}
 
@@ -188,7 +188,7 @@ func TestUnitTripBuilderSuggest(t *testing.T) {
 			outfits := mocks.NewMockTripBuilderOutfits(t)
 			outfits.EXPECT().EnqueueSuggestOutfit(mock.Anything, env.owner, mock.MatchedBy(func(req service.SuggestOutfitRequest) bool {
 				return req.Brief == "museum" && strings.HasPrefix(req.Context, "Trip to Lisbon on Sat 9 Jan") && assert.ObjectsAreEqual(tc.wantOnly, req.OnlyItemIDs)
-			})).Return(uuid.Must(uuid.NewV7()), nil)
+			})).Return(jobID, nil)
 			h := env.handler(store, outfits)
 
 			w := httptest.NewRecorder()
@@ -196,6 +196,7 @@ func TestUnitTripBuilderSuggest(t *testing.T) {
 
 			require.Equal(t, http.StatusOK, w.Code)
 			assert.Contains(t, w.Body.String(), "Outfit suggestion started")
+			assert.JSONEq(t, fmt.Sprintf(`{"outfit-suggest-started":{"id":%q}}`, jobID), w.Header().Get("HX-Trigger"))
 		})
 	}
 }

@@ -80,7 +80,7 @@ templ AIButton(in AIButtonInput) {
 				<span class="text-muted-foreground tabular-nums" aria-hidden="true" x-data={ aiElapsedData(in.StartedAt) } x-text="`${seconds}s`"></span>
 			</div>
 			if len(in.Cancel) > 0 {
-				<button type="button" class="text-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline" { in.Cancel... }>Cancel</button>
+				<button type="button" class="text-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline disabled:cursor-wait disabled:opacity-60" { in.Cancel... }>Cancel</button>
 			}
 		} else {
 			<button

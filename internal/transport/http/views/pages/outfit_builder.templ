@@ -39,6 +39,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				}
 				@submit.prevent
 				@outfit-rating-selection="ratedKey = $event.detail"
+				@outfit-suggest-started="suggestStarted($event.detail.id)"
 				if input.Trip != nil {
 					@trip-nav.window="tripLeave($event.detail)"
 					@htmx:after-request={ builderTripArrived }
@@ -62,6 +63,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 					<input type="hidden" id="outfit-planned-on" name="planned_on" value={ input.Plan.Day.Format(time.DateOnly) }/>
 				}
 				<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
+				<div id="builder-suggest-cancel" hx-post="/outfits/suggest/cancel" hx-trigger="builder-suggest-cancel from:body" :hx-vals="cancelVals()" hx-swap="none" class="hidden"></div>
 				<div id="selected-items-list" class="hidden" aria-hidden="true">
 					<template x-for="item in selectedItems" :key="'id-' + item.id">
 						<input type="hidden" name="item_ids" :value="item.id"/>
@@ -292,6 +294,7 @@ templ builderAISection(input OutfitBuilderInput) {
 				Thinking…
 			</span>
 		</button>
+		<button type="button" x-show="aiLoading" x-cloak { builderSuggestCancel... } class="text-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline disabled:cursor-wait disabled:opacity-60">Cancel</button>
 		<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted-foreground basis-full text-xs">
 			AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
 		</p>

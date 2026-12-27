@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -26,18 +28,24 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) {
+type OutfitAISuggestAppliedInput struct {
+	JobID       uuid.UUID
+	Items       []service.Item
+	Name        string
+	Description string
+	Reasons     map[string]string
+}
+
+templ OutfitAISuggestAppliedEvent(in OutfitAISuggestAppliedInput) {
 	<div
 		class="hidden"
-		x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote'); applySuggestion(%s)", mustJSON(toSelectedItems(items, reasons))) }
+		x-init={ fmt.Sprintf("if (suggestLive('%s')) { stopAI('aiLoading', 'aiNote'); applySuggestion(%s, %s, %s) }", in.JobID, mustJSON(toSelectedItems(in.Items, in.Reasons)), jsString(in.Name), jsString(in.Description)) }
 	></div>
-	@OutfitNameInput(name, true)
-	@OutfitDescriptionInput(description, true)
 	@components.Toast("AI outfit suggested", components.ToastSuccess)
 }
 
-templ OutfitAISuggestErrorEvent(message string) {
-	<div class="hidden" x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote', %s); undo = null", jsString(message)) }></div>
+templ OutfitAISuggestErrorEvent(jobID uuid.UUID, message string) {
+	<div class="hidden" x-init={ fmt.Sprintf("if (suggestLive('%s')) { stopAI('aiLoading', 'aiNote', %s); undo = null }", jobID, jsString(message)) }></div>
 	@components.Toast(message, components.ToastWarning)
 }
 

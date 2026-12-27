@@ -164,12 +164,13 @@ func (h *TripHandler) Suggest(w http.ResponseWriter, r *http.Request) {
 			req.OnlyItemIDs = append(req.OnlyItemIDs, piece.Item.ID)
 		}
 	}
-	if _, err := h.outfits.EnqueueSuggestOutfit(r.Context(), tripUser(r), req); err != nil {
+	jobID, err := h.outfits.EnqueueSuggestOutfit(r.Context(), tripUser(r), req)
+	if err != nil {
 		h.logger.ErrorContext(r.Context(), "failed to enqueue trip outfit suggestion", "error", err)
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
 		return
 	}
-	response.SuccessWithToast(w, r, "Outfit suggestion started")
+	suggestionStarted(w, r, jobID)
 }
 
 func (h *TripHandler) builderDay(w http.ResponseWriter, r *http.Request) (service.Trip, time.Time, bool) {

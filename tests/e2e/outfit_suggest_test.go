@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 
@@ -74,4 +76,88 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
 			require.Equal(t, "Brunch with Sam", original.Name)
 		})
 	}
+}
+
+func TestE2EOutfitSuggestionCancel(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("outfit-suggest-cancel@example.com")
+	page := setupTestWithLogin(t, email)
+	owner := resolveUser(t, email).ID
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	createItemViaAPI(t, page, "Oxford Shirt", "Tops")
+	var shirtID uuid.UUID
+	require.NoError(t, seedPool.QueryRow(ctx, "SELECT id FROM items WHERE user_id = $1 AND name = 'Oxford Shirt'", owner).Scan(&shirtID))
+	lateBrief, freshBrief := fmt.Sprintf("Cancel me %s", uuid.Must(uuid.NewV7())), fmt.Sprintf("Keep me %s", uuid.Must(uuid.NewV7()))
+	registerSuggestionMock(t, suggestionMock{Brief: lateBrief, Delay: "6s", Name: "Too Late Look", ItemID: shirtID})
+	registerSuggestionMock(t, suggestionMock{Brief: freshBrief, Name: "Fresh Look", ItemID: shirtID})
+
+	gotoAndWait(t, page, webappURL+"/outfits/new")
+	waitForAlpine(t, page)
+	_, err := page.Evaluate(`() => { window.sseMessages = 0; document.body.addEventListener('htmx:sseMessage', () => window.sseMessages++) }`)
+	require.NoError(t, err)
+	openBuilderDetails(t, page)
+	brief := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "What are you dressing for? (optional)", Exact: playwright.Bool(true)})
+	require.NoError(t, brief.Fill(lateBrief))
+	finish := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)})
+	require.NoError(t, finish.Click())
+
+	cancel := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Cancel", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(page.Locator(`[aria-busy="true"]`).First()).ToContainText("Thinking…"))
+	require.NoError(t, expect.Locator(cancel).ToBeEnabled())
+	require.NoError(t, cancel.Click())
+
+	require.NoError(t, expect.Locator(finish).ToBeEnabled())
+	require.NoError(t, expect.Locator(cancel).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("AI suggestion cancelled"))
+	var dismissed bool
+	require.NoError(t, seedPool.QueryRow(ctx, "SELECT payload ? 'ai_dismissed' FROM jobs WHERE user_id = $1 AND kind = 'outfit.suggest'", owner).Scan(&dismissed))
+	require.True(t, dismissed)
+	require.Eventually(t, func() bool {
+		var status string
+		err := seedPool.QueryRow(ctx, "SELECT status FROM jobs WHERE user_id = $1 AND kind = 'outfit.suggest'", owner).Scan(&status)
+		return err == nil && status == "completed"
+	}, 20*time.Second, 250*time.Millisecond, "the AI reply should still land server-side")
+	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).Not().ToHaveValue("Too Late Look"))
+	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove Oxford Shirt", Exact: playwright.Bool(true)})).ToHaveCount(0))
+
+	require.NoError(t, brief.Fill(freshBrief))
+	require.NoError(t, finish.Click())
+	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Fresh Look", playwright.LocatorAssertionsToHaveValueOptions{Timeout: playwright.Float(20000)}))
+	require.NoError(t, expect.Locator(page.Locator("#outfit-description")).ToHaveValue("From the AI."))
+	messages, err := page.Evaluate("() => window.sseMessages")
+	require.NoError(t, err)
+	require.Equal(t, 1, messages, "only the fresh suggestion reaches the builder; the cancelled one never does")
+}
+
+type suggestionMock struct {
+	Brief  string
+	Delay  string
+	Name   string
+	ItemID uuid.UUID
+}
+
+func registerSuggestionMock(t *testing.T, in suggestionMock) {
+	t.Helper()
+
+	reply, err := json.Marshal(ai.OutfitSuggestion{Name: in.Name, Description: "From the AI.", Items: []ai.SuggestedItem{{ID: in.ItemID.String(), Name: "Oxford Shirt", Category: "Tops", Reason: "Crisp base."}}})
+	require.NoError(t, err)
+	delay := ""
+	if in.Delay != "" {
+		delay = fmt.Sprintf("delay: %s", in.Delay)
+	}
+	registerSmockerMocks(t, fmt.Sprintf(`
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldMatch
+      value: %q
+  response:
+    %s
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-cancel","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":%q},"finish_reason":"stop"}]}
+`, fmt.Sprintf("(?s)%s", in.Brief), delay, string(reply)))
 }

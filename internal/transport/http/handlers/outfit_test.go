@@ -1098,6 +1098,11 @@ func TestUnitSuggestOutfit(t *testing.T) {
 				assert.Contains(t, w.Body.String(), tt.wantError)
 				return
 			}
+			if tt.wantStatus == http.StatusOK {
+				assert.JSONEq(t, fmt.Sprintf(`{"outfit-suggest-started":{"id":%q}}`, jobID), w.Header().Get("HX-Trigger"))
+			} else {
+				assert.Empty(t, w.Header().Get("HX-Trigger"))
+			}
 			if tt.wantToast != "" {
 				assert.Contains(t, w.Body.String(), "toast-container")
 				assert.Contains(t, w.Body.String(), tt.wantToast)

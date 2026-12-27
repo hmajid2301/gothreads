@@ -49,9 +49,11 @@ func renderOutfitAIEvent(ctx context.Context, event service.OutfitAIEvent) (stri
 			selected = append(selected, item.Item)
 			reasons[item.Item.ID.String()] = item.Reason
 		}
-		return renderSSEComponent(ctx, pages.OutfitAISuggestAppliedEvent(selected, event.Suggestion.Name, event.Suggestion.Description, reasons))
+		return renderSSEComponent(ctx, pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{
+			JobID: event.ID, Items: selected, Name: event.Suggestion.Name, Description: event.Suggestion.Description, Reasons: reasons,
+		}))
 	case service.OutfitAIEventSuggestFailed:
-		return renderSSEComponent(ctx, pages.OutfitAISuggestErrorEvent(event.Message))
+		return renderSSEComponent(ctx, pages.OutfitAISuggestErrorEvent(event.ID, event.Message))
 	case service.OutfitAIEventRateApplied:
 		if event.Rating == nil {
 			return "", nil

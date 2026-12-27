@@ -276,6 +276,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		authed.HandleFunc("POST /wishlist/{id}/buy-check/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.BuyCheckJobKind, Next: s.handlers.Wishlist.BuyCheckStatus}))
 		authed.HandleFunc("POST /items/{id}/fit/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.ItemFitJobKind}))
 		authed.HandleFunc("POST /outfits/{id}/rating/cancel/{jobID}", handlers.CancelAI(handlers.CancelAIInput{Dismiss: dismiss, Kind: service.OutfitRateJobKind, Next: s.handlers.Outfit.ShowRating}))
+		authed.HandleFunc("POST /outfits/suggest/cancel", handlers.CancelSuggestion(handlers.CancelSuggestionInput{Dismiss: dismiss, Validate: NewRequestValidator()}))
 	}
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)

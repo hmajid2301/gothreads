@@ -113,9 +113,10 @@ func TestUnitOutfitBuilderNamePrefill(t *testing.T) {
 			want: []string{`x-init="nameEdited = true"`, `hx-swap-oob="true"`, `value="Rainy Commute"`},
 		},
 		{
-			name: "AI suggestion reuses the shared inputs",
-			page: pages.OutfitAISuggestAppliedEvent(nil, "Rainy Commute", "Layers", nil),
-			want: append([]string{`x-init="nameEdited = true"`, `id="outfit-name"`, `id="outfit-description"`, `placeholder="What's the vibe?"`}, prefill...),
+			name:    "AI suggestion fills the name and description through the builder",
+			page:    pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{Name: "Rainy Commute", Description: "Layers"}),
+			want:    []string{`applySuggestion([], &#34;Rainy Commute&#34;, &#34;Layers&#34;)`},
+			notWant: []string{`id="outfit-name"`, `id="outfit-description"`},
 		},
 	}
 
@@ -390,12 +391,12 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 	}{
 		{
 			name: "applied suggestion carries each item's reason",
-			page: pages.OutfitAISuggestAppliedEvent([]service.Item{tee, jeans}, "Easy", "", map[string]string{tee.ID.String(): "Clean base layer"}),
+			page: pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{Items: []service.Item{tee, jeans}, Name: "Easy", Reasons: map[string]string{tee.ID.String(): "Clean base layer"}}),
 			want: []string{`&#34;reason&#34;:&#34;Clean base layer&#34;`},
 		},
 		{
 			name:    "items without a reason leave it out",
-			page:    pages.OutfitAISuggestAppliedEvent([]service.Item{jeans}, "Easy", "", nil),
+			page:    pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{Items: []service.Item{jeans}, Name: "Easy"}),
 			notWant: []string{`reason`},
 		},
 		{
@@ -484,7 +485,7 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 		},
 		{
 			name: "suggest failure clears loading and keeps the reason",
-			page: pages.OutfitAISuggestErrorEvent("AI is busy"),
+			page: pages.OutfitAISuggestErrorEvent(uuid.Nil, "AI is busy"),
 			want: []string{`stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;, &#34;AI is busy&#34;); undo = null`, "AI is busy"},
 		},
 		{
@@ -509,6 +510,59 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitBuilderCancelSuggestion(t *testing.T) {
+	t.Parallel()
+
+	jobID := uuid.Must(uuid.NewV7())
+	request := []string{
+		`@outfit-suggest-started="suggestStarted($event.detail.id)"`,
+		`id="builder-suggest-cancel"`,
+		`hx-post="/outfits/suggest/cancel"`,
+		`hx-trigger="builder-suggest-cancel from:body"`,
+		`:hx-vals="cancelVals()"`,
+	}
+	cancel := []string{`@click="cancelSuggest()"`, `:disabled="!aiJob"`, `>Cancel</button>`}
+	guard := fmt.Sprintf("if (suggestLive(&#39;%s&#39;)) {", jobID)
+
+	tests := []struct {
+		name string
+		page templ.Component
+		want []string
+	}{
+		{
+			name: "slot canvas can cancel while AI is thinking",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
+			want: append(append([]string{"aiJob: &#39;&#39;", "aiCancelled: []"}, request...), cancel...),
+		},
+		{
+			name: "trip builder can cancel while AI is thinking",
+			page: pages.OutfitBuilder(inTrip(pages.OutfitBuilderInput{Items: builderItems("Tops")})),
+			want: append(append([]string{`x-show="aiLoading" x-cloak`}, request...), cancel...),
+		},
+		{
+			name: "a cancelled suggestion that finishes late is ignored",
+			page: pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{JobID: jobID, Name: "Easy"}),
+			want: []string{guard + " stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;); applySuggestion("},
+		},
+		{
+			name: "a cancelled suggestion that fails late is ignored",
+			page: pages.OutfitAISuggestErrorEvent(jobID, "AI is busy"),
+			want: []string{guard + " stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;, &#34;AI is busy&#34;); undo = null }"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 	t.Parallel()
 
@@ -526,7 +580,7 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 				`'✨ Finish with AI' : '✨ Dress with AI'`,
 				"picks and fills what's missing.",
 				`<input type="hidden" name="keep_item_ids" :value="item.id">`,
-				`applySuggestion(items)`,
+				`applySuggestion(items, name = `,
 			},
 		},
 		{
@@ -590,7 +644,7 @@ func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
 	t.Parallel()
 
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
-	html := render(t, pages.OutfitAISuggestAppliedEvent([]service.Item{tee}, "Easy", "", map[string]string{tee.ID.String(): "Clean base"}))
+	html := render(t, pages.OutfitAISuggestAppliedEvent(pages.OutfitAISuggestAppliedInput{Items: []service.Item{tee}, Name: "Easy", Reasons: map[string]string{tee.ID.String(): "Clean base"}}))
 
 	assert.Contains(t, html, "applySuggestion(")
 	assert.NotContains(t, html, "setSelectedItems(")

@@ -19,6 +19,7 @@ func TestE2EInsightsYear_ChaptersAndSwitcher(t *testing.T) {
 	email := uniqueEmail("insights-year@example.com")
 	page := setupTestWithLogin(t, email)
 	seedYear(t, email)
+	seedYearWeather(t, email)
 	logWear(t, email, time.Date(year-1, time.December, 1, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, page.SetViewportSize(1440, 900))
 
@@ -30,6 +31,7 @@ func TestE2EInsightsYear_ChaptersAndSwitcher(t *testing.T) {
 	if tripEnded {
 		chapters = append(chapters, "On the road")
 	}
+	chapters = append(chapters, "Your weather")
 	for i, title := range append(chapters, "Goodbyes", "Next year") {
 		eyebrow := fmt.Sprintf("%02d · %s", i+1, title)
 		require.NoError(t, expect.Locator(page.GetByText(eyebrow, playwright.PageGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
@@ -48,7 +50,7 @@ func TestE2EInsightsYear_ChaptersAndSwitcher(t *testing.T) {
 	rail := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Chapters"}).Last()
 	require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText("Days you got dressed"))
 
-	for _, title := range []string{"Your colour", "Next year"} {
+	for _, title := range []string{"Your colour", "Your weather", "Next year"} {
 		require.NoError(t, rail.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: title}).Click())
 		require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText(title))
 	}
@@ -128,6 +130,72 @@ func TestE2EInsightsYear_LinkFromInsights(t *testing.T) {
 	require.NoError(t, link.Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/insights/\d{4}$`)))
 	require.NoError(t, expect.Locator(page.GetByText("01 · Days you got dressed")).ToBeVisible())
+}
+
+func TestE2EInsightsYear_WeatherChapter(t *testing.T) {
+	t.Parallel()
+	year := seededYearOrSkip(t)
+
+	email := uniqueEmail("insights-year-weather@example.com")
+	page := setupTestWithLogin(t, email)
+	seedYear(t, email)
+	seedYearWeather(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
+
+	chapter := page.Locator("#weather")
+	require.NoError(t, expect.Locator(chapter).ToHaveClass(regexp.MustCompile(`\bbg-info\b.*\btext-ink\b`)))
+	require.NoError(t, expect.Locator(chapter.Locator("[data-weather-line]")).ToHaveText(regexp.MustCompile(`^You’re a −?\d+° man\.$`)))
+	require.NoError(t, expect.Locator(chapter).ToContainText(regexp.MustCompile(`−?\d+°C was the median daily high on days you logged a wear\.`)))
+	require.NoError(t, expect.Locator(chapter.Locator("[data-weather-coverage]")).ToHaveText(regexp.MustCompile(`^Weather for (\d+) of (\d+) logged days\.$`)))
+	require.NoError(t, expect.Locator(chapter).ToContainText(regexp.MustCompile(`Coldest logged day\s*−?\d+°C · \d{1,2} [A-Z][a-z]{2}`)))
+	require.NoError(t, expect.Locator(chapter).ToContainText(regexp.MustCompile(`Wet days\s*\d+ of \d+`)))
+	require.NoError(t, expect.Locator(chapter).ToContainText("Some past days use your saved home location."))
+	require.NoError(t, expect.Locator(chapter.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Weather data: Open-Meteo"})).ToHaveAttribute("href", "https://open-meteo.com/"))
+
+	coverage, err := chapter.Locator("[data-weather-coverage]").TextContent()
+	require.NoError(t, err)
+	var covered, logged int
+	_, err = fmt.Sscanf(coverage, "Weather for %d of %d logged days.", &covered, &logged)
+	require.NoError(t, err)
+	assert.Less(t, covered, logged, "the seeded February gap leaves logged days without weather")
+
+	rail := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Chapters"}).Last()
+	require.NoError(t, rail.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Your weather"}).Click())
+	require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText("Your weather"))
+
+	setUnits(t, email, "imperial")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
+	require.NoError(t, expect.Locator(chapter).ToContainText(regexp.MustCompile(`−?\d+°F was the median daily high`)))
+	require.NoError(t, expect.Locator(chapter.Locator("[data-weather-coverage]")).ToHaveText(coverage), "a units switch only changes the display")
+
+	require.NoError(t, page.SetViewportSize(390, 844))
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
+	bar := page.Locator("[data-chapter-bar]")
+	require.NoError(t, expect.Locator(bar.Locator(`a[href="#weather"]`)).ToHaveAttribute("aria-label", regexp.MustCompile(`^\d{2} · Your weather$`)))
+}
+
+func TestE2EInsightsYear_WeatherNeedsThreeDays(t *testing.T) {
+	t.Parallel()
+	year := seededYearOrSkip(t)
+
+	email := uniqueEmail("insights-year-weather-sparse@example.com")
+	page := setupTestWithLogin(t, email)
+	seedYear(t, email)
+	seedWeatherOnLoggedDays(t, email, 2)
+	require.NoError(t, page.SetViewportSize(390, 844))
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
+
+	require.NoError(t, expect.Locator(page.Locator("[data-chapter-bar]")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#weather")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator(`a[href="#weather"]`)).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.GetByText("Open-Meteo")).ToHaveCount(0))
+
+	seedWeatherOnLoggedDays(t, email, 3)
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
+	require.NoError(t, expect.Locator(page.Locator("[data-chapter-bar] a[href=\"#weather\"]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator("[data-weather-line]")).ToHaveText("You’re a 9° man."))
+	require.NoError(t, expect.Locator(page.Locator("[data-weather-coverage]")).ToContainText("Weather for 3 of "))
 }
 
 func seededYearOrSkip(t *testing.T) int {

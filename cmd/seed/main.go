@@ -69,6 +69,9 @@ func mainLogic(ctx context.Context) error {
 		if err := seed.LoadYear(ctx, seed.LoadYearInput{Pool: pool, UserID: user.ID, Today: time.Now()}); err != nil {
 			return fmt.Errorf("failed to load the seed year: %w", err)
 		}
+		if err := seed.LoadYearWeather(ctx, seed.LoadYearWeatherInput{Pool: pool, UserID: user.ID, Today: time.Now()}); err != nil {
+			return fmt.Errorf("failed to load the seed year's weather: %w", err)
+		}
 		logger.InfoContext(ctx, "seeded a year of wears", "user_id", user.ID, "trips", len(seed.Trips))
 	}
 	return nil

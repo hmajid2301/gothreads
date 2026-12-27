@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,23 +98,35 @@ func TestUnitThemeTokens(t *testing.T) {
 		})
 	}
 
-	t.Run("no focus rings, orange text or dimmed counts under the contrast minimum", func(t *testing.T) {
+	t.Run("contrast pairings stay above the WCAG minimums", func(t *testing.T) {
 		t.Parallel()
 
 		sources := readViewGoFiles(t)
 		maps.Copy(sources, templates)
 
-		var problems []string
-		for file, content := range sources {
-			for i, line := range strings.Split(content, "\n") {
-				for _, re := range []*regexp.Regexp{weakAccentRe, dimCountRe} {
-					for _, m := range re.FindAllString(line, -1) {
-						problems = append(problems, fmt.Sprintf("%s:%d %s", file, i+1, strings.TrimSpace(m)))
+		for _, tt := range contrastChecks {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				var problems []string
+				for file, content := range sources {
+					if tt.files != nil && !tt.files[file] {
+						continue
+					}
+					for i, line := range strings.Split(content, "\n") {
+						if strings.HasPrefix(strings.TrimSpace(line), "//") {
+							continue
+						}
+						for _, classes := range classLists(line) {
+							if tt.bad(classes) && !contrastExceptionFor(file, classes) {
+								problems = append(problems, fmt.Sprintf("%s:%d %s", file, i+1, classes))
+							}
+						}
 					}
 				}
-			}
+				assert.Empty(t, problems)
+			})
 		}
-		assert.Empty(t, problems)
 	})
 
 	t.Run("ink text on pastels", func(t *testing.T) {
@@ -145,10 +158,6 @@ var (
 	neutralBgRe = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
 	inkRe       = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
 	inkMisuseRe = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
-	// primary is under 3:1 on light surfaces and ink vanishes on dark ones, so focus rings and orange text use primary-strong.
-	weakAccentRe = regexp.MustCompile(`(?:^|[\s"'{:])(?:[a-z-]*focus[a-z-]*:(?:ring|outline)|text)-primary(?:[\s"'}]|$)|[a-z-]*focus[a-z-]*:(?:ring|outline)-ink\b`)
-	// opacity-70 drops count badges under 4.5:1 on the selected pastel chips.
-	dimCountRe      = regexp.MustCompile(`tabular-nums opacity-[1-7]\d\b`)
 	doubleQuoteRe   = regexp.MustCompile(`"[^"]*"`)
 	customUtilityRe = regexp.MustCompile(`(?m)^@utility ([a-z][a-z0-9-]*?)(-\*)? \{`)
 	singleQuoteRe   = regexp.MustCompile(`'[^']*'`)
@@ -305,4 +314,115 @@ func readStaticPages(t *testing.T) map[string]string {
 		out[rel] = string(b)
 	}
 	return out
+}
+
+type contrastCheck struct {
+	name  string
+	files map[string]bool
+	bad   func(classes string) bool
+}
+
+type contrastException struct {
+	file    string
+	classes string
+	reason  string
+}
+
+var contrastChecks = []contrastCheck{
+	{
+		name:  "chip counts keep at least 80% opacity",
+		files: map[string]bool{"components/filter_chip.templ": true, "components/segmented_tabs.templ": true, "pages/wardrobe_rail.templ": true, "pages/outfits.templ": true},
+		bad: func(classes string) bool {
+			return hasUtility(classes, "tabular-nums") && slices.ContainsFunc(lightTokens(classes), func(u string) bool {
+				return dimOpacityRe.MatchString(u)
+			})
+		},
+	},
+	{
+		name: "light focus indicators use primary-strong, not primary",
+		bad: func(classes string) bool {
+			return hasFocusUtility(classes, "ring-primary") || hasFocusUtility(classes, "outline-primary")
+		},
+	},
+	{
+		name: "ink focus indicators are inset so they never sit on the dark page",
+		bad: func(classes string) bool {
+			return (hasFocusUtility(classes, "ring-ink") || hasFocusUtility(classes, "outline-ink")) && !isInsetFocus(classes)
+		},
+	},
+	{
+		name: "inset orange focus indicators never sit on a pastel",
+		bad: func(classes string) bool {
+			orange := hasFocusUtility(classes, "ring-primary-strong") || hasFocusUtility(classes, "outline-primary-strong")
+			return orange && isInsetFocus(classes) && pastelBgRe.MatchString(classes)
+		},
+	},
+	{
+		name: "orange text uses primary-strong in light mode",
+		bad: func(classes string) bool {
+			return slices.ContainsFunc(lightTokens(classes), func(u string) bool { return lightPrimaryTextRe.MatchString(u) })
+		},
+	},
+	{
+		name: "primary-strong text only sits on white cards",
+		bad: func(classes string) bool {
+			if !hasUtility(classes, "text-primary-strong") || hasUtility(classes, "animate-spin") {
+				return false
+			}
+			return creamSurfaceRe.MatchString(classes) || !hasUtility(classes, "bg-card")
+		},
+	},
+}
+
+var contrastExceptions = []contrastException{
+	{file: "pages/outfits.templ", classes: `"text-primary-strong mr-1"`, reason: "favourite star on the white outfit card, 4.60:1"},
+	{file: "pages/calendar_pane.templ", classes: "hover:text-primary-strong", reason: "outfit name hover inside the white day-pane card, 4.60:1"},
+	{file: "pages/outfit_ai_events.templ", classes: `"text-primary-strong"`, reason: "aria-hidden list arrows on the white AI card, graphics need 3:1"},
+}
+
+var (
+	dimOpacityRe       = regexp.MustCompile(`^opacity-[1-7]\d$`)
+	lightPrimaryTextRe = regexp.MustCompile(`^text-primary(?:/\d+)?$`)
+	creamSurfaceRe     = regexp.MustCompile(`(?:^|[\s"'])bg-(?:background|surface|primary-light)(?:[\s"']|$)`)
+)
+
+func contrastExceptionFor(file, classes string) bool {
+	return slices.ContainsFunc(contrastExceptions, func(e contrastException) bool {
+		return e.file == file && strings.Contains(classes, e.classes)
+	})
+}
+
+func lightTokens(classes string) []string {
+	var out []string
+	for _, tok := range strings.Fields(strings.Trim(classes, `"'`)) {
+		if strings.Contains(tok, "dark:") {
+			continue
+		}
+		out = append(out, tok[strings.LastIndex(tok, ":")+1:])
+	}
+	return out
+}
+
+func hasUtility(classes, utility string) bool {
+	return slices.Contains(lightTokens(classes), utility)
+}
+
+func hasFocusUtility(classes, utility string) bool {
+	for _, tok := range strings.Fields(strings.Trim(classes, `"'`)) {
+		i := strings.LastIndex(tok, ":")
+		if i > 0 && strings.Contains(tok[:i], "focus") && !strings.Contains(tok[:i], "dark:") && tok[i+1:] == utility {
+			return true
+		}
+	}
+	return false
+}
+
+func isInsetFocus(classes string) bool {
+	for _, tok := range strings.Fields(strings.Trim(classes, `"'`)) {
+		i := strings.LastIndex(tok, ":")
+		if i > 0 && strings.Contains(tok[:i], "focus") && (strings.HasPrefix(tok[i+1:], "-outline-offset-") || tok[i+1:] == "ring-inset") {
+			return true
+		}
+	}
+	return false
 }

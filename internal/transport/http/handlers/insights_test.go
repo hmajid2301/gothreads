@@ -110,10 +110,10 @@ func TestUnitInsightsHandler_Year(t *testing.T) {
 	review := service.YearReview{Year: 2026, SoFar: true, Years: []int{2025, 2026}, Days: &service.YearDays{Logged: 312}}
 
 	tests := []struct {
-		name     string
-		year     string
-		wantYear int
-		err      error
+		name       string
+		year       string
+		wantYear   int
+		err        error
 		wantCode   int
 		want       []string
 		weatherErr error

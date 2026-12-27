@@ -17,12 +17,6 @@ func TestUnitInsightsYearWeather(t *testing.T) {
 	jan12 := time.Date(2026, time.January, 12, 0, 0, 0, 0, time.UTC)
 	road := &service.YearRoad{Trips: []service.YearTrip{{Span: service.TripSpan{Destination: "Lisbon", Depart: jan12}}}}
 	goodbyes := &service.YearGoodbyes{Count: 1, Items: []service.Item{{Name: "Old Runners", Archived: true}}}
-	weather := func(units service.Units, median, coldest float64, assumed bool) *service.YearWeather {
-		return &service.YearWeather{
-			Units: units, Logged: 57, Covered: 42, MedianHighC: median, Wet: 8, Assumed: assumed,
-			Coldest: service.RecordedWeather{Day: jan12, TempMinC: coldest, TempMaxC: 2},
-		}
-	}
 
 	tests := []struct {
 		name    string
@@ -34,7 +28,11 @@ func TestUnitInsightsYearWeather(t *testing.T) {
 		{
 			name: "metric chapter sits between the road and goodbyes",
 			in: service.YearReview{
-				Year: 2026, Days: &service.YearDays{Logged: 57}, Road: road, Weather: weather(service.UnitsMetric, 9.4, -4.2, true), Goodbyes: goodbyes,
+				Year: 2026, Days: &service.YearDays{Logged: 57}, Road: road, Goodbyes: goodbyes,
+				Weather: &service.YearWeather{
+					Units: service.UnitsMetric, Logged: 57, Covered: 42, MedianHighC: 9.4, Wet: 8, Assumed: true,
+					Coldest: service.RecordedWeather{Day: jan12, TempMinC: -4.2, TempMaxC: 2},
+				},
 			},
 			want: []string{
 				"4 chapters", "02 · On the road", "03 · Your weather", "04 · Goodbyes", `href="#weather"`, `id="weather"`, `x-ref="weather"`,
@@ -48,8 +46,14 @@ func TestUnitInsightsYearWeather(t *testing.T) {
 		},
 		{
 			name: "imperial units convert at render and negative zero is plain zero",
-			in:   service.YearReview{Year: 2026, Days: &service.YearDays{Logged: 57}, Weather: weather(service.UnitsImperial, -17.9, -17.6, false)},
-			want: []string{"You’re a 0° man.", "0°F was the median daily high", "0°F · 12 Jan", "02 · Your weather"},
+			in: service.YearReview{
+				Year: 2026, Days: &service.YearDays{Logged: 57},
+				Weather: &service.YearWeather{
+					Units: service.UnitsImperial, Logged: 57, Covered: 42, MedianHighC: -17.9, Wet: 8,
+					Coldest: service.RecordedWeather{Day: jan12, TempMinC: -17.6, TempMaxC: 2},
+				},
+			},
+			want:    []string{"You’re a 0° man.", "0°F was the median daily high", "0°F · 12 Jan", "02 · Your weather"},
 			notWant: []string{"−0", "°C", "saved home location"},
 			rail:    2,
 		},

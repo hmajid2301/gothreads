@@ -68,13 +68,13 @@ type BuildYearReviewInput struct {
 }
 
 type YearReview struct {
-	Year     int
-	SoFar    bool
-	Years    []int
-	Days     *YearDays
-	Uniform  *YearUniform
-	Colour   *YearColour
-	Money    *YearMoney
+	Year       int
+	SoFar      bool
+	Years      []int
+	Days       *YearDays
+	Uniform    *YearUniform
+	Colour     *YearColour
+	Money      *YearMoney
 	Road       *YearRoad
 	Weather    *YearWeather
 	WeatherErr error
@@ -157,6 +157,12 @@ type MonthShare struct {
 }
 
 func BuildYearReview(in BuildYearReviewInput) YearReview {
+	review, days := buildYearReview(in)
+	review.Weather = yearWeather(yearWeatherInput{today: in.Today, days: days, weather: in.Weather, units: in.Units})
+	return review
+}
+
+func buildYearReview(in BuildYearReviewInput) (YearReview, map[time.Time]bool) {
 	out := YearReview{Year: in.Year, SoFar: ReviewSoFar(in.Today, in.Year)}
 	from := time.Date(in.Year, time.January, 1, 0, 0, 0, 0, time.UTC)
 	to := from.AddDate(1, 0, 0)
@@ -164,7 +170,7 @@ func BuildYearReview(in BuildYearReviewInput) YearReview {
 	outfitWears := outfitWearsBetween(in.OutfitWears, from, to)
 	days := dressedDays(wears, outfitWears)
 	if len(days) == 0 {
-		return out
+		return out, days
 	}
 
 	ratings := dayRatings(in.Outfits, outfitWears)
@@ -185,12 +191,11 @@ func BuildYearReview(in BuildYearReviewInput) YearReview {
 	out.Money = yearMoney(in.Items, ledger, r)
 	road, tally := yearRoad(yearRoadInput{today: in.Today, items: byID, trips: in.Trips, pieces: in.Pieces, ledger: ledger})
 	out.Road = road
-	out.Weather = yearWeather(yearWeatherInput{today: in.Today, days: days, weather: in.Weather, units: in.Units})
 	out.Goodbyes = yearGoodbyes(in.Items, r)
 	out.Next = yearNext(yearNextInput{
 		money: out.Money, uniform: out.Uniform, colour: rareColour(rareColourInput{items: in.Items, worn: worn, day: r.end, ledger: ledger}), items: byID, tally: tally,
 	})
-	return out
+	return out, days
 }
 
 func dayRatings(outfits []Outfit, wears []OutfitWear) map[time.Time]int {
@@ -597,13 +602,11 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 		}
 	}
 
-	weather, units, weatherErr := s.yearWeatherRows(ctx, year, today)
-	review := BuildYearReview(BuildYearReviewInput{
+	review, days := buildYearReview(BuildYearReviewInput{
 		Today: today, Year: year, Items: all, Outfits: outfits, ItemWears: itemWears, OutfitWears: outfitWears, Trips: trips, Pieces: pieces,
-		Weather: weather, Units: units,
 	})
 	review.Years = years
-	review.WeatherErr = weatherErr
+	review.Weather, review.WeatherErr = s.loadYearWeather(ctx, loadYearWeatherInput{year: year, today: today, days: days})
 	return review, nil
 }
 

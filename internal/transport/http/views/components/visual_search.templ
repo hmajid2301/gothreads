@@ -56,9 +56,9 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 			for _, hit := range hits {
 				<li class="border-border bg-card text-foreground flex min-w-0 flex-col gap-2 rounded-xl border-2 p-2 shadow-sm">
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", hit.Item.ID)) } class="flex min-w-0 items-center gap-2">
-						<span class="bg-surface text-muted-foreground flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+						<span class={ "text-muted-foreground flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg", duplicateThumbFrame(hit.Item) }>
 							if hit.Item.ImageURL != "" {
-								<img src={ Thumb(hit.Item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover"/>
+								<img src={ Thumb(hit.Item.ImageURL) } alt="" class={ "h-full w-full object-cover", PhotoCutout(hit.Item.ImageLuminance) }/>
 							} else {
 								@Icon(CategoryIcon(hit.Item.Category), "h-5 w-5")
 							}
@@ -94,6 +94,13 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 			}
 		</ul>
 	</div>
+}
+
+func duplicateThumbFrame(item service.Item) string {
+	if item.ImageURL == "" {
+		return "bg-surface"
+	}
+	return PhotoBackdrop(PhotoBackdropInput{Luminance: item.ImageLuminance, Frame: PhotoFrameSolid})
 }
 
 templ DuplicatesCleared() {

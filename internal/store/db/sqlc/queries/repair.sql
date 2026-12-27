@@ -35,7 +35,7 @@ WHERE item_id = @item_id
 ORDER BY created_at DESC, id DESC;
 
 -- name: ListRepairs :many
-SELECT sqlc.embed(r), i.name AS item_name, i.image_url AS item_image_url, (i.archived_at IS NOT NULL)::boolean AS item_archived
+SELECT sqlc.embed(r), i.name AS item_name, i.image_url AS item_image_url, i.image_luminance AS item_image_luminance, (i.archived_at IS NOT NULL)::boolean AS item_archived
 FROM item_repairs r
 JOIN items i ON i.id = r.item_id
 WHERE (sqlc.narg(open)::boolean IS NULL OR (r.done_on IS NULL) = sqlc.narg(open)::boolean)

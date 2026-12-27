@@ -23,6 +23,7 @@ type Periodic struct {
 	Schedule    Schedule
 	Processor   JobProcessor
 	MaxAttempts int
+	Priority    int
 }
 
 type dailySchedule struct {
@@ -73,7 +74,7 @@ func periodicJobs(entries []Periodic) ([]periodicSpec, error) {
 		args, opts, err := storequeue.InsertParams(storequeue.EnqueueInput{
 			Kind:     entry.Name,
 			DedupKey: entry.Name,
-			Options:  storequeue.EnqueueOptions{UniquePeriod: entry.Schedule.Period, MaxAttempts: entry.MaxAttempts},
+			Options:  storequeue.EnqueueOptions{UniquePeriod: entry.Schedule.Period, MaxAttempts: entry.MaxAttempts, Priority: entry.Priority},
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to build periodic job %q: %w", entry.Name, err)

@@ -115,7 +115,7 @@ func (s *RepairStore) ListRepairs(ctx context.Context, filter service.RepairFilt
 	repairs := make([]service.Repair, 0, len(rows))
 	for _, row := range rows {
 		repair := toRepair(row.ItemRepair)
-		repair.ItemName, repair.ItemImageURL, repair.ItemArchived = row.ItemName, ptrToString(row.ItemImageUrl), row.ItemArchived
+		repair.ItemName, repair.ItemImageURL, repair.ItemImageLuminance, repair.ItemArchived = row.ItemName, ptrToString(row.ItemImageUrl), row.ItemImageLuminance, row.ItemArchived
 		repairs = append(repairs, repair)
 	}
 	if filter.WithoutPhotos {

@@ -6,6 +6,8 @@ packages:
   gothreads/internal/service:
     interfaces:
       AIJobCanceller:
+      PhotoLightStore:
+      PhotoReader:
       UserStore:
       TasteStore:
       TastePrompter:

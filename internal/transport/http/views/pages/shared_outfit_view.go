@@ -40,8 +40,9 @@ type sharedDialogItem struct {
 }
 
 type sharedImage struct {
-	Src   string `json:"src"`
-	Thumb string `json:"thumb"`
+	Src   string               `json:"src"`
+	Thumb string               `json:"thumb"`
+	Tone  components.PhotoTone `json:"tone,omitempty"`
 }
 
 var sharedUpperRanks = map[string]int{"Outerwear": 0, "Dresses": 1, "Tops": 2}
@@ -160,10 +161,10 @@ func sharedItemColour(item service.Item) (swatch, text string) {
 func sharedItemGallery(item service.Item) []sharedImage {
 	gallery := make([]sharedImage, 0, len(item.Photos)+1)
 	if item.ImageURL != "" {
-		gallery = append(gallery, sharedImage{Src: item.ImageURL, Thumb: components.Thumb(item.ImageURL)})
+		gallery = append(gallery, sharedImage{Src: item.ImageURL, Thumb: components.Thumb(item.ImageURL), Tone: components.Tone(item.ImageLuminance)})
 	}
 	for _, photo := range item.Photos {
-		gallery = append(gallery, sharedImage{Src: photo.ImageURL, Thumb: components.Thumb(photo.ImageURL)})
+		gallery = append(gallery, sharedImage{Src: photo.ImageURL, Thumb: components.Thumb(photo.ImageURL), Tone: components.Tone(photo.Luminance)})
 	}
 	return gallery
 }

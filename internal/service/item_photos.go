@@ -23,6 +23,7 @@ type ItemPhoto struct {
 	ID        uuid.UUID
 	ImageURL  string
 	CreatedAt time.Time
+	Luminance *float32
 }
 
 type CreateItemPhotoParams struct {
@@ -81,6 +82,7 @@ type CompleteItemPhotoJobInput struct {
 	UploadKey             string
 	MakeCover             bool
 	BackgroundKept        bool
+	PhotoLuminance        *float32
 	MaxPhotos             int
 }
 
@@ -211,7 +213,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 
 	result, err := s.transactions.CompleteItemPhotoJob(ctx, CompleteItemPhotoJobInput{
 		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: final.key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
-		BackgroundKept: final.backgroundKept,
+		BackgroundKept: final.backgroundKept, PhotoLuminance: final.luminance,
 	})
 	switch {
 	case errors.Is(err, ErrItemPhotoLimit):

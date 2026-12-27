@@ -50,14 +50,35 @@ func collageFrameClass(compact bool) string {
 }
 
 func collageTileClass(item *service.Item, highlighted bool) string {
-	switch {
-	case item == nil:
+	if item == nil {
 		return "bg-photo-empty flex aspect-square min-w-0 items-center justify-center overflow-hidden"
+	}
+	tone := PhotoToneUnknown
+	if item.ImageURL != "" {
+		tone = Tone(item.ImageLuminance)
+	}
+	switch {
+	case highlighted && tone == PhotoToneLight:
+		return "bg-photo-deep ring-primary flex aspect-square min-w-0 items-center justify-center overflow-hidden ring-3 ring-inset"
+	case highlighted && tone == PhotoToneDim:
+		return "bg-photo-neutral dark:bg-photo-deep ring-primary flex aspect-square min-w-0 items-center justify-center overflow-hidden ring-3 ring-inset"
 	case highlighted:
 		return "bg-photo-neutral ring-primary flex aspect-square min-w-0 items-center justify-center overflow-hidden ring-3 ring-inset"
+	case tone == PhotoToneLight:
+		return "bg-photo-deep flex aspect-square min-w-0 items-center justify-center overflow-hidden"
+	case tone == PhotoToneDim:
+		return "bg-photo-neutral dark:bg-photo-deep flex aspect-square min-w-0 items-center justify-center overflow-hidden"
 	default:
 		return "bg-photo-neutral flex aspect-square min-w-0 items-center justify-center overflow-hidden"
 	}
+}
+
+// Measured cut-outs are already transparent; multiply only hides the white background of other photos.
+func collageImgClass(item *service.Item) string {
+	if item.ImageLuminance != nil {
+		return "h-full w-full object-contain p-0.5 photo-cutout"
+	}
+	return "h-full w-full object-contain p-0.5 mix-blend-multiply"
 }
 
 func OccasionSummary(occasions []string) string {
@@ -108,7 +129,7 @@ templ OutfitCollage(in OutfitCollageInput) {
 				if item == nil {
 					<span class="bg-ink/15 h-0.5 w-1/4 rounded-full"></span>
 				} else if item.ImageURL != "" {
-					<img src={ Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="h-full w-full object-contain p-0.5 mix-blend-multiply"/>
+					<img src={ Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class={ collageImgClass(item) }/>
 				} else {
 					<span class="text-ink text-3xs line-clamp-3 p-0.5 text-center leading-tight">{ item.Name }</span>
 				}

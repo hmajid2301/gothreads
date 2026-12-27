@@ -31,6 +31,7 @@ type ItemThumbData struct {
 	Archive          service.ArchiveDetails
 	Fit              service.FitLevel
 	Backdrop         string
+	PhotoLuminance   *float32
 }
 
 func ThumbFromItem(item service.Item) ItemThumbData {
@@ -53,6 +54,18 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		Archived:         item.Archived,
 		Archive:          item.Archive,
 		Fit:              item.Fit.Level,
+		PhotoLuminance:   item.ImageLuminance,
+	}
+}
+
+func (d ItemThumbData) frameClass() string {
+	switch {
+	case d.Backdrop != "":
+		return d.Backdrop
+	case d.ImageURL == "":
+		return "bg-surface"
+	default:
+		return PhotoBackdrop(PhotoBackdropInput{Luminance: d.PhotoLuminance, Frame: PhotoFrameSurface})
 	}
 }
 
@@ -76,7 +89,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 			data-nav-card
 			class="focus-visible:outline-primary-strong rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4"
 		>
-			<div class={ "border-border relative aspect-3/4 w-full overflow-hidden border-b-3", templ.KV("bg-surface", item.Backdrop == ""), item.Backdrop }>
+			<div class={ "border-border relative aspect-3/4 w-full overflow-hidden border-b-3", item.frameClass() }>
 				if item.ImageURL != "" {
 					<img
 						src={ Thumb(item.ImageURL) }
@@ -86,7 +99,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 						} else {
 							loading="lazy"
 						}
-						class={ "h-full w-full transition-transform duration-500 ease-out group-hover:scale-105 dark:brightness-90", templ.KV("dark:bg-photo object-cover", item.Backdrop == ""), templ.KV("object-contain p-3", item.Backdrop != "") }
+						class={ "h-full w-full transition-transform duration-500 ease-out group-hover:scale-105 dark:brightness-90", PhotoCutout(item.PhotoLuminance), templ.KV("object-cover", item.Backdrop == ""), templ.KV("object-contain p-3", item.Backdrop != "") }
 					/>
 				} else {
 					<div class="flex h-full w-full flex-col items-center justify-center gap-2">

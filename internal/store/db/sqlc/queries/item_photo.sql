@@ -10,7 +10,7 @@ WHERE i.id = @item_id
 RETURNING id, image_url, created_at;
 
 -- name: ListItemPhotos :many
-SELECT id, image_url, created_at
+SELECT id, image_url, created_at, photo_luminance
 FROM item_photos
 WHERE item_id = @item_id
 ORDER BY created_at, id;
@@ -32,7 +32,8 @@ RETURNING image_url;
 
 -- name: SwapItemPhotoWithCover :one
 WITH target AS (
-    SELECT p.id, p.image_url AS photo_url, i.image_url AS cover_url
+    SELECT p.id, p.image_url AS photo_url, i.image_url AS cover_url,
+        p.photo_luminance, p.photo_luminance_checked_at, i.image_luminance AS cover_luminance, i.image_luminance_checked_at AS cover_luminance_checked_at
     FROM item_photos p
     JOIN items i ON i.id = p.item_id
     WHERE p.id = @id AND p.item_id = @item_id
@@ -40,7 +41,7 @@ WITH target AS (
 ),
 cover AS (
     UPDATE items i
-    SET image_url = t.photo_url, updated_at = NOW()
+    SET image_url = t.photo_url, image_luminance = t.photo_luminance, image_luminance_checked_at = t.photo_luminance_checked_at, updated_at = NOW()
     FROM target t
     WHERE i.id = @item_id
     RETURNING i.id
@@ -53,7 +54,7 @@ removed AS (
 ),
 swapped AS (
     UPDATE item_photos p
-    SET image_url = t.cover_url
+    SET image_url = t.cover_url, photo_luminance = t.cover_luminance, photo_luminance_checked_at = t.cover_luminance_checked_at
     FROM target t
     WHERE p.id = t.id AND t.cover_url IS NOT NULL AND t.cover_url <> ''
     RETURNING p.id
@@ -61,3 +62,7 @@ swapped AS (
 SELECT t.photo_url::text AS new_cover_url
 FROM target t
 WHERE EXISTS (SELECT 1 FROM cover);
+
+-- name: SetItemPhotoLuminance :execrows
+UPDATE item_photos SET photo_luminance = sqlc.narg(luminance)::real, photo_luminance_checked_at = clock_timestamp()
+WHERE id = sqlc.arg(id)::uuid AND image_url = sqlc.arg(image_url);

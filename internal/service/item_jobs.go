@@ -156,6 +156,8 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			Formality:        analysis.Formality,
 			Pattern:          analysis.Pattern,
 			ImageURL:         imageProxyURL(final.key),
+			ImageLuminance:   final.luminance,
+			ImageMeasured:    true,
 			Materials:        SanitizeMaterials(materialsFromAI(analysis.Materials)),
 			CareInstructions: analysis.CareInstructions,
 		},
@@ -197,6 +199,18 @@ func (in finalImageInput) key(ext string) string {
 type finalImage struct {
 	key            string
 	backgroundKept bool
+	luminance      *float32
+}
+
+func (s *ItemService) measureLuminance(ctx context.Context, cutout []byte) *float32 {
+	luminance, ok, err := imageprocessing.MeasureLuminance(cutout)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to measure photo luminance", "error", err)
+	}
+	if !ok {
+		return nil
+	}
+	return new(float32(luminance))
 }
 
 func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (finalImage, error) {
@@ -207,7 +221,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", itemEdit: in.itemEdit}); err != nil {
 				return finalImage{}, fmt.Errorf("failed to upload cleaned image: %w", err)
 			}
-			return finalImage{key: key}, nil
+			return finalImage{key: key, luminance: s.measureLuminance(ctx, cleanBytes)}, nil
 		}
 	}
 

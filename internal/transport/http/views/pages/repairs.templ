@@ -342,7 +342,7 @@ templ repairRow(r service.Repair, conflicts []service.RepairConflict, today time
 		<div class="flex min-w-0 flex-1 items-start gap-3">
 			<a href={ templ.SafeURL(ItemAnchorURL(r.ItemID, "care-repairs")) } class="border-border bg-surface h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2" aria-hidden="true" tabindex="-1">
 				if r.ItemImageURL != "" {
-					<img src={ r.ItemImageURL } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
+					<img src={ r.ItemImageURL } alt="" class={ "h-full w-full object-cover", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: r.ItemImageLuminance}) } loading="lazy"/>
 				}
 			</a>
 			<div class="flex min-w-0 flex-1 flex-col gap-0.5">

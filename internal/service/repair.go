@@ -74,6 +74,7 @@ type Repair struct {
 	CreatedAt     time.Time
 	ItemName      string
 	ItemImageURL  string
+	ItemImageLuminance *float32
 	ItemArchived  bool
 }
 

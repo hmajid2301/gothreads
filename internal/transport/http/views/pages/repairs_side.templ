@@ -133,7 +133,7 @@ templ mightNeedCareCard(care []service.CareItem) {
 				<li data-care-item={ c.Item.ID.String() } class="flex items-center gap-3">
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", c.Item.ID)) } class="border-border bg-surface h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2" aria-hidden="true" tabindex="-1">
 						if c.Item.ImageURL != "" {
-							<img src={ components.Thumb(c.Item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
+							<img src={ components.Thumb(c.Item.ImageURL) } alt="" class={ "h-full w-full object-cover", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: c.Item.ImageLuminance}) } loading="lazy"/>
 						}
 					</a>
 					<div class="flex min-w-0 flex-1 flex-col">

@@ -537,7 +537,7 @@ func builderPickerCard(v BuilderPickerView, item service.Item) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var29 = []any{"dark:bg-photo h-full w-full object-cover group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair)}
+				var templ_7745c5c3_Var29 = []any{"h-full w-full object-cover group-aria-pressed:opacity-40", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: item.ImageLuminance}), templ.KV("opacity-50", item.InWash || item.AtRepair)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var29...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

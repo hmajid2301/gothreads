@@ -471,7 +471,7 @@ templ CollectionPickerResults(items []service.Item) {
 					<input type="checkbox" name="item_ids" value={ item.ID.String() } aria-label={ item.Name } class="accent-primary absolute top-1.5 left-1.5 z-10 h-5 w-5"/>
 					<div class="bg-surface aspect-square w-full">
 						if item.ImageURL != "" {
-							<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover"/>
+							<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "h-full w-full object-cover", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: item.ImageLuminance}) }/>
 						} else {
 							<div class="flex h-full w-full items-center justify-center text-2xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 						}

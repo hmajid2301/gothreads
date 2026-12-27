@@ -252,6 +252,8 @@ func copyInput(src Item, imageURL string) CreateItemInput {
 		ColorSwatch:      src.ColorSwatch,
 		Size:             src.Size,
 		ImageURL:         imageURL,
+		ImageLuminance:   src.ImageLuminance,
+		ImageMeasured:    src.ImageLuminance != nil,
 		Price:            src.Price,
 		Retailer:         src.Retailer,
 		SourceURL:        src.SourceURL,

@@ -105,7 +105,10 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 		if err != nil {
 			return fmt.Errorf("failed to create item photo: %w", err)
 		}
-		result.Photo = service.ItemPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: timeFromTimestamptz(row.CreatedAt)}
+		if _, err := q.SetItemPhotoLuminance(ctx, db.SetItemPhotoLuminanceParams{ID: row.ID, ImageUrl: row.ImageUrl, Luminance: input.PhotoLuminance}); err != nil {
+			return fmt.Errorf("failed to record item photo luminance: %w", err)
+		}
+		result.Photo = service.ItemPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: timeFromTimestamptz(row.CreatedAt), Luminance: input.PhotoLuminance}
 		if input.MakeCover || item.Item.ImageUrl == nil || *item.Item.ImageUrl == "" {
 			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: row.ID}); err != nil {
 				return fmt.Errorf("failed to make item photo the cover: %w", err)

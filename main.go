@@ -44,6 +44,12 @@ import (
 //go:embed static
 var staticFiles embed.FS
 
+const (
+	photoLightInterval = 10 * time.Minute
+	// River runs priority 1 first and 4 last.
+	lowestJobPriority = 4
+)
+
 var (
 	version = "dev"
 	commit  = "unknown"
@@ -445,6 +451,7 @@ func mainLogic() error {
 		tasteRefresh = jobprocessors.NewTasteProfileFanOut(jobprocessors.TasteProfileFanOutInput{Users: userStore, Queue: queueStore, Logger: logger})
 	}
 
+	photoLight := service.NewPhotoLightBackfill(service.NewPhotoLightBackfillInput{Logger: logger, Store: store.NewPhotoLightStore(pool), Photos: s3Client})
 	workerConfig := jobs.WorkerConfig{
 		Plugins:     []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
 		Timeouts:    map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
@@ -471,6 +478,12 @@ func mainLogic() error {
 				Schedule:    jobs.Daily(14, 30),
 				Processor:   weatherHistorySweep,
 				MaxAttempts: jobprocessors.WeatherPlanAttempts,
+			},
+			{
+				Name:      jobprocessors.PhotoLightBackfillKind,
+				Schedule:  jobs.Every(photoLightInterval),
+				Processor: &jobprocessors.PhotoLightBackfill{Svc: photoLight, Logger: logger},
+				Priority:  lowestJobPriority,
 			},
 		},
 	}
@@ -717,6 +730,12 @@ func mainLogic() error {
 			logger.Error("failed to start worker client", "error", err)
 		}
 	}()
+	if _, err := queueStore.Enqueue(ctx, queue.EnqueueInput{
+		Kind: jobprocessors.PhotoLightBackfillKind, DedupKey: jobprocessors.PhotoLightBackfillKind,
+		Options: queue.EnqueueOptions{UniquePeriod: photoLightInterval, Priority: lowestJobPriority},
+	}); err != nil {
+		logger.Warn("failed to queue the photo lightness backfill", "error", err)
+	}
 
 	var reconcilers sync.WaitGroup
 	reconcilers.Go(func() {

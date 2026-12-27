@@ -39,7 +39,7 @@ templ outfitLayoutTile(item service.Item) {
 	<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class="group flex flex-col items-center gap-2">
 		<span class={ "border-border group-hover:shadow-card relative block aspect-square w-full overflow-hidden rounded-xl border-3 p-3 shadow-sm transition-shadow", ItemBackdrop(item) }>
 			if item.ImageURL != "" {
-				<img src={ Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
+				<img src={ Thumb(item.ImageURL) } alt="" loading="lazy" class={ "h-full w-full object-contain dark:brightness-90", PhotoCutout(item.ImageLuminance) }/>
 			} else {
 				<span class="flex h-full w-full items-center justify-center text-4xl" aria-hidden="true">{ CategoryEmoji(item.Category) }</span>
 			}

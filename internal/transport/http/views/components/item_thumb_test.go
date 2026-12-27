@@ -29,6 +29,34 @@ func TestUnitItemThumb(t *testing.T) {
 		check  func(t *testing.T, html string)
 	}{
 		{
+			name:   "a light cut-out sits on the deep backdrop with an outline",
+			modify: func(d *components.ItemThumbData) { d.PhotoLuminance = new(float32(0.93)) },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "border-b-3 bg-photo-deep")
+				assert.Contains(t, html, "photo-cutout")
+				assert.NotContains(t, html, "dark:bg-photo")
+			},
+		},
+		{
+			name:   "a mid-light cut-out keeps the card in light mode and goes deep in dark mode",
+			modify: func(d *components.ItemThumbData) { d.PhotoLuminance = new(float32(0.5)) },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "border-b-3 bg-surface dark:bg-photo-deep")
+				assert.Contains(t, html, "photo-cutout")
+			},
+		},
+		{
+			name:   "a photo that kept its background keeps the usual backdrop and no outline",
+			modify: func(d *components.ItemThumbData) {},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "bg-surface dark:bg-photo")
+				assert.NotContains(t, html, "photo-cutout")
+			},
+		},
+		{
 			name:   "poor fit shows the word and a re-check link",
 			modify: func(d *components.ItemThumbData) { d.Fit = service.FitBadly },
 			check: func(t *testing.T, html string) {

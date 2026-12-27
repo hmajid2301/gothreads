@@ -185,6 +185,7 @@ type Item struct {
 	Size             ItemSize
 	Fit              ItemFit
 	ImageURL         string
+	ImageLuminance   *float32
 	WearCount        int
 	Laundry          Laundry
 	Price            *Money
@@ -307,6 +308,8 @@ type CreateItemInput struct {
 	IsDraft          bool
 	GroupID          *uuid.UUID
 	Quantity         int
+	ImageLuminance   *float32
+	ImageMeasured    bool
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -367,7 +370,7 @@ func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, erro
 	item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
 	item.Photos = make([]ItemPhoto, len(photos))
 	for i, photo := range photos {
-		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt)}
+		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt), Luminance: photo.PhotoLuminance}
 	}
 	attached, err := s.AttachRepairCosts(ctx, []Item{item})
 	if err != nil {

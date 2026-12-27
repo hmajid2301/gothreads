@@ -116,7 +116,7 @@ templ builderPickerCard(v BuilderPickerView, item service.Item) {
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {
-				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "dark:bg-photo h-full w-full object-cover group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair) }/>
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "h-full w-full object-cover group-aria-pressed:opacity-40", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: item.ImageLuminance}), templ.KV("opacity-50", item.InWash || item.AtRepair) }/>
 			} else {
 				<div class={ "flex h-full w-full items-center justify-center text-2xl group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair) } aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 			}

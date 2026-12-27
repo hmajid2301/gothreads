@@ -252,7 +252,7 @@ templ dayPaneDeck(in DayPaneInput, deck []dayPaneOption) {
 						@components.CoreColourBar(opt.Outfit.Items, false)
 					</span>
 					<div class="min-w-0">
-						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", opt.Outfit.ID)) } class="text-foreground hover:text-primary line-clamp-2 text-lg leading-tight font-bold">{ opt.Outfit.Name }</a>
+						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", opt.Outfit.ID)) } class="text-foreground hover:text-primary-strong line-clamp-2 text-lg leading-tight font-bold">{ opt.Outfit.Name }</a>
 						if opt.Reason != "" {
 							<span class="border-border bg-highlight text-ink mt-1.5 inline-block rounded-full border-2 px-2 text-xs font-semibold">{ opt.Reason }</span>
 						}
@@ -314,7 +314,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 			@components.CoreColourBar(entry.Items, false)
 		</span>
 		<div class="min-w-0 flex-1">
-			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-foreground hover:text-primary line-clamp-2 leading-tight font-semibold">{ entry.OutfitName }</a>
+			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-foreground hover:text-primary-strong line-clamp-2 leading-tight font-semibold">{ entry.OutfitName }</a>
 			@entryStatus(in, entry)
 			if in.showMain() {
 				<div class="mt-1.5">
@@ -387,7 +387,7 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 				x-data={ fmt.Sprintf("{ on: %t }", on) }
 				x-show="on || open"
 				x-cloak
-				class="border-border-soft bg-card text-foreground hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-2.5 text-xs font-semibold has-focus-visible:ring-2 md:py-0.5"
+				class="border-border-soft bg-card text-foreground hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary-strong cursor-pointer rounded-full border-2 px-2 py-2.5 text-xs font-semibold has-focus-visible:ring-2 md:py-0.5"
 			>
 				<input type="checkbox" name="occasion_ids" value={ o.ID.String() } checked?={ on } @change="on = $el.checked" class="occasion-toggle sr-only"/>
 				{ o.Name }
@@ -451,7 +451,7 @@ templ dayPaneAdd(in DayPaneInput) {
 					x-model="q"
 					placeholder="Search outfits"
 					aria-label="Search outfits"
-					class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 				/>
 				<ul role="list" class="grid grid-cols-3 gap-2 p-0.5">
 					for k, opt := range options {

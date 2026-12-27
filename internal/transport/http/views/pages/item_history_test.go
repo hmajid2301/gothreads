@@ -43,7 +43,7 @@ func TestUnitItemHistoryTab(t *testing.T) {
 			},
 			want: []string{
 				`role="group" aria-label="Show"`,
-				`aria-pressed="true"`, "Everything</button>", `Wears <span class="tabular-nums opacity-70">1</span>`, `Washes <span class="tabular-nums opacity-70">1</span>`, `Repairs <span class="tabular-nums opacity-70">1</span>`,
+				`aria-pressed="true"`, "Everything</button>", `Wears <span class="tabular-nums opacity-80">1</span>`, `Washes <span class="tabular-nums opacity-80">1</span>`, `Repairs <span class="tabular-nums opacity-80">1</span>`,
 				"aria-pressed:bg-info aria-pressed:text-ink",
 				`@click="kind = &#39;wash&#39;"`,
 				`data-kind="wear"`, `data-kind="wash"`, `data-kind="repair"`, `data-kind="purchase"`,
@@ -62,7 +62,7 @@ func TestUnitItemHistoryTab(t *testing.T) {
 		{
 			name:     "never worn keeps the empty state and still shows washes and the purchase",
 			history:  service.ItemHistory{Washes: []service.WashEvent{{WashedOn: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)}}, Purchase: purchase},
-			want:     []string{"Not worn yet", `Washes <span class="tabular-nums opacity-70">1</span>`, `data-kind="wash"`, "Bought at Selfridges"},
+			want:     []string{"Not worn yet", `Washes <span class="tabular-nums opacity-80">1</span>`, `data-kind="wash"`, "Bought at Selfridges"},
 			missing:  []string{"Wears <span", "Repairs <span", "Often worn with", "lg:grid-cols-5", `data-kind="wear"`, "hx-delete"},
 		},
 	}

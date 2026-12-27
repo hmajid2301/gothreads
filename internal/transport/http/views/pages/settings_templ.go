@@ -41,7 +41,7 @@ func (p VisualSearchProgress) Summary() string {
 	return fmt.Sprintf("%d of %d items indexed", p.Indexed, p.Total)
 }
 
-const settingsField = "border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+const settingsField = "border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 
 var laundryPresets = []int{1, 3, 5, 7}
 
@@ -868,14 +868,14 @@ func suggestionsRow(settings service.Settings) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var32 string
 				templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(service.MinFitLabel(level))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 234, Col: 321}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 234, Col: 328}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 				if templ_7745c5c3_Err != nil {
@@ -931,7 +931,7 @@ func tasteToggle(enabled bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, " aria-labelledby=\"taste-enabled-label\" aria-describedby=\"taste-enabled-hint\" class=\"peer sr-only\"> <span aria-hidden=\"true\" class=\"border-border bg-surface peer-checked:bg-primary peer-focus-visible:ring-primary block h-7 w-12 rounded-full border-2 transition-colors duration-150 peer-focus-visible:ring-3\"></span> <span aria-hidden=\"true\" class=\"border-border bg-card absolute top-0.5 left-0.5 h-5 w-5 rounded-full border-2 transition-transform duration-150 peer-checked:translate-x-5\"></span></label></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, " aria-labelledby=\"taste-enabled-label\" aria-describedby=\"taste-enabled-hint\" class=\"peer sr-only\"> <span aria-hidden=\"true\" class=\"border-border bg-surface peer-checked:bg-primary peer-focus-visible:ring-primary-strong block h-7 w-12 rounded-full border-2 transition-colors duration-150 peer-focus-visible:ring-3\"></span> <span aria-hidden=\"true\" class=\"border-border bg-card absolute top-0.5 left-0.5 h-5 w-5 rounded-full border-2 transition-transform duration-150 peer-checked:translate-x-5\"></span></label></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1675,14 +1675,14 @@ func themeOption(value, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "\" x-model=\"theme\" class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "\" x-model=\"theme\" class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary-strong block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var68 string
 		templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 509, Col: 305}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 509, Col: 312}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var68))
 		if templ_7745c5c3_Err != nil {

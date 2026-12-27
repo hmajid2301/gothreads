@@ -97,7 +97,7 @@ templ EditItem(input EditItemInput) {
 								</legend>
 								<div class="flex flex-wrap gap-2">
 									for _, cat := range service.ItemCategories {
-										<label class="border-border bg-card text-foreground has-checked:bg-primary has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold has-focus-visible:ring-3">
+										<label class="border-border bg-card text-foreground has-checked:bg-primary has-checked:text-ink has-focus-visible:ring-primary-strong cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold has-focus-visible:ring-3">
 											<input
 												type="radio"
 												name="category"
@@ -118,7 +118,7 @@ templ EditItem(input EditItemInput) {
 									name="accessory_type"
 									id="accessory_type"
 									x-model="accessoryType"
-									class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 								>
 									<option value="" selected?={ item.AccessoryType == "" }>Not set</option>
 									for _, t := range service.AccessoryTypes {
@@ -132,7 +132,7 @@ templ EditItem(input EditItemInput) {
 									name="outerwear_type"
 									id="outerwear_type"
 									x-model="outerwearType"
-									class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 								>
 									<option value="" selected?={ item.OuterwearType == "" }>Not set</option>
 									for _, t := range service.OuterwearTypes {
@@ -176,7 +176,7 @@ templ EditItem(input EditItemInput) {
 												aria-label="Price"
 												placeholder="79.99"
 												value={ priceValue(item.Price) }
-												class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+												class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 											/>
 											@currencySelect(priceCurrency(item.Price), false)
 										</div>
@@ -190,7 +190,7 @@ templ EditItem(input EditItemInput) {
 											value={ dateValue(item.AcquiredOn) }
 											x-data
 											:max="new Date().toLocaleDateString('en-CA')"
-											class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+											class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 										/>
 									</div>
 								</div>
@@ -205,7 +205,7 @@ templ EditItem(input EditItemInput) {
 											aria-label="Shop link"
 											placeholder="https://"
 											value={ item.SourceURL }
-											class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+											class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 										/>
 										<button
 											type="button"
@@ -236,7 +236,7 @@ templ EditItem(input EditItemInput) {
 										name="description"
 										id="description"
 										rows="2"
-										class="placeholder:text-muted-foreground border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										class="placeholder:text-muted-foreground border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>{ item.Description }</textarea>
 								</div>
 								@CareField(CareFieldInput{Rows: item.CareInstructions})
@@ -250,7 +250,7 @@ templ EditItem(input EditItemInput) {
 										rows="3"
 										maxlength="2000"
 										placeholder="e.g. Machine wash 30°C, do not tumble dry"
-										class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>{ item.WashingDetails }</textarea>
 								</div>
 							</div>
@@ -273,7 +273,7 @@ templ EditItem(input EditItemInput) {
 										inputmode="numeric"
 										placeholder={ strconv.Itoa(item.Laundry.Threshold) }
 										value={ laundryThresholdValue(item) }
-										class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									/>
 									<p class="text-muted-foreground mt-1.5 text-xs">Leave blank to inherit; set 0 if it never needs washing.</p>
 								</div>

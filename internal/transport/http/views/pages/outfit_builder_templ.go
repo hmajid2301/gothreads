@@ -336,7 +336,7 @@ func OutfitBuilder(input OutfitBuilderInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</div><div data-name-field class=\"border-border bg-card shadow-inset focus-within:ring-primary flex basis-full items-center gap-2 rounded-xl border-2 py-1 pr-1.5 pl-1 focus-within:ring-3 lg:mt-1\"><label for=\"outfit-name\" class=\"sr-only\">Name</label>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</div><div data-name-field class=\"border-border bg-card shadow-inset focus-within:ring-primary-strong flex basis-full items-center gap-2 rounded-xl border-2 py-1 pr-1.5 pl-1 focus-within:ring-3 lg:mt-1\"><label for=\"outfit-name\" class=\"sr-only\">Name</label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2652,7 +2652,7 @@ func builderRowCard(row builderRow, edit bool, trip *BuilderTrip, members map[uu
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 202, "\" autocomplete=\"off\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-1.5 text-sm focus:ring-3 focus:outline-none\"> <button type=\"button\" @click=\"startSuggest()\" @htmx:after-request=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 202, "\" autocomplete=\"off\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3 py-1.5 text-sm focus:ring-3 focus:outline-none\"> <button type=\"button\" @click=\"startSuggest()\" @htmx:after-request=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2956,7 +2956,7 @@ func builderItemCard(item service.Item, trip *BuilderTrip, member bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, "\" class=\"bg-card hover:shadow-card-hover focus-visible:ring-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none\" :class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, "\" class=\"bg-card hover:shadow-card-hover focus-visible:ring-primary-strong cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none\" :class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -3223,7 +3223,7 @@ func OutfitDescriptionInput(value string, oob bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 251, " class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 251, " class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -3261,7 +3261,7 @@ func outfitTagsInput(suggestions []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 253, "<div><label for=\"outfit-tags\" class=\"text-muted-foreground mb-1.5 block text-xs font-medium\">Tags</label><div class=\"border-border bg-card shadow-inset focus-within:ring-primary flex flex-wrap items-center gap-1.5 rounded-xl border-2 px-2 py-2 focus-within:ring-3\"><template x-for=\"t in tags\" :key=\"t\"><span class=\"border-border bg-primary-light text-ink inline-flex items-center gap-1 rounded-full border-2 py-0.5 pr-1 pl-2.5 text-xs font-semibold\"><input type=\"hidden\" name=\"tags\" :value=\"t\"> <span x-text=\"'#' + t\"></span> <button type=\"button\" @click=\"removeTag(t)\" :aria-label=\"'Remove tag ' + t\" class=\"hover:bg-card flex h-5 w-5 cursor-pointer items-center justify-center rounded-full\">✕</button></span></template><input type=\"text\" id=\"outfit-tags\" x-model=\"tagDraft\" @keydown.enter.prevent=\"addTag(tagDraft)\" @keydown.comma.prevent=\"addTag(tagDraft)\" @blur=\"addTag(tagDraft)\" maxlength=\"24\" autocomplete=\"off\" placeholder=\"Add a tag…\" aria-describedby=\"outfit-tags-help\" class=\"text-foreground placeholder:text-muted-foreground min-w-24 flex-1 bg-transparent px-1.5 py-1 text-sm focus:outline-none\"></div><p id=\"outfit-tags-help\" class=\"text-muted-foreground mt-1 text-xs\"><span x-show=\"!tagError\" x-cloak>Press Enter or comma to add. Up to 8 tags.</span> <span x-show=\"tagError\" x-cloak class=\"text-error\" x-text=\"tagError\"></span></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 253, "<div><label for=\"outfit-tags\" class=\"text-muted-foreground mb-1.5 block text-xs font-medium\">Tags</label><div class=\"border-border bg-card shadow-inset focus-within:ring-primary-strong flex flex-wrap items-center gap-1.5 rounded-xl border-2 px-2 py-2 focus-within:ring-3\"><template x-for=\"t in tags\" :key=\"t\"><span class=\"border-border bg-primary-light text-ink inline-flex items-center gap-1 rounded-full border-2 py-0.5 pr-1 pl-2.5 text-xs font-semibold\"><input type=\"hidden\" name=\"tags\" :value=\"t\"> <span x-text=\"'#' + t\"></span> <button type=\"button\" @click=\"removeTag(t)\" :aria-label=\"'Remove tag ' + t\" class=\"hover:bg-card flex h-5 w-5 cursor-pointer items-center justify-center rounded-full\">✕</button></span></template><input type=\"text\" id=\"outfit-tags\" x-model=\"tagDraft\" @keydown.enter.prevent=\"addTag(tagDraft)\" @keydown.comma.prevent=\"addTag(tagDraft)\" @blur=\"addTag(tagDraft)\" maxlength=\"24\" autocomplete=\"off\" placeholder=\"Add a tag…\" aria-describedby=\"outfit-tags-help\" class=\"text-foreground placeholder:text-muted-foreground min-w-24 flex-1 bg-transparent px-1.5 py-1 text-sm focus:outline-none\"></div><p id=\"outfit-tags-help\" class=\"text-muted-foreground mt-1 text-xs\"><span x-show=\"!tagError\" x-cloak>Press Enter or comma to add. Up to 8 tags.</span> <span x-show=\"tagError\" x-cloak class=\"text-error\" x-text=\"tagError\"></span></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -346,7 +346,7 @@ func collectionCard(c service.Collection) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" data-nav-card data-collection-card class=\"group focus-visible:outline-primary rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4\"><div class=\"rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out\"><div class=\"border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" data-nav-card data-collection-card class=\"group focus-visible:outline-primary-strong rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4\"><div class=\"rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out\"><div class=\"border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -681,7 +681,7 @@ func collectionFields(c *service.Collection, create bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, " placeholder=\"Autumn capsule\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label> <label class=\"text-foreground flex flex-col gap-1.5 text-sm font-medium\"><span>Description <span class=\"text-muted-foreground\">(optional)</span></span> <textarea name=\"description\" rows=\"2\" maxlength=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, " placeholder=\"Autumn capsule\" class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label> <label class=\"text-foreground flex flex-col gap-1.5 text-sm font-medium\"><span>Description <span class=\"text-muted-foreground\">(optional)</span></span> <textarea name=\"description\" rows=\"2\" maxlength=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -694,7 +694,7 @@ func collectionFields(c *service.Collection, create bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -747,7 +747,7 @@ func collectionFields(c *service.Collection, create bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-32 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-32 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -795,14 +795,14 @@ func collectionSeasonRadio(value, label string, checked bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var36 string
 		templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/collections.templ`, Line: 207, Col: 295}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/collections.templ`, Line: 207, Col: 302}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
 		if templ_7745c5c3_Err != nil {
@@ -1871,7 +1871,7 @@ func collectionPickerModal(d service.CollectionDetail) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#collection-picker-results\" hx-swap=\"innerHTML\" @keydown.enter.prevent class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"><div id=\"collection-picker-results\" hx-get=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#collection-picker-results\" hx-swap=\"innerHTML\" @keydown.enter.prevent class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"><div id=\"collection-picker-results\" hx-get=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

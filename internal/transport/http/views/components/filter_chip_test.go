@@ -60,7 +60,7 @@ func TestUnitFilterChip(t *testing.T) {
 			want: []string{
 				`href="/wardrobe"`, `aria-label="Remove filter: Not worn lately"`,
 				"bg-info text-ink", "border-border", "rounded-full", "shadow-sm", "px-3 py-1", "text-xs font-semibold", "shrink-0",
-				`<span class="opacity-70">is ·</span>`, "Not worn lately", "✕",
+				`<span class="opacity-80">is ·</span>`, "Not worn lately", "✕",
 			},
 			missing: []string{"bg-swatch-"},
 		},
@@ -113,7 +113,7 @@ func TestUnitFilterChipToggle(t *testing.T) {
 			tag:  "<a ",
 			want: []string{
 				`href="/outfits?tag=work"`, `aria-current="true"`, "bg-accent text-ink shadow-sm", "rounded-full", "border-2",
-				`<span class="tabular-nums opacity-70">4</span>`, "work",
+				`<span class="tabular-nums opacity-80">4</span>`, "work",
 			},
 			missing: []string{"aria-pressed", "bg-card", "Remove filter"},
 		},
@@ -134,7 +134,7 @@ func TestUnitFilterChipToggle(t *testing.T) {
 			want: []string{
 				`type="button"`, `aria-pressed="true"`, `@click="kind = &#39;wash&#39;"`, `:aria-pressed="(kind === &#39;wash&#39;).toString()"`,
 				"not-aria-pressed:hover:bg-surface bg-card text-foreground aria-pressed:bg-info aria-pressed:text-ink aria-pressed:shadow-sm",
-				`Washes <span class="tabular-nums opacity-70">2</span>`,
+				`Washes <span class="tabular-nums opacity-80">2</span>`,
 			},
 			missing: []string{"href=", "aria-current"},
 		},

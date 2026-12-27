@@ -817,19 +817,19 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "\" loading=\"lazy\" class=\"border-border bg-photo group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90\"> ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "\" loading=\"lazy\" class=\"border-border bg-photo group-focus-visible:ring-primary-strong aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90\"> ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<div class=\"border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3\" aria-hidden=\"true\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<div class=\"border-border bg-card group-focus-visible:ring-primary-strong flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3\" aria-hidden=\"true\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var41 string
 						templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(components.CategoryEmoji(item.Category))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 163, Col: 309}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 163, Col: 316}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 						if templ_7745c5c3_Err != nil {
@@ -1038,7 +1038,7 @@ func ShareUnlock(v ShareUnlockView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "\"> <label for=\"share-password\" class=\"text-foreground text-sm font-medium\">Password</label> <input type=\"password\" id=\"share-password\" name=\"password\" required autofocus autocomplete=\"current-password\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "\"> <label for=\"share-password\" class=\"text-foreground text-sm font-medium\">Password</label> <input type=\"password\" id=\"share-password\" name=\"password\" required autofocus autocomplete=\"current-password\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

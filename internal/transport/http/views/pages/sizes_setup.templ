@@ -165,7 +165,7 @@ templ setupMore(row service.SizeRow, model string) {
 			id={ fmt.Sprintf("setup-%s-more", row.Key) }
 			:value={ fmt.Sprintf("shown.includes(%s) ? '' : %s", model, model) }
 			@change={ fmt.Sprintf("%s = $event.target.value", model) }
-			class="border-border bg-card text-foreground hover:bg-surface focus:ring-primary h-12 cursor-pointer rounded-2xl border-3 border-dashed px-3 text-sm font-semibold focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground hover:bg-surface focus:ring-primary-strong h-12 cursor-pointer rounded-2xl border-3 border-dashed px-3 text-sm font-semibold focus:ring-3 focus:outline-none"
 		>
 			<option value="" selected disabled>More sizes</option>
 			for _, c := range more {
@@ -377,7 +377,7 @@ func setupStepperValue(row service.SizeRow, name string) string {
 }
 
 func setupChipClass() string {
-	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary inline-flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-2xl border-3 px-3 text-lg font-bold has-focus-visible:ring-3"
+	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary-strong inline-flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-2xl border-3 px-3 text-lg font-bold has-focus-visible:ring-3"
 }
 
 func setupProgressClass(on bool) string {

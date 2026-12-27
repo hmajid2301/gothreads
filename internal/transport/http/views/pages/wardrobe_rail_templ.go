@@ -262,7 +262,7 @@ func (v WardrobeView) searchPlaceholder() string {
 	return fmt.Sprintf("Search %s", plural(n, "piece"))
 }
 
-const railRowClass = "text-foreground rounded-btn relative has-focus-visible:ring-primary flex cursor-pointer items-center justify-between gap-2 border-2 border-transparent px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface has-checked:border-border has-checked:shadow-sm has-focus-visible:ring-3"
+const railRowClass = "text-foreground rounded-btn relative has-focus-visible:ring-primary-strong flex cursor-pointer items-center justify-between gap-2 border-2 border-transparent px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface has-checked:border-border has-checked:shadow-sm has-focus-visible:ring-3"
 
 func railFill(kind components.FilterKind) string {
 	switch kind {
@@ -743,7 +743,7 @@ func railRow(kind string, o railOption, fill components.FilterKind) templ.Compon
 			return templ_7745c5c3_Err
 		}
 		if !o.NoCount {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<span class=\"tabular-nums opacity-70\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<span class=\"tabular-nums opacity-80\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -931,7 +931,7 @@ func swatchTile(o railOption) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var25 = []any{"border-border rounded-btn shadow-btn group-has-checked:ring-foreground group-has-focus-visible:ring-primary relative block h-10 w-full border-3 group-has-checked:ring-4 group-has-focus-visible:ring-3", swatchTileFill(o.Value)}
+			var templ_7745c5c3_Var25 = []any{"border-border rounded-btn shadow-btn group-has-checked:ring-foreground group-has-focus-visible:ring-primary-strong relative block h-10 w-full border-3 group-has-checked:ring-4 group-has-focus-visible:ring-3", swatchTileFill(o.Value)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var25...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -977,7 +977,7 @@ func swatchTile(o railOption) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if o.Value != "" && !o.NoCount {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<span class=\"tabular-nums opacity-70\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<span class=\"tabular-nums opacity-80\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

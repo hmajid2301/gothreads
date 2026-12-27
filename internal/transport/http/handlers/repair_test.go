@@ -600,7 +600,7 @@ func TestUnitRepairHandler_List(t *testing.T) {
 	}{
 		{
 			name: "defaults to away with overdue split out", repairs: []service.Repair{away, overdue, done}, conflicts: true,
-			wantIn:  []string{"2 away · 1 overdue", `Away <span class="tabular-nums opacity-70">2</span>`, "Overdue", "At the shop", "Navy Check Suit", "2 days late", "back in 6 days", "Planned for Tue 15 Dec on your calendar", "Collected"},
+			wantIn:  []string{"2 away · 1 overdue", `Away <span class="tabular-nums opacity-80">2</span>`, "Overdue", "At the shop", "Navy Check Suit", "2 days late", "back in 6 days", "Planned for Tue 15 Dec on your calendar", "Collected"},
 			wantNot: []string{"Old boots", "data-repair-spend", "data-might-need-care"},
 		},
 		{

@@ -408,10 +408,10 @@ templ wardrobeSearch(view WardrobeView) {
 					aria-label="Search wardrobe"
 					aria-keyshortcuts="/"
 					autocomplete="off"
-					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 				/>
 				<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
-					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+					<svg class="text-primary-strong h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 				</span>
 			</div>
 			if components.VisualSearchOn(ctx) {
@@ -713,7 +713,7 @@ templ bulkArchiveChips(in bulkArchiveChipsInput) {
 					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
 					class="peer sr-only"
 				/>
-				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
 			</label>
 		}
 	</fieldset>

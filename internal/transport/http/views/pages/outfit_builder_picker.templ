@@ -46,7 +46,7 @@ templ BuilderPicker(v BuilderPickerView) {
 			hx-swap="outerHTML"
 			@input.stop
 			@change.stop
-			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 		/>
 		if v.GoesWith != nil || v.showNotWornChip() || len(v.Formalities) > 0 {
 			<div role="group" aria-label="Filter pieces" class="flex flex-wrap gap-2">
@@ -112,7 +112,7 @@ templ builderPickerCard(v BuilderPickerView, item service.Item) {
 		aria-pressed={ v.pressed(item.ID) }
 		aria-label={ v.cardLabel(item) }
 		title={ item.Name }
-		class="group bg-card border-border hover:shadow-card-hover focus-visible:ring-primary aria-pressed:border-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none"
+		class="group bg-card border-border hover:shadow-card-hover focus-visible:ring-primary-strong aria-pressed:border-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none"
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {

@@ -70,7 +70,7 @@ templ filterChipRemove(in FilterChipInput) {
 		aria-label={ fmt.Sprintf("Remove filter: %s", in.AriaLabel) }
 		class={ "border-border inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap shadow-sm", FilterChipFill(in.Kind) }
 	>
-		<span class="opacity-70">{ in.Prefix } ·</span>
+		<span class="opacity-80">{ in.Prefix } ·</span>
 		@SwatchDot(in.Swatch, "h-3 w-3")
 		<span>{ in.Label }</span>
 		<span aria-hidden="true">✕</span>
@@ -103,13 +103,13 @@ templ filterChipToggle(in FilterChipInput) {
 
 templ filterChipToggleLabel(in FilterChipInput) {
 	if in.Count != "" {
-		{ in.Label } <span class="tabular-nums opacity-70">{ in.Count }</span>
+		{ in.Label } <span class="tabular-nums opacity-80">{ in.Count }</span>
 	} else {
 		{ in.Label }
 	}
 }
 
-const filterChipToggleBase = "border-border focus-visible:ring-primary inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-3"
+const filterChipToggleBase = "border-border focus-visible:ring-primary-strong inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-3"
 
 func filterChipLinkClass(kind FilterKind, active bool) string {
 	if !active {

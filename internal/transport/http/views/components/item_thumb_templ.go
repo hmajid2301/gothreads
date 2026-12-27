@@ -108,7 +108,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" data-nav-card class=\"focus-visible:outline-primary rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" data-nav-card class=\"focus-visible:outline-primary-strong rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

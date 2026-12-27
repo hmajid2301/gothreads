@@ -55,7 +55,7 @@ func TestUnitInsightsPageInbox(t *testing.T) {
 				"Logging streak", "Away", "7 <span", "washing", "at repair",
 				`<h2 id="insight-cards-heading" class="text-foreground text-xl font-bold">Worth a look</h2>`,
 				`role="group" aria-label="Show"`, `@click="kind = &#39;all&#39;"`, `@click="kind = &#39;stuck_wash&#39;"`, "In the wash", "Never worn",
-				`All <span class="tabular-nums opacity-70">2</span>`, "aria-pressed:bg-info aria-pressed:text-ink",
+				`All <span class="tabular-nums opacity-80">2</span>`, "aria-pressed:bg-info aria-pressed:text-ink",
 				`<ol id="insight-list"`, `data-rule="stuck_wash"`, `x-show="kind === &#39;all&#39; || kind === &#39;stuck_wash&#39;"`, "x-cloak",
 				`hx-get="/insights/cards/stuck_wash:2026-12-19"`, `hx-trigger="toggle once"`, "bg-info text-ink", "bg-accent text-ink",
 				`hx-post="/items/bulk"`, `&#34;insight&#34;:&#34;stuck_wash:2026-12-19&#34;`, `&#34;action&#34;:&#34;washed&#34;`, tee.ID.String(),

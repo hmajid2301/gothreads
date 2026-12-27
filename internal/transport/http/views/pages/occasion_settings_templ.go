@@ -102,7 +102,7 @@ func OccasionSettings(occasions []service.Occasion) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> <button type=\"submit\" class=\"border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-3 px-3 py-2 text-sm font-semibold shadow-sm\">Rename</button> <button type=\"button\" hx-delete=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> <button type=\"submit\" class=\"border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-3 px-3 py-2 text-sm font-semibold shadow-sm\">Rename</button> <button type=\"button\" hx-delete=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -138,7 +138,7 @@ func OccasionSettings(occasions []service.Occasion) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<form hx-post=\"/settings/occasions\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"flex items-end gap-2\"><label class=\"min-w-0 flex-1\"><span class=\"text-foreground mb-1.5 block text-sm font-medium\">New occasion</span> <input type=\"text\" name=\"name\" required maxlength=\"32\" placeholder=\"e.g. Friday prayer\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<form hx-post=\"/settings/occasions\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"flex items-end gap-2\"><label class=\"min-w-0 flex-1\"><span class=\"text-foreground mb-1.5 block text-sm font-medium\">New occasion</span> <input type=\"text\" name=\"name\" required maxlength=\"32\" placeholder=\"e.g. Friday prayer\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -182,7 +182,7 @@ func OccasionSettings(occasions []service.Occasion) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"text-foreground hover:text-primary cursor-pointer rounded-full px-2 text-xs font-semibold\">Restore</button></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#occasion-settings\" hx-swap=\"outerHTML\" class=\"text-foreground hover:text-primary-strong cursor-pointer rounded-full px-2 text-xs font-semibold\">Restore</button></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

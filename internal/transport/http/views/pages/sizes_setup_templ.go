@@ -792,7 +792,7 @@ func setupMore(row service.SizeRow, model string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary h-12 cursor-pointer rounded-2xl border-3 border-dashed px-3 text-sm font-semibold focus:ring-3 focus:outline-none\"><option value=\"\" selected disabled>More sizes</option> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary-strong h-12 cursor-pointer rounded-2xl border-3 border-dashed px-3 text-sm font-semibold focus:ring-3 focus:outline-none\"><option value=\"\" selected disabled>More sizes</option> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1284,7 +1284,7 @@ func setupStepperValue(row service.SizeRow, name string) string {
 }
 
 func setupChipClass() string {
-	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary inline-flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-2xl border-3 px-3 text-lg font-bold has-focus-visible:ring-3"
+	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary-strong inline-flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-2xl border-3 px-3 text-lg font-bold has-focus-visible:ring-3"
 }
 
 func setupProgressClass(on bool) string {

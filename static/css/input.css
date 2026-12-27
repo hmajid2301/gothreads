@@ -27,6 +27,14 @@
   display: none !important;
 }
 
+@layer base {
+  /* outline: auto paints in currentColor, which is plum ink on pastel controls and vanishes in dark mode. */
+  :focus-visible {
+    outline: 3px solid var(--color-primary-strong);
+    outline-offset: 2px;
+  }
+}
+
 @utility bg-ai-stripes {
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, var(--color-border-soft) 8px 16px);
 }
@@ -62,6 +70,7 @@
 
   --color-primary: #FF9A4D;
   --color-primary-hover: #FF8A33;
+  --color-primary-strong: #C2540A;
   --color-primary-light: #FFE1C9;
   --color-accent: #FFA3CF;
   --color-accent-light: #FFE0EF;
@@ -222,6 +231,8 @@
   --color-border-strong: #8A7392;
   --color-border-soft: #4A3850;
   --color-today: #FFE380;
+
+  --color-primary-strong: #FF9A4D;
 
   --color-success: #8FDCA8;
   --color-error: #FF8FA3;

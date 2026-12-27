@@ -48,9 +48,9 @@ templ SharedCollectionDetail(view layouts.ShareView, collection service.Collecti
 							for _, item := range g.Items {
 								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
 									if item.ImageURL != "" {
-										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-photo group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
+										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-photo group-focus-visible:ring-primary-strong aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
 									} else {
-										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+										<div class="border-border bg-card group-focus-visible:ring-primary-strong flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 									}
 									<span class="text-foreground mt-1.5 w-full truncate text-xs font-semibold">{ item.Name }</span>
 									if item.Brand != "" {

@@ -82,7 +82,7 @@ func sizeFieldXData(in SizeFieldInput) string {
 	return fmt.Sprintf("{ ...%s, %s }", string(b), fmt.Sprintf(sizeFieldMethods, SizeOptionsJSON()))
 }
 
-const sizeInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const sizeInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 func SizeField(in SizeFieldInput) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

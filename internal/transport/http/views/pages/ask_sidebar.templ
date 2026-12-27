@@ -35,7 +35,7 @@ templ askSidebar(in AskPageInput, drawerOnly bool) {
 			hx-swap="innerHTML"
 			hx-include="#ask-conversation-id"
 			@keydown.enter.prevent
-			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2 text-sm focus:ring-3 focus:outline-none"
 		/>
 		<ul id="ask-conversations" class="-mx-1 flex flex-col gap-1 px-1 py-1 lg:max-h-112 lg:overflow-y-auto">
 			@AskConversationList(AskConversationListInput{Conversations: in.Conversations, ActiveID: in.Active.ID, Now: in.Now})
@@ -113,7 +113,7 @@ templ AskConversationRow(c service.StylistConversation, active bool, now time.Ti
 				required
 				maxlength="80"
 				aria-label="Chat title"
-				class="border-border bg-card text-foreground focus:ring-primary w-full rounded-lg border-2 px-2 py-1 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground focus:ring-primary-strong w-full rounded-lg border-2 px-2 py-1 text-sm focus:ring-3 focus:outline-none"
 			/>
 			<div id={ AskRenameErrorsID(c.ID) } class="text-sm"></div>
 			<div class="flex gap-2">

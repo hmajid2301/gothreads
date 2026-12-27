@@ -315,7 +315,7 @@ func TestUnitWardrobeFilterChips(t *testing.T) {
 			assert.Subset(t, strings.Fields(strings.TrimSuffix(rowClasses, `"`)), []string{"flex-nowrap", "overflow-x-auto", "lg:flex-wrap"})
 			assert.Contains(t, row, fmt.Sprintf(`aria-label="Remove filter: %s"`, tt.aria))
 			assert.Contains(t, row, tt.fill)
-			assert.Contains(t, row, fmt.Sprintf(`<span class="opacity-70">%s ·</span>`, tt.prefix))
+			assert.Contains(t, row, fmt.Sprintf(`<span class="opacity-80">%s ·</span>`, tt.prefix))
 			assert.Contains(t, row, fmt.Sprintf("<span>%s</span>", tt.label))
 			if tt.extra != "" {
 				assert.Contains(t, row, tt.extra)

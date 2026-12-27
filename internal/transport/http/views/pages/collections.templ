@@ -70,7 +70,7 @@ templ collectionSeasonFilter(season, label string, active bool) {
 }
 
 templ collectionCard(c service.Collection) {
-	<a href={ templ.SafeURL(collectionURL(c)) } data-nav-card data-collection-card class="group focus-visible:outline-primary rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4">
+	<a href={ templ.SafeURL(collectionURL(c)) } data-nav-card data-collection-card class="group focus-visible:outline-primary-strong rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4">
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3">
 				if len(c.Preview) == 0 {
@@ -167,7 +167,7 @@ templ collectionFields(c *service.Collection, create bool) {
 				x-ref="createName"
 			}
 			placeholder="Autumn capsule"
-			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 		/>
 	</label>
 	<label class="text-foreground flex flex-col gap-1.5 text-sm font-medium">
@@ -176,7 +176,7 @@ templ collectionFields(c *service.Collection, create bool) {
 			name="description"
 			rows="2"
 			maxlength={ fmt.Sprint(service.MaxCollectionDescription) }
-			class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 		>{ collectionDescription(c) }</textarea>
 	</label>
 	<fieldset>
@@ -196,7 +196,7 @@ templ collectionFields(c *service.Collection, create bool) {
 			min="1"
 			max={ fmt.Sprint(service.MaxCollectionTarget) }
 			value={ collectionTarget(c) }
-			class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-32 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-32 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 		/>
 	</label>
 }
@@ -204,7 +204,7 @@ templ collectionFields(c *service.Collection, create bool) {
 templ collectionSeasonRadio(value, label string, checked bool) {
 	<label class="relative flex-shrink-0 cursor-pointer">
 		<input type="radio" name="season" value={ value } checked?={ checked } class="peer sr-only"/>
-		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
+		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
 	</label>
 }
 
@@ -443,7 +443,7 @@ templ collectionPickerModal(d service.CollectionDetail) {
 				hx-target="#collection-picker-results"
 				hx-swap="innerHTML"
 				@keydown.enter.prevent
-				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 			/>
 			<div
 				id="collection-picker-results"

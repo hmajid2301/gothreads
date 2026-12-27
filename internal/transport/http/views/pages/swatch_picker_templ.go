@@ -127,7 +127,7 @@ func SwatchPicker(in SwatchPickerInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " aria-label=\"No swatch\" class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">None</span></label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " aria-label=\"No swatch\" class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">None</span></label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -194,7 +194,7 @@ func SwatchPicker(in SwatchPickerInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"peer sr-only\"> <span class=\"border-border bg-card hover:bg-surface peer-checked:bg-secondary peer-focus-visible:ring-primary flex h-9 w-9 items-center justify-center rounded-full border-2 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"peer sr-only\"> <span class=\"border-border bg-card hover:bg-surface peer-checked:bg-secondary peer-focus-visible:ring-primary-strong flex h-9 w-9 items-center justify-center rounded-full border-2 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

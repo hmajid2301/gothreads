@@ -97,6 +97,25 @@ func TestUnitThemeTokens(t *testing.T) {
 		})
 	}
 
+	t.Run("no focus rings, orange text or dimmed counts under the contrast minimum", func(t *testing.T) {
+		t.Parallel()
+
+		sources := readViewGoFiles(t)
+		maps.Copy(sources, templates)
+
+		var problems []string
+		for file, content := range sources {
+			for i, line := range strings.Split(content, "\n") {
+				for _, re := range []*regexp.Regexp{weakAccentRe, dimCountRe} {
+					for _, m := range re.FindAllString(line, -1) {
+						problems = append(problems, fmt.Sprintf("%s:%d %s", file, i+1, strings.TrimSpace(m)))
+					}
+				}
+			}
+		}
+		assert.Empty(t, problems)
+	})
+
 	t.Run("ink text on pastels", func(t *testing.T) {
 		t.Parallel()
 
@@ -123,12 +142,16 @@ var (
 	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:-light)?(?:/\d+)?(?:[\s"]|$)`)
 	lightTextRe      = regexp.MustCompile(`(?:^|[\s"])text-(?:foreground|white)(?:/\d+)?(?:[\s"]|$)`)
 	// ink stays plum in dark mode, so it is unreadable on card, surface and background.
-	neutralBgRe   = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
-	inkRe         = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
-	inkMisuseRe   = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
+	neutralBgRe = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
+	inkRe       = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
+	inkMisuseRe = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
+	// primary is under 3:1 on light surfaces and ink vanishes on dark ones, so focus rings and orange text use primary-strong.
+	weakAccentRe = regexp.MustCompile(`(?:^|[\s"'{:])(?:[a-z-]*focus[a-z-]*:(?:ring|outline)|text)-primary(?:[\s"'}]|$)|[a-z-]*focus[a-z-]*:(?:ring|outline)-ink\b`)
+	// opacity-70 drops count badges under 4.5:1 on the selected pastel chips.
+	dimCountRe      = regexp.MustCompile(`tabular-nums opacity-[1-7]\d\b`)
 	doubleQuoteRe   = regexp.MustCompile(`"[^"]*"`)
 	customUtilityRe = regexp.MustCompile(`(?m)^@utility ([a-z][a-z0-9-]*?)(-\*)? \{`)
-	singleQuoteRe = regexp.MustCompile(`'[^']*'`)
+	singleQuoteRe   = regexp.MustCompile(`'[^']*'`)
 
 	builtinNames = map[string]bool{
 		"white": true, "black": true, "transparent": true, "current": true, "inherit": true,
@@ -189,6 +212,7 @@ func TestUnitDarkModeIsQuiet(t *testing.T) {
 		{name: "item card photos dim in dark mode", ok: strings.Contains(templates["components/item_thumb.templ"], "dark:brightness-90")},
 		{name: "item tiles dim in dark mode", ok: strings.Contains(templates["components/item_tiles.templ"], "dark:brightness-90")},
 		{name: "item gallery photos dim in dark mode", ok: strings.Count(templates["pages/item_gallery.templ"], "dark:brightness-90") >= 3},
+		{name: "default focus ring does not use plum ink", ok: regexp.MustCompile(`:focus-visible \{\s*outline: 3px solid var\(--color-primary-strong\);`).Match(css)},
 		{name: "dark photo backdrop is light", ok: strings.Contains(darkBlock[1], "--color-photo: #EDE6EF")},
 		{name: "item card cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_thumb.templ"], "bg-photo")},
 		{name: "item tile cut-outs sit on the photo backdrop", ok: strings.Contains(templates["components/item_tiles.templ"], "bg-photo")},
@@ -240,6 +264,29 @@ func readTemplates(t *testing.T) map[string]string {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, out)
+	return out
+}
+
+func readViewGoFiles(t *testing.T) map[string]string {
+	t.Helper()
+	root := filepath.Join(repoRoot(t), "internal", "transport", "http", "views")
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_templ.go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("failed to read %s: %w", path, err)
+		}
+		rel, _ := filepath.Rel(root, path)
+		out[rel] = string(b)
+		return nil
+	})
+	require.NoError(t, err)
 	return out
 }
 

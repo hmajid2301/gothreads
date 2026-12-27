@@ -101,7 +101,7 @@ templ PhotoSearchButton(target string) {
 		x-effect="photoPreview || $el.reset()"
 		class="shrink-0"
 	>
-		<label title="Search by photo" class="border-border bg-card text-foreground hover:bg-surface focus-within:ring-primary flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 focus-within:ring-3">
+		<label title="Search by photo" class="border-border bg-card text-foreground hover:bg-surface focus-within:ring-primary-strong flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 focus-within:ring-3">
 			@Icon("camera", "h-4 w-4")
 			<input
 				type="file"
@@ -125,7 +125,7 @@ templ PhotoSearchResults(groups []visual.HitGroup) {
 				type="button"
 				aria-label="Clear photo search"
 				@click="URL.revokeObjectURL(photoPreview); photoPreview = ''"
-				class="border-border bg-card text-foreground hover:bg-surface focus:ring-primary flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground hover:bg-surface focus:ring-primary-strong flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 focus:ring-3 focus:outline-none"
 			>
 				@Icon("close", "h-3.5 w-3.5")
 			</button>

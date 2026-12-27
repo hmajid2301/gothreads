@@ -74,7 +74,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 		<a
 			href={ templ.SafeURL(item.href()) }
 			data-nav-card
-			class="focus-visible:outline-primary rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4"
+			class="focus-visible:outline-primary-strong rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4"
 		>
 			<div class={ "border-border relative aspect-3/4 w-full overflow-hidden border-b-3", templ.KV("bg-surface", item.Backdrop == ""), item.Backdrop }>
 				if item.ImageURL != "" {

@@ -36,7 +36,7 @@ templ MaterialsField(materials []service.Material) {
 					maxlength={ strconv.Itoa(service.MaxMaterialPartLength) }
 					placeholder="Part"
 					:aria-label="`Material ${i + 1} part`"
-					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28 lg:w-36"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28 lg:w-36"
 				/>
 				<input
 					type="text"
@@ -46,7 +46,7 @@ templ MaterialsField(materials []service.Material) {
 					maxlength="50"
 					placeholder="e.g. Cotton"
 					:aria-label="`Material ${i + 1}`"
-					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 				<input
 					type="number"
@@ -56,7 +56,7 @@ templ MaterialsField(materials []service.Material) {
 					max="100"
 					placeholder="%"
 					:aria-label="`Material ${i + 1} percent`"
-					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20"
 				/>
 				<button
 					type="button"

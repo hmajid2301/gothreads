@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 	sizeRowSync     = "closest [data-size-row]:replace"
 	measureSync     = "closest [data-measure-field]:replace"
 )
@@ -716,7 +716,7 @@ func moreSizes(row service.SizeRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" name=\"value\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary h-9 cursor-pointer rounded-xl border-2 border-dashed px-2 text-sm font-semibold focus:ring-3 focus:outline-none\"><option value=\"\" selected disabled>More sizes</option> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" name=\"value\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary-strong h-9 cursor-pointer rounded-xl border-2 border-dashed px-2 text-sm font-semibold focus:ring-3 focus:outline-none\"><option value=\"\" selected disabled>More sizes</option> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1741,11 +1741,11 @@ func sizeChipStateName(s sizeChipState) string {
 func sizeChipClass(s sizeChipState) string {
 	switch s {
 	case sizeChipPrefill:
-		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary-strong inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
 	case sizeChipSuggest:
-		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 border-dashed px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+		return "border-border bg-primary-light text-ink has-checked:bg-primary has-focus-visible:ring-primary-strong inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 border-dashed px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
 	}
-	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
+	return "border-border bg-card text-foreground hover:bg-surface has-checked:bg-primary has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-primary-strong inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-0.5 rounded-xl border-2 px-2 sm:min-w-10 sm:px-2.5 text-sm font-semibold has-focus-visible:ring-3"
 }
 
 func sizeStepperClass(saved bool) string {

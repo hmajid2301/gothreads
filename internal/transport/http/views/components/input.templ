@@ -9,7 +9,7 @@ templ InputField(name, label, value string, required bool) {
 			id={ name }
 			value={ value }
 			required?={ required }
-			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		/>
 	</div>
 }
@@ -29,7 +29,7 @@ templ InputFieldAI(name, label, value string, aiDetected bool) {
 			name={ name }
 			id={ name }
 			value={ value }
-			class={ "border-border shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none", aiFieldClass(aiDetected && value != "") }
+			class={ "border-border shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none", aiFieldClass(aiDetected && value != "") }
 		/>
 	</div>
 }
@@ -41,7 +41,7 @@ templ TextArea(name, label, value string) {
 			name={ name }
 			id={ name }
 			rows="3"
-			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		>{ value }</textarea>
 	</div>
 }
@@ -52,7 +52,7 @@ templ Select(name, label string, options []string, selected string) {
 		<select
 			name={ name }
 			id={ name }
-			class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		>
 			for _, opt := range options {
 				<option value={ opt } selected?={ opt == selected }>{ opt }</option>

@@ -226,7 +226,7 @@ var wearGridBarWidths = []string{"w-1/12", "w-2/12", "w-3/12", "w-4/12", "w-5/12
 const (
 	wearGridDetailCard = "border-border bg-card shadow-sm flex items-center gap-3 rounded-2xl border-2 p-3"
 	wearGridOpenDay    = "border-border bg-card text-foreground hover:bg-surface shadow-sm shrink-0 rounded-full border-2 px-3 py-1 text-xs font-semibold"
-	wearGridCellBase   = "block size-8 cursor-pointer rounded-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary group-aria-selected:ring-3 group-aria-selected:ring-foreground group-aria-selected:ring-offset-2 group-aria-selected:ring-offset-background"
+	wearGridCellBase   = "block size-8 cursor-pointer rounded-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary-strong group-aria-selected:ring-3 group-aria-selected:ring-foreground group-aria-selected:ring-offset-2 group-aria-selected:ring-offset-background"
 )
 
 func wearGridData(focus int) string {

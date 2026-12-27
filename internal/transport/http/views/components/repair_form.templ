@@ -21,7 +21,7 @@ const (
 	RepairModalID      = "repair-modal"
 )
 
-const repairInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const repairInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 type RepairFormInput struct {
 	Item    service.Item
@@ -251,7 +251,7 @@ templ RepairForm(in RepairFormInput) {
 			for _, k := range service.RepairKinds {
 				<label class="relative flex-shrink-0 cursor-pointer">
 					<input type="radio" name="kind" value={ k.Value } checked?={ k.Value == in.value().Kind } required class="peer sr-only"/>
-					<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ k.Label }</span>
+					<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ k.Label }</span>
 				</label>
 			}
 		</fieldset>

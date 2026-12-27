@@ -136,7 +136,7 @@ func BuilderPicker(v BuilderPickerView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" :hx-vals=\"pickerSelectedVals()\" hx-sync=\"#builder-picker-loader:replace\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#builder-picker-results\" hx-select=\"#builder-picker-results\" hx-swap=\"outerHTML\" @input.stop @change.stop class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" :hx-vals=\"pickerSelectedVals()\" hx-sync=\"#builder-picker-loader:replace\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#builder-picker-results\" hx-select=\"#builder-picker-results\" hx-swap=\"outerHTML\" @input.stop @change.stop class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -497,7 +497,7 @@ func builderPickerCard(v BuilderPickerView, item service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"group bg-card border-border hover:shadow-card-hover focus-visible:ring-primary aria-pressed:border-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"group bg-card border-border hover:shadow-card-hover focus-visible:ring-primary-strong aria-pressed:border-primary cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-sm transition-all duration-150 ease-out focus-visible:ring-3 focus-visible:outline-none\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

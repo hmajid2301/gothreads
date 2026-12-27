@@ -85,7 +85,7 @@ templ ItemGallery(input ItemGalleryInput) {
 							aria-label={ fmt.Sprintf("Make photo %d the cover", i+1) }
 							x-show={ fmt.Sprintf("active === %d", i) }
 							x-cloak
-							class="border-primary bg-primary-light text-ink hover:bg-primary focus-visible:ring-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:ring-3 focus-visible:outline-none"
+							class="border-primary bg-primary-light text-ink hover:bg-primary focus-visible:ring-primary-strong inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:ring-3 focus-visible:outline-none"
 						><span aria-hidden="true">★</span> Make cover</button>
 					}
 				}
@@ -116,7 +116,7 @@ templ ItemGallery(input ItemGalleryInput) {
 								hx-target="#item-gallery"
 								hx-swap="outerHTML"
 								aria-label={ fmt.Sprintf("Delete photo %d", i+1) }
-								class="group/delete focus-visible:ring-primary absolute -top-2 -right-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-none"
+								class="group/delete focus-visible:ring-primary-strong absolute -top-2 -right-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-none"
 							>
 								<span aria-hidden="true" class="border-border bg-card text-foreground group-hover/delete:text-error flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs leading-none font-bold shadow-sm">✕</span>
 							</button>
@@ -186,12 +186,12 @@ templ addPhotos(item service.Item, oob bool) {
 			<fieldset role="group" aria-labelledby="add-photos-label" class="rounded-card border-border bg-card shadow-card flex flex-col gap-3 border-3 p-4">
 				<p id="add-photos-label" class="text-foreground text-sm font-bold">Add photos</p>
 				<div class="flex flex-wrap gap-2">
-					<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn focus-within:ring-primary inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5">
+					<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn focus-within:ring-primary-strong inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5">
 						@components.Icon("add", "h-4 w-4")
 						Choose
 						<input type="file" name="image" x-ref="choose" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" multiple class="sr-only" aria-label="Choose photos"/>
 					</label>
-					<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn focus-within:ring-primary inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5">
+					<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn focus-within:ring-primary-strong inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5">
 						@components.Icon("camera", "h-4 w-4")
 						Take
 						<input type="file" name="image" x-ref="take" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" capture="environment" class="sr-only" aria-label="Take a photo"/>
@@ -215,7 +215,7 @@ templ addPhotos(item service.Item, oob bool) {
 				<p class="text-muted-foreground text-xs" x-show="keep" x-cloak>Pick several at once. Each photo is saved on its own, exactly as taken; your details stay as they are.</p>
 				<div id="gallery-upload-indicator" class="htmx-indicator" role="status" aria-live="polite">
 					<p class="text-muted-foreground flex items-center gap-2 text-xs">
-						<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+						<svg class="text-primary-strong h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 						<span x-text="count === 1 ? 'Uploading 1 photo…' : `Uploading ${count} photos…`">Uploading photos…</span>
 					</p>
 				</div>

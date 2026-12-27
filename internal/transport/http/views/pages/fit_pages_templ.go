@@ -255,7 +255,7 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#fit-photos\" hx-swap=\"outerHTML\" hx-indicator=\"#fit-upload-indicator\" hx-disabled-elt=\"find input\"><label class=\"border-border bg-surface focus-within:ring-primary relative grid aspect-3/4 cursor-pointer place-items-center overflow-hidden rounded-xl border-3 border-dashed text-center focus-within:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#fit-photos\" hx-swap=\"outerHTML\" hx-indicator=\"#fit-upload-indicator\" hx-disabled-elt=\"find input\"><label class=\"border-border bg-surface focus-within:ring-primary-strong relative grid aspect-3/4 cursor-pointer place-items-center overflow-hidden rounded-xl border-3 border-dashed text-center focus-within:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

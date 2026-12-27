@@ -440,7 +440,7 @@ func PhotoSearchButton(target string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find input\" x-effect=\"photoPreview || $el.reset()\" class=\"shrink-0\"><label title=\"Search by photo\" class=\"border-border bg-card text-foreground hover:bg-surface focus-within:ring-primary flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 focus-within:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find input\" x-effect=\"photoPreview || $el.reset()\" class=\"shrink-0\"><label title=\"Search by photo\" class=\"border-border bg-card text-foreground hover:bg-surface focus-within:ring-primary-strong flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 focus-within:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -473,7 +473,7 @@ func PhotoSearchResults(groups []visual.HitGroup) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div data-photo-results x-effect=\"photoPreview || $el.remove()\" role=\"listbox\" aria-label=\"Photo search results\"><div data-photo-chip x-show=\"photoPreview\" x-cloak class=\"border-border bg-highlight text-ink mx-1 mt-1 flex w-fit items-center gap-2 rounded-full border-2 py-1 pr-1 pl-1 text-xs font-semibold shadow-sm\"><img :src=\"photoPreview\" alt=\"Photo you searched with\" class=\"border-border bg-card h-8 w-8 rounded-full border-2 object-cover\"> <span>Searching by this photo</span> <button type=\"button\" aria-label=\"Clear photo search\" @click=\"URL.revokeObjectURL(photoPreview); photoPreview = ''\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 focus:ring-3 focus:outline-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div data-photo-results x-effect=\"photoPreview || $el.remove()\" role=\"listbox\" aria-label=\"Photo search results\"><div data-photo-chip x-show=\"photoPreview\" x-cloak class=\"border-border bg-highlight text-ink mx-1 mt-1 flex w-fit items-center gap-2 rounded-full border-2 py-1 pr-1 pl-1 text-xs font-semibold shadow-sm\"><img :src=\"photoPreview\" alt=\"Photo you searched with\" class=\"border-border bg-card h-8 w-8 rounded-full border-2 object-cover\"> <span>Searching by this photo</span> <button type=\"button\" aria-label=\"Clear photo search\" @click=\"URL.revokeObjectURL(photoPreview); photoPreview = ''\" class=\"border-border bg-card text-foreground hover:bg-surface focus:ring-primary-strong flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 focus:ring-3 focus:outline-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

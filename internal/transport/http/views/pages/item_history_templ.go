@@ -432,7 +432,7 @@ func historyRowItem(row historyRow, rc historyRowCtx) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" title=\"Remove wear\" class=\"border-border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-primary flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 text-xs focus-visible:ring-3\">✕</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" title=\"Remove wear\" class=\"border-border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-primary-strong flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 text-xs focus-visible:ring-3\">✕</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

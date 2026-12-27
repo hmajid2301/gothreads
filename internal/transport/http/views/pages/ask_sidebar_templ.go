@@ -149,7 +149,7 @@ func askSidebar(in AskPageInput, drawerOnly bool) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">✕</button></div><a href=\"/ask/new\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-4 py-2 text-center text-sm font-semibold transition-all duration-150 ease-out\">+ New chat</a> <input type=\"search\" name=\"q\" aria-label=\"Search chats\" placeholder=\"Search chats…\" autocomplete=\"off\" hx-get=\"/ask/conversations\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#ask-conversations\" hx-swap=\"innerHTML\" hx-include=\"#ask-conversation-id\" @keydown.enter.prevent class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2 text-sm focus:ring-3 focus:outline-none\"><ul id=\"ask-conversations\" class=\"-mx-1 flex flex-col gap-1 px-1 py-1 lg:max-h-112 lg:overflow-y-auto\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">✕</button></div><a href=\"/ask/new\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-4 py-2 text-center text-sm font-semibold transition-all duration-150 ease-out\">+ New chat</a> <input type=\"search\" name=\"q\" aria-label=\"Search chats\" placeholder=\"Search chats…\" autocomplete=\"off\" hx-get=\"/ask/conversations\" hx-trigger=\"input changed delay:300ms, search\" hx-target=\"#ask-conversations\" hx-swap=\"innerHTML\" hx-include=\"#ask-conversation-id\" @keydown.enter.prevent class=\"border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2 text-sm focus:ring-3 focus:outline-none\"><ul id=\"ask-conversations\" class=\"-mx-1 flex flex-col gap-1 px-1 py-1 lg:max-h-112 lg:overflow-y-auto\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -613,7 +613,7 @@ func AskConversationRow(c service.StylistConversation, active bool, now time.Tim
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" required maxlength=\"80\" aria-label=\"Chat title\" class=\"border-border bg-card text-foreground focus:ring-primary w-full rounded-lg border-2 px-2 py-1 text-sm focus:ring-3 focus:outline-none\"><div id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" required maxlength=\"80\" aria-label=\"Chat title\" class=\"border-border bg-card text-foreground focus:ring-primary-strong w-full rounded-lg border-2 px-2 py-1 text-sm focus:ring-3 focus:outline-none\"><div id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

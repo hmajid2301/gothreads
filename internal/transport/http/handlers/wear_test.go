@@ -215,7 +215,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			},
 			wantStatus:    http.StatusOK,
 			wantInBody: []string{
-				"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", `role="grid"`, "worn with Saturday Market Run, today", `Washes <span class="tabular-nums opacity-70">1</span>`, "after 3 wears",
+				"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", `role="grid"`, "worn with Saturday Market Run, today", `Washes <span class="tabular-nums opacity-80">1</span>`, "after 3 wears",
 				fmt.Sprintf(`hx-delete="/items/%s/wears/%s"`, itemID, wearID), "Remove wear on " + wornOn.Format("2 Jan"),
 			},
 			wantNotInBody: []string{"Calendar"},

@@ -51,7 +51,7 @@ func TestUnitSegmentedTabs(t *testing.T) {
 			want: []string{
 				`<nav id="item-tabs" hx-swap-oob="true" aria-label="Item sections" tabindex="-1"`,
 				`hx-get="/items/1?tab=history"`, `hx-target="#item-tab"`,
-				`History <span class="tabular-nums opacity-70">12</span></a>`,
+				`History <span class="tabular-nums opacity-80">12</span></a>`,
 			},
 		},
 		{

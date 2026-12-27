@@ -215,7 +215,7 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 				aria-label="Product link"
 				autocomplete="off"
 				@keydown.enter.prevent="$refs.addLinkButton.click()"
-				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 			/>
 			<label x-show="addTab === 'photo'" x-cloak class="border-border bg-surface text-foreground hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-6 text-sm font-semibold">
 				<span aria-hidden="true">📷</span>

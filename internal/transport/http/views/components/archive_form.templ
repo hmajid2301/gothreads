@@ -117,7 +117,7 @@ templ ArchiveForm(in ArchiveFormInput) {
 					x-model="amount"
 					disabled?={ !service.ArchiveTakesAmount(in.details().Destination) }
 					:disabled={ fmt.Sprintf("!(%s)", archiveAmountShown) }
-					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 				/>
 				@CurrencySelect(CurrencySelectInput{ID: in.id("currency"), Selected: in.currency(), Attrs: archiveCurrencyAttrs(in.details().Destination)})
 			</div>
@@ -135,12 +135,12 @@ templ ArchiveForm(in ArchiveFormInput) {
 				if min := in.minLeftOn(); min != "" {
 					min={ min }
 				}
-				class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 			/>
 		</label>
 		<label class="flex flex-col gap-1.5">
 			<span class="text-foreground text-sm font-semibold">Anything else? (optional)</span>
-			<textarea name="note" maxlength="200" rows="3" placeholder="Where you sold it, who has it now…" class="border-border bg-surface text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none">{ in.note() }</textarea>
+			<textarea name="note" maxlength="200" rows="3" placeholder="Where you sold it, who has it now…" class="border-border bg-surface text-foreground placeholder:text-muted-foreground focus:ring-primary-strong w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none">{ in.note() }</textarea>
 		</label>
 		<div id={ in.id("errors") } aria-live="polite"></div>
 		<div class="flex justify-end gap-2">
@@ -187,7 +187,7 @@ templ archiveChips(in archiveChipsInput) {
 					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
 					class="peer sr-only"
 				/>
-				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
 			</label>
 		}
 	</fieldset>

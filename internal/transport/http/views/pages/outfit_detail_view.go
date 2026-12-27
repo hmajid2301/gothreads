@@ -257,7 +257,7 @@ func receiptFooter(outfit service.Outfit) string {
 }
 
 func wearPrimaryClass() string {
-	return "rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active focus-within:ring-ink flex-1 cursor-pointer border-3 px-4 py-3 text-center text-sm font-bold transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 max-md:order-last md:flex-none md:px-8 md:text-base"
+	return "rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active focus-within:ring-primary-strong flex-1 cursor-pointer border-3 px-4 py-3 text-center text-sm font-bold transition-all duration-150 ease-out focus-within:ring-3 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 max-md:order-last md:flex-none md:px-8 md:text-base"
 }
 
 func wearSecondaryClass() string {

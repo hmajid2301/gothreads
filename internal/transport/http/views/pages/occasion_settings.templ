@@ -31,7 +31,7 @@ templ OccasionSettings(occasions []service.Occasion) {
 								required
 								maxlength="32"
 								aria-label={ "Rename " + o.Name }
-								class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+								class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 							/>
 							<button type="submit" class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-3 px-3 py-2 text-sm font-semibold shadow-sm">Rename</button>
 							<button
@@ -61,7 +61,7 @@ templ OccasionSettings(occasions []service.Occasion) {
 					required
 					maxlength="32"
 					placeholder="e.g. Friday prayer"
-					class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 			</label>
 			@components.ButtonPrimary("Add", templ.Attributes{"type": "submit"})
@@ -80,7 +80,7 @@ templ OccasionSettings(occasions []service.Occasion) {
 								hx-vals={ occasionNameVals(o.Name) }
 								hx-target="#occasion-settings"
 								hx-swap="outerHTML"
-								class="text-foreground hover:text-primary cursor-pointer rounded-full px-2 text-xs font-semibold"
+								class="text-foreground hover:text-primary-strong cursor-pointer rounded-full px-2 text-xs font-semibold"
 							>Restore</button>
 						</li>
 					}

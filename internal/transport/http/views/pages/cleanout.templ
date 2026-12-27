@@ -267,7 +267,7 @@ templ cleanoutWhy() {
 		for _, o := range service.ArchiveWhys {
 			<label class="relative flex-shrink-0 cursor-pointer">
 				<input type="radio" name="why" value={ o.Value } checked?={ o.Value == service.CleanoutDefaultWhy } class="peer sr-only"/>
-				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary-strong block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
 			</label>
 		}
 	</fieldset>
@@ -401,7 +401,7 @@ templ cleanoutMarkSold(item service.Item) {
 				id={ fmt.Sprintf("cleanout-sold-%s", item.ID) }
 				placeholder="35.00"
 				required
-				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-24 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary-strong w-24 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 			/>
 			@components.CurrencySelect(components.CurrencySelectInput{ID: fmt.Sprintf("cleanout-sold-currency-%s", item.ID), Selected: cleanoutFollowUpCurrency(item)})
 			<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-2 px-3 py-2 text-sm font-semibold whitespace-nowrap">Mark sold</button>

@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -21,34 +22,67 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
-	photoID := uuid.Must(uuid.NewV7())
-	reloaded := service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}
+	item := service.Item{ID: itemID, Name: "Navy Oxford Shirt", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/back.png"}}}
+	full := item
+	full.Photos = make([]service.ItemPhoto, service.MaxItemPhotos-1)
+	queued := service.ItemUpload{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.ItemUploadStatusQueued, SourceFilename: "back.png", Photo: &service.ItemUploadPhoto{ItemID: itemID, ItemName: item.Name}}
+	png := photoFile{name: "back.png", data: testLargePNGBytes}
 
 	tests := []struct {
-		name       string
-		pathID     string
-		file       []byte
-		setupMock  func(*mocks.MockItemService)
-		wantStatus int
-		wantInBody []string
+		name           string
+		pathID         string
+		files          []photoFile
+		keepBackground string
+		setupMock      func(*mocks.MockItemService)
+		wantStatus     int
+		wantInBody     []string
 	}{
 		{
-			name:   "adds and re-renders gallery",
+			name:   "queues one job per photo and shows them in the dock",
 			pathID: itemID.String(),
-			file:   testLargePNGBytes,
+			files:  []photoFile{png, {name: "detail.png", data: testLargePNGBytes}},
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, ImageData: testLargePNGBytes}).Return(service.ItemPhoto{ID: photoID}, nil)
-				svc.EXPECT().GetItem(mock.Anything, itemID).Return(reloaded, nil)
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testLargePNGBytes}).Return(queued, nil).Once()
+				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "detail.png", ImageData: testLargePNGBytes}).Return(queued, nil).Once()
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, "Photo added"},
+			wantInBody: []string{
+				`id="item-gallery"`, fmt.Sprintf(`hx-get="/items/%s/photos?have=2"`, itemID), `hx-trigger="every 2s"`,
+				`id="item-upload-queue-panel"`, `hx-swap-oob="outerHTML"`, "Adding 2 photos",
+			},
 		},
 		{
-			name:   "limit reached",
-			pathID: itemID.String(),
-			file:   testLargePNGBytes,
+			name:           "keep background is sent with every photo",
+			pathID:         itemID.String(),
+			files:          []photoFile{png},
+			keepBackground: "1",
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemPhoto{}, service.ErrItemPhotoLimit)
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, service.AddItemPhotoInput{UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testLargePNGBytes, KeepBackground: true}).Return(queued, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{queued}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Adding 1 photo"},
+		},
+		{
+			name:   "too many photos for the room left",
+			pathID: itemID.String(),
+			files:  []photoFile{png, png},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(full, nil)
+			},
+			wantStatus: http.StatusUnprocessableEntity,
+			wantInBody: []string{"You can add 1 more photo"},
+		},
+		{
+			name:   "limit reached while queueing",
+			pathID: itemID.String(),
+			files:  []photoFile{png},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemUpload{}, service.ErrItemPhotoLimit)
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantInBody: []string{"maximum number of photos"},
@@ -56,18 +90,19 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 		{
 			name:   "item not found",
 			pathID: itemID.String(),
-			file:   testLargePNGBytes,
+			files:  []photoFile{png},
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemPhoto{}, service.ErrItemNotFound)
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:   "service error",
 			pathID: itemID.String(),
-			file:   testLargePNGBytes,
+			files:  []photoFile{png},
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemPhoto{}, assert.AnError)
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.Anything).Return(service.ItemUpload{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to upload photo"},
@@ -75,19 +110,20 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 		{
 			name:   "converts an avif saved as .jpg to jpeg",
 			pathID: itemID.String(),
-			file:   testAVIFBytes,
+			files:  []photoFile{{name: "back.jpg", data: testAVIFBytes}},
 			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 				svc.EXPECT().AddItemPhoto(mock.Anything, mock.MatchedBy(func(in service.AddItemPhotoInput) bool {
 					return http.DetectContentType(in.ImageData) == "image/jpeg"
-				})).Return(service.ItemPhoto{ID: photoID}, nil)
-				svc.EXPECT().GetItem(mock.Anything, itemID).Return(reloaded, nil)
+				})).Return(queued, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Photo added"},
+			wantInBody: []string{"Adding 1 photo"},
 		},
-		{name: "not an image", pathID: itemID.String(), file: []byte("hello"), wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPG, PNG or WebP allowed"}},
+		{name: "not an image", pathID: itemID.String(), files: []photoFile{{name: "a.png", data: []byte("hello")}}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPG, PNG or WebP allowed"}},
 		{name: "no photo", pathID: itemID.String(), wantStatus: http.StatusBadRequest},
-		{name: "invalid id", pathID: "nope", file: testLargePNGBytes, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
+		{name: "invalid id", pathID: "nope", files: []photoFile{png}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
 	}
 
 	for _, tt := range tests {
@@ -101,12 +137,13 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 
 			var body bytes.Buffer
 			writer := multipart.NewWriter(&body)
-			if tt.file != nil {
-				part, err := writer.CreateFormFile("image", "back.png")
+			for _, f := range tt.files {
+				part, err := writer.CreateFormFile("image", f.name)
 				require.NoError(t, err)
-				_, err = part.Write(tt.file)
+				_, err = part.Write(f.data)
 				require.NoError(t, err)
 			}
+			require.NoError(t, writer.WriteField("keep_background", tt.keepBackground))
 			require.NoError(t, writer.Close())
 
 			req := authedRequest(t, http.MethodPost, "/items/"+tt.pathID+"/photos", &body, userID)
@@ -119,6 +156,51 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitItemHandler_Photos(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Navy Oxford Shirt", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/back.png"}}}
+
+	tests := []struct {
+		name       string
+		have       string
+		pending    int
+		wantStatus int
+		wantIn     []string
+		wantNotIn  []string
+	}{
+		{name: "nothing new while photos are pending", have: "2", pending: 1, wantStatus: http.StatusNoContent},
+		{name: "new photo while others are pending keeps polling", have: "1", pending: 1, wantStatus: http.StatusOK, wantIn: []string{`src="/images/back.png?w=480"`, `hx-trigger="every 2s"`, "?have=2"}},
+		{name: "all photos done stops polling", have: "1", wantStatus: http.StatusOK, wantIn: []string{`id="item-gallery"`, `hx-swap-oob="innerHTML:#care-photo-options"`}, wantNotIn: []string{`hx-trigger="every 2s"`}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
+
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/items/%s/photos?have=%s", itemID, tt.have), nil, userID)
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+
+			handler.Photos(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantIn {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotIn {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}
@@ -185,4 +267,9 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 			}
 		})
 	}
+}
+
+type photoFile struct {
+	name string
+	data []byte
 }

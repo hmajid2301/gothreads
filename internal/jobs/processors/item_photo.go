@@ -1,0 +1,67 @@
+package processors
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/jobpayloads"
+	"gothreads/internal/service"
+	appstore "gothreads/internal/store"
+	"gothreads/internal/store/db"
+	storequeue "gothreads/internal/store/queue"
+)
+
+type ItemPhotoService interface {
+	ProcessItemPhoto(ctx context.Context, input service.ProcessItemPhotoInput) (service.ItemPhoto, error)
+}
+
+type ItemPhoto struct {
+	Svc ItemPhotoService
+}
+
+func (p *ItemPhoto) Process(ctx context.Context, raw json.RawMessage) error {
+	var payload jobpayloads.ItemPhotoJob
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return fmt.Errorf("failed to unmarshal item photo payload: %w", err)
+	}
+
+	_, err := p.Svc.ProcessItemPhoto(ctx, service.ProcessItemPhotoInput{
+		JobID:          payload.JobID,
+		ItemID:         payload.ItemID,
+		SourceImageKey: payload.SourceImageKey,
+		KeepBackground: payload.KeepBackground,
+		MakeCover:      payload.MakeCover,
+	})
+	return riverOutcome(err)
+}
+
+func (d *JobEnqueuer) EnqueueItemPhoto(ctx context.Context, input service.EnqueueItemPhotoInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.ItemPhotoJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, notRetryable: service.ErrUploadNotRetryable, inTx: func(q *db.Queries, jobID uuid.UUID) error {
+		if input.AdoptSource {
+			return appstore.AdoptUploadOriginalForRetry(ctx, q, appstore.AdoptUploadOriginalInput{
+				Key: input.SourceImageKey, OldJobID: input.Replaces, NewJobID: jobID,
+			})
+		}
+		return appstore.RecordUploadOriginal(ctx, q, input.SourceImageKey, jobID)
+	}, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.ItemPhotoJob{
+				JobID:          jobID,
+				ItemID:         input.ItemID,
+				SourceImageKey: input.SourceImageKey,
+				KeepBackground: input.KeepBackground,
+				MakeCover:      input.MakeCover,
+			},
+			DedupKey: fmt.Sprintf("%s:%s", jobID, input.SourceImageKey),
+			Options: storequeue.EnqueueOptions{
+				Queue:         "ai",
+				MaxAttempts:   5,
+				UniqueByQueue: true,
+			},
+		}
+	}})
+}

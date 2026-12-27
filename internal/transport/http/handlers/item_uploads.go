@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime/multipart"
 	"net/http"
 
@@ -15,7 +14,6 @@ import (
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
-	"gothreads/internal/transport/http/views/pages"
 )
 
 func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -112,42 +110,6 @@ func (h *ItemHandler) renderUploadRetry(w http.ResponseWriter, r *http.Request, 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = components.ItemUploadQueuePanelOOB([]service.ItemUpload{result.upload}).Render(ctx, w)
 	_ = components.ItemUploadQueueCardOOB([]service.ItemUpload{result.upload}).Render(ctx, w)
-}
-
-func (h *ItemHandler) ReplaceImage(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
-
-	itemID, err := uuid.FromString(r.PathValue("id"))
-	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
-		return
-	}
-
-	files, err := h.readImageFiles(w, r)
-	if err != nil {
-		return
-	}
-	if len(files) != 1 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose one photo")
-		return
-	}
-
-	item, err := h.service.ReplaceItemImage(ctx, user.UserID, itemID, files[0].ImageData)
-	if err != nil {
-		if errors.Is(err, service.ErrItemNotFound) {
-			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
-			return
-		}
-		h.logger.ErrorContext(ctx, "failed to replace item image", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to replace photo")
-		return
-	}
-
-	templ.Handler(templ.Join(
-		pages.ItemPhoto(item, true),
-		components.Toast("Photo replaced", components.ToastSuccess),
-	)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {

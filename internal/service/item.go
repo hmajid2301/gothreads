@@ -15,7 +15,6 @@ import (
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/colours"
-	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/service/patterns"
 	"gothreads/internal/store/db"
 )
@@ -58,9 +57,9 @@ type RepairCostAttacher interface {
 
 type ItemTransactions interface {
 	RecordReplacementImage(ctx context.Context, key string) error
-	ReplaceCover(ctx context.Context, input ReplaceCoverInput) error
 	ItemJobCompleter
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
+	CompleteItemPhotoJob(ctx context.Context, input CompleteItemPhotoJobInput) (CompleteItemPhotoJobResult, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
 	CreateClone(ctx context.Context, input CreateCloneInput) (Item, error)
 	LinkCopy(ctx context.Context, input LinkCopyInput) error
@@ -683,37 +682,6 @@ func (s *ItemService) checkAcquiredBeforeLeft(ctx context.Context, itemID uuid.U
 		return ErrAcquiredAfterLeftOn
 	}
 	return nil
-}
-
-type ReplaceCoverInput struct {
-	ItemID uuid.UUID
-	Key    string
-}
-
-func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (Item, error) {
-	if _, err := s.GetItem(ctx, itemID); err != nil {
-		return Item{}, err
-	}
-
-	oriented, err := imageprocessing.ProcessImage(imageData)
-	if err != nil {
-		oriented = imageData
-	}
-	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented, itemEdit: true})
-	if err != nil {
-		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
-	}
-
-	if err := s.transactions.ReplaceCover(ctx, ReplaceCoverInput{ItemID: itemID, Key: key}); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return Item{}, ErrItemNotFound
-		}
-		return Item{}, fmt.Errorf("failed to set item image: %w", err)
-	}
-	s.queueEmbed(ctx, itemID)
-	purgeOGCards(ctx, s.logger, s.ogCards, userID)
-
-	return s.GetItem(ctx, itemID)
 }
 
 type CreateCloneInput struct {

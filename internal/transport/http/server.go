@@ -341,7 +341,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
 	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
-	authed.HandleFunc("PUT /items/{id}/image", s.handlers.Item.ReplaceImage)
+	authed.HandleFunc("GET /items/{id}/photos", s.handlers.Item.Photos)
 	authed.HandleFunc("POST /items/{id}/photos", s.handlers.Item.AddPhoto)
 	authed.HandleFunc("DELETE /items/{id}/photos/{photoID}", s.handlers.Item.DeletePhoto)
 	authed.HandleFunc("POST /items/{id}/photos/{photoID}/cover", s.handlers.Item.SetPhotoAsCover)

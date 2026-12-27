@@ -43,7 +43,6 @@ type ItemService interface {
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)
 	ListRetailers(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
-	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
 	SetItemInWash(ctx context.Context, itemID uuid.UUID, inWash bool) (service.Item, error)
@@ -57,7 +56,8 @@ type ItemService interface {
 	SuggestCareIcons(ctx context.Context, in service.SuggestCareIconsInput) ([]carelabel.Instruction, error)
 	StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
-	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemPhoto, error)
+	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error)
+	CountPendingItemPhotos(ctx context.Context, userID, itemID uuid.UUID) (int, error)
 	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
 	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
 }

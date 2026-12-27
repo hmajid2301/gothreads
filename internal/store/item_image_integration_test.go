@@ -14,47 +14,6 @@ import (
 	"gothreads/internal/store/db"
 )
 
-func TestIntegrationItemStore_ReplaceCover(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name         string
-		galleryRef   bool
-		wantOldState string
-	}{
-		{name: "retires unreferenced cover", wantOldState: "claimed_for_delete"},
-		{name: "keeps cover still used in gallery", galleryRef: true, wantOldState: "adopted"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			env := setupWearStore(t)
-			userID := createUser(t, env.pool)
-			ctx := authContext(t.Context(), userID)
-			item := createItem(t, ctx, env.items, userID)
-			tx := store.NewItemTransactions(env.pool)
-			q := db.New(env.pool)
-			require.NoError(t, tx.RecordReplacementImage(ctx, "old.png"))
-			require.NoError(t, tx.ReplaceCover(ctx, service.ReplaceCoverInput{ItemID: item.ID, Key: "old.png"}))
-			if tc.galleryRef {
-				_, err := tx.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: item.ID, ImageURL: "/images/old.png", MaxPhotos: service.MaxItemPhotos})
-				require.NoError(t, err)
-			}
-
-			require.NoError(t, tx.RecordReplacementImage(ctx, "new.png"))
-			require.NoError(t, tx.ReplaceCover(ctx, service.ReplaceCoverInput{ItemID: item.ID, Key: "new.png"}))
-
-			got, err := env.items.GetItem(ctx, item.ID)
-			require.NoError(t, err)
-			require.Equal(t, "/images/new.png", got.ImageURL)
-			state, err := q.GetUploadObjectState(ctx, "new.png")
-			require.NoError(t, err)
-			require.Equal(t, "adopted", state)
-			state, err = q.GetUploadObjectState(ctx, "old.png")
-			require.NoError(t, err)
-			require.Equal(t, tc.wantOldState, state)
-		})
-	}
-}
-
 func TestIntegrationItemStore_AbandonedReplacement(t *testing.T) {
 	t.Parallel()
 
@@ -64,26 +23,27 @@ func TestIntegrationItemStore_AbandonedReplacement(t *testing.T) {
 	item := createItem(t, ctx, env.items, userID)
 	tx := store.NewItemTransactions(env.pool)
 	q := db.New(env.pool)
-	input := service.ReplaceCoverInput{ItemID: item.ID, Key: "abandoned.png"}
-	require.NoError(t, tx.RecordReplacementImage(ctx, input.Key))
+	input := service.CreateItemPhotoParams{ItemID: item.ID, UploadKey: "abandoned.png", MaxPhotos: service.MaxItemPhotos}
+	require.NoError(t, tx.RecordReplacementImage(ctx, input.UploadKey))
 
-	_, err := q.SettleOrphanUploadCandidate(ctx, input.Key)
+	_, err := q.SettleOrphanUploadCandidate(ctx, input.UploadKey)
 	require.ErrorIs(t, err, pgx.ErrNoRows)
-	_, err = env.pool.Exec(ctx, `UPDATE upload_objects SET updated_at = now() - interval '2 hours' WHERE key = $1`, input.Key)
+	_, err = env.pool.Exec(ctx, `UPDATE upload_objects SET updated_at = now() - interval '2 hours' WHERE key = $1`, input.UploadKey)
 	require.NoError(t, err)
 	work, err := store.NewUploadObjectStore(env.pool).ListUploadObjectWork(ctx, 10)
 	require.NoError(t, err)
 	require.Len(t, work, 1)
-	require.Equal(t, input.Key, work[0].Key)
+	require.Equal(t, input.UploadKey, work[0].Key)
 	require.Equal(t, "orphan", work[0].Work)
-	state, err := q.SettleOrphanUploadCandidate(ctx, input.Key)
+	state, err := q.SettleOrphanUploadCandidate(ctx, input.UploadKey)
 	require.NoError(t, err)
 	require.Equal(t, "claimed_for_delete", state)
 
-	require.Error(t, tx.ReplaceCover(ctx, input))
+	_, err = tx.CreateItemPhoto(ctx, input)
+	require.Error(t, err)
 	got, err := env.items.GetItem(ctx, item.ID)
 	require.NoError(t, err)
-	require.NotEqual(t, "/images/abandoned.png", got.ImageURL)
+	require.Empty(t, got.Photos)
 }
 
 func TestIntegrationItemStore_ReplacementMigrationRoundTrip(t *testing.T) {

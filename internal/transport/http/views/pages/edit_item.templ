@@ -70,31 +70,7 @@ templ EditItem(input EditItemInput) {
 			}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-3">
-					@ItemPhoto(item, false)
-					<form
-						hx-put={ fmt.Sprintf("/items/%s/image", item.ID) }
-						hx-encoding="multipart/form-data"
-						hx-ext="ignore:json-enc"
-						hx-trigger="change"
-						hx-swap="none"
-						hx-indicator="#photo-spinner"
-						hx-disabled-elt="find fieldset"
-						hx-on::after-request="this.reset()"
-						x-data
-					>
-						<fieldset class="flex flex-wrap items-center gap-3">
-							<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								🖼️ Replace photo
-								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="hidden"/>
-							</label>
-							<label class="border-border rounded-btn bg-card text-foreground hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								📷 Take photo
-								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" capture="environment" class="hidden"/>
-							</label>
-							@components.UploadingIndicator("photo-spinner", "Uploading photo…")
-						</fieldset>
-						<p class="text-muted-foreground mt-1.5 text-xs">Saves straight away. The background is removed automatically; your details stay as they are.</p>
-					</form>
+					@ItemPhoto(item)
 				</div>
 				<div class="flex flex-col gap-4">
 					<form
@@ -335,14 +311,9 @@ templ EditItem(input EditItemInput) {
 	}
 }
 
-templ ItemPhoto(item service.Item, oob bool) {
-	<div
-		id="item-photo"
-		if oob {
-			hx-swap-oob="true"
-		}
-	>
-		@ItemGallery(item, true)
+templ ItemPhoto(item service.Item) {
+	<div id="item-photo">
+		@ItemGallery(ItemGalleryInput{Item: item, Editable: true})
 	</div>
 }
 
@@ -427,7 +398,7 @@ func editItemXData(item service.Item) string {
 func draftSourceNote(item service.Item) string {
 	note := "Details were read from the shop page, and AI filled any gaps. Check them before marking as done."
 	if item.ImageURL == "" {
-		note += " We couldn't save the shop's photo, so add your own with Replace photo."
+		note += " We couldn't save the shop's photo, so add your own under Add photos."
 	}
 	return note
 }

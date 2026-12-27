@@ -51,7 +51,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="md:self-start md:tall:sticky md:tall:top-24">
-					@ItemGallery(item, true)
+					@ItemGallery(ItemGalleryInput{Item: item, Editable: true})
 				</div>
 				<div class="flex min-w-0 flex-col gap-5">
 					<div>

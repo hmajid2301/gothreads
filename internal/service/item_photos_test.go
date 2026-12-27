@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
@@ -21,66 +23,220 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
-	photoID := uuid.Must(uuid.NewV7())
-	isPhotoKey := mock.MatchedBy(func(key string) bool {
-		return strings.HasPrefix(key, fmt.Sprintf("items/%s/photos/%s/", userID, itemID))
-	})
-	dbErr := errors.New("db down")
+	jobID := uuid.Must(uuid.NewV7())
+	storeErr := errors.New("garage down")
 
 	tests := []struct {
-		name       string
-		missing    bool
-		full       bool
-		noCover    bool
-		rembgFails bool
-		saveErr    error
-		wantErr    error
+		name           string
+		missing        bool
+		full           bool
+		keepBackground bool
+		makeCover      bool
+		putErr         error
+		enqueueErr     error
+		wantErr        error
+		wantStatus     service.ItemUploadStatus
 	}{
-		{name: "uploads and saves with the background removed"},
-		{name: "first photo on an item without a cover becomes the cover", noCover: true},
-		{name: "keeps the original when background removal fails", rembgFails: true},
+		{name: "stores the original and queues one photo job", wantStatus: service.ItemUploadStatusQueued},
+		{name: "keep background and make cover travel with the job", keepBackground: true, makeCover: true, wantStatus: service.ItemUploadStatusQueued},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
-		{name: "limit reached uploads nothing", full: true, wantErr: service.ErrItemPhotoLimit},
-		{name: "concurrent insert hits the limit and leaves cleanup to the worker", saveErr: service.ErrNotFound, wantErr: service.ErrItemPhotoLimit},
-		{name: "store failure leaves cleanup to the worker", saveErr: dbErr, wantErr: dbErr},
+		{name: "item at the photo limit queues nothing", full: true, wantErr: service.ErrItemPhotoLimit},
+		{name: "storage failure records a failed upload for the dock", putErr: storeErr, wantStatus: service.ItemUploadStatusFailed},
+		{name: "enqueue failure deletes the original and records a failed upload", enqueueErr: storeErr, wantStatus: service.ItemUploadStatusFailed},
+		{name: "unknown commit outcome is returned as is", enqueueErr: service.ErrJobDispatchCommitUnknown, wantErr: service.ErrJobDispatchCommitUnknown},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
+			svc, store, uploads, photos, _, _, jobs := newTestItemService(t)
 			switch {
 			case tt.missing:
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			case tt.full:
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, make([]db.ListItemPhotosRow, service.MaxItemPhotos))
 			default:
-				cover := itemPtr("/images/cover.png")
-				if tt.noCover {
-					cover = nil
-					store.EXPECT().SwapItemPhotoWithCover(mock.Anything, db.SwapItemPhotoWithCoverParams{ItemID: itemID, ID: photoID}).Return("", nil)
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, Name: "Navy Oxford Shirt"}, nil)
+				var sourceKey string
+				photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.MatchedBy(func(key string) bool {
+					sourceKey = key
+					return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".png")
+				}), "image/png").Return(tt.putErr)
+				if tt.putErr == nil {
+					jobs.EXPECT().EnqueueItemPhoto(mock.Anything, mock.MatchedBy(func(in service.EnqueueItemPhotoInput) bool {
+						state, err := jobpayloads.UnmarshalItemPhotoState(in.Job.Payload)
+						require.NoError(t, err)
+						return in.Job.UserID == userID && in.Job.Kind == service.ItemPhotoJobKind && in.Job.Label == "back.png" &&
+							in.ItemID == itemID && in.SourceImageKey == sourceKey && in.KeepBackground == tt.keepBackground && in.MakeCover == tt.makeCover &&
+							state == jobpayloads.ItemPhotoState{
+								ItemID: itemID.String(), ItemName: "Navy Oxford Shirt", SourceFilename: "back.png", SourceImageKey: sourceKey,
+								SourceContentType: "image/png", KeepBackground: tt.keepBackground, MakeCover: tt.makeCover,
+							}
+					})).Return(service.JobSnapshot{ID: jobID, Kind: service.ItemPhotoJobKind, Status: service.JobStatusQueued}, tt.enqueueErr)
 				}
-				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, ImageUrl: cover}, nil)
-				if tt.rembgFails {
-					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg down"))
-				} else {
-					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				if tt.enqueueErr != nil && !errors.Is(tt.enqueueErr, service.ErrJobDispatchCommitUnknown) {
+					photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(nil)
 				}
-				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
-				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, "image/png").Return(nil)
-				store.transactions.EXPECT().CreateItemPhoto(mock.Anything, mock.MatchedBy(func(p service.CreateItemPhotoParams) bool {
-					return p.ItemID == itemID && p.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(p.UploadKey, "items/")
-				})).Return(service.ItemPhoto{ID: photoID}, tt.saveErr)
+				if tt.wantStatus == service.ItemUploadStatusFailed {
+					uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+						return in.Kind == service.ItemPhotoJobKind && in.Status == service.JobStatusFailed && in.FailureConfirmed && in.ErrorMessage != ""
+					})).Return(service.JobSnapshot{ID: jobID, Kind: service.ItemPhotoJobKind, Status: service.JobStatusFailed}, nil)
+				}
 			}
 
-			got, err := svc.AddItemPhoto(t.Context(), service.AddItemPhotoInput{UserID: userID, ItemID: itemID, ImageData: testPNG})
+			got, err := svc.AddItemPhoto(t.Context(), service.AddItemPhotoInput{
+				UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testPNG, KeepBackground: tt.keepBackground, MakeCover: tt.makeCover,
+			})
+
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, photoID, got.ID)
+			assert.Equal(t, jobID, got.ID)
+			assert.Equal(t, tt.wantStatus, got.Status)
+		})
+	}
+}
+
+func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	photoID := uuid.Must(uuid.NewV7())
+	lastTry := service.JobAttempt{Attempt: 5, MaxAttempts: 5}
+	earlyTry := service.JobAttempt{Attempt: 1, MaxAttempts: 5}
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name           string
+		completed      bool
+		image          []byte
+		keepBackground bool
+		makeCover      bool
+		rembgErr       error
+		completeErr    error
+		becameCover    bool
+		attempt        service.JobAttempt
+		wantStatus     string
+		wantMessage    string
+		wantPermanent  bool
+	}{
+		{name: "removes the background and saves the photo", image: testPNG, attempt: lastTry},
+		{name: "keep background skips rembg", image: testPNG, keepBackground: true, attempt: lastTry},
+		{name: "make cover is passed to the store and re-embeds the item", image: testPNG, makeCover: true, becameCover: true, attempt: lastTry},
+		{name: "rembg failure keeps the original photo", image: testPNG, rembgErr: errors.New("rembg down"), attempt: lastTry},
+		{name: "already completed job does nothing", completed: true, attempt: lastTry},
+		{
+			name: "unreadable photo fails without retrying", image: []byte("not an image"), attempt: earlyTry,
+			wantStatus: service.JobStatusFailed, wantMessage: "Couldn't read that photo. Try a JPG, PNG or WebP.", wantPermanent: true,
+		},
+		{
+			name: "photo limit fails without retrying", image: testPNG, completeErr: service.ErrItemPhotoLimit, attempt: earlyTry,
+			wantStatus: service.JobStatusFailed, wantMessage: "This item already has the maximum number of photos.", wantPermanent: true,
+		},
+		{
+			name: "deleted item fails without retrying", image: testPNG, completeErr: service.ErrNotFound, attempt: earlyTry,
+			wantStatus: service.JobStatusFailed, wantMessage: "This item was deleted.", wantPermanent: true,
+		},
+		{name: "store failure retries while attempts remain", image: testPNG, completeErr: dbErr, attempt: earlyTry, wantStatus: service.JobStatusRetrying},
+		{
+			name: "store failure fails on the last attempt", image: testPNG, completeErr: dbErr, attempt: lastTry,
+			wantStatus: service.JobStatusFailed, wantMessage: "Couldn't add this photo. Try again in a moment.",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			jobID := uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			ctx = service.ContextWithJobAttempt(ctx, tt.attempt)
+			isPhotoKey := mock.MatchedBy(func(key string) bool {
+				return strings.HasPrefix(key, fmt.Sprintf("items/%s/photos/%s/", userID, itemID))
+			})
+			svc, store, uploads, photos, rembg, _, _ := newTestItemService(t)
+			if tt.completed {
+				uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID, Status: service.JobStatusCompleted}, nil)
+			} else {
+				uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
+				uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+				photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(tt.image, "image/png", nil)
+			}
+			readable := !tt.completed && string(tt.image) != "not an image"
+			if readable {
+				wantType := "image/png"
+				if !tt.keepBackground {
+					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), tt.rembgErr)
+				}
+				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, wantType).Return(nil)
+				store.transactions.EXPECT().CompleteItemPhotoJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemPhotoJobInput) bool {
+					return in.JobID == jobID && in.UserID == userID && in.ItemID == itemID && in.MakeCover == tt.makeCover &&
+						in.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(in.UploadKey, fmt.Sprintf("items/%s/photos/%s/", userID, itemID))
+				})).Return(service.CompleteItemPhotoJobResult{Photo: service.ItemPhoto{ID: photoID}, BecameCover: tt.becameCover}, tt.completeErr)
+			}
+			if tt.wantStatus != "" {
+				uploads.EXPECT().MarkJobOutcome(mock.Anything, service.MarkJobOutcomeInput{ID: jobID, Status: tt.wantStatus, Message: tt.wantMessage}).Return(nil)
+			}
+
+			got, err := svc.ProcessItemPhoto(ctx, service.ProcessItemPhotoInput{
+				JobID: jobID, ItemID: itemID, SourceImageKey: "items/source.png", KeepBackground: tt.keepBackground, MakeCover: tt.makeCover,
+			})
+
+			if tt.wantStatus != "" {
+				require.Error(t, err)
+				assert.Equal(t, tt.wantPermanent, errors.Is(err, service.ErrJobPermanent))
+				return
+			}
+			require.NoError(t, err)
+			if !tt.completed {
+				assert.Equal(t, photoID, got.ID)
+			}
+		})
+	}
+}
+
+func TestUnitItemService_CountPendingItemPhotos(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	other := uuid.Must(uuid.NewV7())
+	job := func(item uuid.UUID, status string) service.JobSnapshot {
+		return service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: status, Payload: fmt.Appendf(nil, `{"item_id":%q}`, item)}
+	}
+
+	tests := []struct {
+		name string
+		jobs []service.JobSnapshot
+		want int
+	}{
+		{name: "no jobs", want: 0},
+		{
+			name: "counts queued, processing and retrying photos of this item only",
+			jobs: []service.JobSnapshot{
+				job(itemID, service.JobStatusQueued), job(itemID, service.JobStatusProcessing), job(itemID, service.JobStatusRetrying),
+				job(itemID, service.JobStatusCompleted), job(itemID, service.JobStatusFailed), job(other, service.JobStatusQueued),
+			},
+			want: 3,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _, uploads, _, _, _, _ := newTestItemService(t)
+			uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemPhotoJobKind}, mock.Anything).Return(tt.jobs, nil)
+
+			got, err := svc.CountPendingItemPhotos(t.Context(), userID, itemID)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

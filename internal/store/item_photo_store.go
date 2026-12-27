@@ -2,11 +2,15 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
@@ -64,4 +68,64 @@ func (s *ItemTransactions) DeleteItemPhoto(ctx context.Context, input service.De
 		return fmt.Errorf("failed to remove item photo: %w", err)
 	}
 	return nil
+}
+
+func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input service.CompleteItemPhotoJobInput) (service.CompleteItemPhotoJobResult, error) {
+	var result service.CompleteItemPhotoJobResult
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if _, err := q.LockCurrentUserForWrite(ctx); err != nil {
+			return fmt.Errorf("failed to lock item photo job owner: %w", mapNotFound(err))
+		}
+		job, err := q.LockItemJob(ctx, db.LockItemJobParams{ID: input.JobID, UserID: input.UserID, Kind: service.ItemPhotoJobKind})
+		if err != nil {
+			return fmt.Errorf("failed to lock item photo job: %w", mapNotFound(err))
+		}
+		if job.Status == db.JobStatusCompleted {
+			return nil
+		}
+		if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
+			return fmt.Errorf("failed to lock item for photo: %w", mapNotFound(err))
+		}
+		item, err := q.GetItem(ctx, input.ItemID)
+		if err != nil {
+			return fmt.Errorf("failed to get item for photo: %w", mapNotFound(err))
+		}
+		if err := adoptItemImage(ctx, q, input.UploadKey); err != nil {
+			return err
+		}
+		row, err := q.CreateItemPhoto(ctx, db.CreateItemPhotoParams{
+			ItemID:    input.ItemID,
+			ImageUrl:  fmt.Sprintf("%s%s", imageProxyPrefix, input.UploadKey),
+			MaxPhotos: int32(input.MaxPhotos), //nolint:gosec // bounded by service.MaxItemPhotos
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return service.ErrItemPhotoLimit
+		}
+		if err != nil {
+			return fmt.Errorf("failed to create item photo: %w", err)
+		}
+		result.Photo = service.ItemPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: timeFromTimestamptz(row.CreatedAt)}
+		if input.MakeCover || item.Item.ImageUrl == nil || *item.Item.ImageUrl == "" {
+			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: row.ID}); err != nil {
+				return fmt.Errorf("failed to make item photo the cover: %w", err)
+			}
+			result.BecameCover = true
+		}
+		if _, err := q.ClaimJobUploadOriginals(ctx, uuid.NullUUID{UUID: input.JobID, Valid: true}); err != nil {
+			return fmt.Errorf("failed to claim item photo original: %w", err)
+		}
+		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{PhotoID: row.ID.String(), PhotoURL: row.ImageUrl})
+		if err != nil {
+			return fmt.Errorf("failed to marshal item photo result: %w", err)
+		}
+		if err := (&ItemUploadStore{queries: q}).MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: input.JobID, Result: jobResult}); err != nil {
+			return fmt.Errorf("failed to complete item photo job: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return service.CompleteItemPhotoJobResult{}, fmt.Errorf("failed to save item photo job result: %w", err)
+	}
+	return result, nil
 }

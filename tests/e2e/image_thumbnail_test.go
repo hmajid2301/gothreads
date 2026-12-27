@@ -30,7 +30,7 @@ func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
 
-	require.NoError(t, page.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#item-photo input[aria-label='Choose photos']").SetInputFiles([]playwright.InputFile{
 		{Name: "coat.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	editImg := page.Locator("#item-photo img").First()

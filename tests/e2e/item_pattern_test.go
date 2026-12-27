@@ -48,7 +48,7 @@ func TestE2EItemPattern_Suggest(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
-	require.NoError(t, page.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#item-photo input[aria-label='Choose photos']").SetInputFiles([]playwright.InputFile{
 		{Name: "cover.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
 	require.NoError(t, expect.Locator(page.Locator("#item-photo img").First()).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))

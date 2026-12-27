@@ -90,29 +90,19 @@ func TestUnitEditItemBasics(t *testing.T) {
 	}
 }
 
-func TestUnitEditItemPhotoSwapsOutOfBandOnlyInReplaceResponse(t *testing.T) {
+func TestUnitEditItemPhotoArea(t *testing.T) {
 	t.Parallel()
 
 	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", ImageURL: "/images/items/rust.png"}
 
-	tests := []struct {
-		name    string
-		html    string
-		wantOOB bool
-	}{
-		{name: "full edit page", html: render(t, pages.EditItem(pages.EditItemInput{Item: item})), wantOOB: false},
-		{name: "replace photo response", html: render(t, pages.ItemPhoto(item, true)), wantOOB: true},
-	}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item}))
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			assert.Contains(t, tt.html, `id="item-photo"`)
-			assert.Contains(t, tt.html, `src="/images/items/rust.png"`)
-			assert.Equal(t, tt.wantOOB, strings.Contains(tt.html, `id="item-photo" hx-swap-oob="true"`))
-		})
-	}
+	assert.Contains(t, html, `id="item-photo"`)
+	assert.Contains(t, html, `src="/images/items/rust.png"`)
+	assert.Contains(t, html, ">Add photos</p>")
+	assert.NotContains(t, html, "Replace photo")
+	assert.NotContains(t, html, "Take photo")
+	assert.NotContains(t, html, fmt.Sprintf(`hx-put="/items/%s/image"`, item.ID))
 }
 
 func TestUnitEditItemGroups(t *testing.T) {

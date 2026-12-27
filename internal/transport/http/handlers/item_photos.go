@@ -3,8 +3,10 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -26,26 +28,100 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	imageData, ok := readImageUpload(h.logger, w, r)
-	if !ok {
+	files, err := h.readImageFiles(w, r)
+	if err != nil {
 		return
 	}
 
-	_, err = h.service.AddItemPhoto(ctx, service.AddItemPhotoInput{UserID: user.UserID, ItemID: itemID, ImageData: imageData})
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		h.photoUploadError(w, r, err)
+		return
+	}
+	if room := service.MaxItemPhotos - len(item.Photos); len(files) > room {
+		response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, photoRoomMessage(room))
+		return
+	}
+
+	keep := r.FormValue("keep_background") == "1"
+	for _, file := range files {
+		if _, err := h.service.AddItemPhoto(ctx, service.AddItemPhotoInput{
+			UserID: user.UserID, ItemID: itemID, Filename: file.Filename, ImageData: file.ImageData, KeepBackground: keep,
+		}); err != nil {
+			h.photoUploadError(w, r, err)
+			return
+		}
+	}
+
+	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list uploads after queueing item photos", slog.Any("error", err))
+	}
+	templ.Handler(templ.Join(
+		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: true}),
+		components.ItemUploadQueuePanelOOB(uploads),
+		components.Toast(photosQueuedMessage(len(files)), components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) photoUploadError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, service.ErrItemNotFound):
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
-		return
 	case errors.Is(err, service.ErrItemPhotoLimit):
 		response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, "This item already has the maximum number of photos")
-		return
-	case err != nil:
-		h.logger.ErrorContext(ctx, "failed to add item photo", slog.Any("error", err))
+	default:
+		h.logger.ErrorContext(r.Context(), "failed to add item photo", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to upload photo")
+	}
+}
+
+func photoRoomMessage(room int) string {
+	switch {
+	case room <= 0:
+		return "This item already has the maximum number of photos"
+	case room == 1:
+		return "You can add 1 more photo to this item"
+	default:
+		return fmt.Sprintf("You can add %d more photos to this item", room)
+	}
+}
+
+func photosQueuedMessage(n int) string {
+	if n == 1 {
+		return "Adding 1 photo"
+	}
+	return fmt.Sprintf("Adding %d photos", n)
+}
+
+func (h *ItemHandler) Photos(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
-
-	h.renderItemGallery(ctx, w, r, itemID, "Photo added")
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		h.photoUploadError(w, r, err)
+		return
+	}
+	pending, err := h.service.CountPendingItemPhotos(ctx, user.UserID, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to count pending item photos", slog.Any("error", err))
+	}
+	have, _ := strconv.Atoi(r.URL.Query().Get("have"))
+	if pending > 0 && have == pages.GalleryCount(item) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	templ.Handler(templ.Join(
+		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: pending > 0}),
+		pages.CarePhotoOptionsUpdate(item),
+	)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +172,7 @@ func (h *ItemHandler) renderItemGallery(ctx context.Context, w http.ResponseWrit
 		return
 	}
 	templ.Handler(templ.Join(
-		pages.ItemGallery(item, true),
+		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true}),
 		pages.CarePhotoOptionsUpdate(item),
 		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)

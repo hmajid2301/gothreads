@@ -113,6 +113,72 @@ func (_c *MockItemTransactions_CompleteItemJob_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// CompleteItemPhotoJob provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) CompleteItemPhotoJob(ctx context.Context, input service.CompleteItemPhotoJobInput) (service.CompleteItemPhotoJobResult, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompleteItemPhotoJob")
+	}
+
+	var r0 service.CompleteItemPhotoJobResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CompleteItemPhotoJobInput) (service.CompleteItemPhotoJobResult, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CompleteItemPhotoJobInput) service.CompleteItemPhotoJobResult); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.CompleteItemPhotoJobResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CompleteItemPhotoJobInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemTransactions_CompleteItemPhotoJob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompleteItemPhotoJob'
+type MockItemTransactions_CompleteItemPhotoJob_Call struct {
+	*mock.Call
+}
+
+// CompleteItemPhotoJob is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.CompleteItemPhotoJobInput
+func (_e *MockItemTransactions_Expecter) CompleteItemPhotoJob(ctx any, input any) *MockItemTransactions_CompleteItemPhotoJob_Call {
+	return &MockItemTransactions_CompleteItemPhotoJob_Call{Call: _e.mock.On("CompleteItemPhotoJob", ctx, input)}
+}
+
+func (_c *MockItemTransactions_CompleteItemPhotoJob_Call) Run(run func(ctx context.Context, input service.CompleteItemPhotoJobInput)) *MockItemTransactions_CompleteItemPhotoJob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.CompleteItemPhotoJobInput
+		if args[1] != nil {
+			arg1 = args[1].(service.CompleteItemPhotoJobInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_CompleteItemPhotoJob_Call) Return(completeItemPhotoJobResult service.CompleteItemPhotoJobResult, err error) *MockItemTransactions_CompleteItemPhotoJob_Call {
+	_c.Call.Return(completeItemPhotoJobResult, err)
+	return _c
+}
+
+func (_c *MockItemTransactions_CompleteItemPhotoJob_Call) RunAndReturn(run func(ctx context.Context, input service.CompleteItemPhotoJobInput) (service.CompleteItemPhotoJobResult, error)) *MockItemTransactions_CompleteItemPhotoJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateClone provides a mock function for the type MockItemTransactions
 func (_mock *MockItemTransactions) CreateClone(ctx context.Context, input service.CreateCloneInput) (service.Item, error) {
 	ret := _mock.Called(ctx, input)
@@ -412,63 +478,6 @@ func (_c *MockItemTransactions_RecordReplacementImage_Call) Return(err error) *M
 }
 
 func (_c *MockItemTransactions_RecordReplacementImage_Call) RunAndReturn(run func(ctx context.Context, key string) error) *MockItemTransactions_RecordReplacementImage_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReplaceCover provides a mock function for the type MockItemTransactions
-func (_mock *MockItemTransactions) ReplaceCover(ctx context.Context, input service.ReplaceCoverInput) error {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReplaceCover")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ReplaceCoverInput) error); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockItemTransactions_ReplaceCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceCover'
-type MockItemTransactions_ReplaceCover_Call struct {
-	*mock.Call
-}
-
-// ReplaceCover is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input service.ReplaceCoverInput
-func (_e *MockItemTransactions_Expecter) ReplaceCover(ctx any, input any) *MockItemTransactions_ReplaceCover_Call {
-	return &MockItemTransactions_ReplaceCover_Call{Call: _e.mock.On("ReplaceCover", ctx, input)}
-}
-
-func (_c *MockItemTransactions_ReplaceCover_Call) Run(run func(ctx context.Context, input service.ReplaceCoverInput)) *MockItemTransactions_ReplaceCover_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 service.ReplaceCoverInput
-		if args[1] != nil {
-			arg1 = args[1].(service.ReplaceCoverInput)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockItemTransactions_ReplaceCover_Call) Return(err error) *MockItemTransactions_ReplaceCover_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockItemTransactions_ReplaceCover_Call) RunAndReturn(run func(ctx context.Context, input service.ReplaceCoverInput) error) *MockItemTransactions_ReplaceCover_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -132,6 +132,84 @@ func TestUnitReuploadPhoto(t *testing.T) {
 	}
 }
 
+func TestUnitRetryUpload_ItemPhoto(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	state := jobpayloads.ItemPhotoState{
+		ItemID: itemID.String(), ItemName: "Navy Oxford Shirt", SourceFilename: "back.png", SourceImageKey: "items/u/back.png",
+		SourceContentType: "image/png", KeepBackground: true, MakeCover: true,
+	}
+	failed := service.JobSnapshot{ID: jobID, UserID: userID, Kind: service.ItemPhotoJobKind, Label: "back.png", Status: service.JobStatusFailed, Payload: mustMarshal(t, state)}
+	noSource := failed
+	noSource.Payload = mustMarshal(t, jobpayloads.ItemPhotoState{ItemID: itemID.String()})
+
+	tests := []struct {
+		name       string
+		job        service.JobSnapshot
+		enqueues   bool
+		enqueueErr error
+		wantErr    error
+	}{
+		{name: "failed photo is queued again with the same original and options", job: failed, enqueues: true},
+		{name: "photo without a kept original asks for a new upload", job: noSource, wantErr: service.ErrUploadPhotoGone},
+		{name: "expired original asks for a new upload", job: failed, enqueues: true, enqueueErr: service.ErrUploadPhotoGone, wantErr: service.ErrUploadPhotoGone},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _, uploads, _, _, _, jobs := newTestItemService(t)
+			uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(tt.job, nil)
+			if tt.enqueues {
+				jobs.EXPECT().EnqueueItemPhoto(mock.Anything, mock.MatchedBy(func(in service.EnqueueItemPhotoInput) bool {
+					got, err := jobpayloads.UnmarshalItemPhotoState(in.Job.Payload)
+					require.NoError(t, err)
+					return in.Replaces == jobID && in.AdoptSource && in.ItemID == itemID && in.SourceImageKey == state.SourceImageKey &&
+						in.KeepBackground && in.MakeCover && in.Job.Kind == service.ItemPhotoJobKind && got == state
+				})).Return(service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.JobStatusQueued}, tt.enqueueErr)
+			}
+
+			upload, err := svc.RetryUpload(t.Context(), service.RetryUploadInput{UserID: userID, JobID: jobID})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, service.ItemUploadStatusQueued, upload.Status)
+			require.NotNil(t, upload.Photo)
+		})
+	}
+}
+
+func TestUnitReuploadPhoto_ItemPhoto(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	state := jobpayloads.ItemPhotoState{ItemID: itemID.String(), ItemName: "Navy Oxford Shirt", SourceFilename: "old.png", KeepBackground: true}
+	failed := service.JobSnapshot{ID: jobID, UserID: userID, Kind: service.ItemPhotoJobKind, Status: service.JobStatusFailed, Payload: mustMarshal(t, state)}
+
+	svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+	uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(failed, nil)
+	photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
+	jobs.EXPECT().EnqueueItemPhoto(mock.Anything, mock.MatchedBy(func(in service.EnqueueItemPhotoInput) bool {
+		return in.Replaces == jobID && !in.AdoptSource && in.ItemID == itemID && in.KeepBackground && in.Job.Label == "new.png"
+	})).Return(service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.JobStatusQueued}, nil)
+
+	upload, err := svc.ReuploadPhoto(t.Context(), service.ReuploadPhotoInput{
+		UserID: userID, JobID: jobID, File: service.UploadFileInput{Filename: "new.png", ImageData: testPNG},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, service.ItemUploadStatusQueued, upload.Status)
+}
+
 func mustMarshal(t *testing.T, v any) []byte {
 	t.Helper()
 	b, err := json.Marshal(v)

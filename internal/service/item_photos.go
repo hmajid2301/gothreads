@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
@@ -30,53 +31,206 @@ type CreateItemPhotoParams struct {
 	MaxPhotos int
 }
 
+const (
+	ItemPhotoJobKind     = "item.photo"
+	pendingItemPhotoScan = 50
+)
+
+var errItemPhotoItemGone = errors.New("item photo item deleted")
+
+const (
+	itemPhotoFailedLimit   = "This item already has the maximum number of photos."
+	itemPhotoFailedDeleted = "This item was deleted."
+)
+
 type AddItemPhotoInput struct {
-	UserID    uuid.UUID
-	ItemID    uuid.UUID
-	ImageData []byte
+	UserID         uuid.UUID
+	ItemID         uuid.UUID
+	Filename       string
+	ImageData      []byte
+	KeepBackground bool
+	MakeCover      bool
 }
 
-func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput) (ItemPhoto, error) {
+type EnqueueItemPhotoInput struct {
+	Job            CreateJobInput
+	ItemID         uuid.UUID
+	SourceImageKey string
+	KeepBackground bool
+	MakeCover      bool
+	Replaces       uuid.UUID
+	AdoptSource    bool
+}
+
+type ProcessItemPhotoInput struct {
+	JobID          uuid.UUID
+	ItemID         uuid.UUID
+	SourceImageKey string
+	KeepBackground bool
+	MakeCover      bool
+}
+
+type CompleteItemPhotoJobInput struct {
+	JobID, UserID, ItemID uuid.UUID
+	UploadKey             string
+	MakeCover             bool
+	MaxPhotos             int
+}
+
+type CompleteItemPhotoJobResult struct {
+	Photo       ItemPhoto
+	BecameCover bool
+}
+
+func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput) (ItemUpload, error) {
 	item, err := s.GetItem(ctx, input.ItemID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	if len(item.Photos) >= MaxItemPhotos {
+		return ItemUpload{}, ErrItemPhotoLimit
+	}
+	return s.queueItemPhoto(ctx, queueItemPhotoInput{
+		userID: input.UserID, file: UploadFileInput{Filename: input.Filename, ImageData: input.ImageData},
+		state: jobpayloads.ItemPhotoState{
+			ItemID: item.ID.String(), ItemName: item.Name, KeepBackground: input.KeepBackground, MakeCover: input.MakeCover,
+		},
+	})
+}
+
+type queueItemPhotoInput struct {
+	userID   uuid.UUID
+	file     UploadFileInput
+	state    jobpayloads.ItemPhotoState
+	replaces uuid.UUID
+}
+
+func (s *ItemService) queueItemPhoto(ctx context.Context, input queueItemPhotoInput) (ItemUpload, error) {
+	itemID, err := uuid.FromString(input.state.ItemID)
+	if err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to parse item photo item id: %w", err)
+	}
+	media := imageprocessing.DetectMedia(input.file.ImageData)
+	state := input.state
+	state.SourceFilename = input.file.Filename
+	state.SourceImageKey = ItemImageKey(input.userID, media.Extension)
+	state.SourceContentType = media.ContentType
+	state.RetriedAs = ""
+	payload, err := jobpayloads.MarshalItemPhotoState(state)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	job := CreateJobInput{UserID: input.userID, Kind: ItemPhotoJobKind, Label: input.file.Filename, Payload: payload}
+
+	if err := s.photos.UploadImage(ctx, input.userID, input.file.ImageData, state.SourceImageKey, media.ContentType); err != nil {
+		s.logger.ErrorContext(ctx, "failed to upload item photo original", "source_image_key", state.SourceImageKey, "error", err)
+		if input.replaces != uuid.Nil {
+			return ItemUpload{}, fmt.Errorf("failed to store replacement photo: %w", err)
+		}
+		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedStore})
+	}
+
+	queued, err := s.jobs.EnqueueItemPhoto(ctx, EnqueueItemPhotoInput{
+		Job: job, ItemID: itemID, SourceImageKey: state.SourceImageKey,
+		KeepBackground: state.KeepBackground, MakeCover: state.MakeCover, Replaces: input.replaces,
+	})
+	if err != nil {
+		if errors.Is(err, ErrJobDispatchCommitUnknown) {
+			return ItemUpload{}, err
+		}
+		_ = s.photos.DeleteImage(ctx, state.SourceImageKey)
+		if input.replaces != uuid.Nil {
+			return ItemUpload{}, err
+		}
+		s.logger.ErrorContext(ctx, "failed to enqueue item photo job", "source_image_key", state.SourceImageKey, "error", err)
+		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedQueue})
+	}
+	return itemUploadFromSnapshot(queued), nil
+}
+
+func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPhotoInput) (_ ItemPhoto, retErr error) {
+	user := identity.GetFromContext(ctx)
+	if !user.IsAuthenticated {
+		return ItemPhoto{}, errors.New("failed to get authenticated job user from context")
+	}
+	job, err := s.uploads.GetJob(ctx, user.UserID, input.JobID)
+	if err != nil {
+		return ItemPhoto{}, fmt.Errorf("failed to get item photo job: %w", err)
+	}
+	if job.Status == JobStatusCompleted {
+		return ItemPhoto{}, nil
+	}
+	if err := newJobWorkflow(s.uploads).markProcessing(ctx, input.JobID); err != nil {
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrJobAlreadyCompleted) {
+			return ItemPhoto{}, nil
+		}
+		return ItemPhoto{}, fmt.Errorf("failed to mark job %s as processing: %w", input.JobID, err)
+	}
+
+	defer func() {
+		if retErr == nil {
+			return
+		}
+		retErr = recordUploadFailure(ctx, s.uploads, recordUploadFailureInput{jobID: input.JobID, err: retErr, message: itemPhotoFailureMessage(retErr)})
+	}()
+
+	source, _, err := s.photos.GetImage(ctx, input.SourceImageKey)
+	if err != nil {
+		return ItemPhoto{}, fmt.Errorf("failed to get item photo original %q: %w", input.SourceImageKey, err)
+	}
+	oriented, err := imageprocessing.ProcessImage(source)
+	if err != nil {
+		return ItemPhoto{}, fmt.Errorf("failed to process item photo: %w: %w: %w", ErrJobPermanent, errUploadUnreadable, err)
+	}
+
+	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
+		userID: user.UserID, photoItemID: input.ItemID, image: oriented, keepBackground: input.KeepBackground, itemEdit: true,
+	})
 	if err != nil {
 		return ItemPhoto{}, err
 	}
-	if len(item.Photos) >= MaxItemPhotos {
-		return ItemPhoto{}, ErrItemPhotoLimit
-	}
 
-	processed, err := imageprocessing.ProcessImage(input.ImageData)
-	if err != nil {
-		return ItemPhoto{}, fmt.Errorf("failed to process item photo: %w", err)
-	}
-
-	key, imageData, contentType := "", processed, ""
-	if clean, err := s.rembg.RemoveBackground(ctx, processed); err == nil {
-		key = ItemPhotoKey(input.UserID, input.ItemID, ".png")
-		imageData, contentType = clean, "image/png"
-	} else {
-		media := imageprocessing.DetectMedia(processed)
-		key = ItemPhotoKey(input.UserID, input.ItemID, media.Extension)
-		contentType = media.ContentType
-	}
-
-	if err := s.putUploadCandidate(ctx, candidateImage{userID: input.UserID, key: key, data: imageData, contentType: contentType, itemEdit: true}); err != nil {
-		return ItemPhoto{}, fmt.Errorf("failed to upload item photo: %w", err)
-	}
-
-	photo, err := s.transactions.CreateItemPhoto(ctx, CreateItemPhotoParams{ItemID: input.ItemID, UploadKey: key, MaxPhotos: MaxItemPhotos})
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return ItemPhoto{}, ErrItemPhotoLimit
-		}
+	result, err := s.transactions.CompleteItemPhotoJob(ctx, CompleteItemPhotoJobInput{
+		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
+	})
+	switch {
+	case errors.Is(err, ErrItemPhotoLimit):
+		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w: %w", ErrJobPermanent, err)
+	case errors.Is(err, ErrNotFound):
+		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w: %w: %w", ErrJobPermanent, errItemPhotoItemGone, err)
+	case err != nil:
 		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w", err)
 	}
-	if item.ImageURL == "" {
-		if err := s.SetItemPhotoAsCover(ctx, input.ItemID, photo.ID); err != nil {
-			return ItemPhoto{}, err
+	if result.BecameCover {
+		s.queueEmbed(ctx, input.ItemID)
+	}
+	return result.Photo, nil
+}
+
+func (s *ItemService) CountPendingItemPhotos(ctx context.Context, userID, itemID uuid.UUID) (int, error) {
+	rows, err := s.uploads.ListRecentJobsByKinds(ctx, userID, []string{ItemPhotoJobKind}, pendingItemPhotoScan)
+	if err != nil {
+		return 0, fmt.Errorf("failed to list item photo jobs: %w", err)
+	}
+	pending := 0
+	for _, row := range rows {
+		upload := itemUploadFromSnapshot(row)
+		if upload.Photo.ItemID == itemID && upload.Status.Active() {
+			pending++
 		}
 	}
-	return photo, nil
+	return pending, nil
+}
+
+func itemPhotoFailureMessage(err error) string {
+	switch {
+	case errors.Is(err, ErrItemPhotoLimit):
+		return itemPhotoFailedLimit
+	case errors.Is(err, errItemPhotoItemGone):
+		return itemPhotoFailedDeleted
+	default:
+		return uploadFailureMessage(err)
+	}
 }
 
 type DeleteItemPhotoInput struct {

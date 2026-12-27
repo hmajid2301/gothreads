@@ -323,6 +323,7 @@ func mainLogic() error {
 	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
+	handler.Register(service.ItemPhotoJobKind, &jobprocessors.ItemPhoto{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})

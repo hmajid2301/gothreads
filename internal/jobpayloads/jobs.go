@@ -235,3 +235,46 @@ type ItemEmbedJob struct {
 	JobID  uuid.UUID `json:"job_id"`
 	ItemID uuid.UUID `json:"item_id"`
 }
+
+type ItemPhotoJob struct {
+	JobID          uuid.UUID `json:"job_id"`
+	ItemID         uuid.UUID `json:"item_id"`
+	SourceImageKey string    `json:"source_image_key"`
+	KeepBackground bool      `json:"keep_background,omitempty"`
+	MakeCover      bool      `json:"make_cover,omitempty"`
+}
+
+type ItemPhotoState struct {
+	ItemID            string `json:"item_id"`
+	ItemName          string `json:"item_name"`
+	SourceFilename    string `json:"source_filename"`
+	SourceImageKey    string `json:"source_image_key"`
+	SourceContentType string `json:"source_content_type"`
+	KeepBackground    bool   `json:"keep_background,omitempty"`
+	MakeCover         bool   `json:"make_cover,omitempty"`
+	RetriedAs         string `json:"retried_as,omitempty"`
+}
+
+type ItemPhotoResult struct {
+	PhotoID  string `json:"photo_id"`
+	PhotoURL string `json:"photo_url"`
+}
+
+func MarshalItemPhotoState(state ItemPhotoState) ([]byte, error) {
+	payload, err := json.Marshal(state)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal item photo state: %w", err)
+	}
+	return payload, nil
+}
+
+func UnmarshalItemPhotoState(payload []byte) (ItemPhotoState, error) {
+	var state ItemPhotoState
+	if len(payload) == 0 {
+		return state, nil
+	}
+	if err := json.Unmarshal(payload, &state); err != nil {
+		return ItemPhotoState{}, fmt.Errorf("failed to unmarshal item photo state: %w", err)
+	}
+	return state, nil
+}

@@ -112,3 +112,69 @@ func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) RunAndReturn(run func
 	_c.Call.Return(run)
 	return _c
 }
+
+// EnqueueItemPhoto provides a mock function for the type MockItemJobDispatcher
+func (_mock *MockItemJobDispatcher) EnqueueItemPhoto(ctx context.Context, input service.EnqueueItemPhotoInput) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for EnqueueItemPhoto")
+	}
+
+	var r0 service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemPhotoInput) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemPhotoInput) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.JobSnapshot)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EnqueueItemPhotoInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemJobDispatcher_EnqueueItemPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EnqueueItemPhoto'
+type MockItemJobDispatcher_EnqueueItemPhoto_Call struct {
+	*mock.Call
+}
+
+// EnqueueItemPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.EnqueueItemPhotoInput
+func (_e *MockItemJobDispatcher_Expecter) EnqueueItemPhoto(ctx any, input any) *MockItemJobDispatcher_EnqueueItemPhoto_Call {
+	return &MockItemJobDispatcher_EnqueueItemPhoto_Call{Call: _e.mock.On("EnqueueItemPhoto", ctx, input)}
+}
+
+func (_c *MockItemJobDispatcher_EnqueueItemPhoto_Call) Run(run func(ctx context.Context, input service.EnqueueItemPhotoInput)) *MockItemJobDispatcher_EnqueueItemPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.EnqueueItemPhotoInput
+		if args[1] != nil {
+			arg1 = args[1].(service.EnqueueItemPhotoInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemJobDispatcher_EnqueueItemPhoto_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemJobDispatcher_EnqueueItemPhoto_Call {
+	_c.Call.Return(jobSnapshot, err)
+	return _c
+}
+
+func (_c *MockItemJobDispatcher_EnqueueItemPhoto_Call) RunAndReturn(run func(ctx context.Context, input service.EnqueueItemPhotoInput) (service.JobSnapshot, error)) *MockItemJobDispatcher_EnqueueItemPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}

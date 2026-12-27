@@ -251,7 +251,7 @@ func TestE2ESharing_SharedItemGalleryFullSizeOnClick(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, owner, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, owner)
-	require.NoError(t, owner.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, owner.Locator("#item-photo input[aria-label='Choose photos']").SetInputFiles([]playwright.InputFile{
 		{Name: "coat.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	editImg := owner.Locator("#item-photo img").First()

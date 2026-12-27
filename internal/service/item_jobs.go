@@ -30,6 +30,7 @@ type EnqueueAnalyzeUploadInput struct {
 
 type ItemJobDispatcher interface {
 	EnqueueAnalyzeUpload(ctx context.Context, input EnqueueAnalyzeUploadInput) (JobSnapshot, error)
+	EnqueueItemPhoto(ctx context.Context, input EnqueueItemPhotoInput) (JobSnapshot, error)
 }
 
 type ProcessAnalyzeUploadInput struct {
@@ -180,16 +181,24 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 
 type finalImageInput struct {
 	userID, jobID  uuid.UUID
+	photoItemID    uuid.UUID
 	image          []byte
 	keepBackground bool
 	itemEdit       bool
+}
+
+func (in finalImageInput) key(ext string) string {
+	if in.photoItemID != uuid.Nil {
+		return ItemPhotoKey(in.userID, in.photoItemID, ext)
+	}
+	return ItemImageKey(in.userID, ext)
 }
 
 func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (string, error) {
 	if !in.keepBackground {
 		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
 		if err == nil {
-			key := ItemImageKey(in.userID, ".png")
+			key := in.key(".png")
 			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", itemEdit: in.itemEdit}); err != nil {
 				return "", fmt.Errorf("failed to upload cleaned image: %w", err)
 			}
@@ -198,7 +207,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 	}
 
 	media := imageprocessing.DetectMedia(in.image)
-	key := ItemImageKey(in.userID, media.Extension)
+	key := in.key(media.Extension)
 	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType, itemEdit: in.itemEdit}); err != nil {
 		return "", fmt.Errorf("failed to upload processed image: %w", err)
 	}

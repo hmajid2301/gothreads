@@ -336,6 +336,57 @@ func TestUnitMCPCreateItem(t *testing.T) {
 	}
 }
 
+func TestUnitMCPGetItemPhotos(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	photoID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		cover    string
+		photos   []service.ItemPhoto
+		wantJSON string
+		wantNot  string
+	}{
+		{
+			name:     "cover first, then the other photos with their ids",
+			cover:    "/images/cover.png",
+			photos:   []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}},
+			wantJSON: fmt.Sprintf(`"photos":[{"cover":true,"url":"/images/cover.png"},{"id":%q,"url":"/images/back.png"}]`, photoID),
+		},
+		{
+			name:    "an item without photos lists none",
+			wantNot: `"photos"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newTestEnv(t)
+			env.users.EXPECT().GetUserByOAuthSub(mock.Anything, "user-sub").Return(service.User{ID: userID}, nil)
+			env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Navy Oxford shirt", Category: "Tops", ImageURL: tt.cover, Photos: tt.photos}, nil)
+			env.repairs.EXPECT().ListItemRepairs(mock.Anything, itemID).Return(nil, nil).Maybe()
+			token := env.provider.IssueToken(t, map[string]any{"sub": "user-sub", "scope": readScope})
+
+			result := env.callTool(t, token, "get_item", fmt.Sprintf(`{"id":%q}`, itemID))
+
+			require.False(t, result.IsError, textOf(result))
+			raw, err := json.Marshal(result.StructuredContent)
+			require.NoError(t, err)
+			if tt.wantJSON != "" {
+				assert.Contains(t, string(raw), tt.wantJSON)
+			}
+			if tt.wantNot != "" {
+				assert.NotContains(t, string(raw), tt.wantNot)
+			}
+		})
+	}
+}
+
 func fullItem(id uuid.UUID) service.Item {
 	acquired := time.Date(2025, 3, 14, 0, 0, 0, 0, time.UTC)
 	return service.Item{

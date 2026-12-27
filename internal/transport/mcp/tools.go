@@ -42,6 +42,7 @@ type item struct {
 	AtRepair    bool            `json:"at_repair,omitempty"`
 	WearCount   int             `json:"wear_count"`
 	ImageURL    string          `json:"image_url,omitempty"`
+	Photos      []itemPhoto     `json:"photos,omitempty" jsonschema:"the cover first (no id), then the other photos; not listed in search results"`
 	Description string          `json:"description,omitempty"`
 	Materials   []materialInput `json:"materials,omitempty" jsonschema:"send back with update_item to edit; keep part so per-part percentages still add up"`
 	Washing     string          `json:"washing,omitempty"`
@@ -58,6 +59,12 @@ type item struct {
 	NetCost     *netCost        `json:"net_cost,omitempty"`
 	Match       string          `json:"match,omitempty" jsonschema:"keyword or looks_like when visual search is on"`
 	Score       *float32        `json:"score,omitempty" jsonschema:"cosine similarity for visual hits"`
+}
+
+type itemPhoto struct {
+	ID    string `json:"id,omitempty" jsonschema:"empty for the cover"`
+	URL   string `json:"url"`
+	Cover bool   `json:"cover,omitempty"`
 }
 
 type price struct {
@@ -201,11 +208,23 @@ func (t *tools) itemDetail(ctx context.Context, tool string, id uuid.UUID) (*mcp
 		return nil, item{}, t.toolError(ctx, tool, err)
 	}
 	out := toItem(it, true)
+	out.Photos = toItemPhotos(it)
 	if out.Repairs, err = t.itemRepairs(ctx, it); err != nil {
 		return nil, item{}, err
 	}
 	out.NetCost = toNetCost(it)
 	return nil, out, nil
+}
+
+func toItemPhotos(it service.Item) []itemPhoto {
+	var out []itemPhoto
+	if it.ImageURL != "" {
+		out = append(out, itemPhoto{URL: it.ImageURL, Cover: true})
+	}
+	for _, p := range it.Photos {
+		out = append(out, itemPhoto{ID: p.ID.String(), URL: p.ImageURL})
+	}
+	return out
 }
 
 func toNetCost(it service.Item) *netCost {

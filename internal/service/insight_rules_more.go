@@ -55,7 +55,9 @@ func repairDue(in RuleInput) []Insight {
 			found = append(found, due{item: item, resole: resole, wears: wears})
 		}
 	}
-	slices.SortFunc(found, func(a, b due) int { return cmp.Or(cmp.Compare(b.wears, a.wears), cmp.Compare(a.item.Name, b.item.Name)) })
+	slices.SortFunc(found, func(a, b due) int {
+		return cmp.Or(cmp.Compare(b.wears, a.wears), cmp.Compare(a.item.Name, b.item.Name))
+	})
 
 	out := make([]Insight, 0, len(found))
 	for _, d := range found {
@@ -129,7 +131,9 @@ func spendSpike(in RuleInput) []Insight {
 		return nil
 	}
 
-	slices.SortFunc(spike.items, func(a, b Item) int { return cmp.Or(cmp.Compare(b.Price.Minor, a.Price.Minor), cmp.Compare(a.Name, b.Name)) })
+	slices.SortFunc(spike.items, func(a, b Item) int {
+		return cmp.Or(cmp.Compare(b.Price.Minor, a.Price.Minor), cmp.Compare(a.Name, b.Name))
+	})
 	refs := make([]ItemRef, len(spike.items))
 	for i, item := range spike.items {
 		refs[i] = itemRef(item, insightMoney(*item.Price))
@@ -229,7 +233,7 @@ func coldSnap(in RuleInput) []Insight {
 		card.Evidence = fmt.Sprintf("Your warmest %s, the %s, is %s", layerWord(layer), layer.Name, status)
 		card.Items = []ItemRef{itemRef(layer, status)}
 	}
-	card.LastCold = lastColdWear(in, coldest.weather)
+	card.LastCold = lastColdWear(in, coldest.weather.Units)
 	return []Insight{card}
 }
 

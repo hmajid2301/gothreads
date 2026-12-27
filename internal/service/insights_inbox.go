@@ -25,7 +25,7 @@ type BuildInboxInput struct {
 	Archived        []Item
 	Repairs         []Repair
 	Forecast        map[string]Weather
-	RecordedWeather map[time.Time]RecordedWeather
+	ColdWear        *ColdWearMatch
 	Suppressed      map[string]bool
 	Cleared         []InsightState
 	ClearedLastWeek int
@@ -93,7 +93,7 @@ func FindInsight(in BuildInboxInput, key string) (Insight, bool) {
 func (in BuildInboxInput) ruleInput(items []Item) RuleInput {
 	return RuleInput{
 		Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned,
-		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast, RecordedWeather: in.RecordedWeather,
+		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast, ColdWear: in.ColdWear,
 	}
 }
 
@@ -259,11 +259,13 @@ func (s *InsightsService) inbox(ctx context.Context, data wardrobeData) (InboxVi
 		return InboxView{}, fmt.Errorf("failed to load last week's cleared insights: %w", err)
 	}
 	in.ClearedLastWeek = len(lastWeek)
+	in.ColdWear = s.latestColdWear(ctx, in)
 	return BuildInbox(in), nil
 }
 
 func (s *InsightsService) Card(ctx context.Context, key string) (Insight, error) {
-	if _, err := InsightRule(key); err != nil {
+	rule, err := InsightRule(key)
+	if err != nil {
 		return Insight{}, err
 	}
 	data, err := s.loadWardrobe(ctx)
@@ -273,6 +275,9 @@ func (s *InsightsService) Card(ctx context.Context, key string) (Insight, error)
 	in, err := s.inboxInput(ctx, data)
 	if err != nil {
 		return Insight{}, err
+	}
+	if rule == RuleColdSnap {
+		in.ColdWear = s.latestColdWear(ctx, in)
 	}
 	card, ok := FindInsight(in, key)
 	if !ok {
@@ -296,25 +301,23 @@ func (s *InsightsService) inboxInput(ctx context.Context, data wardrobeData) (Bu
 			return in, fmt.Errorf("failed to load the forecast: %w", err)
 		}
 	}
-	in.RecordedWeather = s.coldHistoryWeather(ctx, in)
 	return in, nil
 }
 
-func (s *InsightsService) coldHistoryWeather(ctx context.Context, in BuildInboxInput) map[time.Time]RecordedWeather {
-	if s.history == nil {
+func (s *InsightsService) latestColdWear(ctx context.Context, in BuildInboxInput) *ColdWearMatch {
+	if s.history == nil || len(in.ItemWears) == 0 {
 		return nil
 	}
-	if cold, _ := coldForecast(in.Today, in.Forecast); len(cold) == 0 {
+	cold, coldest := coldForecast(in.Today, in.Forecast)
+	if len(cold) == 0 {
 		return nil
 	}
-	days := coldHistoryDays(in.Today, in.ItemWears)
-	if len(days) == 0 {
-		return nil
-	}
-	weather, err := s.history.ByDays(ctx, WeatherDaysInput{UserID: identity.GetFromContext(ctx).UserID, Days: days})
+	match, err := s.history.LatestColdWear(ctx, ColdWearInput{
+		UserID: identity.GetFromContext(ctx).UserID, Today: in.Today, TargetLowC: coldest.weather.TempMin,
+	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "failed to load cold snap weather history", slog.Any("error", err))
 		return nil
 	}
-	return weather
+	return match
 }

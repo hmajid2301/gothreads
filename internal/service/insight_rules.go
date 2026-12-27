@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	RuleStuckWash = "stuck_wash"
-	RuleNeverWorn = "never_worn"
-	RuleHighCPW   = "high_cpw"
+	RuleStuckWash  = "stuck_wash"
+	RuleNeverWorn  = "never_worn"
+	RuleHighCPW    = "high_cpw"
 	RuleRepairDue  = "repair_due"
 	RuleSpendSpike = "spend_spike"
 	RuleColdSnap   = "cold_snap"
@@ -87,7 +87,7 @@ type RuleInput struct {
 	Repairs   []Repair
 	Forecast  map[string]Weather
 	// Only loaded when the forecast has a cold candidate.
-	RecordedWeather map[time.Time]RecordedWeather
+	ColdWear *ColdWearMatch
 }
 
 var insightRuleFuncs = map[string]func(RuleInput) []Insight{
@@ -212,7 +212,9 @@ func neverWorn(in RuleInput) []Insight {
 			found = append(found, ghost{item: item, days: days})
 		}
 	}
-	slices.SortFunc(found, func(a, b ghost) int { return cmp.Or(cmp.Compare(b.days, a.days), cmp.Compare(a.item.Name, b.item.Name)) })
+	slices.SortFunc(found, func(a, b ghost) int {
+		return cmp.Or(cmp.Compare(b.days, a.days), cmp.Compare(a.item.Name, b.item.Name))
+	})
 
 	out := make([]Insight, 0, len(found))
 	for _, g := range found {

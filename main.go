@@ -341,7 +341,7 @@ func mainLogic() error {
 	tripService := service.NewTripService(tripStore).WithWash(tripStore).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
 		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client}).WithTaste(tasteProfileService)
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
-	recordedWeather := service.NewRecordedWeatherService(store.NewDayWeatherStore(pool))
+	recordedWeather := service.NewRecordedWeatherWithColdWear(store.NewDayWeatherStore(pool))
 	insightsService := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
 		Trips: tripService, Calendar: wearStore, States: insightStateService, Weather: weatherService,

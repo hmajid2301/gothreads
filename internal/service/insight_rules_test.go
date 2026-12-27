@@ -90,7 +90,9 @@ func TestUnitInboxNeverWorn(t *testing.T) {
 		{name: "bought 30 days ago", item: knit, wantHeadline: "Burgundy Cable Knit hasn't been worn yet", wantEvidence: "bought 30 days ago"},
 		{
 			name: "falls back to when it was added",
-			item: with(knit, func(i *service.Item) { i.AcquiredOn, i.CreatedAt = nil, inboxToday.AddDate(0, 0, -75).Add(10*time.Hour) }),
+			item: with(knit, func(i *service.Item) {
+				i.AcquiredOn, i.CreatedAt = nil, inboxToday.AddDate(0, 0, -75).Add(10*time.Hour)
+			}),
 			wantHeadline: "Burgundy Cable Knit hasn't been worn yet", wantEvidence: "added 2 months ago",
 		},
 		{name: "acquired date wins over an older created date", item: with(knit, func(i *service.Item) {
@@ -494,42 +496,29 @@ func TestUnitInboxColdSnapHistory(t *testing.T) {
 	parka := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Olive Overcoat", Category: "Outerwear", OuterwearType: "Coat", Archived: true}
 	gone := uuid.Must(uuid.NewV7())
 	day := func(daysAgo int) time.Time { return inboxToday.AddDate(0, 0, -daysAgo) }
-	wear := func(item uuid.UUID, daysAgo int) service.ItemWear { return service.ItemWear{ItemID: item, WornOn: day(daysAgo)} }
-	recorded := func(daysAgo int, low float64, basis service.WeatherLocationBasis) service.RecordedWeather {
-		return service.RecordedWeather{Day: day(daysAgo), TempMinC: low, TempMaxC: low + 6, LocationBasis: basis}
-	}
-	weather := func(rows ...service.RecordedWeather) map[time.Time]service.RecordedWeather {
-		out := map[time.Time]service.RecordedWeather{}
-		for _, r := range rows {
-			out[r.Day] = r
-		}
-		return out
-	}
 	forecast := map[string]service.Weather{"2026-12-26": {TempMin: -1}, "2026-12-27": {TempMin: -3}}
 
 	tests := []struct {
 		name        string
 		forecast    map[string]service.Weather
-		wears       []service.ItemWear
-		weather     map[time.Time]service.RecordedWeather
+		match       *service.ColdWearMatch
 		want        *service.ColdHistory
 		wantSummary string
 		wantDay     string
 	}{
-		{name: "no recorded weather", forecast: forecast, wears: []service.ItemWear{wear(coat.ID, 30)}},
+		{name: "no recorded weather", forecast: forecast},
+		{name: "no resolvable pieces", forecast: forecast, match: &service.ColdWearMatch{Day: day(2), LowC: -5, ItemIDs: []uuid.UUID{gone}}},
 		{
-			name: "most recent cold day wins and warmer recent days are skipped", forecast: forecast,
-			wears:   []service.ItemWear{wear(jumper.ID, 3), wear(coat.ID, 30), wear(boots.ID, 300)},
-			weather: weather(recorded(3, 4, service.WeatherHomeDaily), recorded(30, -3, service.WeatherTrip), recorded(300, -8, service.WeatherHomeDaily)),
+			name: "one item on a trip", forecast: forecast,
+			match: &service.ColdWearMatch{Day: day(30), LowC: -3, Basis: service.WeatherTrip, ItemIDs: []uuid.UUID{coat.ID}},
 			want: &service.ColdHistory{Day: day(30), LowC: -3, Basis: service.WeatherTrip, Items: []service.ItemRef{
 				{ID: coat.ID, Name: coat.Name, Category: coat.Category},
 			}},
 			wantSummary: "Last time it was this cold, you wore the Navy Peacoat.", wantDay: "25 Nov 2026 · daily low −3°C",
 		},
 		{
-			name: "days with only deleted items and today are not evidence", forecast: forecast,
-			wears:   []service.ItemWear{wear(coat.ID, 0), {ItemID: gone, WornOn: day(2)}, wear(boots.ID, 9)},
-			weather: weather(recorded(0, -5, service.WeatherHomeDaily), recorded(2, -5, service.WeatherHomeDaily), recorded(9, -3, service.WeatherHomeDaily)),
+			name: "ignore a piece not in the loaded wardrobe", forecast: forecast,
+			match: &service.ColdWearMatch{Day: day(9), LowC: -3, Basis: service.WeatherHomeDaily, ItemIDs: []uuid.UUID{gone, boots.ID}},
 			want: &service.ColdHistory{Day: day(9), LowC: -3, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
 				{ID: boots.ID, Name: boots.Name, Category: boots.Category, ImageURL: boots.ImageURL},
 			}},
@@ -537,8 +526,7 @@ func TestUnitInboxColdSnapHistory(t *testing.T) {
 		},
 		{
 			name: "outdoor outerwear first then name, archived pieces count", forecast: forecast,
-			wears:   []service.ItemWear{wear(boots.ID, 5), wear(boots.ID, 5), wear(parka.ID, 5), wear(coat.ID, 5)},
-			weather: weather(recorded(5, -4, service.WeatherHomeAssumed)),
+			match: &service.ColdWearMatch{Day: day(5), LowC: -4, Basis: service.WeatherHomeAssumed, ItemIDs: []uuid.UUID{boots.ID, parka.ID, coat.ID}},
 			want: &service.ColdHistory{Day: day(5), LowC: -4, Basis: service.WeatherHomeAssumed, Items: []service.ItemRef{
 				{ID: coat.ID, Name: coat.Name, Category: coat.Category},
 				{ID: parka.ID, Name: parka.Name, Category: parka.Category, Note: "Archived"},
@@ -548,8 +536,7 @@ func TestUnitInboxColdSnapHistory(t *testing.T) {
 		},
 		{
 			name: "two pieces, scarf is not outerwear", forecast: forecast,
-			wears:   []service.ItemWear{wear(scarf.ID, 6), wear(jumper.ID, 6)},
-			weather: weather(recorded(6, -3, service.WeatherHomeDaily)),
+			match: &service.ColdWearMatch{Day: day(6), LowC: -3, Basis: service.WeatherHomeDaily, ItemIDs: []uuid.UUID{scarf.ID, jumper.ID}},
 			want: &service.ColdHistory{Day: day(6), LowC: -3, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
 				{ID: jumper.ID, Name: jumper.Name, Category: jumper.Category},
 				{ID: scarf.ID, Name: scarf.Name, Category: scarf.Category},
@@ -557,9 +544,8 @@ func TestUnitInboxColdSnapHistory(t *testing.T) {
 			wantSummary: "Last time it was this cold, you wore Aran Jumper and Wool Scarf.", wantDay: "19 Dec 2026 · daily low −3°C",
 		},
 		{
-			name: "compares in Celsius, shows the user's units", forecast: map[string]service.Weather{"2026-12-26": {TempMin: -2, Units: service.UnitsImperial}},
-			wears:   []service.ItemWear{wear(coat.ID, 4), wear(boots.ID, 8)},
-			weather: weather(recorded(4, -1.9, service.WeatherHomeDaily), recorded(8, -2, service.WeatherHomeDaily)),
+			name: "shows the user's units", forecast: map[string]service.Weather{"2026-12-26": {TempMin: -2, Units: service.UnitsImperial}},
+			match: &service.ColdWearMatch{Day: day(8), LowC: -2, Basis: service.WeatherHomeDaily, ItemIDs: []uuid.UUID{boots.ID}},
 			want: &service.ColdHistory{Day: day(8), LowC: -2, Units: service.UnitsImperial, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
 				{ID: boots.ID, Name: boots.Name, Category: boots.Category, ImageURL: boots.ImageURL},
 			}},
@@ -572,7 +558,7 @@ func TestUnitInboxColdSnapHistory(t *testing.T) {
 
 			view := service.BuildInbox(service.BuildInboxInput{
 				Today: inboxToday, Items: []service.Item{coat, boots, jumper, scarf}, Archived: []service.Item{parka},
-				ItemWears: tt.wears, Forecast: tt.forecast, RecordedWeather: tt.weather,
+				Forecast: tt.forecast, ColdWear: tt.match,
 			})
 
 			cards := cardsFor(view.Cards, "cold_snap")

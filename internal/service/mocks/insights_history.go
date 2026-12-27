@@ -48,74 +48,6 @@ func (_m *MockInsightsHistory) EXPECT() *MockInsightsHistory_Expecter {
 	return &MockInsightsHistory_Expecter{mock: &_m.Mock}
 }
 
-// ByDays provides a mock function for the type MockInsightsHistory
-func (_mock *MockInsightsHistory) ByDays(ctx context.Context, in service.WeatherDaysInput) (map[time.Time]service.RecordedWeather, error) {
-	ret := _mock.Called(ctx, in)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ByDays")
-	}
-
-	var r0 map[time.Time]service.RecordedWeather
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherDaysInput) (map[time.Time]service.RecordedWeather, error)); ok {
-		return returnFunc(ctx, in)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WeatherDaysInput) map[time.Time]service.RecordedWeather); ok {
-		r0 = returnFunc(ctx, in)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[time.Time]service.RecordedWeather)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, service.WeatherDaysInput) error); ok {
-		r1 = returnFunc(ctx, in)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockInsightsHistory_ByDays_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ByDays'
-type MockInsightsHistory_ByDays_Call struct {
-	*mock.Call
-}
-
-// ByDays is a helper method to define mock.On call
-//   - ctx context.Context
-//   - in service.WeatherDaysInput
-func (_e *MockInsightsHistory_Expecter) ByDays(ctx any, in any) *MockInsightsHistory_ByDays_Call {
-	return &MockInsightsHistory_ByDays_Call{Call: _e.mock.On("ByDays", ctx, in)}
-}
-
-func (_c *MockInsightsHistory_ByDays_Call) Run(run func(ctx context.Context, in service.WeatherDaysInput)) *MockInsightsHistory_ByDays_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 service.WeatherDaysInput
-		if args[1] != nil {
-			arg1 = args[1].(service.WeatherDaysInput)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockInsightsHistory_ByDays_Call) Return(timeToRecordedWeather map[time.Time]service.RecordedWeather, err error) *MockInsightsHistory_ByDays_Call {
-	_c.Call.Return(timeToRecordedWeather, err)
-	return _c
-}
-
-func (_c *MockInsightsHistory_ByDays_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherDaysInput) (map[time.Time]service.RecordedWeather, error)) *MockInsightsHistory_ByDays_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // ByRange provides a mock function for the type MockInsightsHistory
 func (_mock *MockInsightsHistory) ByRange(ctx context.Context, in service.WeatherRangeInput) (map[time.Time]service.RecordedWeather, error) {
 	ret := _mock.Called(ctx, in)
@@ -180,6 +112,74 @@ func (_c *MockInsightsHistory_ByRange_Call) Return(timeToRecordedWeather map[tim
 }
 
 func (_c *MockInsightsHistory_ByRange_Call) RunAndReturn(run func(ctx context.Context, in service.WeatherRangeInput) (map[time.Time]service.RecordedWeather, error)) *MockInsightsHistory_ByRange_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LatestColdWear provides a mock function for the type MockInsightsHistory
+func (_mock *MockInsightsHistory) LatestColdWear(context1 context.Context, coldWearInput service.ColdWearInput) (*service.ColdWearMatch, error) {
+	ret := _mock.Called(context1, coldWearInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LatestColdWear")
+	}
+
+	var r0 *service.ColdWearMatch
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ColdWearInput) (*service.ColdWearMatch, error)); ok {
+		return returnFunc(context1, coldWearInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ColdWearInput) *service.ColdWearMatch); ok {
+		r0 = returnFunc(context1, coldWearInput)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*service.ColdWearMatch)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ColdWearInput) error); ok {
+		r1 = returnFunc(context1, coldWearInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockInsightsHistory_LatestColdWear_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LatestColdWear'
+type MockInsightsHistory_LatestColdWear_Call struct {
+	*mock.Call
+}
+
+// LatestColdWear is a helper method to define mock.On call
+//   - context1 context.Context
+//   - coldWearInput service.ColdWearInput
+func (_e *MockInsightsHistory_Expecter) LatestColdWear(context1 any, coldWearInput any) *MockInsightsHistory_LatestColdWear_Call {
+	return &MockInsightsHistory_LatestColdWear_Call{Call: _e.mock.On("LatestColdWear", context1, coldWearInput)}
+}
+
+func (_c *MockInsightsHistory_LatestColdWear_Call) Run(run func(context1 context.Context, coldWearInput service.ColdWearInput)) *MockInsightsHistory_LatestColdWear_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ColdWearInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ColdWearInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockInsightsHistory_LatestColdWear_Call) Return(coldWearMatch *service.ColdWearMatch, err error) *MockInsightsHistory_LatestColdWear_Call {
+	_c.Call.Return(coldWearMatch, err)
+	return _c
+}
+
+func (_c *MockInsightsHistory_LatestColdWear_Call) RunAndReturn(run func(context1 context.Context, coldWearInput service.ColdWearInput) (*service.ColdWearMatch, error)) *MockInsightsHistory_LatestColdWear_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -713,7 +713,7 @@ type InsightsWeather interface {
 
 type InsightsHistory interface {
 	ByRange(ctx context.Context, in WeatherRangeInput) (map[time.Time]RecordedWeather, error)
-	ByDays(ctx context.Context, in WeatherDaysInput) (map[time.Time]RecordedWeather, error)
+	ColdWearReader
 }
 
 type InsightsSettings interface {

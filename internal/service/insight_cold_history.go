@@ -2,8 +2,8 @@ package service
 
 import (
 	"cmp"
+	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +12,36 @@ import (
 )
 
 const coldHistoryNamed = 2
+
+type ColdWearInput struct {
+	UserID     uuid.UUID
+	Today      time.Time
+	TargetLowC float64
+}
+
+type ColdWearMatch struct {
+	Day     time.Time
+	LowC    float64
+	Basis   WeatherLocationBasis
+	ItemIDs []uuid.UUID
+}
+
+type ColdWearReader interface {
+	LatestColdWear(context.Context, ColdWearInput) (*ColdWearMatch, error)
+}
+
+type RecordedWeatherWithColdWear struct {
+	*RecordedWeatherService
+	ColdWearReader
+}
+
+func NewRecordedWeatherWithColdWear(reader interface {
+	RecordedWeatherReader
+	ColdWearReader
+},
+) *RecordedWeatherWithColdWear {
+	return &RecordedWeatherWithColdWear{RecordedWeatherService: NewRecordedWeatherService(reader), ColdWearReader: reader}
+}
 
 type ColdHistory struct {
 	Day   time.Time
@@ -46,56 +76,39 @@ func (h ColdHistory) Assumed() bool {
 	return h.Basis == WeatherHomeAssumed
 }
 
-func coldHistoryDays(today time.Time, wears []ItemWear) []time.Time {
-	seen := map[time.Time]bool{}
-	for _, w := range wears {
-		if day := civilDay(w.WornOn); day.Before(today) {
-			seen[day] = true
-		}
-	}
-	return slices.SortedFunc(maps.Keys(seen), time.Time.Compare)
-}
-
-func lastColdWear(in RuleInput, target Weather) *ColdHistory {
-	if len(in.RecordedWeather) == 0 {
+func lastColdWear(in RuleInput, units Units) *ColdHistory {
+	match := in.ColdWear
+	if match == nil {
 		return nil
 	}
-	byID := make(map[uuid.UUID]Item, len(in.Items)+len(in.Archived))
-	for _, item := range slices.Concat(in.Items, in.Archived) {
-		byID[item.ID] = item
+	ids := make(map[uuid.UUID]struct{}, len(match.ItemIDs))
+	for _, id := range match.ItemIDs {
+		ids[id] = struct{}{}
 	}
-	worn := map[time.Time]map[uuid.UUID]Item{}
-	for _, w := range in.ItemWears {
-		day := civilDay(w.WornOn)
-		item, ok := byID[w.ItemID]
-		if !ok || !day.Before(in.Today) {
-			continue
+	items := make([]Item, 0, len(ids))
+	for _, wardrobe := range [][]Item{in.Items, in.Archived} {
+		for _, item := range wardrobe {
+			if _, ok := ids[item.ID]; ok {
+				items = append(items, item)
+			}
 		}
-		if worn[day] == nil {
-			worn[day] = map[uuid.UUID]Item{}
-		}
-		worn[day][item.ID] = item
 	}
-	for _, day := range slices.Backward(slices.SortedFunc(maps.Keys(worn), time.Time.Compare)) {
-		w, ok := in.RecordedWeather[day]
-		if !ok || w.TempMinC > target.TempMin {
-			continue
-		}
-		return &ColdHistory{Day: day, LowC: w.TempMinC, Units: target.Units, Basis: w.LocationBasis, Items: coldHistoryRefs(worn[day])}
+	if len(items) == 0 {
+		return nil
 	}
-	return nil
+	return &ColdHistory{Day: match.Day, LowC: match.LowC, Units: units, Basis: match.Basis, Items: coldHistoryRefs(items)}
 }
 
-func coldHistoryRefs(items map[uuid.UUID]Item) []ItemRef {
-	sorted := slices.SortedFunc(maps.Values(items), func(a, b Item) int {
+func coldHistoryRefs(items []Item) []ItemRef {
+	slices.SortFunc(items, func(a, b Item) int {
 		return cmp.Or(
 			cmp.Compare(boolRank(!outdoorOuterwear(a)), boolRank(!outdoorOuterwear(b))),
 			cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
 			cmp.Compare(a.ID.String(), b.ID.String()),
 		)
 	})
-	refs := make([]ItemRef, len(sorted))
-	for i, item := range sorted {
+	refs := make([]ItemRef, len(items))
+	for i, item := range items {
 		note := ""
 		if item.Archived {
 			note = "Archived"
@@ -107,9 +120,4 @@ func coldHistoryRefs(items map[uuid.UUID]Item) []ItemRef {
 
 func outdoorOuterwear(item Item) bool {
 	return item.Category == "Outerwear" && hintLayer(item)
-}
-
-func civilDay(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }

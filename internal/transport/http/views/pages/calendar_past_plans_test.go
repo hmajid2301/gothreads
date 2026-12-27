@@ -122,12 +122,12 @@ func TestUnitPastPlansCard(t *testing.T) {
 			plans: []service.OutfitDay{first, second},
 			want: []string{
 				`id="past-plans"`, `hx-get="/calendar/past-plans"`, "calendar-day-changed from:body",
-				"Confirm past plans", "Office Oxford", "Thursday 24 December", "Sofa Joggers",
+				"Did you wear these?", "Office Oxford", "Thursday 24 December", "Sofa Joggers", "data-outfit-collage",
 				fmt.Sprintf(`hx-post="/calendar/days/2026-12-24/entries/%s/worn"`, first.ID),
 				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-22/entries/%s"`, second.ID),
-				"Mark worn", "Didn't wear it",
+				"Wore it<span", ">Didn't<span", "See all on the calendar",
 			},
-			missing: []string{"more on the calendar"},
+			missing: []string{"more on the calendar", "bg-secondary"},
 		},
 		{
 			name:    "caps the list and points at the calendar for the rest",

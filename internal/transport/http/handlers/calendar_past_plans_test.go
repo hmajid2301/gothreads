@@ -27,7 +27,7 @@ func TestUnitCalendarHandler_ShowPastPlans(t *testing.T) {
 		wantInBody []string
 		notInBody  []string
 	}{
-		{name: "renders the prompt", plans: []service.OutfitDay{plan}, wantStatus: http.StatusOK, wantInBody: []string{`id="past-plans"`, "Office Oxford", "Mark worn"}},
+		{name: "renders the prompt", plans: []service.OutfitDay{plan}, wantStatus: http.StatusOK, wantInBody: []string{`id="past-plans"`, "Office Oxford", "Wore it"}},
 		{name: "renders nothing once every plan is settled", wantStatus: http.StatusOK, notInBody: []string{"past-plans"}},
 		{name: "store errors render nothing", err: errors.New("boom"), wantStatus: http.StatusOK, notInBody: []string{"past-plans"}},
 	}
@@ -66,7 +66,7 @@ func TestUnitWardrobeHandler_ShowHomePastPlans(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "home asks about unconfirmed past plans", plans: []service.OutfitDay{plan}, want: []string{`id="past-plans"`, "Confirm past plans", "Office Oxford"}},
+		{name: "home asks about unconfirmed past plans", plans: []service.OutfitDay{plan}, want: []string{`id="past-plans"`, "Did you wear these?", "Office Oxford"}},
 		{name: "home stays quiet with nothing to confirm", missing: []string{`id="past-plans"`}},
 		{name: "home still renders when past plans fail", err: errors.New("boom"), missing: []string{`id="past-plans"`}},
 	}

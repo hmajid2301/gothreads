@@ -55,16 +55,16 @@ func TestE2EHome_ConfirmPastPlans(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+"/")
 	prompt := page.Locator("#past-plans")
-	require.NoError(t, expect.Locator(prompt).ToContainText("Confirm past plans"))
+	require.NoError(t, expect.Locator(prompt).ToContainText("Did you wear these?"))
 	require.NoError(t, expect.Locator(prompt.Locator("li")).ToHaveCount(2))
 
 	walk := prompt.Locator("li").Filter(playwright.LocatorFilterOptions{HasText: "Sunday Walk"})
-	require.NoError(t, walk.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Didn't wear it"}).Click())
+	require.NoError(t, walk.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Didn't"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Removed the plan you didn't wear"))
 	require.NoError(t, expect.Locator(prompt.Locator("li")).ToHaveCount(1))
 
 	gallery := prompt.Locator("li").Filter(playwright.LocatorFilterOptions{HasText: "Gallery Day"})
-	require.NoError(t, gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark worn"}).Click())
+	require.NoError(t, gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged Gallery Day as worn"))
 	require.NoError(t, expect.Locator(prompt).ToHaveCount(0))
 

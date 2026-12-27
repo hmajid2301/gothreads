@@ -756,7 +756,7 @@ templ outfitTagsInput(suggestions []string) {
 				<span class="border-border bg-primary-light text-ink inline-flex items-center gap-1 rounded-full border-2 py-0.5 pr-1 pl-2.5 text-xs font-semibold">
 					<input type="hidden" name="tags" :value="t"/>
 					<span x-text="'#' + t"></span>
-					<button type="button" @click="removeTag(t)" :aria-label="'Remove tag ' + t" class="hover:bg-card flex h-5 w-5 cursor-pointer items-center justify-center rounded-full">✕</button>
+					<button type="button" @click="removeTag(t)" :aria-label="'Remove tag ' + t" class="hover:bg-accent-light flex h-5 w-5 cursor-pointer items-center justify-center rounded-full">✕</button>
 				</span>
 			</template>
 			<input

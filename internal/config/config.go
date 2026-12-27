@@ -119,6 +119,12 @@ type Weather struct {
 	GeocodingURL string        `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
 	ForecastURL  string        `env:"FORECAST_URL, default=https://api.open-meteo.com"`
 	CacheTTL     time.Duration `env:"CACHE_TTL, default=30m"`
+	ArchiveURL   string        `env:"ARCHIVE_URL, default=https://archive-api.open-meteo.com"`
+	APIKey       string        `env:"API_KEY"`
+	// History budget knobs can only lower the defaults (one request per 5s, 2000 a UTC day).
+	HistoryEnabled     bool          `env:"HISTORY_ENABLED, default=false"`
+	HistoryMinInterval time.Duration `env:"HISTORY_MIN_INTERVAL, default=5s"`
+	HistoryDailyLimit  int           `env:"HISTORY_DAILY_LIMIT, default=2000"`
 }
 
 type ProductPage struct {

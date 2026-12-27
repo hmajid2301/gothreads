@@ -245,6 +245,44 @@ func TestUnitImportConfig(t *testing.T) {
 	}
 }
 
+func TestUnitWeatherHistoryConfig(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want Weather
+	}{
+		{
+			name: "defaults keep history off",
+			want: Weather{ArchiveURL: "https://archive-api.open-meteo.com", HistoryMinInterval: 5 * time.Second, HistoryDailyLimit: 2000},
+		},
+		{
+			name: "overrides",
+			env: map[string]string{
+				"GOTHREADS_WEATHER_ARCHIVE_URL": "http://smocker:9024", "GOTHREADS_WEATHER_API_KEY": "key",
+				"GOTHREADS_WEATHER_HISTORY_ENABLED": "true", "GOTHREADS_WEATHER_HISTORY_MIN_INTERVAL": "30s",
+				"GOTHREADS_WEATHER_HISTORY_DAILY_LIMIT": "100",
+			},
+			want: Weather{ArchiveURL: "http://smocker:9024", APIKey: "key", HistoryEnabled: true, HistoryMinInterval: 30 * time.Second, HistoryDailyLimit: 100},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+
+			cfg, err := LoadConfig(t.Context())
+			require.NoError(t, err)
+
+			got := cfg.Weather
+			got.GeocodingURL, got.ForecastURL, got.CacheTTL = "", "", 0
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 

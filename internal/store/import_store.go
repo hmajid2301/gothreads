@@ -242,6 +242,9 @@ func (r *replacer) run(ctx context.Context) error {
 
 func (r *replacer) wipe(ctx context.Context) error {
 	q := r.q
+	if err := q.LockUserSettingsForReplace(ctx); err != nil {
+		return fmt.Errorf("failed to lock settings: %w", err)
+	}
 	current, err := q.GetTastePrompt(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to read taste setting: %w", err)
@@ -253,7 +256,7 @@ func (r *replacer) wipe(ctx context.Context) error {
 		q.WipeUserColourOverrides, q.WipeUserInsightStates, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
 		q.WipeUserOutfitTags, q.WipeUserOutfits, q.WipeUserItemEmbeddings, q.WipeUserItems, q.WipeUserOccasions,
-		q.WipeUserJobs, q.WipeUserBodyMeasurements, q.WipeUserMySizes, q.WipeUserCategoryLaundryThresholds, q.WipeUserSettings,
+		q.WipeUserJobs, q.WipeUserBodyMeasurements, q.WipeUserMySizes, q.WipeUserCategoryLaundryThresholds, q.WipeUserSettings, q.WipeUserDayWeather,
 	} {
 		if err := wipe(ctx); err != nil {
 			return err

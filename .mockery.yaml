@@ -38,6 +38,9 @@ packages:
       StylistCalendar:
       StylistWeather:
       StylistWishlist:
+      WeatherHistoryStore:
+      WeatherHistoryProvider:
+      WeatherHistoryRecorder:
       StylistGaps:
       StylistStore:
       OutfitQueries:
@@ -132,6 +135,8 @@ packages:
       TastePruneService:
       IdempotencyPruneService:
       TasteProfileRefresher:
+      WeatherHistoryPlanner:
+      WeatherUserPager:
       TasteRefreshJobService:
   gothreads/internal/service/visual:
     interfaces:

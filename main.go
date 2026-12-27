@@ -165,6 +165,10 @@ func mainLogic() error {
 	if err != nil {
 		return fmt.Errorf("failed to create http metrics: %w", err)
 	}
+	weatherHistoryMetrics, err := telemetry.NewWeatherHistoryMetrics(meters)
+	if err != nil {
+		return fmt.Errorf("failed to create weather history metrics: %w", err)
+	}
 
 	uploadReconciler, err := service.NewUploadReconciler(service.NewUploadReconcilerInput{
 		Store: store.NewUploadReconcileStore(pool), Logger: logger, Meter: meters.Meter("gothreads"),
@@ -414,6 +418,19 @@ func mainLogic() error {
 	exportService := service.NewExportService(store.NewExportStore(pool))
 	importService := service.NewImportService(service.NewImportServiceInput{Logger: logger, Store: importStore, Objects: s3Client, Exporter: exportService})
 	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
+	weatherHistoryStore := store.NewWeatherHistoryStore(pool)
+	weatherHistoryService := service.NewWeatherHistoryService(service.NewWeatherHistoryServiceInput{
+		Logger: logger, Store: weatherHistoryStore, Recorder: weatherHistoryMetrics,
+		Provider: weather.NewHistoryClient(weather.HistoryClientInput{
+			ForecastURL: conf.Weather.ForecastURL, ArchiveURL: conf.Weather.ArchiveURL, APIKey: conf.Weather.APIKey,
+		}),
+		Config: service.WeatherHistoryConfig{
+			Enabled: conf.Weather.HistoryEnabled, MinInterval: conf.Weather.HistoryMinInterval, DailyLimit: conf.Weather.HistoryDailyLimit,
+		},
+	})
+	weatherHistorySweep := &jobprocessors.WeatherHistorySweep{Svc: weatherHistoryService, Users: weatherHistoryStore, Queue: queueStore, Logger: logger}
+	handler.Register(service.WeatherHistoryUserJobKind, &jobprocessors.WeatherHistoryUser{Svc: weatherHistoryService, Queue: queueStore, Logger: logger})
+	handler.Register(service.WeatherHistoryFetchJobKind, &jobprocessors.WeatherHistoryFetch{Svc: weatherHistoryService, Logger: logger})
 	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
 	idempotencyService := service.NewIdempotencyService(store.NewIdempotencyStore(pool))
@@ -428,6 +445,8 @@ func mainLogic() error {
 	workerConfig := jobs.WorkerConfig{
 		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
 		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
+		Retries:  map[string][]time.Duration{service.WeatherHistoryFetchJobKind: jobprocessors.WeatherFetchRetries},
+		ExtraQueues: map[string]int{service.WeatherHistoryQueue: 1},
 		Periodic: []jobs.Periodic{
 			{
 				Name:      jobprocessors.TasteProfileRefreshKind,
@@ -444,7 +463,16 @@ func mainLogic() error {
 				Schedule:  jobs.Daily(3, 45),
 				Processor: &jobprocessors.IdempotencyKeyPrune{Svc: idempotencyService, Logger: logger},
 			},
+			{
+				Name:      service.WeatherHistorySweepJobKind,
+				Schedule:  jobs.Daily(14, 30),
+				Processor: weatherHistorySweep,
+			},
 		},
+	}
+	if conf.Weather.HistoryEnabled {
+		// Weekly archive retries are gated by River uniqueness over completed and discarded jobs.
+		workerConfig.CompletedRetention, workerConfig.DiscardedRetention = 8*24*time.Hour, 8*24*time.Hour
 	}
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
@@ -466,7 +494,7 @@ func mainLogic() error {
 		importService.WithEmbeds(itemJobEnqueuer)
 		buyCheckService.WithLookAlikes(visualService)
 		handler.Register(service.ItemEmbedJobKind, &jobprocessors.EmbedItem{Svc: visualService, Jobs: itemUploadStore})
-		workerConfig.ExtraQueues = map[string]int{jobprocessors.EmbedQueue: 1}
+		workerConfig.ExtraQueues[jobprocessors.EmbedQueue] = 1
 		embedSweeper = visual.NewSweeper(visual.NewSweeperInput{Store: embedStore, Enqueuer: itemJobEnqueuer, Logger: logger, Key: embedKey})
 		logger.InfoContext(ctx, "visual search enabled", "model", conf.Embed.Model, "dims", conf.Embed.Dims)
 	}

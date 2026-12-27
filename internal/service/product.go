@@ -6,12 +6,15 @@ import (
 	"gothreads/internal/service/carelabel"
 )
 
+const MaxProductImageBytes = 10 << 20
+
 var (
 	ErrInvalidProductURL      = errors.New("invalid product url")
 	ErrProductPageUnavailable = errors.New("product page unavailable")
 	ErrProductPageBlocked     = errors.New("product page blocked automated access")
 	ErrProductPageNotFound    = errors.New("product page not found")
 	ErrProductPageTimeout     = errors.New("product page timed out")
+	ErrProductImageTooLarge   = errors.New("product image too large")
 )
 
 type ProductDetails struct {

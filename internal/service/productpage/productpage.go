@@ -19,7 +19,7 @@ import (
 
 const (
 	maxPageBytes  = 2 << 20
-	maxImageBytes = 10 << 20
+	maxImageBytes = service.MaxProductImageBytes
 	maxRedirects  = 5
 	userAgent     = "Mozilla/5.0 (compatible; gothreads/1.0; +https://gothreads.haseebmajid.dev)"
 )
@@ -245,9 +245,12 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string,
 		return nil, "", fmt.Errorf("failed to fetch product image: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
 	}
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to read product image: %w", err)
+	}
+	if len(data) > maxImageBytes {
+		return nil, "", fmt.Errorf("failed to fetch product image: %w: %w: larger than %d bytes", service.ErrProductPageUnavailable, service.ErrProductImageTooLarge, maxImageBytes)
 	}
 
 	contentType := resp.Header.Get("Content-Type")

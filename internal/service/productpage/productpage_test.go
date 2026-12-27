@@ -1,6 +1,7 @@
 package productpage_test
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -232,6 +233,44 @@ func TestUnitClient_FetchImage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, png, data)
 	assert.Equal(t, "image/png", ct)
+}
+
+func TestUnitClient_FetchImageSizeLimit(t *testing.T) {
+	t.Parallel()
+
+	const limit = 10 << 20
+	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}
+	tests := []struct {
+		name    string
+		size    int
+		wantErr bool
+	}{
+		{name: "exactly the limit is kept whole", size: limit},
+		{name: "one byte over is too large", size: limit + 1, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			body := append(bytes.Clone(png), make([]byte, tt.size-len(png))...)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(body)
+			}))
+			t.Cleanup(srv.Close)
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+
+			data, _, err := client.FetchImage(t.Context(), srv.URL+"/big.png")
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, service.ErrProductImageTooLarge)
+				require.ErrorIs(t, err, service.ErrProductPageUnavailable)
+				return
+			}
+			require.NoError(t, err)
+			assert.Len(t, data, tt.size)
+		})
+	}
 }
 
 func TestUnitClient_FetchImageConvertsAVIF(t *testing.T) {

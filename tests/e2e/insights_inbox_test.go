@@ -92,7 +92,15 @@ func TestE2EInsightsInboxChipsAndAsk(t *testing.T) {
 	require.NoError(t, expect.Locator(insightRow(page, "never_worn")).ToHaveCount(2))
 	require.NoError(t, expect.Locator(insightRow(page, "stuck_wash")).ToBeHidden())
 
-	require.NoError(t, chip("All").Click())
+	for _, name := range []string{"Raw Selvedge Jeans", "Wheat Air Force 1"} {
+		row := insightRow(page, "never_worn").Filter(playwright.LocatorFilterOptions{HasText: name})
+		openInsightRow(t, row)
+		require.NoError(t, menuButton(row, "Done").Click())
+		require.NoError(t, expect.Locator(row).ToHaveCount(0))
+	}
+
+	require.NoError(t, expect.Locator(chip("Never worn")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(chip("All")).ToHaveAttribute("aria-pressed", "true"))
 	require.NoError(t, expect.Locator(insightRow(page, "stuck_wash")).ToBeVisible())
 
 	require.NoError(t, page.Locator("#insights-ask").Fill("What goes with my suit?"))
@@ -131,6 +139,33 @@ func TestE2EInsightsInboxEmpty(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByText("Log a few wears and this fills up.")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#insight-list")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#insights-ask")).ToBeVisible())
+}
+
+func TestE2EInsightsOnePage(t *testing.T) {
+	t.Parallel()
+
+	page := setupInboxTest(t, "insights-one-page@example.com")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights/stats?range=30d", webappURL))
+	require.Equal(t, fmt.Sprintf("%s/insights?range=30d", webappURL), page.URL())
+
+	numbers := page.Locator(`section[aria-label="Your numbers"]`)
+	for _, label := range []string{"Days dressed", "Wardrobe worn", "Cost / wear", "Logging streak", "Avg outfit", "Outfit repeats", "In vs out", "Away"} {
+		require.NoError(t, expect.Locator(numbers.GetByText(label, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)}).First()).ToBeVisible(), label)
+	}
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Worth a look"})).ToBeVisible())
+	require.NoError(t, expect.Locator(insightRow(page, "stuck_wash")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#top-brands")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#by-weekday")).ToBeVisible())
+
+	tabs := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Time range"})
+	require.NoError(t, tabs.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Year"}).Click())
+	require.NoError(t, page.WaitForURL("**/insights?range=year"))
+	require.NoError(t, expect.Locator(numbers).ToContainText("Your last year"))
+	require.NoError(t, expect.Locator(insightRow(page, "stuck_wash")).ToBeVisible())
+
+	last, err := page.Locator("#insights > *").Last().GetAttribute("action")
+	require.NoError(t, err)
+	require.Equal(t, "/ask", last, "the ask box closes the page")
 }
 
 func setupInboxTest(t *testing.T, base string) playwright.Page {

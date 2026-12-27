@@ -3,6 +3,7 @@ package e2e
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -236,7 +237,7 @@ func collectPageErrors(page playwright.Page) func() []string {
 		errs = append(errs, err.Error())
 	})
 	page.OnConsole(func(msg playwright.ConsoleMessage) {
-		if msg.Type() != "error" {
+		if msg.Type() != "error" || abortedRequest(msg.Text()) {
 			return
 		}
 		mu.Lock()
@@ -248,6 +249,12 @@ func collectPageErrors(page playwright.Page) func() []string {
 		defer mu.Unlock()
 		return append([]string(nil), errs...)
 	}
+}
+
+// htmx logs an aborted request as htmx:afterRequest plus htmx:sendAbort errors. Navigating away aborts
+// fragments still loading, which is expected; real failures still log sendError, timeout or responseError.
+func abortedRequest(text string) bool {
+	return strings.Contains(text, "htmx:sendAbort") || strings.Contains(text, "htmx:afterRequest")
 }
 
 // Prefix shortcuts expire after 1s, so a sequence goes to the browser in one call.

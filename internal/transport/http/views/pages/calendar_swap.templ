@@ -57,42 +57,120 @@ func swapScope(day, today time.Time) string {
 	return fmt.Sprintf("Only %s changes.", day.Format("Mon 2 Jan"))
 }
 
+func swapWhen(day, today time.Time) string {
+	if day.Equal(today) {
+		return "Today"
+	}
+	return day.Format("Mon 2 Jan")
+}
+
+func (in SwapPickerInput) slot() *service.CoreSlot {
+	if slot, ok := service.CoreSlotOf(in.Entry.Items, in.Piece.ID); ok {
+		return &slot
+	}
+	return nil
+}
+
+var swapSlotPlurals = [4]string{"outer layers", "tops", "bottoms", "shoes"}
+
+func (in SwapPickerInput) slotName() string {
+	if slot := in.slot(); slot != nil {
+		return service.CoreSlotNames[*slot]
+	}
+	return "piece"
+}
+
+func (in SwapPickerInput) countLine() string {
+	noun := "pieces"
+	if slot := in.slot(); slot != nil {
+		noun = swapSlotPlurals[*slot]
+	}
+	return fmt.Sprintf("%d other %s to pick from, least recently worn first.", len(in.Candidates), noun)
+}
+
+func swapColour(item service.Item) string {
+	if item.Color != "" {
+		return item.Color
+	}
+	return components.ItemSwatch(item)
+}
+
 templ SwapPicker(in SwapPickerInput) {
-	<div class="flex flex-col gap-5">
+	<div class="flex flex-col gap-4">
 		<header class="pr-10">
-			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName }</p>
-			<h3 id="day-editor-title" class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Swap your %s", in.Piece.Name) }</h3>
+			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName } · { swapWhen(in.Entry.Day, in.Today) }</p>
+			<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ fmt.Sprintf("Swap your %s", in.Piece.Name) }</h3>
 			<p class="text-muted-foreground mt-1 text-sm">{ swapScope(in.Entry.Day, in.Today) } The saved outfit stays as it is.</p>
 		</header>
-		<div id="swap-errors" class="empty:hidden"></div>
-		if len(in.Candidates) == 0 {
-			<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">{ fmt.Sprintf("Nothing else in %s is free to wear right now.", in.Piece.Category) }</p>
-		} else {
-			<div x-data="{ all: false }" class="flex flex-col gap-3">
-				<ul aria-label="Pieces to swap in" class="flex flex-col gap-2">
-					for i, c := range in.Candidates {
-						<li
-							if i >= swapShown {
-								x-show="all"
-								x-cloak
-							}
-						>
-							@swapCandidate(in, c)
-						</li>
-					}
-				</ul>
-				if extra := len(in.Candidates); extra > swapShown {
-					<button
-						type="button"
-						x-show="!all"
-						x-cloak
-						@click="all = true"
-						class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer self-start border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
-					>{ fmt.Sprintf("See all %d", extra) }</button>
-				}
+		<div class="border-border-soft flex items-center gap-3.5 rounded-2xl border-2 p-3">
+			<span class="block w-20 shrink-0">
+				@components.OutfitCollage(components.OutfitCollageInput{Items: in.Entry.Items, Highlight: in.slot()})
+			</span>
+			<div class="min-w-0">
+				<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ fmt.Sprintf("Swapping the %s", in.slotName()) }</p>
+				<p class="text-foreground mt-1 text-sm">{ in.countLine() }</p>
 			</div>
-		}
+		</div>
+		<div id="swap-errors" class="empty:hidden"></div>
+		<div x-data="{ all: false }" class="flex flex-col gap-3">
+			<ul aria-label="Pieces to swap in" class="flex flex-col gap-2">
+				<li data-current-piece class="border-border flex items-center gap-3 rounded-2xl border-2 border-dashed p-2">
+					@swapThumb(in.Piece)
+					@swapPieceText(in.Piece, "")
+					<span class="border-border-soft text-foreground shrink-0 rounded-full border-2 px-2 text-xs font-semibold">now</span>
+				</li>
+				for i, c := range in.Candidates {
+					<li
+						if i >= swapShown {
+							x-show="all"
+							x-cloak
+						}
+					>
+						@swapCandidate(in, c)
+					</li>
+				}
+			</ul>
+			if len(in.Candidates) == 0 {
+				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-4 text-center text-sm">{ fmt.Sprintf("Nothing else in %s is free to wear right now.", in.Piece.Category) }</p>
+			}
+			if extra := len(in.Candidates); extra > swapShown {
+				<button
+					type="button"
+					x-show="!all"
+					x-cloak
+					@click="all = true"
+					class="border-border bg-card text-foreground hover:bg-surface cursor-pointer self-start rounded-xl border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+				>{ fmt.Sprintf("See all %d", extra) }</button>
+			}
+		</div>
 	</div>
+}
+
+templ swapThumb(item service.Item) {
+	<span class="border-border bg-photo-neutral flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2">
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain p-1 mix-blend-multiply"/>
+		} else {
+			<span aria-hidden="true" class="text-2xl">{ components.CategoryEmoji(item.Category) }</span>
+		}
+	</span>
+}
+
+templ swapPieceText(item service.Item, worn string) {
+	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+		<span class="truncate font-semibold">{ item.Name }</span>
+		<span class="text-muted-foreground flex items-center gap-1 text-xs">
+			if class := components.SwatchClass(components.ItemSwatch(item)); class != "" {
+				<span aria-hidden="true" class={ "border-border size-3.5 shrink-0 rounded-full border-2", class }></span>
+			}
+			<span class="truncate">
+				{ swapColour(item) }
+				if worn != "" {
+					· { worn }
+				}
+			</span>
+		</span>
+	</span>
 }
 
 templ swapCandidate(in SwapPickerInput, c service.SwapCandidate) {
@@ -101,19 +179,13 @@ templ swapCandidate(in SwapPickerInput, c service.SwapCandidate) {
 		hx-put={ SwapItemsURL(in.Entry.ID) }
 		hx-vals={ in.vals(c) }
 		hx-swap="none"
-		class="border-border bg-card text-foreground hover:bg-surface hover:shadow-card rounded-card flex w-full cursor-pointer items-center gap-3 border-3 p-2 text-left shadow-sm transition-all duration-150 ease-out"
+		class="border-border bg-card text-foreground hover:bg-surface flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-2 text-left shadow-sm transition-all duration-150 ease-out"
 	>
-		if c.Item.ImageURL != "" {
-			<img src={ components.Thumb(c.Item.ImageURL) } alt="" loading="lazy" class="border-border bg-photo h-14 w-14 shrink-0 rounded-xl border-2 object-cover"/>
-		} else {
-			<span aria-hidden="true" class="border-border bg-surface flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-2 text-2xl">{ components.CategoryEmoji(c.Item.Category) }</span>
-		}
-		<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-			<span class="truncate font-semibold">{ c.Item.Name }</span>
-			<span class="text-muted-foreground text-sm">{ swapLastWorn(c, in.Today) }</span>
-		</span>
+		@swapThumb(c.Item)
+		@swapPieceText(c.Item, swapLastWorn(c, in.Today))
 		if c.Rain {
 			<span class="bg-info text-ink border-border shrink-0 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🌧 good for rain</span>
 		}
+		<span aria-hidden="true" class="shrink-0 text-xs font-semibold">Swap in →</span>
 	</button>
 }

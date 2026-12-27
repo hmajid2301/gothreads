@@ -35,7 +35,6 @@ func TestE2EImport_ReplacesWardrobe(t *testing.T) {
 	uploadImport(t, page, exported)
 	replaceWardrobe(t, page)
 
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wardrobe replaced from your import"))
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("#wardrobe-grid")).ToContainText("Rust Bomber Jacket"))
 	require.NoError(t, expect.Locator(page.Locator("#wardrobe-grid")).Not().ToContainText(extra))
@@ -75,7 +74,6 @@ func TestE2EImport_DownloadBackup(t *testing.T) {
 
 	uploadImport(t, page, exported)
 	replaceWardrobe(t, page)
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wardrobe replaced from your import"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings#data", webappURL))
 	download, err := page.ExpectDownload(func() error {
@@ -166,7 +164,7 @@ func replaceWardrobe(t *testing.T, page playwright.Page) {
 	require.NoError(t, expect.Locator(submit).ToBeDisabled())
 	require.NoError(t, confirm.Fill("REPLACE"))
 	require.NoError(t, submit.Click())
-	require.NoError(t, page.WaitForURL("**/settings#data", playwright.PageWaitForURLOptions{Timeout: playwright.Float(120_000)}))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Wardrobe replaced from your import", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(120_000)}))
 }
 
 func exportJSON(t *testing.T, path string) string {

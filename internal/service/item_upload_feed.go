@@ -33,7 +33,10 @@ func BuildItemUploadFeedUpdate(previousByID map[string]ItemUpload, current []Ite
 		switch upload.Status {
 		case ItemUploadStatusCompleted:
 			message := fmt.Sprintf("%s added to wardrobe", upload.SourceFilename)
-			if upload.CreatedItem != nil && upload.CreatedItem.Name != "" {
+			switch {
+			case upload.Photo != nil:
+				message = fmt.Sprintf("Photo added to %s", upload.Photo.ItemName)
+			case upload.CreatedItem != nil && upload.CreatedItem.Name != "":
 				message = fmt.Sprintf("%s added to wardrobe", upload.CreatedItem.Name)
 			}
 			update.Events = append(update.Events, ItemUploadFeedEvent{

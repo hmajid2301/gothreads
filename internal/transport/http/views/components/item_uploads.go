@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 )
 
@@ -109,14 +111,23 @@ type uploadSummary struct {
 	NeedsHelp    int
 	Delayed      int
 	Links        int
+	Photos       int
 	LatestUpdate int64
 }
 
+func (s uploadSummary) onlyPhotos() bool {
+	return s.Total > 0 && s.Photos == s.Total
+}
+
 func (s uploadSummary) Title() string {
-	if s.Links > 0 {
+	switch {
+	case s.Links > 0:
 		return "Adding items"
+	case s.onlyPhotos():
+		return "Photos"
+	default:
+		return "Uploads"
 	}
-	return "Uploads"
 }
 
 func (s uploadSummary) Headline() string {
@@ -131,6 +142,10 @@ func (s uploadSummary) Headline() string {
 		return fmt.Sprintf("%d done, %d need your help", s.Total-s.NeedsHelp, s.NeedsHelp)
 	case s.Failed > 0:
 		return fmt.Sprintf("%d done, %d failed", s.Total-s.Failed, s.Failed)
+	case s.onlyPhotos() && s.Total == 1:
+		return "1 photo added"
+	case s.onlyPhotos():
+		return fmt.Sprintf("%d photos added", s.Total)
 	case s.Total == 1:
 		return "1 item ready"
 	default:
@@ -166,8 +181,11 @@ func summariseUploads(uploads []service.ItemUpload) uploadSummary {
 		default:
 			s.Done++
 		}
-		if u.Kind == service.ItemImportLinkJobKind {
+		switch u.Kind {
+		case service.ItemImportLinkJobKind:
 			s.Links++
+		case service.ItemPhotoJobKind:
+			s.Photos++
 		}
 		if ms := u.UpdatedAt.UnixMilli(); ms > s.LatestUpdate {
 			s.LatestUpdate = ms
@@ -234,6 +252,9 @@ func uploadDescription(u service.ItemUpload, now time.Time) string {
 	case u.Delayed(now):
 		return "Taking longer than usual. We'll keep checking."
 	}
+	if u.Kind == service.ItemPhotoJobKind && u.Photo != nil {
+		return photoDescription(u.Status, *u.Photo)
+	}
 	if u.Kind != service.ItemImportLinkJobKind {
 		return statusDescription(u.Status)
 	}
@@ -264,8 +285,46 @@ func canRetryImport(u service.ItemUpload) bool {
 		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }
 
+func photoDescription(status service.ItemUploadStatus, photo service.ItemUploadPhoto) string {
+	switch status {
+	case service.ItemUploadStatusQueued:
+		return "Waiting in queue…"
+	case service.ItemUploadStatusProcessing:
+		if photo.KeepBackground {
+			return "Saving photo…"
+		}
+		return "Removing background…"
+	case service.ItemUploadStatusCompleted:
+		if photo.KeepBackground {
+			return fmt.Sprintf("Added to %s, background kept", photo.ItemName)
+		}
+		return fmt.Sprintf("Added to %s", photo.ItemName)
+	case service.ItemUploadStatusFailed:
+		return "Photo failed"
+	default:
+		return "Uploading…"
+	}
+}
+
+func uploadThumb(u service.ItemUpload) string {
+	if u.Photo != nil {
+		return u.Photo.PhotoURL
+	}
+	if u.CreatedItem != nil {
+		return u.CreatedItem.ImageURL
+	}
+	return ""
+}
+
+func photoItemURL(u service.ItemUpload) string {
+	if u.Photo == nil || u.Photo.ItemID == uuid.Nil || u.Status != service.ItemUploadStatusCompleted {
+		return ""
+	}
+	return fmt.Sprintf("/items/%s/edit", u.Photo.ItemID)
+}
+
 func canRetryPhoto(u service.ItemUpload) bool {
-	return u.Kind == service.ItemAnalyzeUploadJobKind && !u.RetriedAs && !u.NeedsOperator &&
+	return (u.Kind == service.ItemAnalyzeUploadJobKind || u.Kind == service.ItemPhotoJobKind) && !u.RetriedAs && !u.NeedsOperator &&
 		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }
 

@@ -301,6 +301,75 @@ func TestUnitUploadDockPhotoRetry(t *testing.T) {
 	}
 }
 
+func TestUnitUploadDockItemPhotos(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	photo := func(name string, status service.ItemUploadStatus) service.ItemUpload {
+		return service.ItemUpload{
+			ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, SourceFilename: name, Status: status, UpdatedAt: time.Now(),
+			Photo: &service.ItemUploadPhoto{ItemID: itemID, ItemName: "Navy Oxford Shirt"},
+		}
+	}
+	kept := photo("label.jpg", service.ItemUploadStatusProcessing)
+	kept.Photo.KeepBackground = true
+	done := photo("back.jpg", service.ItemUploadStatusCompleted)
+	done.Photo.PhotoURL = "/images/items/u/photos/i/back.png"
+	keptDone := done
+	keptDone.Photo = &service.ItemUploadPhoto{ItemID: itemID, ItemName: "Navy Oxford Shirt", KeepBackground: true, PhotoURL: done.Photo.PhotoURL}
+	failed := photo("blurry.jpg", service.ItemUploadStatusFailed)
+	failed.ErrorMessage = "Couldn't read that photo. Try a JPG, PNG or WebP."
+	failed.PhotoRetryable = true
+	editURL := fmt.Sprintf(`href="/items/%s/edit"`, itemID)
+
+	tests := []struct {
+		name    string
+		uploads []service.ItemUpload
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "each photo shows its own state",
+			uploads: []service.ItemUpload{photo("front.jpg", service.ItemUploadStatusPending), photo("side.jpg", service.ItemUploadStatusQueued), photo("back.jpg", service.ItemUploadStatusProcessing), kept},
+			want:    []string{"Photos · processing 4 of 4", "front.jpg", "Uploading…", "side.jpg", "Waiting in queue…", "Removing background…", "label.jpg", "Saving photo…"},
+			missing: []string{"tagging", "Review"},
+		},
+		{
+			name:    "finished photo links to the item and shows the new photo",
+			uploads: []service.ItemUpload{done},
+			want:    []string{"Photos · 1 photo added", "Added to Navy Oxford Shirt", editURL, ">Open</a>", `src="/images/items/u/photos/i/back.png?w=480"`},
+			missing: []string{"Review", "Added to wardrobe", "background kept"},
+		},
+		{
+			name:    "kept background is called out",
+			uploads: []service.ItemUpload{keptDone, done},
+			want:    []string{"Photos · 2 photos added", "Added to Navy Oxford Shirt, background kept"},
+		},
+		{
+			name:    "failed photo shows the reason and a retry",
+			uploads: []service.ItemUpload{failed, done},
+			want:    []string{"1 done, 1 failed", "Couldn&#39;t read that photo", fmt.Sprintf(`hx-post="/items/uploads/%s/retry"`, failed.ID), ">Retry</button>"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemUploadQueuePanel(tt.uploads).Render(t.Context(), &buf))
+
+			html := buf.String()
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, m := range tt.missing {
+				assert.NotContains(t, html, m)
+			}
+		})
+	}
+}
+
 func TestUnitUploadDockOOBRefreshes(t *testing.T) {
 	t.Parallel()
 

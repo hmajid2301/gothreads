@@ -157,8 +157,8 @@ templ uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingAct
 templ ItemUploadRow(upload service.ItemUpload) {
 	<li id={ fmt.Sprintf("item-upload-%s", upload.ID.String()) } x-data="{ paste: false }" class="flex flex-col gap-2 px-4 py-2.5">
 		<div class="flex items-center gap-3">
-			if upload.CreatedItem != nil && upload.CreatedItem.ImageURL != "" {
-				<img src={ Thumb(upload.CreatedItem.ImageURL) } alt="" class="border-border dark:bg-photo h-10 w-10 shrink-0 rounded-lg border-2 object-cover"/>
+			if thumb := uploadThumb(upload); thumb != "" {
+				<img src={ Thumb(thumb) } alt="" class="border-border dark:bg-photo h-10 w-10 shrink-0 rounded-lg border-2 object-cover"/>
 			} else if upload.NeedsOperator {
 				<span class="border-border bg-highlight text-ink flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">⏳</span>
 			} else {
@@ -186,6 +186,9 @@ templ ItemUploadRow(upload service.ItemUpload) {
 					href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit?source=ai", upload.CreatedItem.ID.String())) }
 					class="border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold"
 				>Review</a>
+			}
+			if href := photoItemURL(upload); href != "" {
+				<a href={ templ.SafeURL(href) } class="border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">Open</a>
 			}
 		</div>
 		if canRetryImport(upload) {

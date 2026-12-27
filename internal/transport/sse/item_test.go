@@ -216,6 +216,24 @@ func TestItemHandler_RenderUploadEventHTML_UsesSourceFilenameWhenCreatedItemMiss
 	require.True(t, strings.Contains(html, "shirt.png added to wardrobe"))
 }
 
+func TestUnitItemHandler_RenderUploadEventHTML_ItemPhoto(t *testing.T) {
+	t.Parallel()
+
+	handler := NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	uploadID := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC()
+
+	html, err := handler.renderUploadEventHTML(t.Context(), map[string]service.ItemUpload{
+		uploadID.String(): {ID: uploadID, Status: service.ItemUploadStatusProcessing, UpdatedAt: now},
+	}, []service.ItemUpload{{
+		ID: uploadID, Kind: service.ItemPhotoJobKind, SourceFilename: "back.png", Status: service.ItemUploadStatusCompleted, UpdatedAt: now.Add(time.Second),
+		Photo: &service.ItemUploadPhoto{ItemID: uuid.Must(uuid.NewV7()), ItemName: "Navy Oxford Shirt"},
+	}})
+	require.NoError(t, err)
+	require.Contains(t, html, "Photo added to Navy Oxford Shirt")
+	require.NotContains(t, html, "added to wardrobe")
+}
+
 func TestItemHandler_StreamUploadEvents_ListInitialError(t *testing.T) {
 	t.Parallel()
 

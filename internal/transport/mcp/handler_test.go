@@ -400,13 +400,18 @@ func TestUnitMCPTools(t *testing.T) {
 						Key: "spend_spike:2026-12", Rule: service.RuleSpendSpike, Headline: "December spend is 2.1× your average", Evidence: "£310 on 3 pieces",
 						Action: service.InsightAction{Label: "See them", Href: "/wardrobe?sort=newest"},
 					},
+					{
+						Key: "cold_snap:2026-12-27", Rule: service.RuleColdSnap, Headline: "Freezing on Sunday, down to −2°", Evidence: "Your warmest coat, the Navy Peacoat, is ready",
+						LastCold: &service.ColdHistory{Day: time.Date(2025, 2, 12, 0, 0, 0, 0, time.UTC), LowC: -3, Items: []service.ItemRef{{Name: "Navy Peacoat"}}},
+					},
 				}}, nil)
 			},
 			wantJSON: []string{
 				`"key":"stuck_wash:2026-12-12"`, `"rule":"stuck_wash"`, `"headline":"3 things have been in the wash for 6+ days"`, `"evidence":"Oldest since Sat 12 Dec"`,
 				`"action_label":"Mark all washed"`, `"action_href":"/wardrobe?sort=newest"`, `"rule":"spend_spike"`,
+				`"evidence":"Your warmest coat, the Navy Peacoat, is ready"`,
 			},
-			wantNot: []string{`"action_href":"/items/bulk"`},
+			wantNot: []string{`"action_href":"/items/bulk"`, "Last time it was this cold", "last_cold", "2025-02-12"},
 		},
 		{
 			name: "list insights with nothing to show",

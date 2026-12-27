@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/identity"
 )
 
 const cpwDeltaDays = 30
@@ -22,6 +25,7 @@ type BuildInboxInput struct {
 	Archived        []Item
 	Repairs         []Repair
 	Forecast        map[string]Weather
+	RecordedWeather map[time.Time]RecordedWeather
 	Suppressed      map[string]bool
 	Cleared         []InsightState
 	ClearedLastWeek int
@@ -89,7 +93,7 @@ func FindInsight(in BuildInboxInput, key string) (Insight, bool) {
 func (in BuildInboxInput) ruleInput(items []Item) RuleInput {
 	return RuleInput{
 		Today: in.Today, Location: in.Location, Items: items, ItemWears: in.ItemWears, Planned: in.Planned,
-		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast,
+		Archived: in.Archived, Repairs: in.Repairs, Forecast: in.Forecast, RecordedWeather: in.RecordedWeather,
 	}
 }
 
@@ -292,5 +296,25 @@ func (s *InsightsService) inboxInput(ctx context.Context, data wardrobeData) (Bu
 			return in, fmt.Errorf("failed to load the forecast: %w", err)
 		}
 	}
+	in.RecordedWeather = s.coldHistoryWeather(ctx, in)
 	return in, nil
+}
+
+func (s *InsightsService) coldHistoryWeather(ctx context.Context, in BuildInboxInput) map[time.Time]RecordedWeather {
+	if s.history == nil {
+		return nil
+	}
+	if cold, _ := coldForecast(in.Today, in.Forecast); len(cold) == 0 {
+		return nil
+	}
+	days := coldHistoryDays(in.Today, in.ItemWears)
+	if len(days) == 0 {
+		return nil
+	}
+	weather, err := s.history.ByDays(ctx, WeatherDaysInput{UserID: identity.GetFromContext(ctx).UserID, Days: days})
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to load cold snap weather history", slog.Any("error", err))
+		return nil
+	}
+	return weather
 }

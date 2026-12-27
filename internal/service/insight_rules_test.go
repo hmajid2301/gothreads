@@ -484,6 +484,110 @@ func TestUnitInboxColdSnap(t *testing.T) {
 	}
 }
 
+func TestUnitInboxColdSnapHistory(t *testing.T) {
+	t.Parallel()
+
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Peacoat", Category: "Outerwear", OuterwearType: "Coat"}
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "brown Boots", Category: "Shoes", ImageURL: "boots.jpg"}
+	jumper := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Aran Jumper", Category: "Knitwear"}
+	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Scarf", Category: "Accessories", AccessoryType: "Scarf"}
+	parka := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Olive Overcoat", Category: "Outerwear", OuterwearType: "Coat", Archived: true}
+	gone := uuid.Must(uuid.NewV7())
+	day := func(daysAgo int) time.Time { return inboxToday.AddDate(0, 0, -daysAgo) }
+	wear := func(item uuid.UUID, daysAgo int) service.ItemWear { return service.ItemWear{ItemID: item, WornOn: day(daysAgo)} }
+	recorded := func(daysAgo int, low float64, basis service.WeatherLocationBasis) service.RecordedWeather {
+		return service.RecordedWeather{Day: day(daysAgo), TempMinC: low, TempMaxC: low + 6, LocationBasis: basis}
+	}
+	weather := func(rows ...service.RecordedWeather) map[time.Time]service.RecordedWeather {
+		out := map[time.Time]service.RecordedWeather{}
+		for _, r := range rows {
+			out[r.Day] = r
+		}
+		return out
+	}
+	forecast := map[string]service.Weather{"2026-12-26": {TempMin: -1}, "2026-12-27": {TempMin: -3}}
+
+	tests := []struct {
+		name        string
+		forecast    map[string]service.Weather
+		wears       []service.ItemWear
+		weather     map[time.Time]service.RecordedWeather
+		want        *service.ColdHistory
+		wantSummary string
+		wantDay     string
+	}{
+		{name: "no recorded weather", forecast: forecast, wears: []service.ItemWear{wear(coat.ID, 30)}},
+		{
+			name: "most recent cold day wins and warmer recent days are skipped", forecast: forecast,
+			wears:   []service.ItemWear{wear(jumper.ID, 3), wear(coat.ID, 30), wear(boots.ID, 300)},
+			weather: weather(recorded(3, 4, service.WeatherHomeDaily), recorded(30, -3, service.WeatherTrip), recorded(300, -8, service.WeatherHomeDaily)),
+			want: &service.ColdHistory{Day: day(30), LowC: -3, Basis: service.WeatherTrip, Items: []service.ItemRef{
+				{ID: coat.ID, Name: coat.Name, Category: coat.Category},
+			}},
+			wantSummary: "Last time it was this cold, you wore the Navy Peacoat.", wantDay: "25 Nov 2026 · daily low −3°C",
+		},
+		{
+			name: "days with only deleted items and today are not evidence", forecast: forecast,
+			wears:   []service.ItemWear{wear(coat.ID, 0), {ItemID: gone, WornOn: day(2)}, wear(boots.ID, 9)},
+			weather: weather(recorded(0, -5, service.WeatherHomeDaily), recorded(2, -5, service.WeatherHomeDaily), recorded(9, -3, service.WeatherHomeDaily)),
+			want: &service.ColdHistory{Day: day(9), LowC: -3, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
+				{ID: boots.ID, Name: boots.Name, Category: boots.Category, ImageURL: boots.ImageURL},
+			}},
+			wantSummary: "Last time it was this cold, you wore the brown Boots.", wantDay: "16 Dec 2026 · daily low −3°C",
+		},
+		{
+			name: "outdoor outerwear first then name, archived pieces count", forecast: forecast,
+			wears:   []service.ItemWear{wear(boots.ID, 5), wear(boots.ID, 5), wear(parka.ID, 5), wear(coat.ID, 5)},
+			weather: weather(recorded(5, -4, service.WeatherHomeAssumed)),
+			want: &service.ColdHistory{Day: day(5), LowC: -4, Basis: service.WeatherHomeAssumed, Items: []service.ItemRef{
+				{ID: coat.ID, Name: coat.Name, Category: coat.Category},
+				{ID: parka.ID, Name: parka.Name, Category: parka.Category, Note: "Archived"},
+				{ID: boots.ID, Name: boots.Name, Category: boots.Category, ImageURL: boots.ImageURL},
+			}},
+			wantSummary: "Last time it was this cold, you wore Navy Peacoat, Olive Overcoat and 1 more.", wantDay: "20 Dec 2026 · daily low −4°C",
+		},
+		{
+			name: "two pieces, scarf is not outerwear", forecast: forecast,
+			wears:   []service.ItemWear{wear(scarf.ID, 6), wear(jumper.ID, 6)},
+			weather: weather(recorded(6, -3, service.WeatherHomeDaily)),
+			want: &service.ColdHistory{Day: day(6), LowC: -3, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
+				{ID: jumper.ID, Name: jumper.Name, Category: jumper.Category},
+				{ID: scarf.ID, Name: scarf.Name, Category: scarf.Category},
+			}},
+			wantSummary: "Last time it was this cold, you wore Aran Jumper and Wool Scarf.", wantDay: "19 Dec 2026 · daily low −3°C",
+		},
+		{
+			name: "compares in Celsius, shows the user's units", forecast: map[string]service.Weather{"2026-12-26": {TempMin: -2, Units: service.UnitsImperial}},
+			wears:   []service.ItemWear{wear(coat.ID, 4), wear(boots.ID, 8)},
+			weather: weather(recorded(4, -1.9, service.WeatherHomeDaily), recorded(8, -2, service.WeatherHomeDaily)),
+			want: &service.ColdHistory{Day: day(8), LowC: -2, Units: service.UnitsImperial, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{
+				{ID: boots.ID, Name: boots.Name, Category: boots.Category, ImageURL: boots.ImageURL},
+			}},
+			wantSummary: "Last time it was this cold, you wore the brown Boots.", wantDay: "17 Dec 2026 · daily low 28°F",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := service.BuildInbox(service.BuildInboxInput{
+				Today: inboxToday, Items: []service.Item{coat, boots, jumper, scarf}, Archived: []service.Item{parka},
+				ItemWears: tt.wears, Forecast: tt.forecast, RecordedWeather: tt.weather,
+			})
+
+			cards := cardsFor(view.Cards, "cold_snap")
+			require.Len(t, cards, 1)
+			assert.Equal(t, tt.want, cards[0].LastCold)
+			if tt.want == nil {
+				return
+			}
+			assert.Equal(t, tt.wantSummary, cards[0].LastCold.Summary())
+			assert.Equal(t, tt.wantDay, cards[0].LastCold.DayLine())
+			assert.Equal(t, "Your warmest coat, the Navy Peacoat, is ready", cards[0].Evidence)
+		})
+	}
+}
+
 var inboxToday = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 
 func bought(name string, minor int64, on time.Time) service.Item {

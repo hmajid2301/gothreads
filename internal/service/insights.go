@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 	"unicode"
@@ -710,6 +711,15 @@ type InsightsWeather interface {
 	Forecast(ctx context.Context) (map[string]Weather, error)
 }
 
+type InsightsHistory interface {
+	ByRange(ctx context.Context, in WeatherRangeInput) (map[time.Time]RecordedWeather, error)
+	ByDays(ctx context.Context, in WeatherDaysInput) (map[time.Time]RecordedWeather, error)
+}
+
+type InsightsSettings interface {
+	GetSettings(ctx context.Context) (Settings, error)
+}
+
 type InsightsStates interface {
 	Suppressed(ctx context.Context, today time.Time) (map[string]bool, error)
 	ClearedSince(ctx context.Context, from time.Time) ([]InsightState, error)
@@ -728,6 +738,7 @@ type NewInsightsServiceInput struct {
 	Weather  InsightsWeather
 	History  InsightsHistory
 	Settings InsightsSettings
+	Logger   *slog.Logger
 	Now      func() time.Time
 }
 
@@ -744,6 +755,7 @@ type InsightsService struct {
 	weather  InsightsWeather
 	history  InsightsHistory
 	settings InsightsSettings
+	logger   *slog.Logger
 	now      func() time.Time
 }
 
@@ -752,9 +764,13 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
+	logger := in.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &InsightsService{
 		store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs,
-		trips: in.Trips, calendar: in.Calendar, states: in.States, weather: in.Weather, history: in.History, settings: in.Settings, now: now,
+		trips: in.Trips, calendar: in.Calendar, states: in.States, weather: in.Weather, history: in.History, settings: in.Settings, logger: logger, now: now,
 	}
 }
 

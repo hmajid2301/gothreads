@@ -25,14 +25,6 @@ type YearWeather struct {
 	Assumed     bool
 }
 
-type InsightsHistory interface {
-	ByRange(ctx context.Context, in WeatherRangeInput) (map[time.Time]RecordedWeather, error)
-}
-
-type InsightsSettings interface {
-	GetSettings(ctx context.Context) (Settings, error)
-}
-
 type yearWeatherInput struct {
 	today   time.Time
 	days    map[time.Time]bool

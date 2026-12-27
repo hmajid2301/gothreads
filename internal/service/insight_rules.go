@@ -74,6 +74,7 @@ type Insight struct {
 	Items    []ItemRef
 	Facts    []InsightFact
 	Action   InsightAction
+	LastCold *ColdHistory
 }
 
 type RuleInput struct {
@@ -85,6 +86,8 @@ type RuleInput struct {
 	Archived  []Item
 	Repairs   []Repair
 	Forecast  map[string]Weather
+	// Only loaded when the forecast has a cold candidate.
+	RecordedWeather map[time.Time]RecordedWeather
 }
 
 var insightRuleFuncs = map[string]func(RuleInput) []Insight{

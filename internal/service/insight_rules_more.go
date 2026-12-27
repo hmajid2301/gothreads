@@ -166,23 +166,31 @@ type forecastDay struct {
 	weather Weather
 }
 
-func coldSnap(in RuleInput) []Insight {
-	var cold []forecastDay
+func coldForecast(today time.Time, forecast map[string]Weather) (cold []forecastDay, coldest forecastDay) {
 	for i := range coldSnapDays {
-		on := in.Today.AddDate(0, 0, i)
-		if w, ok := in.Forecast[on.Format(time.DateOnly)]; ok && w.TempMin <= freezingC {
+		on := today.AddDate(0, 0, i)
+		if w, ok := forecast[on.Format(time.DateOnly)]; ok && w.TempMin <= freezingC {
 			cold = append(cold, forecastDay{on: on, weather: w})
 		}
 	}
 	if len(cold) == 0 {
-		return nil
+		return nil, forecastDay{}
 	}
-	first, coldest := cold[0], cold[0]
+	coldest = cold[0]
 	for _, d := range cold[1:] {
 		if d.weather.TempMin < coldest.weather.TempMin {
 			coldest = d
 		}
 	}
+	return cold, coldest
+}
+
+func coldSnap(in RuleInput) []Insight {
+	cold, coldest := coldForecast(in.Today, in.Forecast)
+	if len(cold) == 0 {
+		return nil
+	}
+	first := cold[0]
 
 	low := degrees(coldest.weather)
 	headline := fmt.Sprintf("Freezing from %s, %s by %s", dayWord(first.on, in.Today), low, dayWord(coldest.on, in.Today))
@@ -221,6 +229,7 @@ func coldSnap(in RuleInput) []Insight {
 		card.Evidence = fmt.Sprintf("Your warmest %s, the %s, is %s", layerWord(layer), layer.Name, status)
 		card.Items = []ItemRef{itemRef(layer, status)}
 	}
+	card.LastCold = lastColdWear(in, coldest.weather)
 	return []Insight{card}
 }
 

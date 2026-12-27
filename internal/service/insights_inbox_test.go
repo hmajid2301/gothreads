@@ -3,6 +3,7 @@ package service_test
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -239,6 +241,74 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 			}
 			require.NoError(t, err)
 			tt.check(t, got)
+		})
+	}
+}
+
+func TestUnitInsightsServiceColdHistory(t *testing.T) {
+	t.Parallel()
+
+	now := func() time.Time { return inboxToday.Add(15 * time.Hour) }
+	owner := uuid.Must(uuid.NewV7())
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Peacoat", Category: "Outerwear", OuterwearType: "Coat"}
+	lastMonth := inboxToday.AddDate(0, 0, -30)
+	wears := []service.ItemWear{
+		{ItemID: coat.ID, WornOn: lastMonth}, {ItemID: coat.ID, WornOn: lastMonth}, {ItemID: coat.ID, WornOn: inboxToday},
+	}
+	cold := map[string]service.Weather{"2026-12-27": {TempMin: -2}}
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name     string
+		forecast map[string]service.Weather
+		history  func(h *mocks.MockInsightsHistory)
+		wantCold bool
+		wantLast *service.ColdHistory
+	}{
+		{
+			name: "a cold forecast reads past wear days once", forecast: cold, wantCold: true,
+			history: func(h *mocks.MockInsightsHistory) {
+				h.EXPECT().ByDays(mock.Anything, service.WeatherDaysInput{UserID: owner, Days: []time.Time{lastMonth}}).
+					Return(map[time.Time]service.RecordedWeather{lastMonth: {Day: lastMonth, TempMinC: -3, LocationBasis: service.WeatherHomeDaily}}, nil).Once()
+			},
+			wantLast: &service.ColdHistory{Day: lastMonth, LowC: -3, Basis: service.WeatherHomeDaily, Items: []service.ItemRef{{ID: coat.ID, Name: coat.Name, Category: coat.Category}}},
+		},
+		{name: "a mild forecast reads no history", forecast: map[string]service.Weather{"2026-12-27": {TempMin: 3}}},
+		{
+			name: "a history error keeps the forecast card", forecast: cold, wantCold: true,
+			history: func(h *mocks.MockInsightsHistory) {
+				h.EXPECT().ByDays(mock.Anything, mock.Anything).Return(nil, dbErr).Once()
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := newInboxMocks(t)
+			history := mocks.NewMockInsightsHistory(t)
+			m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{coat}, nil)
+			m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
+			m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+			m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+			m.weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, nil)
+			if tt.history != nil {
+				tt.history(history)
+			}
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{
+				Store: m.store, Items: m.items, Calendar: m.calendar, States: m.states, Weather: m.weather, History: history,
+				Logger: slog.New(slog.DiscardHandler), Now: now,
+			})
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+
+			got, err := svc.Card(ctx, "cold_snap:2026-12-27")
+
+			if !tt.wantCold {
+				require.ErrorIs(t, err, service.ErrInsightNotFound)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantLast, got.LastCold)
 		})
 	}
 }

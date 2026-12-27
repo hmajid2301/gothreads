@@ -101,12 +101,14 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 		name        string
 		check       service.FitCheck
 		checkErr    error
+		lookupCause error
 		itemErr     error
 		aiErr       error
 		cancelCause error
 		wantErr     bool
 	}{
 		{name: "deleted check fails without retry", checkErr: service.ErrFitCheckNotFound},
+		{name: "interrupted lookup fails the pending check", checkErr: context.Canceled, lookupCause: assert.AnError, wantErr: true},
 		{name: "already finished is skipped", check: service.FitCheck{ID: checkID, ItemID: itemID, Status: "done"}},
 		{name: "deleted item fails without retry", check: pending, itemErr: service.ErrItemNotFound},
 		{name: "ai failure fails the check", check: pending, aiErr: assert.AnError, wantErr: true},
@@ -123,10 +125,19 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 			ctx, cancel := context.WithCancelCause(t.Context())
 			defer cancel(nil)
 			d.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
-			d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(tt.check, tt.checkErr)
+			liveContext := mock.MatchedBy(func(ctx context.Context) bool { return ctx.Err() == nil })
+			d.store.EXPECT().GetFitCheck(mock.Anything, checkID).RunAndReturn(func(context.Context, uuid.UUID) (service.FitCheck, error) {
+				if tt.lookupCause != nil {
+					cancel(tt.lookupCause)
+				}
+				return tt.check, tt.checkErr
+			})
 			switch {
 			case tt.checkErr != nil:
-				d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+				if tt.lookupCause != nil {
+					d.store.EXPECT().FinishFitCheck(liveContext, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
+				}
+				d.jobs.EXPECT().MarkJobFailed(liveContext, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
 			case tt.check.Status != "pending":
 				d.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
 			case tt.itemErr != nil:
@@ -160,7 +171,6 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 				})
 				switch {
 				case tt.wantErr:
-					liveContext := mock.MatchedBy(func(ctx context.Context) bool { return ctx.Err() == nil })
 					d.store.EXPECT().FinishFitCheck(liveContext, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
 					d.jobs.EXPECT().MarkJobFailed(liveContext, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
 				case tt.aiErr == nil:

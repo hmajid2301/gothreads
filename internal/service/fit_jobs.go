@@ -92,20 +92,11 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 		return fmt.Errorf("failed to mark fit check job processing: %w", err)
 	}
 
-	check, err := s.store.GetFitCheck(ctx, checkID)
-	if aiJobCancelled(ctx, err) {
-		return aiJobCancellationResult(err)
+	check, lookupErr := s.store.GetFitCheck(ctx, checkID)
+	if aiJobCancelled(ctx, lookupErr) {
+		return aiJobCancellationResult(lookupErr)
 	}
-	if err != nil {
-		statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-		_, failedErr := workflow.markFailed(statusCtx, jobID, fitCheckFailed)
-		if errors.Is(err, ErrFitCheckNotFound) || aiJobCancelled(ctx, failedErr) {
-			return aiJobCancellationResult(failedErr)
-		}
-		return fmt.Errorf("failed to get fit check: %w", err)
-	}
-	if check.Status != "pending" {
+	if lookupErr == nil && check.Status != "pending" {
 		err := workflow.markCompleted(ctx, jobID, nil, "item", check.ItemID)
 		if aiJobCancelled(ctx, err) {
 			return aiJobCancellationResult(err)
@@ -121,21 +112,26 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 		if err != nil {
 			statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			defer cancel()
-			finishErr := s.store.FinishFitCheck(statusCtx, FinishFitCheckParams{ID: checkID, Status: "failed"})
-			if aiJobCancelled(ctx, finishErr) {
-				err = aiJobCancellationResult(finishErr)
-				return
-			}
-			if finishErr != nil && !errors.Is(finishErr, ErrFitCheckState) {
-				s.logger.WarnContext(ctx, "failed to mark fit check failed", slog.Any("error", finishErr))
+			if !errors.Is(err, ErrFitCheckNotFound) {
+				finishErr := s.store.FinishFitCheck(statusCtx, FinishFitCheckParams{ID: checkID, Status: "failed"})
+				if aiJobCancelled(ctx, finishErr) {
+					err = aiJobCancellationResult(finishErr)
+					return
+				}
+				if finishErr != nil && !errors.Is(finishErr, ErrFitCheckState) {
+					s.logger.WarnContext(ctx, "failed to mark fit check failed", slog.Any("error", finishErr))
+				}
 			}
 			_, failedErr := workflow.markFailed(statusCtx, jobID, fitCheckFailed)
-			if errors.Is(err, ErrItemNotFound) || aiJobCancelled(ctx, failedErr) {
+			if errors.Is(err, ErrItemNotFound) || errors.Is(err, ErrFitCheckNotFound) || aiJobCancelled(ctx, failedErr) {
 				err = aiJobCancellationResult(failedErr)
 			}
 		}
 	}()
 
+	if lookupErr != nil {
+		return fmt.Errorf("failed to get fit check: %w", lookupErr)
+	}
 	in, err := s.checkFitInput(ctx, check)
 	if err != nil {
 		return err

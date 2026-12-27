@@ -2,10 +2,12 @@ package store_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -121,6 +123,40 @@ func TestIntegrationCancelledBuyCheckHidesOlderFailure(t *testing.T) {
 	require.Len(t, rows, 1)
 	assert.Equal(t, latest.ID, rows[0].Job.ID)
 	assert.Equal(t, service.JobStatusCancelled, rows[0].Job.Status)
+}
+
+func TestIntegrationCancelledJobMigrationDownWithForcedRLS(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	gothreadstest.MigrateDownTo(t, pool, 20261227120000)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	jobs := store.NewItemUploadStore(db.New(pool))
+	job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: owner, Kind: service.OutfitSuggestJobKind, Status: service.JobStatusCancelled, Payload: []byte(`{}`)})
+	require.NoError(t, err)
+	dbOwner := gothreadstest.OwnerPool(t, pool)
+	_, err = dbOwner.Exec(t.Context(), `ALTER TABLE jobs OWNER TO pgtdbuser; ALTER TABLE goose_db_version OWNER TO pgtdbuser;`)
+	require.NoError(t, err)
+	ownerURL, err := url.Parse(dbOwner.Config().ConnString())
+	require.NoError(t, err)
+	params := ownerURL.Query()
+	params.Set("role", "pgtdbuser")
+	ownerURL.RawQuery = params.Encode()
+	nonSuperuser, err := pgxpool.New(t.Context(), ownerURL.String())
+	require.NoError(t, err)
+	t.Cleanup(nonSuperuser.Close)
+
+	gothreadstest.MigrateDownTo(t, nonSuperuser, 20261227100000)
+
+	updated, err := jobs.GetJob(ctx, owner, job.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.JobStatusFailed, updated.Status)
+	assert.Equal(t, "Cancelled", updated.ErrorMessage)
+	assert.Contains(t, string(updated.Payload), `"ai_dismissed": true`)
+	var forced bool
+	require.NoError(t, dbOwner.QueryRow(t.Context(), `SELECT relforcerowsecurity FROM pg_class WHERE oid = 'jobs'::regclass`).Scan(&forced))
+	assert.True(t, forced)
 }
 
 func TestIntegrationCancelAIJobRollsBackOnQueueError(t *testing.T) {

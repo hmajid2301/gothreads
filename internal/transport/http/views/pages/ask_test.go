@@ -100,7 +100,7 @@ func TestUnitAskPageRenders(t *testing.T) {
 				"3 pieces need a wash",
 				`class="border-border bg-info text-ink flex size-9`,
 				`class="border-border bg-accent text-ink flex size-9`,
-				"threads sees your wardrobe, calendar, wishlist and this week&#39;s weather. Photos aren&#39;t sent.",
+				"threads sees your wardrobe, calendar, wishlist, this week&#39;s weather and your taste notes. Photos aren&#39;t sent.",
 				`x-data="{ message: &#34;&#34;, drawer: false }"`,
 			},
 			notContain: []string{`id="ask-sidebar"`, "Recent chats", "☰ Chats", `id="ask-thread"`, "🧵", `name="conversation_id"`},

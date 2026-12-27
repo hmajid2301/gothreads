@@ -58,6 +58,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, store.NewSettingsStore(queries).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Outerwear": 20}}))
 	require.NoError(t, store.NewSettingsStore(queries).SetBuilderHideAccessories(ctx, userID, false))
 	require.NoError(t, store.NewSettingsStore(queries).SetMinFit(ctx, userID, service.FitWell))
+	require.NoError(t, store.NewSettingsStore(queries).SetTasteEnabled(ctx, userID, false))
 
 	_, err = env.pool.Exec(ctx, `INSERT INTO item_photos (user_id, item_id, image_url) VALUES ($1, $2, '/images/items/shirt-back.png')`, userID, shirt.ID)
 	require.NoError(t, err)
@@ -97,7 +98,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, service.ExportUser{Email: userID.String() + "@test.com", Name: "Test User"}, got.User)
-	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}, BuilderHideAccessories: false, MinFit: 4}, got.Settings)
+	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}, BuilderHideAccessories: false, MinFit: 4, TasteEnabled: new(false)}, got.Settings)
 
 	assert.Equal(t, "imperial", got.Sizes.Units)
 	require.Len(t, got.Sizes.Measurements, 2)
@@ -178,6 +179,7 @@ func TestIntegrationExportStore_ExportEmptyUser(t *testing.T) {
 	assert.Nil(t, got.Settings.Location)
 	assert.True(t, got.Settings.BuilderHideAccessories, "no settings row exports the default")
 	assert.Equal(t, 3, got.Settings.MinFit, "no settings row exports the default minimum fit")
+	assert.Equal(t, new(true), got.Settings.TasteEnabled, "no settings row exports taste on")
 	assert.Empty(t, got.Items)
 	assert.Empty(t, got.Outfits)
 	assert.NotNil(t, got.Items)

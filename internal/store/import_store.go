@@ -215,8 +215,9 @@ func (s *ImportStore) ReplaceAccount(ctx context.Context, in service.ReplaceAcco
 }
 
 type replacer struct {
-	q *db.Queries
-	e *service.Export
+	q            *db.Queries
+	e            *service.Export
+	tasteEnabled bool
 }
 
 func (r *replacer) run(ctx context.Context) error {
@@ -241,6 +242,11 @@ func (r *replacer) run(ctx context.Context) error {
 
 func (r *replacer) wipe(ctx context.Context) error {
 	q := r.q
+	current, err := q.GetTastePrompt(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read taste setting: %w", err)
+	}
+	r.tasteEnabled = current.Enabled
 	for _, wipe := range []func(context.Context) error{
 		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
 		q.WipeUserOutfitDays, q.WipeUserTrips, q.WipeUserWants, q.WipeUserCollectionItems, q.WipeUserCollections,
@@ -271,6 +277,10 @@ func (r *replacer) settings(ctx context.Context) error {
 	}
 	if r.e.Version < 3 {
 		params.MinFit = int16(service.FitWearable)
+	}
+	params.TasteEnabled = r.tasteEnabled
+	if s.TasteEnabled != nil {
+		params.TasteEnabled = *s.TasteEnabled
 	}
 	if s.Location != nil {
 		params.LocationName, params.Latitude, params.Longitude = &s.Location.Name, &s.Location.Latitude, &s.Location.Longitude

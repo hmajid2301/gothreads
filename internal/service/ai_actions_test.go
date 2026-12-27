@@ -27,5 +27,14 @@ func TestUnitAIActions(t *testing.T) {
 }
 
 func TestUnitAIStylistChatSummary(t *testing.T) {
-	require.Equal(t, "threads sees your wardrobe, calendar, wishlist and this week's weather", AIActions[AIStylistChat].Summary)
+	require.Equal(t, "threads sees your wardrobe, calendar, wishlist, this week's weather and your taste notes", AIActions[AIStylistChat].Summary)
+}
+
+func TestUnitAIActionsDiscloseTaste(t *testing.T) {
+	for _, action := range []AIAction{AIStylistChat, AIOutfitSuggest, AIOutfitGapsRank} {
+		t.Run(fmt.Sprint(action), func(t *testing.T) {
+			require.Contains(t, AIActions[action].Sends, tasteSends)
+		})
+	}
+	require.NotContains(t, AIActions[AICalendarFill].Sends, tasteSends, "calendar fill picks saved outfits without AI")
 }

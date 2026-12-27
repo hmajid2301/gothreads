@@ -20,7 +20,7 @@ func TestUnitAIPrivacyLine(t *testing.T) {
 			name:   "chat says what it sees and that photos stay home",
 			action: service.AIStylistChat,
 			want: []string{
-				"threads sees your wardrobe, calendar, wishlist and this week&#39;s weather. Photos aren&#39;t sent.",
+				"threads sees your wardrobe, calendar, wishlist, this week&#39;s weather and your taste notes. Photos aren&#39;t sent.",
 				"What threads sends",
 				"Your calendar for the next 7 days.",
 			},

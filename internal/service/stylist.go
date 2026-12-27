@@ -44,6 +44,7 @@ type StylistServiceInput struct {
 	Gaps     StylistGaps
 	Styler   Styler
 	Store    StylistStore
+	Taste    TastePrompter
 	Now      func() time.Time
 }
 
@@ -58,13 +59,14 @@ const (
 var ErrTurnNotFound = errors.New("turn not found")
 
 var stylistChatDisclosure = AIDisclosure{
-	Summary: "threads sees your wardrobe, calendar, wishlist and this week's weather",
+	Summary: "threads sees your wardrobe, calendar, wishlist, this week's weather and your taste notes",
 	Sends: []string{
 		"Item names, categories, colours, formality, seasons, wear counts and whether each piece is in the wash or at repair.",
 		"Your calendar for the next 7 days.",
 		"The weather forecast for your saved location.",
 		"Your wishlist and wardrobe gaps.",
 		fmt.Sprintf("Your last %d messages in this chat.", stylistHistoryLimit),
+		tasteSends,
 	},
 	NotSent: []string{"Photos of any kind.", "Your other chats."},
 }
@@ -104,6 +106,7 @@ type StylistService struct {
 	gaps     StylistGaps
 	styler   Styler
 	store    StylistStore
+	taste    TastePrompter
 	now      func() time.Time
 
 	mu    sync.Mutex
@@ -123,6 +126,7 @@ func NewStylistService(in StylistServiceInput) *StylistService {
 		gaps:     in.Gaps,
 		styler:   in.Styler,
 		store:    in.Store,
+		taste:    in.Taste,
 		now:      now,
 		turns:    make(map[uuid.UUID]stylistTurn),
 	}
@@ -300,6 +304,7 @@ func (s *StylistService) Stream(ctx context.Context, turn StylistTurn) (*ai.Chat
 		Message: turn.Message,
 		History: chatHistory(recent, turn.MessageID),
 		Context: chatCtx,
+		Taste:   promptTaste(ctx, s.taste),
 	})
 }
 

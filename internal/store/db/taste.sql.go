@@ -88,6 +88,24 @@ func (q *Queries) GetTasteProfile(ctx context.Context) (TasteProfile, error) {
 	return i, err
 }
 
+const getTastePrompt = `-- name: GetTastePrompt :one
+SELECT
+    COALESCE((SELECT summary FROM taste_profiles WHERE user_id = app_current_user_id()), '')::text AS summary,
+    COALESCE((SELECT taste_enabled FROM user_settings WHERE user_id = app_current_user_id()), true)::bool AS enabled
+`
+
+type GetTastePromptRow struct {
+	Summary string `json:"summary"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (q *Queries) GetTastePrompt(ctx context.Context) (GetTastePromptRow, error) {
+	row := q.db.QueryRow(ctx, getTastePrompt)
+	var i GetTastePromptRow
+	err := row.Scan(&i.Summary, &i.Enabled)
+	return i, err
+}
+
 const getTasteSignalStats = `-- name: GetTasteSignalStats :one
 SELECT count(*)::int AS signal_count, max(created_at)::timestamptz AS latest_at
 FROM taste_signals

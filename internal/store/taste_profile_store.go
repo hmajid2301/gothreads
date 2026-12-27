@@ -25,6 +25,14 @@ func (s *TasteStore) GetTasteProfile(ctx context.Context) (service.TasteProfile,
 	return tasteProfile(row)
 }
 
+func (s *TasteStore) GetTastePrompt(ctx context.Context) (service.TastePrompt, error) {
+	row, err := db.New(s.pool).GetTastePrompt(ctx)
+	if err != nil {
+		return service.TastePrompt{}, fmt.Errorf("failed to get taste prompt: %w", err)
+	}
+	return service.TastePrompt{Summary: row.Summary, Enabled: row.Enabled}, nil
+}
+
 func (s *TasteStore) GetTasteSignalStats(ctx context.Context) (service.TasteSignalStats, error) {
 	row, err := db.New(s.pool).GetTasteSignalStats(ctx)
 	if err != nil {

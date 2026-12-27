@@ -130,6 +130,46 @@ func TestIntegrationImportStore_ReplaceAccountInWashSince(t *testing.T) {
 	assert.Nil(t, after.Items[1].InWashSince, "a clean item has no in-wash date")
 }
 
+func TestIntegrationImportStore_ReplaceAccountTasteEnabled(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		current  bool
+		exported *bool
+		want     bool
+	}{
+		{name: "an export with taste off turns it off", current: true, exported: new(false), want: false},
+		{name: "an export with taste on turns it on", current: false, exported: new(true), want: true},
+		{name: "an older export keeps taste off", current: false, want: false},
+		{name: "an older export keeps taste on", current: true, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupImportStore(t)
+			userID := createUser(t, env.pool)
+			seedEveryKind(t, env.owner, userID)
+			ctx := authContext(t.Context(), userID)
+			export, err := env.exports.Export(ctx)
+			require.NoError(t, err)
+			require.NotNil(t, export.Settings.TasteEnabled, "exports carry the taste setting")
+			setTasteEnabled(t, env.owner, userID, tt.current)
+
+			export.Settings.TasteEnabled = tt.exported
+			err = env.imports.ReplaceAccount(ctx, service.ReplaceAccountInput{UserID: userID, Export: roundTripExport(t, export)})
+			require.NoError(t, err)
+
+			after, err := env.exports.Export(ctx)
+			require.NoError(t, err)
+			require.NotNil(t, after.Settings.TasteEnabled)
+			assert.Equal(t, tt.want, *after.Settings.TasteEnabled)
+		})
+	}
+}
+
 func TestIntegrationImportStore_ReplaceAccountRollsBack(t *testing.T) {
 	t.Parallel()
 
@@ -419,4 +459,12 @@ func jobState(t *testing.T, pool *pgxpool.Pool, id int64) string {
 	var state string
 	require.NoError(t, pool.QueryRow(t.Context(), `SELECT state::text FROM river_job WHERE id = $1`, id).Scan(&state))
 	return state
+}
+
+func setTasteEnabled(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID, enabled bool) {
+	t.Helper()
+
+	_, err := owner.Exec(t.Context(), `INSERT INTO user_settings (user_id, taste_enabled) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET taste_enabled = EXCLUDED.taste_enabled`, userID, enabled)
+	require.NoError(t, err)
 }

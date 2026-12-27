@@ -153,6 +153,7 @@ type OutfitGapsServiceInput struct {
 	Ranker      GapRanker
 	Jobs        GapJobStore
 	Dispatcher  GapRankingDispatcher
+	Taste       TastePrompter
 	Now         func() time.Time
 }
 
@@ -164,6 +165,7 @@ type OutfitGapsService struct {
 	ranker      GapRanker
 	jobs        GapJobStore
 	dispatcher  GapRankingDispatcher
+	taste       TastePrompter
 	now         func() time.Time
 }
 
@@ -174,7 +176,7 @@ func NewOutfitGapsService(in OutfitGapsServiceInput) *OutfitGapsService {
 	}
 	return &OutfitGapsService{
 		items: in.Items, collections: in.Collections, formula: in.Formula, wishlist: in.Wishlist, ranker: in.Ranker,
-		jobs: in.Jobs, dispatcher: in.Dispatcher, now: now,
+		jobs: in.Jobs, dispatcher: in.Dispatcher, taste: in.Taste, now: now,
 	}
 }
 
@@ -369,8 +371,8 @@ func (s *OutfitGapsService) EnqueueRanking(ctx context.Context, scope GapScope) 
 }
 
 var outfitGapsDisclosure = AIDisclosure{
-	Sends:   []string{"Candidate gaps and how many outfits they unlock, plus counts of owned pieces by slot, colour and formality."},
-	NotSent: []string{"Individual item names, photos and body measurements."},
+	Sends:   []string{"Candidate gaps and how many outfits they unlock, plus counts of owned pieces by slot, colour and formality.", tasteSends},
+	NotSent: []string{"Your item list, photos and body measurements."},
 }
 
 func (s *OutfitGapsService) ProcessRanking(ctx context.Context, jobID uuid.UUID) (err error) {
@@ -413,7 +415,7 @@ func (s *OutfitGapsService) ProcessRanking(ctx context.Context, jobID uuid.UUID)
 		candidates[i] = ai.GapCandidate{Key: row.Key, Slot: row.Slot, Swatch: row.Swatch, Formality: row.Formality, NewOutfits: row.NewOutfits}
 		given[i] = Gap{Key: row.Key, NewOutfits: row.NewOutfits}
 	}
-	ranked, err := s.ranker.RankGaps(ctx, ai.RankGapsInput{Gaps: candidates, Wardrobe: wardrobeCounts(in.Pieces)})
+	ranked, err := s.ranker.RankGaps(ctx, ai.RankGapsInput{Gaps: candidates, Wardrobe: wardrobeCounts(in.Pieces), Taste: promptTaste(ctx, s.taste)})
 	if err != nil {
 		return fmt.Errorf("failed to rank gaps: %w", err)
 	}

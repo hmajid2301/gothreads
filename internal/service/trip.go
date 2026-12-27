@@ -204,6 +204,7 @@ type TripService struct {
 	geocoder        Geocoder
 	minFit          MinFitReader
 	wash            TripWashStore
+	taste           TastePrompter
 	now             func() time.Time
 }
 

@@ -65,7 +65,7 @@ func exportUser(ctx context.Context, q *db.Queries) (service.ExportUser, service
 	if err != nil {
 		return service.ExportUser{}, service.ExportSettings{}, fmt.Errorf("failed to export user: %w", err)
 	}
-	settings := service.ExportSettings{LaundryThreshold: int(user.LaundryThreshold), CategoryLaundryThresholds: map[string]int{}, BuilderHideAccessories: true, MinFit: int(service.FitWearable)}
+	settings := service.ExportSettings{LaundryThreshold: int(user.LaundryThreshold), CategoryLaundryThresholds: map[string]int{}, BuilderHideAccessories: true, MinFit: int(service.FitWearable), TasteEnabled: new(true)}
 
 	overrides, err := q.ListCategoryLaundryThresholds(ctx)
 	if err != nil {
@@ -82,6 +82,7 @@ func exportUser(ctx context.Context, q *db.Queries) (service.ExportUser, service
 	if len(rows) > 0 {
 		settings.BuilderHideAccessories = rows[0].BuilderHideAccessories
 		settings.MinFit = int(rows[0].MinFit)
+		settings.TasteEnabled = &rows[0].TasteEnabled
 	}
 	if len(rows) > 0 && rows[0].LocationName != nil && rows[0].Latitude != nil && rows[0].Longitude != nil {
 		settings.Location = &service.ExportLocation{Name: *rows[0].LocationName, Latitude: *rows[0].Latitude, Longitude: *rows[0].Longitude}

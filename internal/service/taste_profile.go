@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -41,6 +42,17 @@ type TasteProfile struct {
 	EditedAt       *time.Time
 }
 
+type TastePrompt struct {
+	Summary string
+	Enabled bool
+}
+
+type TastePrompter interface {
+	PromptTaste(ctx context.Context) string
+}
+
+const tasteSends = "Your taste profile from Your taste, unless Use my taste in suggestions is off in Settings."
+
 type TasteSignalStats struct {
 	Count    int
 	LatestAt *time.Time
@@ -57,6 +69,7 @@ var ErrTasteSignalsForgotten = errors.New("taste signals were forgotten")
 
 type TasteProfileStore interface {
 	GetTasteProfile(ctx context.Context) (TasteProfile, error)
+	GetTastePrompt(ctx context.Context) (TastePrompt, error)
 	GetTasteSignalStats(ctx context.Context) (TasteSignalStats, error)
 	ListTasteSignalData(ctx context.Context) (TasteSignalData, error)
 	SaveGeneratedTasteProfile(ctx context.Context, in SaveGeneratedTasteInput) (TasteProfile, error)
@@ -87,6 +100,7 @@ type TasteProfileServiceInput struct {
 	Summarizer TasteSummarizer
 	Jobs       TasteJobStore
 	Dispatcher TasteRefreshDispatcher
+	Logger     *slog.Logger
 	Now        func() time.Time
 }
 
@@ -95,6 +109,7 @@ type TasteProfileService struct {
 	summarizer TasteSummarizer
 	jobs       TasteJobStore
 	dispatcher TasteRefreshDispatcher
+	logger     *slog.Logger
 	now        func() time.Time
 }
 
@@ -103,7 +118,30 @@ func NewTasteProfileService(in TasteProfileServiceInput) *TasteProfileService {
 	if now == nil {
 		now = time.Now
 	}
-	return &TasteProfileService{store: in.Store, summarizer: in.Summarizer, jobs: in.Jobs, dispatcher: in.Dispatcher, now: now}
+	logger := in.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	return &TasteProfileService{store: in.Store, summarizer: in.Summarizer, jobs: in.Jobs, dispatcher: in.Dispatcher, logger: logger, now: now}
+}
+
+func (s *TasteProfileService) PromptTaste(ctx context.Context) string {
+	prompt, err := s.store.GetTastePrompt(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "taste profile for prompt unavailable", slog.Any("error", err))
+		return ""
+	}
+	if !prompt.Enabled {
+		return ""
+	}
+	return strings.TrimSpace(prompt.Summary)
+}
+
+func promptTaste(ctx context.Context, taste TastePrompter) string {
+	if taste == nil {
+		return ""
+	}
+	return taste.PromptTaste(ctx)
 }
 
 type TasteRefreshState struct {

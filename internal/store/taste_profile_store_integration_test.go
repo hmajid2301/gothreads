@@ -14,6 +14,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
+	"gothreads/internal/store/db"
 )
 
 func TestIntegrationTasteStore_SignalData(t *testing.T) {
@@ -136,6 +137,35 @@ func TestIntegrationTasteStore_ProfileLifecycle(t *testing.T) {
 	dismissed, err = taste.DismissPendingTasteSummary(ctx)
 	require.NoError(t, err)
 	assert.False(t, dismissed)
+}
+
+func TestIntegrationTasteStore_GetTastePrompt(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	taste := store.NewTasteStore(pool)
+	settings := store.NewSettingsStore(db.New(pool))
+	userID, strangerID := createUser(t, pool), createUser(t, pool)
+	ctx, strangerCtx := authContext(t.Context(), userID), authContext(t.Context(), strangerID)
+
+	got, err := taste.GetTastePrompt(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, service.TastePrompt{Enabled: true}, got, "no profile or settings row")
+
+	_, err = taste.SaveTasteSummary(ctx, "- You lean towards navy")
+	require.NoError(t, err)
+	got, err = taste.GetTastePrompt(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, service.TastePrompt{Summary: "- You lean towards navy", Enabled: true}, got)
+
+	require.NoError(t, settings.SetTasteEnabled(ctx, userID, false))
+	got, err = taste.GetTastePrompt(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, service.TastePrompt{Summary: "- You lean towards navy"}, got)
+
+	stranger, err := taste.GetTastePrompt(strangerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.TastePrompt{Enabled: true}, stranger, "another user's profile and setting stay private")
 }
 
 func TestIntegrationTasteStore_SummaryLength(t *testing.T) {

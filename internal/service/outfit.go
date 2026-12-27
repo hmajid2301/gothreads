@@ -116,6 +116,7 @@ type OutfitService struct {
 	photos     ImageStorage
 	namer      OutfitNamer
 	minFit     MinFitReader
+	taste      TastePrompter
 	now        func() time.Time
 
 	colourOverrides ColourOverrideStore
@@ -124,6 +125,11 @@ type OutfitService struct {
 
 func (s *OutfitService) WithOGCards(purger OGCardPurger) *OutfitService {
 	s.ogCards = purger
+	return s
+}
+
+func (s *OutfitService) WithTaste(taste TastePrompter) *OutfitService {
+	s.taste = taste
 	return s
 }
 
@@ -900,7 +906,7 @@ func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]Item, error)
 }
 
 var outfitSuggestDisclosure = AIDisclosure{
-	Sends:   []string{"Wardrobe item details, selected pieces, saved outfit examples, and any supplied tags, styling brief or weather context."},
+	Sends:   []string{"Wardrobe item details, selected pieces, saved outfit examples, and any supplied tags, styling brief or weather context.", tasteSends},
 	NotSent: []string{"Wardrobe covers, fit photos, outfit photos and calendar photos."},
 }
 
@@ -972,7 +978,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 		weather.Season = req.Season
 	}
 	preferSuggestionSeason(summaries, weather.Season)
-	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief, Context: req.Context}
+	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief, Context: req.Context, Taste: promptTaste(ctx, s.taste)}
 	if req.Category == "" && only == nil {
 		in.SavedLooks = s.savedSuggestionLooks(ctx, db.ListSuggestionLooksParams{Owner: owner, AllowedItemIds: allowed, Season: weather.Season, Tags: req.Tags})
 	}

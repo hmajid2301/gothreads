@@ -759,7 +759,7 @@ func (q *Queries) ExportRepairs(ctx context.Context) ([]ExportRepairsRow, error)
 }
 
 const exportSettings = `-- name: ExportSettings :many
-SELECT location_name, latitude, longitude, location_timezone, builder_hide_accessories, min_fit FROM user_settings
+SELECT location_name, latitude, longitude, location_timezone, builder_hide_accessories, min_fit, taste_enabled FROM user_settings
 `
 
 type ExportSettingsRow struct {
@@ -769,6 +769,7 @@ type ExportSettingsRow struct {
 	LocationTimezone       *string  `json:"location_timezone"`
 	BuilderHideAccessories bool     `json:"builder_hide_accessories"`
 	MinFit                 int16    `json:"min_fit"`
+	TasteEnabled           bool     `json:"taste_enabled"`
 }
 
 func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, error) {
@@ -787,6 +788,7 @@ func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, erro
 			&i.LocationTimezone,
 			&i.BuilderHideAccessories,
 			&i.MinFit,
+			&i.TasteEnabled,
 		); err != nil {
 			return nil, err
 		}

@@ -8,6 +8,11 @@ WHERE (sqlc.narg(item_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM items WHERE id 
 -- name: GetTasteProfile :one
 SELECT * FROM taste_profiles WHERE user_id = app_current_user_id();
 
+-- name: GetTastePrompt :one
+SELECT
+    COALESCE((SELECT summary FROM taste_profiles WHERE user_id = app_current_user_id()), '')::text AS summary,
+    COALESCE((SELECT taste_enabled FROM user_settings WHERE user_id = app_current_user_id()), true)::bool AS enabled;
+
 -- name: GetTasteSignalStats :one
 SELECT count(*)::int AS signal_count, max(created_at)::timestamptz AS latest_at
 FROM taste_signals;

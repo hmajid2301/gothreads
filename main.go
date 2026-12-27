@@ -302,6 +302,10 @@ func mainLogic() error {
 	})
 	settingsService := service.NewSettingsService(settingsStore, weatherClient)
 	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
+	tasteStore := store.NewTasteStore(pool)
+	tasteProfileService := service.NewTasteProfileService(service.TasteProfileServiceInput{
+		Store: tasteStore, Summarizer: aiClient, Jobs: itemUploadStore, Dispatcher: itemJobEnqueuer, Logger: logger,
+	})
 	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
 		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
 		WithWeather(weatherService).
@@ -309,7 +313,8 @@ func mainLogic() error {
 		WithNamer(aiClient).
 		WithMinFit(settingsService).
 		WithColourOverrides(store.NewColourOverrideStore(pool)).
-		WithOGCards(ogCards)
+		WithOGCards(ogCards).
+		WithTaste(tasteProfileService)
 
 	collectionService := service.NewCollectionService(service.NewCollectionServiceInput{
 		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,
@@ -323,7 +328,7 @@ func mainLogic() error {
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
 	tripStore := store.NewTripStore(pool)
 	tripService := service.NewTripService(tripStore).WithWash(tripStore).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
-		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client})
+		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client}).WithTaste(tasteProfileService)
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	insightsService := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
@@ -353,6 +358,7 @@ func mainLogic() error {
 		Ranker:      aiClient,
 		Jobs:        itemUploadStore,
 		Dispatcher:  itemJobEnqueuer,
+		Taste:       tasteProfileService,
 	})
 	handler.Register(service.OutfitGapsRankJobKind, &jobprocessors.OutfitGapsRank{Svc: gapsService})
 	stylistService := service.NewStylistService(service.StylistServiceInput{
@@ -363,6 +369,7 @@ func mainLogic() error {
 		Gaps:     gapsService,
 		Styler:   aiClient,
 		Store:    store.NewStylistStore(db.New(pool)),
+		Taste:    tasteProfileService,
 	})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
 		Photos:        s3Client,
@@ -408,11 +415,7 @@ func mainLogic() error {
 	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
 	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
-	tasteStore := store.NewTasteStore(pool)
 	tasteService := service.NewTasteService(tasteStore, logger)
-	tasteProfileService := service.NewTasteProfileService(service.TasteProfileServiceInput{
-		Store: tasteStore, Summarizer: aiClient, Jobs: itemUploadStore, Dispatcher: itemJobEnqueuer,
-	})
 	handler.Register(jobprocessors.TasteProfileRefreshUserKind, &jobprocessors.TasteProfileRefresh{Svc: tasteProfileService, Logger: logger})
 	handler.Register(service.TasteProfileRefreshJobKind, &jobprocessors.TasteRefreshNow{Svc: tasteProfileService})
 	var tasteRefresh jobs.JobProcessor = &jobprocessors.Noop{Kind: jobprocessors.TasteProfileRefreshKind, Logger: logger}

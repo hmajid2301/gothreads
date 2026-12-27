@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
@@ -14,6 +15,7 @@ import (
 	"gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/mocks"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	"gothreads/internal/store/queue"
@@ -59,11 +61,14 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 			require.Len(t, input.CurrentLooks, 1)
 		}
 		require.Equal(t, []string{worn.String()}, input.Extras)
+		require.Equal(t, "- You pack light", input.Taste)
 		return suggestion, nil
 	})
 	queueStore, err := queue.New(pool)
 	require.NoError(t, err)
-	svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(pool, queueStore), suggest)
+	taste := mocks.NewMockTastePrompter(t)
+	taste.EXPECT().PromptTaste(mock.Anything).Return("- You pack light")
+	svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(pool, queueStore), suggest).WithTaste(taste)
 	processor := &processors.TripSuggest{Svc: svc}
 	trip, err := svc.Create(ctx, owner, settings)
 	require.NoError(t, err)

@@ -909,8 +909,8 @@ func (q *Queries) ImportUserLaundryThreshold(ctx context.Context, laundryThresho
 }
 
 const importUserSettings = `-- name: ImportUserSettings :exec
-INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone, builder_hide_accessories, units, min_fit)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7)
+INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone, builder_hide_accessories, units, min_fit, taste_enabled)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type ImportUserSettingsParams struct {
@@ -921,6 +921,7 @@ type ImportUserSettingsParams struct {
 	BuilderHideAccessories bool     `json:"builder_hide_accessories"`
 	Units                  string   `json:"units"`
 	MinFit                 int16    `json:"min_fit"`
+	TasteEnabled           bool     `json:"taste_enabled"`
 }
 
 func (q *Queries) ImportUserSettings(ctx context.Context, arg ImportUserSettingsParams) error {
@@ -932,6 +933,7 @@ func (q *Queries) ImportUserSettings(ctx context.Context, arg ImportUserSettings
 		arg.BuilderHideAccessories,
 		arg.Units,
 		arg.MinFit,
+		arg.TasteEnabled,
 	)
 	return err
 }

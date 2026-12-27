@@ -46,6 +46,7 @@ type ExportSettings struct {
 	Location                  *ExportLocation `json:"location"`
 	BuilderHideAccessories    bool            `json:"builder_hide_accessories"`
 	MinFit                    int             `json:"min_fit"`
+	TasteEnabled              *bool           `json:"taste_enabled,omitempty"`
 }
 
 type ExportLocation struct {

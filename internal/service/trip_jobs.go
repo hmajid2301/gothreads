@@ -117,6 +117,11 @@ func (s *TripService) log() *slog.Logger {
 	return s.logger
 }
 
+func (s *TripService) WithTaste(taste TastePrompter) *TripService {
+	s.taste = taste
+	return s
+}
+
 func (s *TripService) WithClock(now func() time.Time) *TripService {
 	s.now = now
 	return s
@@ -213,7 +218,9 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if len(wardrobe) == 0 {
 		return ErrTripDraftFailed
 	}
-	suggestion, err := s.suggester.SuggestTrip(ctx, tripSuggestionInput(trip, wardrobe))
+	input := tripSuggestionInput(trip, wardrobe)
+	input.Taste = promptTaste(ctx, s.taste)
+	suggestion, err := s.suggester.SuggestTrip(ctx, input)
 	if err != nil {
 		return ErrTripDraftFailed
 	}

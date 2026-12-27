@@ -145,6 +145,14 @@ WHERE worn_on = sqlc.arg(worn_on)::date
     AND (sqlc.narg(entry_id)::uuid IS NULL OR id = sqlc.narg(entry_id)::uuid)
 ORDER BY is_main DESC, created_at, id LIMIT 1;
 
+-- name: GetCalendarEntryForOutfit :one
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.label,
+    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+WHERE d.worn_on = sqlc.arg(worn_on)::date AND d.outfit_id = sqlc.arg(outfit_id)::uuid
+ORDER BY d.is_main DESC, d.created_at, d.id LIMIT 1;
+
 -- name: SetOutfitDay :one
 WITH prev AS (
     SELECT id, outfit_id, status, label FROM outfit_days

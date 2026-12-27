@@ -453,11 +453,38 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 			date: "2026-12-01",
 			body: `{"outfit_id":"` + outfitID.String() + `"}`,
 			setupMock: func(cal *mocks.MockCalendarService) {
-				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).
-					Return(service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayWorn}, nil)
+				saved := service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayWorn}
+				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).Return(saved, nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{saved}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{`id="day-2026-12-01"`, `hx-swap-oob="true"`, "Office Fit", "Logged Office Fit as worn"},
+		},
+		{
+			name: "logging a second outfit keeps the first in the cell",
+			date: "2026-12-01",
+			body: `{"outfit_id":"` + outfitID.String() + `"}`,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				saved := service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayWorn}
+				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).Return(saved, nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{
+					{Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Gym Kit", Status: service.OutfitDayWorn, Main: true}, saved,
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Gym Kit", "Office Fit", "Logged Office Fit as worn"},
+		},
+		{
+			name: "replace swaps the main outfit",
+			date: "2026-12-01",
+			body: `{"outfit_id":"` + outfitID.String() + `","replace":true}`,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				saved := service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayWorn}
+				cal.EXPECT().ReplaceOutfitDay(mock.Anything, day, mock.Anything, outfitID).Return(saved, nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{saved}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Logged Office Fit as worn"},
 		},
 		{
 			name: "plans outfit for future day",
@@ -465,8 +492,9 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 			body: `{"outfit_id":"` + outfitID.String() + `"}`,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-				cal.EXPECT().SetOutfitDay(mock.Anything, future, mock.Anything, outfitID).
-					Return(service.OutfitDay{Day: future, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayPlanned}, nil)
+				saved := service.OutfitDay{Day: future, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayPlanned}
+				cal.EXPECT().SetOutfitDay(mock.Anything, future, mock.Anything, outfitID).Return(saved, nil)
+				cal.EXPECT().GetEntries(mock.Anything, future).Return([]service.OutfitDay{saved}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit", "/calendar/days/2030-01-01/edit"},
@@ -793,6 +821,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 			t.Run("set", func(t *testing.T) {
 				handler, cal, _, _ := setupCalendarTest(t)
 				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).Return(od, nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{od}, nil)
 
 				req := authedRequest(t, http.MethodPut, "/calendar/days/2026-12-01"+tt.query, strings.NewReader(`{"outfit_id":"`+outfitID.String()+`"}`), uuid.Must(uuid.NewV7()))
 				req.SetPathValue("date", "2026-12-01")

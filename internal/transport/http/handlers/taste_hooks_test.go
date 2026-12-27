@@ -103,7 +103,7 @@ func TestUnitTasteHooks_SurpriseDay(t *testing.T) {
 			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			cal.EXPECT().GetDay(mock.Anything, day).Return(tt.current, nil)
 			outfits.EXPECT().NextSavedForDay(mock.Anything, mock.Anything).Return(service.Outfit{ID: nextID, Name: "Linen Day"}, nil)
-			cal.EXPECT().SetOutfitDay(mock.Anything, day, day.AddDate(0, 0, -1), nextID).Return(service.OutfitDay{Day: day, OutfitID: nextID, OutfitName: "Linen Day"}, nil)
+			cal.EXPECT().ReplaceOutfitDay(mock.Anything, day, day.AddDate(0, 0, -1), nextID).Return(service.OutfitDay{Day: day, OutfitID: nextID, OutfitName: "Linen Day"}, nil)
 			if tt.want != nil {
 				taste.EXPECT().Record(mock.Anything, tt.want).Return()
 			}
@@ -137,14 +137,15 @@ func TestUnitTasteHooks_SetDay(t *testing.T) {
 		want       []service.TasteSignal
 	}{
 		{
-			name:    "changing a planned outfit skips it",
-			body:    fmt.Sprintf(`{"outfit_id":%q}`, chosenID),
+			name:    "replacing a planned outfit skips it",
+			body:    fmt.Sprintf(`{"outfit_id":%q,"replace":true}`, chosenID),
 			current: planned,
 			want: []service.TasteSignal{{
 				Kind: service.TasteSkipSuggestion, OutfitID: previousID, Weight: 1, Context: map[string]string{"day": "2026-12-03", "source": "day_editor"},
 			}},
 		},
-		{name: "keeping the planned outfit records nothing", body: fmt.Sprintf(`{"outfit_id":%q}`, previousID), current: planned},
+		{name: "keeping the planned outfit records nothing", body: fmt.Sprintf(`{"outfit_id":%q,"replace":true}`, previousID), current: planned},
+		{name: "adding beside a planned outfit records nothing", body: fmt.Sprintf(`{"outfit_id":%q}`, chosenID)},
 		{
 			name: "picking a home alternative records a pick",
 			body: fmt.Sprintf(`{"outfit_id":%q,"source":"alternative"}`, chosenID),
@@ -152,7 +153,7 @@ func TestUnitTasteHooks_SetDay(t *testing.T) {
 				Kind: service.TastePickSuggestion, OutfitID: chosenID, Weight: 1, Context: map[string]string{"day": "2026-12-03", "source": "alternative"},
 			}},
 		},
-		{name: "a failed day lookup still saves without a signal", body: fmt.Sprintf(`{"outfit_id":%q}`, chosenID), currentErr: assert.AnError},
+		{name: "a failed day lookup still saves without a signal", body: fmt.Sprintf(`{"outfit_id":%q,"replace":true}`, chosenID), currentErr: assert.AnError},
 	}
 
 	for _, tt := range tests {
@@ -160,8 +161,14 @@ func TestUnitTasteHooks_SetDay(t *testing.T) {
 			t.Parallel()
 
 			cal, taste := mocks.NewMockCalendarService(t), mocks.NewMockTasteRecorder(t)
-			cal.EXPECT().GetDay(mock.Anything, day).Return(tt.current, tt.currentErr)
-			cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, mock.Anything).Return(service.OutfitDay{Day: day, OutfitName: "Office Fit"}, nil)
+			saved := service.OutfitDay{Day: day, OutfitName: "Office Fit"}
+			if strings.Contains(tt.body, `"replace":true`) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(tt.current, tt.currentErr)
+				cal.EXPECT().ReplaceOutfitDay(mock.Anything, day, mock.Anything, mock.Anything).Return(saved, nil)
+			} else {
+				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, mock.Anything).Return(saved, nil)
+			}
+			cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{saved}, nil).Maybe()
 			if tt.want != nil {
 				taste.EXPECT().Record(mock.Anything, tt.want).Return()
 			}

@@ -24,13 +24,15 @@ func TestUnitCalendarService_SetOutfitDay(t *testing.T) {
 	tests := []struct {
 		name     string
 		day      time.Time
+		replace  bool
 		status   service.OutfitDayStatus
 		storeErr error
 		wantErr  error
 	}{
-		{name: "today is worn", day: today, status: service.OutfitDayWorn},
-		{name: "past day is worn", day: today.AddDate(0, 0, -3), status: service.OutfitDayWorn},
-		{name: "future day is planned", day: today.AddDate(0, 0, 1), status: service.OutfitDayPlanned},
+		{name: "today is added as worn", day: today, status: service.OutfitDayWorn},
+		{name: "past day is added as worn", day: today.AddDate(0, 0, -3), status: service.OutfitDayWorn},
+		{name: "future day is added as planned", day: today.AddDate(0, 0, 1), status: service.OutfitDayPlanned},
+		{name: "replace overwrites the main entry", day: today.AddDate(0, 0, 1), replace: true, status: service.OutfitDayPlanned},
 		{name: "store not found maps to outfit not found", day: today, status: service.OutfitDayWorn, storeErr: service.ErrNotFound, wantErr: service.ErrOutfitNotFound},
 		{name: "wraps other store errors", day: today, status: service.OutfitDayWorn, storeErr: storeErr, wantErr: storeErr},
 	}
@@ -42,10 +44,17 @@ func TestUnitCalendarService_SetOutfitDay(t *testing.T) {
 			store := mocks.NewMockCalendarStore(t)
 			want := service.OutfitDay{Day: tt.day, OutfitID: outfitID, OutfitName: "Work", Status: tt.status}
 			store.EXPECT().
-				SetOutfitDay(mock.Anything, service.SetOutfitDayParams{Day: tt.day, OutfitID: outfitID, Status: tt.status}).
+				SetOutfitDay(mock.Anything, service.SetOutfitDayParams{Day: tt.day, OutfitID: outfitID, Status: tt.status, Append: !tt.replace}).
 				Return(want, tt.storeErr)
+			calendar := service.NewCalendarService(store)
 
-			got, err := service.NewCalendarService(store).SetOutfitDay(t.Context(), tt.day, today, outfitID)
+			var got service.OutfitDay
+			var err error
+			if tt.replace {
+				got, err = calendar.ReplaceOutfitDay(t.Context(), tt.day, today, outfitID)
+			} else {
+				got, err = calendar.SetOutfitDay(t.Context(), tt.day, today, outfitID)
+			}
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

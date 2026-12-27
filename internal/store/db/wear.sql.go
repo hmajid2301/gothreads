@@ -255,6 +255,45 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 	return i, err
 }
 
+const getCalendarEntryForOutfit = `-- name: GetCalendarEntryForOutfit :one
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.label,
+    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+WHERE d.worn_on = $1::date AND d.outfit_id = $2::uuid
+ORDER BY d.is_main DESC, d.created_at, d.id LIMIT 1
+`
+
+type GetCalendarEntryForOutfitParams struct {
+	WornOn   pgtype.Date `json:"worn_on"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+}
+
+type GetCalendarEntryForOutfitRow struct {
+	ID         uuid.UUID   `json:"id"`
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
+	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
+	Label      *string     `json:"label"`
+	Swapped    bool        `json:"swapped"`
+}
+
+func (q *Queries) GetCalendarEntryForOutfit(ctx context.Context, arg GetCalendarEntryForOutfitParams) (GetCalendarEntryForOutfitRow, error) {
+	row := q.db.QueryRow(ctx, getCalendarEntryForOutfit, arg.WornOn, arg.OutfitID)
+	var i GetCalendarEntryForOutfitRow
+	err := row.Scan(
+		&i.ID,
+		&i.WornOn,
+		&i.OutfitID,
+		&i.OutfitName,
+		&i.Status,
+		&i.Label,
+		&i.Swapped,
+	)
+	return i, err
+}
+
 const getOutfitDayLogState = `-- name: GetOutfitDayLogState :one
 SELECT status, logged_from_plan FROM outfit_days
 WHERE id = $1::uuid

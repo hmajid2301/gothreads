@@ -253,8 +253,17 @@ func OutfitDayStatusForDate(day, today time.Time) OutfitDayStatus {
 	return OutfitDayWorn
 }
 
+// SetOutfitDay adds the outfit to the day; adding one already on the day leaves it in place.
 func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
-	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: OutfitDayStatusForDate(day, today)})
+	return s.setOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: OutfitDayStatusForDate(day, today), Append: true})
+}
+
+func (s *CalendarService) ReplaceOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
+	return s.setOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: OutfitDayStatusForDate(day, today)})
+}
+
+func (s *CalendarService) setOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error) {
+	od, err := s.store.SetOutfitDay(ctx, params)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return OutfitDay{}, ErrOutfitNotFound

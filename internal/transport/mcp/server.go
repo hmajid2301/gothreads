@@ -279,7 +279,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.updateOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
-		Description: "Put an outfit on a calendar day: future days are planned, today or earlier are marked worn. Requires write access.",
+		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the first one stays the main outfit; adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. Requires write access.",
 	}, t.setCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "clear_calendar_day", Annotations: write("Clear calendar day", true),

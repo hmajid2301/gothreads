@@ -28,6 +28,7 @@ type CalendarService interface {
 	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
 	GetDay(ctx context.Context, day time.Time) (*service.OutfitDay, error)
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
+	ReplaceOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day, today time.Time) (service.OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 	GetEntries(ctx context.Context, day time.Time) ([]service.OutfitDay, error)
@@ -78,6 +79,7 @@ type setOutfitDayRequest struct {
 	OutfitID string `json:"outfit_id" validate:"required,uuid"`
 	Today    string `json:"today"`
 	Source   string `json:"source" validate:"omitempty,oneof=alternative"`
+	Replace  bool   `json:"replace"`
 }
 
 type localTodayRequest struct {
@@ -457,8 +459,13 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	outfitID := uuid.FromStringOrNil(req.OutfitID)
-	previous := h.dayBeforeChange(ctx, ref.Day)
-	od, err := h.calendar.SetOutfitDay(ctx, ref.Day, h.cutoff(ctx, req.Today), outfitID)
+	var previous *service.OutfitDay
+	set := h.calendar.SetOutfitDay
+	if req.Replace {
+		previous = h.dayBeforeChange(ctx, ref.Day)
+		set = h.calendar.ReplaceOutfitDay
+	}
+	od, err := set(ctx, ref.Day, h.cutoff(ctx, req.Today), outfitID)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrOutfitDayNotFound):
@@ -478,9 +485,15 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	recordTaste(ctx, h.taste, signals...)
+	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}
+	if entries, err := h.calendar.GetEntries(ctx, day); err == nil {
+		cell.Entries = entries
+	} else {
+		h.logger.WarnContext(ctx, "failed to reload calendar day", slog.Any("error", err))
+	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(cell),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

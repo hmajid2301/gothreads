@@ -27,6 +27,7 @@ func TestIntegrationWearStore_IdempotencyKey(t *testing.T) {
 	strangerID := createUser(t, env.pool)
 	strangerCtx := authContext(t.Context(), strangerID)
 	outfit := createOutfitWith(t, ctx, db.New(env.pool), userID, "Oxford Monday", createItem(t, ctx, env.items, userID).ID)
+	second := createOutfitWith(t, ctx, db.New(env.pool), userID, "Linen Tuesday", createItem(t, ctx, env.items, userID).ID)
 	strangerOutfit := createOutfitWith(t, strangerCtx, db.New(env.pool), strangerID, "Flannel Friday", createItem(t, strangerCtx, env.items, strangerID).ID)
 	planned := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: planned, OutfitID: outfit.ID, Status: service.OutfitDayPlanned})
@@ -47,7 +48,7 @@ func TestIntegrationWearStore_IdempotencyKey(t *testing.T) {
 		{name: "the same key is a replay", ctx: ctx, outfitID: outfit.ID, key: keyA, wantErr: service.ErrRequestReplayed},
 		{name: "another user can use the same key", ctx: strangerCtx, outfitID: strangerOutfit.ID, key: keyA},
 		{name: "a failed write rolls the key back", ctx: ctx, outfitID: uuid.Must(uuid.NewV7()), key: keyB, wantAny: true},
-		{name: "the rolled back key logs on retry", ctx: ctx, outfitID: outfit.ID, key: keyB},
+		{name: "the rolled back key logs on retry", ctx: ctx, outfitID: second.ID, key: keyB},
 		{name: "confirming a plan claims the key", ctx: ctx, key: keyC, confirm: true},
 		{name: "confirming with a used key is a replay", ctx: ctx, key: keyA, confirm: true, wantErr: service.ErrRequestReplayed},
 	}

@@ -48,7 +48,7 @@ func (h *CalendarHandler) SurpriseDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A surprise is a suggestion: passing the day before as today saves it as planned.
-	od, err := h.calendar.SetOutfitDay(ctx, day, day.AddDate(0, 0, -1), next.ID)
+	od, err := h.calendar.ReplaceOutfitDay(ctx, day, day.AddDate(0, 0, -1), next.ID)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to set calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
@@ -66,7 +66,7 @@ func surpriseUndo(day time.Time, previous *service.OutfitDay) components.ToastAc
 	if previous == nil || previous.OutfitID == uuid.Nil {
 		return components.ToastAction{Label: "Undo", DeleteURL: url}
 	}
-	vals := map[string]any{"outfit_id": previous.OutfitID.String()}
+	vals := map[string]any{"outfit_id": previous.OutfitID.String(), "replace": true}
 	if previous.Status == service.OutfitDayPlanned {
 		// SetDay plans a day that falls after the client's "today".
 		vals["today"] = day.AddDate(0, 0, -1).Format(time.DateOnly)

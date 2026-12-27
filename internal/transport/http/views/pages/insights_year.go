@@ -33,6 +33,9 @@ func yearChapters(in service.YearReview) []yearChapter {
 	if in.Road != nil {
 		out = append(out, yearChapter{id: "road", title: "On the road", fill: components.IconTileInfo})
 	}
+	if in.Weather != nil {
+		out = append(out, yearChapter{id: "weather", title: "Your weather", fill: components.IconTileInfo})
+	}
 	if in.Goodbyes != nil {
 		out = append(out, yearChapter{id: "goodbyes", title: "Goodbyes", fill: components.IconTilePrimaryLight})
 	}
@@ -346,4 +349,20 @@ func categorySingular(category string) string {
 	default:
 		return "piece"
 	}
+}
+
+func weatherHeadline(w *service.YearWeather) string {
+	return fmt.Sprintf("You’re a %s man.", service.CompactRecordedTemperature(w.MedianHighC, w.Units))
+}
+
+func weatherMedianLine(w *service.YearWeather) string {
+	return fmt.Sprintf("%s was the median daily high on days you logged a wear.", service.ExplicitRecordedTemperature(w.MedianHighC, w.Units))
+}
+
+func weatherCoverageLine(w *service.YearWeather) string {
+	return fmt.Sprintf("Weather for %d of %d logged days.", w.Covered, w.Logged)
+}
+
+func weatherColdest(w *service.YearWeather) string {
+	return fmt.Sprintf("%s · %s", service.ExplicitRecordedTemperature(w.Coldest.TempMinC, w.Units), w.Coldest.Day.Format("2 Jan"))
 }

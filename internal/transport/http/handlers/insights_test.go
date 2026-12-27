@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"log/slog"
@@ -113,10 +114,16 @@ func TestUnitInsightsHandler_Year(t *testing.T) {
 		year     string
 		wantYear int
 		err      error
-		wantCode int
-		want     []string
+		wantCode   int
+		want       []string
+		weatherErr error
+		wantLog    string
 	}{
 		{name: "renders the year", year: "2026", wantYear: 2026, wantCode: http.StatusOK, want: []string{"<!doctype html>", "2026 so far", "Days you got dressed", "312"}},
+		{
+			name: "a weather read error still renders the year", year: "2026", wantYear: 2026, weatherErr: assert.AnError,
+			wantCode: http.StatusOK, want: []string{"Days you got dressed"}, wantLog: "failed to load the yearly weather",
+		},
 		{name: "four digits reach the service", year: "0202", wantYear: 202, err: service.ErrNotFound, wantCode: http.StatusNotFound},
 		{name: "a year out of range", year: "1999", wantYear: 1999, err: fmt.Errorf("failed to find review year: %w", service.ErrNotFound), wantCode: http.StatusNotFound},
 		{name: "a store error", year: "2026", wantYear: 2026, err: assert.AnError, wantCode: http.StatusInternalServerError},
@@ -134,10 +141,13 @@ func TestUnitInsightsHandler_Year(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
 			pages := mocks.NewMockInsightsPager(t)
 			if tt.wantYear != 0 {
-				pages.EXPECT().Year(mock.Anything, tt.wantYear).Return(review, tt.err)
+				got := review
+				got.WeatherErr = tt.weatherErr
+				pages.EXPECT().Year(mock.Anything, tt.wantYear).Return(got, tt.err)
 			}
+			var logs bytes.Buffer
 			handler := handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Insights: pages,
+				Logger: slog.New(slog.NewTextHandler(&logs, nil)), Insights: pages,
 			})
 			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/insights/%s", tt.year), nil, userID)
 			req.SetPathValue("year", tt.year)
@@ -148,6 +158,9 @@ func TestUnitInsightsHandler_Year(t *testing.T) {
 			assert.Equal(t, tt.wantCode, w.Code)
 			for _, s := range tt.want {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			if tt.wantLog != "" {
+				assert.Contains(t, logs.String(), tt.wantLog)
 			}
 		})
 	}

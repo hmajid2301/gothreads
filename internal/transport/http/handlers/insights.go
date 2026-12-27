@@ -96,6 +96,9 @@ func (h *InsightsHandler) Year(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if review.WeatherErr != nil {
+		h.logger.ErrorContext(ctx, "failed to load the yearly weather", slog.Int("year", year), slog.Any("error", review.WeatherErr))
+	}
 	templ.Handler(pages.InsightsYear(review)).ServeHTTP(w, r)
 }
 

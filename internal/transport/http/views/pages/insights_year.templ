@@ -59,6 +59,9 @@ templ InsightsYear(in service.YearReview) {
 					if in.Road != nil {
 						@yearRoadChapter(in.Road, chapterEyebrow(chapters, "road"))
 					}
+					if in.Weather != nil {
+						@yearWeatherChapter(in.Weather, chapterEyebrow(chapters, "weather"))
+					}
 					if in.Goodbyes != nil {
 						@yearGoodbyesChapter(in, chapterEyebrow(chapters, "goodbyes"))
 					}
@@ -392,6 +395,38 @@ templ yearRoadChapter(r *service.YearRoad, eyebrow string) {
 				if r.Stowaway != nil {
 					<p class="mt-4 text-sm">{ stowawayLine(r) }</p>
 				}
+			</div>
+		</div>
+	}
+}
+
+templ yearWeatherChapter(w *service.YearWeather, eyebrow string) {
+	@yearSlab("weather", "info") {
+		@components.Eyebrow(eyebrow, "text-ink")
+		<div class="grid flex-1 content-center gap-8 lg:grid-cols-5">
+			<div class="lg:col-span-2">
+				<p data-weather-line class="text-6xl leading-none font-bold tracking-tighter lg:text-7xl">{ weatherHeadline(w) }</p>
+				<p class="mt-4 text-2xl leading-tight font-semibold">{ weatherMedianLine(w) }</p>
+			</div>
+			<div class="flex flex-col gap-4 lg:col-span-3">
+				<p data-weather-coverage class="font-semibold">{ weatherCoverageLine(w) }</p>
+				<dl class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+					<div class="rounded-btn border-border bg-card text-foreground border-2 p-3">
+						<dt class="text-muted-foreground text-xs font-semibold">Coldest logged day</dt>
+						<dd class="text-2xl font-bold">{ weatherColdest(w) }</dd>
+					</div>
+					<div class="rounded-btn border-border bg-card text-foreground border-2 p-3" title="At least 1 mm of precipitation.">
+						<dt class="text-muted-foreground text-xs font-semibold">Wet days</dt>
+						<dd class="text-2xl font-bold">{ fmt.Sprintf("%d of %d", w.Wet, w.Covered) }</dd>
+						<dd class="text-muted-foreground text-xs">At least 1 mm of precipitation.</dd>
+					</div>
+				</dl>
+				<div class="flex flex-col gap-1 text-sm">
+					@components.WeatherAttribution(components.WeatherAttributionYear)
+					if w.Assumed {
+						<p>Some past days use your saved home location.</p>
+					}
+				</div>
 			</div>
 		</div>
 	}

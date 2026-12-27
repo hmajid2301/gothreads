@@ -12,8 +12,8 @@ import (
 
 const (
 	ghostLimit   = 9
+	unwornLimit  = 5
 	costRowLimit = 8
-	podiumSize   = 3
 	daysPerWeek  = 7
 )
 
@@ -160,14 +160,17 @@ func leftCostLabel(left service.LeftItem) string {
 }
 
 func paidOffCopy(rows []service.CostPerWearRow, spend *service.CurrencySpend) string {
+	currency := ""
 	switch {
 	case spend != nil:
-		return fmt.Sprintf("All-time wears, after repairs and sales. Paid off = under 1.00 %s per wear.", spend.Total.Currency)
+		currency = spend.Total.Currency
 	case len(rows) > 0:
-		return fmt.Sprintf("All-time wears, after repairs and sales. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
+		currency = rows[0].Cost.Currency
 	default:
 		return "All-time wears."
 	}
+	target := components.MoneyPerWear(service.Money{Minor: 100, Currency: currency})
+	return fmt.Sprintf("All-time wears, after repairs and sales, each in its own currency. Paid off = under %s per wear.", target)
 }
 
 func isBest(row service.CostPerWearRow, best *service.ItemCostPerWear) bool {
@@ -186,13 +189,6 @@ func costCardClass(row service.CostPerWearRow, best *service.ItemCostPerWear) st
 		return "bg-highlight text-ink -mx-2 rounded-xl px-2"
 	}
 	return "text-foreground"
-}
-
-func podiumStepHeight(rank int) string {
-	if rank == 2 {
-		return "h-14"
-	}
-	return "h-10"
 }
 
 func paidOffPercent(row service.CostPerWearRow) int {
@@ -271,38 +267,8 @@ func swatchTotal(swatches []service.SwatchCount) int {
 	return total
 }
 
-func podiumOrder(rank int) string {
-	switch rank {
-	case 1:
-		return "order-2"
-	case 2:
-		return "order-1"
-	default:
-		return "order-3"
-	}
-}
-
-func podiumTile(rank int) string {
-	switch rank {
-	case 1:
-		return "h-20 w-20"
-	case 2:
-		return "h-16 w-16"
-	default:
-		return "h-14 w-14"
-	}
-}
-
 func firstItems(items []service.Item, n int) []service.Item {
 	return items[:min(n, len(items))]
-}
-
-func firstItemCounts(rows []service.ItemCount, n int) []service.ItemCount {
-	return rows[:min(n, len(rows))]
-}
-
-func firstOutfitCounts(rows []service.OutfitCount, n int) []service.OutfitCount {
-	return rows[:min(n, len(rows))]
 }
 
 func firstGhosts(ghosts []service.Ghost, n int) []service.Ghost {
@@ -328,11 +294,14 @@ func ghostWornLabel(t time.Time) string {
 
 func ghostSubtitle(g service.Ghost) string {
 	parts := []string{ghostWornLabel(g.LastWorn)}
-	if g.LastWorn.IsZero() && !g.Item.CreatedAt.IsZero() {
+	switch {
+	case g.LastWorn.IsZero() && !g.Item.CreatedAt.IsZero():
 		parts = []string{fmt.Sprintf("added %s", g.Item.CreatedAt.Format("Jan 2006"))}
+	case !g.LastWorn.IsZero():
+		parts = []string{fmt.Sprintf("%s since last wear", plural(g.DaysUnworn, "day"))}
 	}
 	if g.Item.Price != nil {
-		parts = append(parts, fmt.Sprintf("%s %s", g.Item.Price.Decimal(), g.Item.Price.Currency))
+		parts = append(parts, components.MoneyTotal(*g.Item.Price))
 	}
 	return strings.Join(parts, " · ")
 }

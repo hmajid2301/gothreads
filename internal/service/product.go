@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 
 	"gothreads/internal/service/carelabel"
 )
@@ -16,6 +17,12 @@ var (
 	ErrProductPageTimeout     = errors.New("product page timed out")
 	ErrProductImageTooLarge   = errors.New("product image too large")
 )
+
+type HTTPStatusError int
+
+func (e HTTPStatusError) Error() string {
+	return fmt.Sprintf("status %d", int(e))
+}
 
 type ProductDetails struct {
 	Title            string

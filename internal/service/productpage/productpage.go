@@ -142,11 +142,7 @@ func (c *Client) ParsePage(sourceURL, rawHTML string) (service.ProductPage, erro
 	return service.ProductPage{Details: details, Text: text}, nil
 }
 
-type statusError int
-
-func (e statusError) Error() string {
-	return fmt.Sprintf("status %d", int(e))
-}
+type statusError = service.HTTPStatusError
 
 var errProductPageStatus = errors.New("product page returned an error status")
 
@@ -237,12 +233,15 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string,
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
+			return nil, "", fmt.Errorf("failed to fetch product image: %w: %w: %w", service.ErrProductPageUnavailable, service.ErrProductPageTimeout, err)
+		}
 		return nil, "", fmt.Errorf("failed to fetch product image: %w: %w", service.ErrProductPageUnavailable, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("failed to fetch product image: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
+		return nil, "", fmt.Errorf("failed to fetch product image: %w: %w: %w", service.ErrProductPageUnavailable, statusReason(resp.StatusCode), statusError(resp.StatusCode))
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))

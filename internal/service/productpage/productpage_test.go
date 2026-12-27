@@ -235,6 +235,40 @@ func TestUnitClient_FetchImage(t *testing.T) {
 	assert.Equal(t, "image/png", ct)
 }
 
+func TestUnitClient_FetchImageErrors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		status     int
+		wantErr    error
+		wantStatus int
+	}{
+		{name: "not found keeps its status", status: http.StatusNotFound, wantErr: service.ErrProductPageNotFound, wantStatus: http.StatusNotFound},
+		{name: "forbidden is blocked", status: http.StatusForbidden, wantErr: service.ErrProductPageBlocked, wantStatus: http.StatusForbidden},
+		{name: "server error keeps its status", status: http.StatusInternalServerError, wantErr: service.ErrProductPageUnavailable, wantStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+			}))
+			t.Cleanup(srv.Close)
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+
+			_, _, err := client.FetchImage(t.Context(), srv.URL+"/gone.png")
+
+			require.ErrorIs(t, err, tt.wantErr)
+			require.ErrorIs(t, err, service.ErrProductPageUnavailable)
+			var status service.HTTPStatusError
+			require.ErrorAs(t, err, &status)
+			assert.Equal(t, tt.wantStatus, int(status))
+		})
+	}
+}
+
 func TestUnitClient_FetchImageSizeLimit(t *testing.T) {
 	t.Parallel()
 

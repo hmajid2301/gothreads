@@ -1,0 +1,20 @@
+{
+  "id": 8730045123456,
+  "title": "Standard Crew",
+  "handle": "standard-crew",
+  "images": [
+    "//cdn.shopify.com/files/crew-white.jpg",
+    "//cdn.shopify.com/files/crew-black.jpg",
+    "//cdn.shopify.com/files/crew-charcoal.jpg"
+  ],
+  "options": [
+    {"name": "Size", "position": 1, "values": ["M", "L"]},
+    {"name": "Colour", "position": 2, "values": ["White", "Black", "Charcoal", "Navy"]}
+  ],
+  "variants": [
+    {"id": 48730045123451, "options": ["M", "White"], "featured_image": {"src": "//cdn.shopify.com/files/crew-white.jpg"}},
+    {"id": 48730045123452, "options": ["L", "Black"], "featured_image": {"src": "//cdn.shopify.com/files/crew-black.jpg"}},
+    {"id": 48730045123453, "options": ["M", "Charcoal"], "featured_image": {"src": "//cdn.shopify.com/files/crew-charcoal.jpg"}},
+    {"id": 48730045123454, "options": ["L", "Navy"], "featured_image": null}
+  ]
+}

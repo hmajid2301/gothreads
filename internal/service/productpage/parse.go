@@ -21,25 +21,32 @@ type page struct {
 	text   strings.Builder
 }
 
+type documentSource struct {
+	base      *url.URL
+	variantID string
+	variant   shopifySelection
+}
+
 func parse(r io.Reader, base *url.URL) (service.ProductDetails, string, error) {
-	product, _, err := parseDocument(r, base)
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return service.ProductDetails{}, "", fmt.Errorf("failed to read product HTML: %w", err)
+	}
+	product, _, err := parseDocument(raw, documentSource{base: base, variantID: variantID(base)})
 	return product.Details, product.Text, err
 }
 
-func parseDocument(r io.Reader, base *url.URL) (service.ProductPage, careEvidence, error) {
-	raw, err := io.ReadAll(r)
-	if err != nil {
-		return service.ProductPage{}, careEvidence{}, fmt.Errorf("failed to read product HTML: %w", err)
-	}
+func parseDocument(raw []byte, source documentSource) (service.ProductPage, careEvidence, error) {
 	p, err := collect(bytes.NewReader(raw))
 	if err != nil {
 		return service.ProductPage{}, careEvidence{}, err
 	}
 
 	var d service.ProductDetails
+	var variantImage string
 	for _, raw := range p.jsonLD {
 		if product, ok := findProduct(raw); ok {
-			d = fromJSONLD(product, variantID(base))
+			d, variantImage = fromJSONLD(product, source.variantID)
 			break
 		}
 	}
@@ -64,8 +71,13 @@ func parseDocument(r io.Reader, base *url.URL) (service.ProductPage, careEvidenc
 	d.Title = strings.TrimSpace(d.Title)
 	d.Brand = strings.TrimSpace(d.Brand)
 	d.Description = strings.TrimSpace(d.Description)
-	d.Color = strings.TrimSpace(d.Color)
-	d.ImageURLs = cleanImageURLs(d.ImageURLs, base)
+	d.Color = firstNonEmpty(source.variant.colour, d.Color)
+	if featured := cleanImageURLs([]string{source.variant.featuredImage}, source.base); len(featured) > 0 {
+		d.ImageURLs = append(featured, source.variant.gallery...)
+	} else if gallery := cleanImageURLs(source.variant.gallery, source.base); len(gallery) > 0 {
+		d.ImageURLs = append([]string{variantImage}, gallery...)
+	}
+	d.ImageURLs = cleanImageURLs(d.ImageURLs, source.base)
 	evidence := readCareEvidence(raw)
 	return service.ProductPage{Details: d, Text: summary(p, d, evidence)}, evidence, nil
 }
@@ -249,11 +261,12 @@ func hasType(v any, want string) bool {
 	return false
 }
 
-func fromJSONLD(product map[string]any, variant string) service.ProductDetails {
+func fromJSONLD(product map[string]any, variant string) (service.ProductDetails, string) {
 	var images []string
+	var variantImage string
 	variants, _ := product["hasVariant"].([]any)
 	if chosen, ok := matchVariant(variants, variant); ok {
-		images = rankVariantImages(product, chosen, variants)
+		images, variantImage = rankVariantImages(variantImageInput{product: product, chosen: chosen, variants: variants})
 		for _, key := range []string{"offers", "color", "material"} {
 			if v, ok := chosen[key]; ok && v != nil {
 				product[key] = v
@@ -309,7 +322,7 @@ func fromJSONLD(product map[string]any, variant string) service.ProductDetails {
 			}
 		}
 	}
-	return d
+	return d, variantImage
 }
 
 func itemCategory(category string) string {
@@ -354,26 +367,32 @@ func matchVariant(variants []any, id string) (map[string]any, bool) {
 	return nil, false
 }
 
-func rankVariantImages(product, chosen map[string]any, variants []any) []string {
+type variantImageInput struct {
+	product  map[string]any
+	chosen   map[string]any
+	variants []any
+}
+
+func rankVariantImages(input variantImageInput) ([]string, string) {
 	var ranking imageRanking
-	images := productImagesFromJSONLD(chosen["image"])
+	images := productImagesFromJSONLD(input.chosen["image"])
 	if len(images) > 0 {
 		ranking.variantImage = images[0].URL
 		images = images[1:]
 	}
-	images = append(images, productImagesFromJSONLD(product["image"])...)
+	images = append(images, productImagesFromJSONLD(input.product["image"])...)
 
-	ranking.colour = str(chosen["color"])
+	ranking.colour = str(input.chosen["color"])
 	if ranking.colour != "" {
 		var colours []string
-		for _, el := range variants {
+		for _, el := range input.variants {
 			if v, ok := el.(map[string]any); ok {
 				colours = append(colours, str(v["color"]))
 			}
 		}
 		ranking.otherColours = otherValues(colours, ranking.colour)
 	}
-	return ranking.rank(images)
+	return ranking.rank(images), ranking.variantImage
 }
 
 func imageURLsFromJSONLD(v any) []string {

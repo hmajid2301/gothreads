@@ -186,16 +186,27 @@ func (c *Client) fetchPage(ctx context.Context, u *url.URL, render bool) (servic
 		}
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
 	if resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w: %w", service.ErrProductPageUnavailable, statusReason(resp.StatusCode), statusError(resp.StatusCode))
 	}
 	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.Contains(ct, "html") {
+		_ = resp.Body.Close()
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)
 	}
 
-	page, evidence, err := parseDocument(io.LimitReader(resp.Body, maxPageBytes), resp.Request.URL)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes))
+	_ = resp.Body.Close()
+	if err != nil {
+		return service.ProductPage{}, fmt.Errorf("failed to read product HTML: %w: %w", service.ErrProductPageUnavailable, err)
+	}
+
+	base := resp.Request.URL
+	source := documentSource{base: base, variantID: firstNonEmpty(variantID(base), variantID(u))}
+	if source.variantID != "" && isShopifyPage(resp, raw) {
+		source.variant = c.fetchShopifyVariant(ctx, shopifyVariantRequest{url: base, id: source.variantID})
+	}
+	page, evidence, err := parseDocument(raw, source)
 	if err != nil {
 		return service.ProductPage{}, fmt.Errorf("failed to parse product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}

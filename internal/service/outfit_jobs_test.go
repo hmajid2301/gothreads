@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
@@ -24,15 +25,16 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 	tests := []struct {
 		name      string
 		run       func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error
-		setup     func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, rater *mocks.MockOutfitRater)
+		setup     func(outfitJobTestDeps)
 		message   string
 		cancelled bool
+		rate      bool
 	}{
 		{
 			name: "suggest",
-			setup: func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, _ *mocks.MockOutfitRater) {
-				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("openai: 500 internal server error"))
+			setup: func(d outfitJobTestDeps) {
+				d.lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				d.suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("openai: 500 internal server error"))
 			},
 			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
 				return svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{JobID: jobID})
@@ -41,9 +43,10 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 		},
 		{
 			name: "cancelled suggestion",
-			setup: func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, _ *mocks.MockOutfitRater) {
-				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, context.Canceled)
+			setup: func(d outfitJobTestDeps) {
+				d.lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				d.suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).
+					Run(func(context.Context, ai.SuggestOutfitInput) { d.cancel(river.ErrJobCancelledRemotely) }).Return(ai.OutfitSuggestion{}, context.Canceled)
 			},
 			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
 				return svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{JobID: jobID})
@@ -52,9 +55,9 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 		},
 		{
 			name: "suggest with no items",
-			setup: func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, _ *mocks.MockOutfitRater) {
-				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{Name: "Nothing"}, nil)
+			setup: func(d outfitJobTestDeps) {
+				d.lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				d.suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{Name: "Nothing"}, nil)
 			},
 			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
 				return svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{JobID: jobID})
@@ -63,9 +66,10 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 		},
 		{
 			name: "rate",
-			setup: func(lister *mocks.MockItemLister, _ *mocks.MockOutfitSuggester, rater *mocks.MockOutfitRater) {
-				lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
-				rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{}, errors.New("context deadline exceeded"))
+			rate: true,
+			setup: func(d outfitJobTestDeps) {
+				d.lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
+				d.rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{}, errors.New("context deadline exceeded"))
 			},
 			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
 				return svc.ProcessRateOutfitJob(ctx, service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
@@ -74,9 +78,11 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 		},
 		{
 			name: "rate cancelled",
-			setup: func(lister *mocks.MockItemLister, _ *mocks.MockOutfitSuggester, rater *mocks.MockOutfitRater) {
-				lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
-				rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{}, context.Canceled)
+			rate: true,
+			setup: func(d outfitJobTestDeps) {
+				d.lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
+				d.rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).
+					Run(func(context.Context, ai.RateOutfitInput) { d.cancel(river.ErrJobCancelledRemotely) }).Return(ai.OutfitRating{}, context.Canceled)
 			},
 			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
 				return svc.ProcessRateOutfitJob(ctx, service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
@@ -96,10 +102,12 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			jobID := uuid.Must(uuid.NewV7())
 			userID := uuid.Must(uuid.NewV7())
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
-			if strings.HasPrefix(tt.name, "rate") {
+			ctx, cancel := context.WithCancelCause(ctx)
+			defer cancel(nil)
+			if tt.rate {
 				jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Kind: service.OutfitRateJobKind}, nil)
 			}
-			tt.setup(lister, suggester, rater)
+			tt.setup(outfitJobTestDeps{lister: lister, suggester: suggester, rater: rater, cancel: cancel})
 			jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			if !tt.cancelled {
 				jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.message).Return(service.JobSnapshot{}, nil)
@@ -167,4 +175,11 @@ func TestUnitProcessSuggestOutfitJobKeep(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+type outfitJobTestDeps struct {
+	lister    *mocks.MockItemLister
+	suggester *mocks.MockOutfitSuggester
+	rater     *mocks.MockOutfitRater
+	cancel    context.CancelCauseFunc
 }

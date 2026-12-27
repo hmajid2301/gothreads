@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -97,18 +98,20 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 	x := 0.4
 
 	tests := []struct {
-		name     string
-		check    service.FitCheck
-		checkErr error
-		itemErr  error
-		aiErr    error
-		wantErr  bool
+		name        string
+		check       service.FitCheck
+		checkErr    error
+		itemErr     error
+		aiErr       error
+		cancelCause error
+		wantErr     bool
 	}{
 		{name: "deleted check fails without retry", checkErr: service.ErrFitCheckNotFound},
 		{name: "already finished is skipped", check: service.FitCheck{ID: checkID, ItemID: itemID, Status: "done"}},
 		{name: "deleted item fails without retry", check: pending, itemErr: service.ErrItemNotFound},
 		{name: "ai failure fails the check", check: pending, aiErr: assert.AnError, wantErr: true},
-		{name: "cancelled AI leaves the check untouched", check: pending, aiErr: context.Canceled},
+		{name: "remote cancellation leaves the check untouched", check: pending, aiErr: context.Canceled, cancelCause: river.ErrJobCancelledRemotely},
+		{name: "shutdown fails the check", check: pending, aiErr: context.Canceled, cancelCause: assert.AnError, wantErr: true},
 		{name: "success finishes the check", check: pending},
 	}
 
@@ -117,6 +120,8 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 			t.Parallel()
 
 			d := newFitDeps(t)
+			ctx, cancel := context.WithCancelCause(t.Context())
+			defer cancel(nil)
 			d.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(tt.check, tt.checkErr)
 			switch {
@@ -145,15 +150,20 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 					Rules:    []ai.FitRuleInput{{Name: "Room to layer", Rule: "Over a hoodie"}},
 					Guides:   []string{"Bomber fit: Room for a knit"},
 					Photos:   wantPhotos,
-				}).Return(ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
-					{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: "arms_up", X: &x},
-				}}, tt.aiErr)
-				switch tt.aiErr {
-				case context.Canceled:
-				case assert.AnError:
-					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
-					d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
-				default:
+				}).RunAndReturn(func(context.Context, ai.CheckFitInput) (ai.CheckFitResult, error) {
+					if tt.cancelCause != nil {
+						cancel(tt.cancelCause)
+					}
+					return ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
+						{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: "arms_up", X: &x},
+					}}, tt.aiErr
+				})
+				switch {
+				case tt.wantErr:
+					liveContext := mock.MatchedBy(func(ctx context.Context) bool { return ctx.Err() == nil })
+					d.store.EXPECT().FinishFitCheck(liveContext, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
+					d.jobs.EXPECT().MarkJobFailed(liveContext, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+				case tt.aiErr == nil:
 					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{
 						ID: checkID, Status: "done", Level: service.FitBadly, Verdict: "Too tight", Tip: "Size up",
 						Findings: []service.FitFinding{{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: service.FitPoseArmsUp, X: &x}},
@@ -161,7 +171,7 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 				}
 			}
 
-			err := d.svc.ProcessItemFitJob(t.Context(), jobID, checkID)
+			err := d.svc.ProcessItemFitJob(ctx, jobID, checkID)
 			assert.Equal(t, tt.wantErr, err != nil, err)
 		})
 	}

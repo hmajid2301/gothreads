@@ -101,17 +101,17 @@ func TestUnitCancelSuggestion(t *testing.T) {
 	tests := []struct {
 		name         string
 		form         url.Values
-		dismissErr   error
-		wantDismiss  bool
+		cancelErr    error
+		wantCancel   bool
 		wantStatus   int
 		wantBody     string
 		wantRetarget string
 	}{
-		{name: "dismisses the running suggestion", form: url.Values{"job_id": {jobID.String()}}, wantDismiss: true, wantStatus: http.StatusOK, wantBody: "AI suggestion cancelled"},
+		{name: "cancels the running suggestion", form: url.Values{"job_id": {jobID.String()}}, wantCancel: true, wantStatus: http.StatusOK, wantBody: "AI suggestion cancelled"},
 		{name: "missing job id", form: url.Values{}, wantStatus: http.StatusBadRequest, wantRetarget: "#outfit-suggestion-errors"},
 		{name: "malformed job id", form: url.Values{"job_id": {"nope"}}, wantStatus: http.StatusBadRequest, wantRetarget: "#outfit-suggestion-errors"},
-		{name: "unknown job", form: url.Values{"job_id": {jobID.String()}}, dismissErr: service.ErrNotFound, wantDismiss: true, wantStatus: http.StatusNotFound, wantBody: "AI suggestion not found"},
-		{name: "store failure", form: url.Values{"job_id": {jobID.String()}}, dismissErr: assert.AnError, wantDismiss: true, wantStatus: http.StatusInternalServerError, wantBody: "Couldn’t cancel the AI suggestion. Try again."},
+		{name: "unknown job", form: url.Values{"job_id": {jobID.String()}}, cancelErr: service.ErrNotFound, wantCancel: true, wantStatus: http.StatusNotFound, wantBody: "AI suggestion not found"},
+		{name: "store failure", form: url.Values{"job_id": {jobID.String()}}, cancelErr: assert.AnError, wantCancel: true, wantStatus: http.StatusInternalServerError, wantBody: "Couldn’t cancel the AI suggestion. Try again."},
 	}
 
 	for _, tt := range tests {
@@ -119,8 +119,8 @@ func TestUnitCancelSuggestion(t *testing.T) {
 			t.Parallel()
 
 			canceller := servicemocks.NewMockAIJobCanceller(t)
-			if tt.wantDismiss {
-				canceller.EXPECT().CancelAIJob(mock.Anything, service.CancelAIJobInput{ID: jobID, UserID: userID, Kind: service.OutfitSuggestJobKind}).Return(tt.dismissErr).Once()
+			if tt.wantCancel {
+				canceller.EXPECT().CancelAIJob(mock.Anything, service.CancelAIJobInput{ID: jobID, UserID: userID, Kind: service.OutfitSuggestJobKind}).Return(tt.cancelErr).Once()
 			}
 			handle := handlers.CancelSuggestion(handlers.CancelSuggestionInput{Canceller: canceller, Validate: validator.New()})
 			r := authedRequest(t, http.MethodPost, "/outfits/suggest/cancel", strings.NewReader(tt.form.Encode()), userID)

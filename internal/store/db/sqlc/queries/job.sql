@@ -154,7 +154,11 @@ SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
 
 -- name: CancelAIJob :one
 WITH target AS (
-    SELECT j.id, j.status, j.river_job_id FROM jobs j
+    SELECT j.id, j.status, j.river_job_id,
+        j.status NOT IN ('completed', 'cancelled')
+            AND NOT (j.status = 'failed' AND (r.id IS NULL OR r.finalized_at IS NOT NULL)) AS can_cancel
+    FROM jobs j
+    LEFT JOIN river_job r ON r.id = j.river_job_id
     WHERE j.id = sqlc.arg(id)::uuid AND j.user_id = sqlc.arg(user_id)::uuid AND j.kind = sqlc.arg(kind)::text
       AND CASE j.kind
         WHEN 'outfit.rate' THEN j.resource_id = sqlc.arg(resource_id)::uuid
@@ -166,17 +170,21 @@ WITH target AS (
         ELSE false
       END
     FOR UPDATE OF j
-), cancelled AS (
+), updated AS (
     UPDATE jobs j SET
-        status = 'cancelled', payload = j.payload || '{"ai_dismissed":true}'::jsonb,
-        failure_confirmed = false, needs_operator_at = NULL, operator_reason = NULL, error_message = NULL,
+        status = CASE WHEN t.can_cancel THEN 'cancelled'::job_status ELSE j.status END,
+        payload = j.payload || '{"ai_dismissed":true}'::jsonb,
+        failure_confirmed = CASE WHEN t.can_cancel THEN false ELSE j.failure_confirmed END,
+        needs_operator_at = CASE WHEN t.can_cancel THEN NULL ELSE j.needs_operator_at END,
+        operator_reason = CASE WHEN t.can_cancel THEN NULL ELSE j.operator_reason END,
+        error_message = CASE WHEN t.can_cancel THEN NULL ELSE j.error_message END,
         updated_at = now()
-    FROM target t WHERE j.id = t.id AND t.status NOT IN ('completed', 'failed', 'cancelled')
+    FROM target t WHERE j.id = t.id AND t.status <> 'cancelled'
     RETURNING j.id
 )
-SELECT t.river_job_id FROM target t WHERE EXISTS (SELECT 1 FROM cancelled)
+SELECT t.river_job_id FROM target t WHERE t.can_cancel AND EXISTS (SELECT 1 FROM updated)
 UNION ALL
-SELECT NULL::bigint FROM target t WHERE t.status IN ('completed', 'failed', 'cancelled');
+SELECT NULL::bigint FROM target t WHERE NOT t.can_cancel;
 
 -- name: GetCurrentOutfitRatingAttempt :one
 SELECT sqlc.embed(j),
@@ -252,6 +260,6 @@ WHERE j.id = $1 AND j.user_id = $2;
 -- name: ListJobsForWants :many
 SELECT DISTINCT ON (want_id, j.status = 'completed') j.*, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
 FROM jobs j
-WHERE j.kind = sqlc.arg(kind)::text AND NOT (j.payload ? 'ai_dismissed')
+WHERE j.kind = sqlc.arg(kind)::text AND (j.status = 'cancelled' OR NOT (j.payload ? 'ai_dismissed'))
   AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY(sqlc.arg(want_ids)::uuid[])
 ORDER BY want_id, j.status = 'completed', j.created_at DESC;

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -210,10 +211,13 @@ func TestUnitBuyCheckProcess(t *testing.T) {
 	sizes := service.SizesPage{MySizes: []service.MySize{{Category: "Tops", Size: service.Size{System: service.SizeLetter, Value: "M"}}}}
 
 	tests := []struct {
-		name  string
-		raw   ai.PurchaseVerdict
-		aiErr error
-		check func(t *testing.T, got service.BuyCheckResult)
+		name           string
+		raw            ai.PurchaseVerdict
+		aiErr          error
+		cancelCause    error
+		wantErr        error
+		wantMarkFailed bool
+		check          func(t *testing.T, got service.BuyCheckResult)
 	}{
 		{
 			name: "saves the sanitised result against the want",
@@ -231,9 +235,10 @@ func TestUnitBuyCheckProcess(t *testing.T) {
 				assert.Equal(t, buyCheckSubject(want), got.Checked)
 			},
 		},
-		{name: "AI error marks the job failed", aiErr: assert.AnError},
-		{name: "timeout still marks the job failed", aiErr: context.DeadlineExceeded},
-		{name: "cancellation does not fail or complete the job", aiErr: context.Canceled},
+		{name: "AI error marks the job failed", aiErr: assert.AnError, wantErr: assert.AnError, wantMarkFailed: true},
+		{name: "timeout still marks the job failed", aiErr: context.DeadlineExceeded, wantErr: context.DeadlineExceeded, wantMarkFailed: true},
+		{name: "River cancellation does not fail or complete the job", aiErr: context.Canceled, cancelCause: river.ErrJobCancelledRemotely},
+		{name: "worker shutdown marks the job failed", aiErr: context.Canceled, cancelCause: assert.AnError, wantErr: context.Canceled, wantMarkFailed: true},
 	}
 
 	for _, tt := range tests {
@@ -251,35 +256,33 @@ func TestUnitBuyCheckProcess(t *testing.T) {
 			defer cancel(nil)
 			deps.ai.EXPECT().CheckPurchase(mock.Anything, mock.Anything).
 				RunAndReturn(func(context.Context, ai.PurchaseInput) (ai.PurchaseVerdict, error) {
-					if tt.aiErr == context.Canceled {
-						cancel(tt.aiErr)
+					if tt.cancelCause != nil {
+						cancel(tt.cancelCause)
 					}
 					return tt.raw, tt.aiErr
 				})
 
-			if tt.aiErr == context.Canceled {
-				require.NoError(t, svc.Process(ctx, jobID, want.ID))
-				return
-			}
-			if tt.aiErr != nil {
+			if tt.wantMarkFailed {
 				deps.jobs.EXPECT().MarkJobFailed(mock.MatchedBy(func(c context.Context) bool { return c.Err() == nil }), jobID, mock.Anything).
 					Return(service.JobSnapshot{}, nil)
-				require.ErrorIs(t, svc.Process(ctx, jobID, want.ID), tt.aiErr)
-				return
+			}
+			var saved service.MarkJobCompletedInput
+			if tt.check != nil {
+				deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).
+					RunAndReturn(func(_ context.Context, in service.MarkJobCompletedInput) error {
+						saved = in
+						return nil
+					})
 			}
 
-			var saved service.MarkJobCompletedInput
-			deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).
-				RunAndReturn(func(_ context.Context, in service.MarkJobCompletedInput) error {
-					saved = in
-					return nil
-				})
-			require.NoError(t, svc.Process(ctx, jobID, want.ID))
-			assert.Equal(t, "want", saved.ResourceType)
-			assert.Equal(t, want.ID, saved.ResourceID)
-			var got service.BuyCheckResult
-			require.NoError(t, json.Unmarshal(saved.Result, &got))
-			tt.check(t, got)
+			require.ErrorIs(t, svc.Process(ctx, jobID, want.ID), tt.wantErr)
+			if tt.check != nil {
+				assert.Equal(t, "want", saved.ResourceType)
+				assert.Equal(t, want.ID, saved.ResourceID)
+				var got service.BuyCheckResult
+				require.NoError(t, json.Unmarshal(saved.Result, &got))
+				tt.check(t, got)
+			}
 		})
 	}
 }

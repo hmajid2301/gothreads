@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -96,7 +97,9 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 		return aiJobCancellationResult(err)
 	}
 	if err != nil {
-		_, failedErr := workflow.markFailed(ctx, jobID, fitCheckFailed)
+		statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		_, failedErr := workflow.markFailed(statusCtx, jobID, fitCheckFailed)
 		if errors.Is(err, ErrFitCheckNotFound) || aiJobCancelled(ctx, failedErr) {
 			return aiJobCancellationResult(failedErr)
 		}
@@ -116,7 +119,9 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 			return
 		}
 		if err != nil {
-			finishErr := s.store.FinishFitCheck(ctx, FinishFitCheckParams{ID: checkID, Status: "failed"})
+			statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			finishErr := s.store.FinishFitCheck(statusCtx, FinishFitCheckParams{ID: checkID, Status: "failed"})
 			if aiJobCancelled(ctx, finishErr) {
 				err = aiJobCancellationResult(finishErr)
 				return
@@ -124,7 +129,7 @@ func (s *FitService) ProcessItemFitJob(ctx context.Context, jobID, checkID uuid.
 			if finishErr != nil && !errors.Is(finishErr, ErrFitCheckState) {
 				s.logger.WarnContext(ctx, "failed to mark fit check failed", slog.Any("error", finishErr))
 			}
-			_, failedErr := workflow.markFailed(ctx, jobID, fitCheckFailed)
+			_, failedErr := workflow.markFailed(statusCtx, jobID, fitCheckFailed)
 			if errors.Is(err, ErrItemNotFound) || aiJobCancelled(ctx, failedErr) {
 				err = aiJobCancellationResult(failedErr)
 			}

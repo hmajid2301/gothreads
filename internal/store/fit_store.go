@@ -400,7 +400,10 @@ func (s *FitStore) FinishFitCheck(ctx context.Context, in service.FinishFitCheck
 		if err != nil || in.Status != "done" || !hasJob {
 			return err
 		}
-		return (&ItemUploadStore{queries: q}).MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: check.JobID.UUID, ResourceType: "item", ResourceID: check.ItemID})
+		_, err = q.MarkJobCompleted(ctx, db.MarkJobCompletedParams{
+			ID: check.JobID.UUID, ResourceType: toPtr("item"), ResourceID: uuid.NullUUID{UUID: check.ItemID, Valid: true},
+		})
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("failed to finish fit check: %w", err)

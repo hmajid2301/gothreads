@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/riverqueue/river"
 )
 
 const (
@@ -25,7 +26,7 @@ var (
 )
 
 func aiJobCancelled(ctx context.Context, err error) bool {
-	return errors.Is(err, ErrJobCancelled) || errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled)
+	return errors.Is(err, ErrJobCancelled) || errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely)
 }
 
 func aiJobCancellationResult(err error) error {

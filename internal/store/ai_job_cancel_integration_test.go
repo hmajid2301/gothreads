@@ -31,7 +31,8 @@ func TestIntegrationCancelAIJobScopeAndTerminalStates(t *testing.T) {
 		name, kind, status                          string
 		actor, user, jobResource, requestedResource uuid.UUID
 		wantErr                                     error
-		cancelled                                   bool
+		riverState                                  string
+		cancelled, dismissed                        bool
 	}{
 		{name: "owner cancels suggestion", kind: service.OutfitSuggestJobKind, user: owner, status: service.JobStatusProcessing, cancelled: true},
 		{name: "wrong user", kind: service.OutfitSuggestJobKind, user: other, status: service.JobStatusProcessing, wantErr: service.ErrNotFound},
@@ -39,8 +40,10 @@ func TestIntegrationCancelAIJobScopeAndTerminalStates(t *testing.T) {
 		{name: "wrong outfit", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusQueued, jobResource: resource, requestedResource: wrongResource, wantErr: service.ErrNotFound},
 		{name: "wrong want", kind: service.BuyCheckJobKind, user: owner, status: service.JobStatusQueued, requestedResource: wrongResource, wantErr: service.ErrNotFound},
 		{name: "buy check uses payload resource", kind: service.BuyCheckJobKind, user: owner, status: service.JobStatusQueued, requestedResource: resource, cancelled: true},
-		{name: "completed unchanged", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusCompleted, jobResource: resource, requestedResource: resource},
-		{name: "failed unchanged", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusFailed, jobResource: resource, requestedResource: resource},
+		{name: "completed result dismissed, status unchanged", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusCompleted, jobResource: resource, requestedResource: resource, riverState: "completed", dismissed: true},
+		{name: "failed while River retries", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusFailed, jobResource: resource, requestedResource: resource, riverState: "retryable", cancelled: true},
+		{name: "failed and River discarded, status unchanged", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusFailed, jobResource: resource, requestedResource: resource, riverState: "discarded", dismissed: true},
+		{name: "failed without a River job, status unchanged", kind: service.OutfitRateJobKind, user: owner, status: service.JobStatusFailed, jobResource: resource, requestedResource: resource, riverState: "absent", dismissed: true},
 		{name: "other kinds cannot be cancelled", kind: service.ItemAnalyzeUploadJobKind, user: owner, status: service.JobStatusQueued, wantErr: service.ErrNotFound},
 	}
 
@@ -48,10 +51,23 @@ func TestIntegrationCancelAIJobScopeAndTerminalStates(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: owner, Kind: tt.kind, Status: tt.status, ResourceID: tt.jobResource, Payload: []byte(fmt.Sprintf(`{"want_id":%q}`, resource))})
 			require.NoError(t, err)
-			riverJob, err := queue.Enqueue(ctx, storequeue.EnqueueInput{Kind: tt.kind, UserID: owner.String()})
-			require.NoError(t, err)
-			job, err = jobs.SetJobQueued(ctx, job.ID, riverJob.JobID)
-			require.NoError(t, err)
+			state := tt.riverState
+			if state == "" {
+				state = "available"
+			}
+			if state != "absent" {
+				riverJob, err := queue.Enqueue(ctx, storequeue.EnqueueInput{Kind: tt.kind, UserID: owner.String()})
+				require.NoError(t, err)
+				job, err = jobs.SetJobQueued(ctx, job.ID, riverJob.JobID)
+				require.NoError(t, err)
+				_, err = pool.Exec(ctx, `UPDATE river_job SET state = $2::river_job_state, finalized_at = CASE WHEN $2 IN ('completed', 'discarded') THEN now() END WHERE id = $1`, riverJob.JobID, state)
+				require.NoError(t, err)
+			}
+			if tt.status == service.JobStatusCompleted {
+				require.NoError(t, jobs.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, Result: []byte(`{"score":8}`), ResourceID: resource, ResourceType: "outfit"}))
+				job, err = jobs.GetJob(ctx, owner, job.ID)
+				require.NoError(t, err)
+			}
 
 			actor := tt.actor
 			if actor == uuid.Nil {
@@ -62,18 +78,49 @@ func TestIntegrationCancelAIJobScopeAndTerminalStates(t *testing.T) {
 			require.ErrorIs(t, err, tt.wantErr)
 			updated, err := jobs.GetJob(ctx, owner, job.ID)
 			require.NoError(t, err)
-			var state string
-			require.NoError(t, pool.QueryRow(ctx, `SELECT state FROM river_job WHERE id = $1`, riverJob.JobID).Scan(&state))
+			wantStatus := job.Status
 			if tt.cancelled {
-				assert.Equal(t, "cancelled", state)
-				assert.Equal(t, service.JobStatusCancelled, updated.Status)
-				assert.Contains(t, string(updated.Payload), `"ai_dismissed": true`)
-				return
+				state = "cancelled"
+				wantStatus = service.JobStatusCancelled
 			}
-			assert.Equal(t, "available", state)
-			assert.Equal(t, job, updated)
+			if job.HasRiverJob {
+				var gotState string
+				require.NoError(t, pool.QueryRow(ctx, `SELECT state FROM river_job WHERE id = $1`, job.RiverJobID).Scan(&gotState))
+				assert.Equal(t, state, gotState)
+			}
+			assert.Equal(t, wantStatus, updated.Status)
+			assert.Equal(t, job.Result, updated.Result)
+			if tt.cancelled || tt.dismissed {
+				assert.Contains(t, string(updated.Payload), `"ai_dismissed": true`)
+			} else {
+				assert.Equal(t, job, updated)
+			}
 		})
 	}
+}
+
+func TestIntegrationCancelledBuyCheckHidesOlderFailure(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	jobs := store.NewItemUploadStore(db.New(pool))
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	wantID := uuid.Must(uuid.NewV7())
+	attempt := service.CreateJobInput{UserID: owner, Kind: service.BuyCheckJobKind, Status: service.JobStatusFailed, ResourceID: wantID, Payload: []byte(`{}`)}
+	_, err := jobs.CreateJob(ctx, attempt)
+	require.NoError(t, err)
+	attempt.Status = service.JobStatusProcessing
+	latest, err := jobs.CreateJob(ctx, attempt)
+	require.NoError(t, err)
+
+	require.NoError(t, store.NewAIJobCancellation(pool, nil).CancelAIJob(ctx, service.CancelAIJobInput{ID: latest.ID, UserID: owner, Kind: service.BuyCheckJobKind, ResourceID: wantID}))
+	rows, err := jobs.ListBuyCheckJobs(ctx, []uuid.UUID{wantID})
+
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, latest.ID, rows[0].Job.ID)
+	assert.Equal(t, service.JobStatusCancelled, rows[0].Job.Status)
 }
 
 func TestIntegrationCancelAIJobRollsBackOnQueueError(t *testing.T) {

@@ -25,12 +25,18 @@ var (
 type JobAttempt struct {
 	Attempt     int
 	MaxAttempts int
+	CreatedAt   time.Time
 }
 
 type jobAttemptKey struct{}
 
 func ContextWithJobAttempt(ctx context.Context, attempt JobAttempt) context.Context {
 	return context.WithValue(ctx, jobAttemptKey{}, attempt)
+}
+
+func JobCreatedAt(ctx context.Context) time.Time {
+	attempt, _ := ctx.Value(jobAttemptKey{}).(JobAttempt)
+	return attempt.CreatedAt
 }
 
 // Without River attempt facts (direct calls), assume this is the last attempt so the outcome is never left retrying.

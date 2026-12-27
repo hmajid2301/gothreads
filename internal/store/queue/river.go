@@ -39,6 +39,7 @@ type EnqueueOptions struct {
 	ScheduledAt   time.Time
 	UniqueByQueue bool
 	UniquePeriod  time.Duration
+	UniqueStates  []rivertype.JobState
 }
 
 type EnqueueResult struct {
@@ -154,6 +155,7 @@ func InsertParams(input EnqueueInput) (*JobArgs, *river.InsertOpts, error) {
 			ByArgs:   true,
 			ByQueue:  input.Options.UniqueByQueue,
 			ByPeriod: input.Options.UniquePeriod,
+			ByState:  input.Options.UniqueStates,
 		}
 	}
 

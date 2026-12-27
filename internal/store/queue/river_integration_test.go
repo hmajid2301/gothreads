@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -227,6 +228,47 @@ func TestIntegrationStore_EnqueueDeduplicates(t *testing.T) {
 	job := fetchStoredJob(t, ctx, pool, first.JobID)
 	envelope := decodeEnvelope(t, job.Args)
 	require.Equal(t, "item-1", envelope.DedupKey)
+}
+
+func TestIntegrationStore_EnqueueUniqueAcrossFinishedStates(t *testing.T) {
+	t.Parallel()
+
+	finished := []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStateCompleted, rivertype.JobStateDiscarded, rivertype.JobStatePending,
+		rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled,
+	}
+	tests := []struct {
+		name     string
+		state    string
+		states   []rivertype.JobState
+		wantSkip bool
+	}{
+		{name: "completed blocks a repeat when configured", state: "completed", states: finished, wantSkip: true},
+		{name: "discarded blocks a repeat when configured", state: "discarded", states: finished, wantSkip: true},
+		{name: "cancelled allows a repeat", state: "cancelled", states: finished},
+		{name: "river default lets a discarded job repeat", state: "discarded"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			pool := gothreadstest.NewDB(t)
+			store := newTestStore(t, pool)
+			ctx := newAuthenticatedContext(t)
+			input := EnqueueInput{
+				Kind: "weather_history_fetch", DedupKey: "weather:archive:bucket",
+				Options: EnqueueOptions{Queue: "weather_history", UniquePeriod: 7 * 24 * time.Hour, UniqueStates: tt.states},
+			}
+
+			first, err := store.Enqueue(ctx, input)
+			require.NoError(t, err)
+			_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `UPDATE river_job SET state = $2, finalized_at = now() WHERE id = $1`, first.JobID, tt.state)
+			require.NoError(t, err)
+			second, err := store.Enqueue(ctx, input)
+			require.NoError(t, err)
+
+			require.Equal(t, tt.wantSkip, second.UniqueSkippedAsDuplicate)
+		})
+	}
 }
 
 func newTestStore(t *testing.T, pool *pgxpool.Pool) *Store {

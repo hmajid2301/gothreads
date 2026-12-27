@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,6 +33,11 @@ func TestUnitInsertParams(t *testing.T) {
 			name:  "dedup key with period is unique by args and period",
 			input: EnqueueInput{Kind: "k", DedupKey: "d", Options: EnqueueOptions{UniquePeriod: 24 * time.Hour, UniqueByQueue: true}},
 			want:  river.UniqueOpts{ByArgs: true, ByPeriod: 24 * time.Hour, ByQueue: true},
+		},
+		{
+			name:  "explicit unique states",
+			input: EnqueueInput{Kind: "k", DedupKey: "d", Options: EnqueueOptions{UniqueStates: []rivertype.JobState{rivertype.JobStateCompleted, rivertype.JobStateDiscarded}}},
+			want:  river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{rivertype.JobStateCompleted, rivertype.JobStateDiscarded}},
 		},
 		{
 			name:    "missing kind",

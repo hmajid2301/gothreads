@@ -103,3 +103,43 @@ func TestUnitCalendarService_MakeMain(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitCalendarService_ClearOutfitFromDay(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
+	office, evening := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	officeEntry, eveningEntry := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	entries := []service.OutfitDay{{ID: officeEntry, Day: day, OutfitID: office}, {ID: eveningEntry, Day: day, OutfitID: evening}}
+
+	tests := []struct {
+		name      string
+		outfitID  uuid.UUID
+		wantClear *service.EntryRef
+		wantErr   error
+	}{
+		{name: "removes only that outfit's entry", outfitID: evening, wantClear: &service.EntryRef{Day: day, ID: eveningEntry}},
+		{name: "removes the main outfit's entry", outfitID: office, wantClear: &service.EntryRef{Day: day, ID: officeEntry}},
+		{name: "an outfit not on the day is not found", outfitID: uuid.Must(uuid.NewV7()), wantErr: service.ErrOutfitDayNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockCalendarStore(t)
+			store.EXPECT().ListOutfitDays(mock.Anything, day, day).Return(entries, nil)
+			if tt.wantClear != nil {
+				store.EXPECT().ClearCalendarEntry(mock.Anything, *tt.wantClear).Return(nil)
+			}
+
+			err := service.NewCalendarService(store).ClearOutfitFromDay(t.Context(), day, tt.outfitID)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}

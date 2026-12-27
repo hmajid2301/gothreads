@@ -43,6 +43,10 @@ func TestIntegrationWearStore_MainEntry(t *testing.T) {
 
 	ea, eb := add(a.ID), add(b.ID)
 	add(c.ID)
+	assert.True(t, ea.Main, "an outfit on an empty day becomes main")
+	assert.False(t, eb.Main, "a later outfit does not become main")
+	again := add(b.ID)
+	assert.False(t, again.Main)
 	assert.Equal(t, []uuid.UUID{a.ID, b.ID, c.ID}, order(), "the earliest entry leads by default")
 
 	require.NoError(t, env.wear.SetCalendarEntryMain(ctx, service.EntryRef{Day: day, ID: eb.ID}))

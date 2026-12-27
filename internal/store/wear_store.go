@@ -233,15 +233,21 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {
 	date := pgtype.Date{Time: params.Day, Valid: true}
 	var row db.SetOutfitDayRow
+	var mainID uuid.UUID
 	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, key: params.IdempotencyKey, apply: func(q *db.Queries) error {
 		var err error
-		row, err = setCalendarOutfit(ctx, q, params)
+		if row, err = setCalendarOutfit(ctx, q, params); err != nil {
+			return err
+		}
+		mainID, err = q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: date})
 		return err
 	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", mapNotFound(err))
 	}
-	return outfitEntryFromWrite(row), nil
+	od := outfitEntryFromWrite(row)
+	od.Main = od.ID == mainID
+	return od, nil
 }
 
 func outfitEntryFromWrite(row db.SetOutfitDayRow) service.OutfitDay {

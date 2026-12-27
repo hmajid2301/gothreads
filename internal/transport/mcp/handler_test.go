@@ -331,7 +331,50 @@ func TestUnitMCPTools(t *testing.T) {
 				env.calendar.EXPECT().SetOutfitDay(mock.Anything, time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC), today, outfitID).
 					Return(service.OutfitDay{Day: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC), OutfitID: outfitID, Status: service.OutfitDayPlanned}, nil)
 			},
-			wantJSON: []string{`"status":"planned"`},
+			wantJSON: []string{`"status":"planned"`, `"is_main":false`},
+		},
+		{
+			name:   "set calendar day reports the main outfit",
+			scopes: writeScope,
+			tool:   "set_calendar_day", args: fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.calendar.EXPECT().SetOutfitDay(mock.Anything, today, today, outfitID).
+					Return(service.OutfitDay{Day: today, OutfitID: outfitID, Status: service.OutfitDayWorn, Main: true}, nil)
+			},
+			wantJSON: []string{`"status":"worn"`, `"is_main":true`},
+		},
+		{
+			name:   "clear calendar day without an outfit clears the main one",
+			scopes: writeScope,
+			tool:   "clear_calendar_day", args: `{"date":"2026-12-18"}`,
+			setup: func(env *testEnv) {
+				env.calendar.EXPECT().ClearOutfitDay(mock.Anything, today).Return(nil)
+			},
+			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name:   "clear calendar day with an outfit removes only that outfit",
+			scopes: writeScope,
+			tool:   "clear_calendar_day", args: fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.calendar.EXPECT().ClearOutfitFromDay(mock.Anything, today, outfitID).Return(nil)
+			},
+			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name:   "clear calendar day with an outfit not on the day",
+			scopes: writeScope,
+			tool:   "clear_calendar_day", args: fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.calendar.EXPECT().ClearOutfitFromDay(mock.Anything, today, outfitID).Return(service.ErrOutfitDayNotFound)
+			},
+			wantError: "no planned outfit for day",
+		},
+		{
+			name:   "clear calendar day with a malformed outfit id",
+			scopes: writeScope,
+			tool:   "clear_calendar_day", args: `{"date":"2026-12-18","outfit_id":"nope"}`,
+			wantError: "is not a valid id",
 		},
 		{
 			name: "list insights returns the inbox cards",

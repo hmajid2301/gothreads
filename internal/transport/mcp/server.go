@@ -43,6 +43,7 @@ type CalendarService interface {
 	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
+	ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error
 }
 
 type WearService interface {
@@ -279,11 +280,11 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.updateOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
-		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the first one stays the main outfit; adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. Requires write access.",
+		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the day's main outfit stays main (is_main in the response says whether this outfit is the main one); adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. Requires write access.",
 	}, t.setCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "clear_calendar_day", Annotations: write("Clear calendar day", true),
-		Description: "Remove the outfit from a calendar day. Requires write access.",
+		Description: "Remove an outfit from a calendar day. With outfit_id, only that outfit is removed. Without outfit_id, the day's main outfit is removed and any other outfits stay. When the main outfit goes, the next outfit on the day becomes main. Requires write access.",
 	}, t.clearCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "add_to_wishlist", Annotations: write("Add to wishlist", false),
@@ -330,6 +331,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, errInvalidInput),
 		errors.Is(err, service.ErrItemNotFound),
 		errors.Is(err, service.ErrOutfitNotFound),
+		errors.Is(err, service.ErrOutfitDayNotFound),
 		errors.Is(err, service.ErrNotFound),
 		errors.Is(err, service.ErrInvalidOutfit),
 		errors.Is(err, service.ErrInvalidWant),

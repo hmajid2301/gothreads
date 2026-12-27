@@ -106,6 +106,69 @@ func (_c *MockCalendarService_ClearOutfitDay_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// ClearOutfitFromDay provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error {
+	ret := _mock.Called(ctx, day, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClearOutfitFromDay")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, day, outfitID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCalendarService_ClearOutfitFromDay_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClearOutfitFromDay'
+type MockCalendarService_ClearOutfitFromDay_Call struct {
+	*mock.Call
+}
+
+// ClearOutfitFromDay is a helper method to define mock.On call
+//   - ctx context.Context
+//   - day time.Time
+//   - outfitID uuid.UUID
+func (_e *MockCalendarService_Expecter) ClearOutfitFromDay(ctx any, day any, outfitID any) *MockCalendarService_ClearOutfitFromDay_Call {
+	return &MockCalendarService_ClearOutfitFromDay_Call{Call: _e.mock.On("ClearOutfitFromDay", ctx, day, outfitID)}
+}
+
+func (_c *MockCalendarService_ClearOutfitFromDay_Call) Run(run func(ctx context.Context, day time.Time, outfitID uuid.UUID)) *MockCalendarService_ClearOutfitFromDay_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_ClearOutfitFromDay_Call) Return(err error) *MockCalendarService_ClearOutfitFromDay_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCalendarService_ClearOutfitFromDay_Call) RunAndReturn(run func(ctx context.Context, day time.Time, outfitID uuid.UUID) error) *MockCalendarService_ClearOutfitFromDay_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRange provides a mock function for the type MockCalendarService
 func (_mock *MockCalendarService) ListRange(ctx context.Context, from time.Time, to time.Time) ([]service.OutfitDay, error) {
 	ret := _mock.Called(ctx, from, to)

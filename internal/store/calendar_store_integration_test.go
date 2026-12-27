@@ -91,7 +91,7 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 	od, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
 	require.NotEqual(t, uuid.Nil, od.ID)
-	assert.Equal(t, service.OutfitDay{ID: od.ID, Day: day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od)
+	assert.Equal(t, service.OutfitDay{ID: od.ID, Day: day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn, Main: true}, od)
 	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 1, jeans.ID: 1})
 
 	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))

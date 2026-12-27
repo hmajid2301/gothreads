@@ -500,15 +500,16 @@ func (t *tools) setCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in s
 	return nil, toCalendarDay(od), nil
 }
 
-type dateInput struct {
-	Date string `json:"date" jsonschema:"YYYY-MM-DD"`
-}
-
 type okOutput struct {
 	OK bool `json:"ok"`
 }
 
-func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in dateInput) (*mcp.CallToolResult, okOutput, error) {
+type clearCalendarDayInput struct {
+	Date     string `json:"date" jsonschema:"YYYY-MM-DD"`
+	OutfitID string `json:"outfit_id,omitempty" jsonschema:"UUID of the outfit to remove; defaults to the day's main outfit"`
+}
+
+func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in clearCalendarDayInput) (*mcp.CallToolResult, okOutput, error) {
 	if err := t.writeAllowed(ctx); err != nil {
 		return nil, okOutput{}, err
 	}
@@ -516,7 +517,16 @@ func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err != nil {
 		return nil, okOutput{}, err
 	}
-	if err := t.calendar.ClearOutfitDay(ctx, day); err != nil {
+	if in.OutfitID == "" {
+		err = t.calendar.ClearOutfitDay(ctx, day)
+	} else {
+		var id uuid.UUID
+		if id, err = parseID(in.OutfitID); err != nil {
+			return nil, okOutput{}, err
+		}
+		err = t.calendar.ClearOutfitFromDay(ctx, day, id)
+	}
+	if err != nil {
 		return nil, okOutput{}, t.toolError(ctx, "clear_calendar_day", err)
 	}
 	return nil, okOutput{OK: true}, nil

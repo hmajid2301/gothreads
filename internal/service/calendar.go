@@ -209,6 +209,19 @@ func (s *CalendarService) ClearEntry(ctx context.Context, ref EntryRef) error {
 	return calendarEntryError(s.store.ClearCalendarEntry(ctx, ref))
 }
 
+func (s *CalendarService) ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error {
+	entries, err := s.GetEntries(ctx, day)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.OutfitID == outfitID {
+			return s.ClearEntry(ctx, EntryRef{Day: day, ID: entry.ID})
+		}
+	}
+	return ErrOutfitDayNotFound
+}
+
 type UnlogOutcome int
 
 const (
@@ -253,7 +266,6 @@ func OutfitDayStatusForDate(day, today time.Time) OutfitDayStatus {
 	return OutfitDayWorn
 }
 
-// SetOutfitDay adds the outfit to the day; adding one already on the day leaves it in place.
 func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
 	return s.setOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: OutfitDayStatusForDate(day, today), Append: true})
 }

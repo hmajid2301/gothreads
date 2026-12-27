@@ -300,6 +300,7 @@ type CreateItemInput struct {
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
+	AcquiredOn       *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	Seasons          []string

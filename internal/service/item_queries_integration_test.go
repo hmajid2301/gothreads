@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
@@ -21,8 +22,9 @@ func TestIntegrationItemQueryRoundTrip(t *testing.T) {
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
 	items := service.NewItemService(service.NewItemServiceInput{Queries: db.New(pool)})
 	percent := 100
+	acquired := time.Date(2025, 3, 14, 0, 0, 0, 0, time.UTC)
 	for _, input := range []service.CreateItemInput{
-		{Name: "Wool coat", Category: "Outerwear", Price: &service.Money{Minor: 12500, Currency: "GBP"}, Materials: []service.Material{{Name: "Wool", Percent: &percent}}},
+		{Name: "Wool coat", Category: "Outerwear", Price: &service.Money{Minor: 12500, Currency: "GBP"}, Materials: []service.Material{{Name: "Wool", Percent: &percent}}, AcquiredOn: &acquired},
 		{Name: "Uncategorised draft", IsDraft: true},
 	} {
 		t.Run(input.Name, func(t *testing.T) {
@@ -36,6 +38,7 @@ func TestIntegrationItemQueryRoundTrip(t *testing.T) {
 				require.Equal(t, input.IsDraft, got.IsDraft)
 				require.Equal(t, input.Price, got.Price)
 				require.Equal(t, input.Materials, got.Materials)
+				require.Equal(t, input.AcquiredOn, got.AcquiredOn)
 			}
 		})
 	}

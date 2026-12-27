@@ -62,6 +62,10 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		return db.CreateItemParams{}, err
 	}
 	minor, currency := itemPriceParams(input.Price)
+	var acquired pgtype.Date
+	if input.AcquiredOn != nil {
+		acquired = pgtype.Date{Time: *input.AcquiredOn, Valid: true}
+	}
 	return db.CreateItemParams{
 		UserID:           userID,
 		Name:             input.Name,
@@ -92,6 +96,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		IsDraft:          input.IsDraft,
 		ColorSwatch:      optionalStringParam(swatchOrMatch(input.ColorSwatch, input.Color)),
 		GroupID:          nullableUUID(input.GroupID),
+		AcquiredOn:       acquired,
 	}, nil
 }
 

@@ -367,13 +367,13 @@ func (q *Queries) CountWardrobeFacets(ctx context.Context) ([]CountWardrobeFacet
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
-    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id, formality, pattern, retailer
+    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id, formality, pattern, retailer, acquired_on
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $11, $12, $13, $14, $15,
     $7, $8, $9, $10,
     $16, $17, $18, $19, COALESCE($20::jsonb, '[]'::jsonb), $21, $22,
-    $23::text[], $24, $25, $26, $27, $28, $29
+    $23::text[], $24, $25, $26, $27, $28, $29, $30
 )
 RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch, group_id, archived_note, archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at, at_repair, repair_due_on, repair_next_due_on, pattern, in_wash_since, retailer
 `
@@ -408,6 +408,7 @@ type CreateItemParams struct {
 	Formality        *string       `json:"formality"`
 	Pattern          *string       `json:"pattern"`
 	Retailer         *string       `json:"retailer"`
+	AcquiredOn       pgtype.Date   `json:"acquired_on"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -441,6 +442,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.Formality,
 		arg.Pattern,
 		arg.Retailer,
+		arg.AcquiredOn,
 	)
 	var i Item
 	err := row.Scan(

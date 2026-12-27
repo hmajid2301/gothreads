@@ -419,3 +419,66 @@ func (_c *MockSettingsService_SetMinFit_Call) RunAndReturn(run func(ctx context.
 	_c.Call.Return(run)
 	return _c
 }
+
+// SetTasteEnabled provides a mock function for the type MockSettingsService
+func (_mock *MockSettingsService) SetTasteEnabled(ctx context.Context, userID uuid.UUID, enabled bool) error {
+	ret := _mock.Called(ctx, userID, enabled)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetTasteEnabled")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) error); ok {
+		r0 = returnFunc(ctx, userID, enabled)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsService_SetTasteEnabled_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetTasteEnabled'
+type MockSettingsService_SetTasteEnabled_Call struct {
+	*mock.Call
+}
+
+// SetTasteEnabled is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - enabled bool
+func (_e *MockSettingsService_Expecter) SetTasteEnabled(ctx any, userID any, enabled any) *MockSettingsService_SetTasteEnabled_Call {
+	return &MockSettingsService_SetTasteEnabled_Call{Call: _e.mock.On("SetTasteEnabled", ctx, userID, enabled)}
+}
+
+func (_c *MockSettingsService_SetTasteEnabled_Call) Run(run func(ctx context.Context, userID uuid.UUID, enabled bool)) *MockSettingsService_SetTasteEnabled_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsService_SetTasteEnabled_Call) Return(err error) *MockSettingsService_SetTasteEnabled_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsService_SetTasteEnabled_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, enabled bool) error) *MockSettingsService_SetTasteEnabled_Call {
+	_c.Call.Return(run)
+	return _c
+}

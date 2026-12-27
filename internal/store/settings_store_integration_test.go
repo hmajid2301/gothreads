@@ -181,6 +181,36 @@ func TestIntegrationSettingsStore_BuilderHideAccessories(t *testing.T) {
 	assert.True(t, other.BuilderHideAccessories, "only the current user is updated")
 }
 
+func TestIntegrationSettingsStore_TasteEnabled(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, got.TasteEnabled, "no row defaults to on")
+
+	require.NoError(t, settings.SetTasteEnabled(ownerCtx, ownerID, false))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.False(t, got.TasteEnabled)
+	assert.True(t, got.BuilderHideAccessories, "other settings keep their defaults")
+
+	require.NoError(t, settings.SetTasteEnabled(ownerCtx, ownerID, true))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, got.TasteEnabled)
+
+	require.NoError(t, settings.SetTasteEnabled(ownerCtx, ownerID, false))
+	other, err := settings.GetSettings(otherCtx)
+	require.NoError(t, err)
+	assert.True(t, other.TasteEnabled, "only the current user is updated")
+}
+
 func TestIntegrationSettingsStore_MinFit(t *testing.T) {
 	t.Parallel()
 

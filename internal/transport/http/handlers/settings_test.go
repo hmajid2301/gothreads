@@ -298,6 +298,45 @@ func TestUnitSettingsHandler_SetBuilderPrefs(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_SetTaste(t *testing.T) {
+	t.Parallel()
+
+	on, off := true, false
+	tests := []struct {
+		name       string
+		body       string
+		saves      *bool
+		saveErr    error
+		wantStatus int
+	}{
+		{name: "checked turns taste on", body: `{"taste_enabled":"true"}`, saves: &on, wantStatus: http.StatusOK},
+		{name: "unchecked box sends nothing and turns taste off", body: `{}`, saves: &off, wantStatus: http.StatusOK},
+		{name: "not a boolean", body: `{"taste_enabled":"maybe"}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `nope`, wantStatus: http.StatusBadRequest},
+		{name: "store error", body: `{"taste_enabled":"true"}`, saves: &on, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != nil {
+				svc.EXPECT().SetTasteEnabled(mock.Anything, userID, *tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetTaste(w, authedRequest(t, http.MethodPut, "/settings/taste", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantStatus == http.StatusOK {
+				assert.Contains(t, w.Body.String(), "Saved")
+			}
+		})
+	}
+}
+
 func TestUnitSettingsHandler_SetMinFit(t *testing.T) {
 	t.Parallel()
 

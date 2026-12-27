@@ -30,6 +30,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 		BuilderHideAccessories: true,
 		Units:                  service.UnitsMetric,
 		MinFit:                 service.FitWearable,
+		TasteEnabled:           true,
 	}
 
 	overrides, err := s.queries.ListCategoryLaundryThresholds(ctx)
@@ -51,6 +52,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 	settings.BuilderHideAccessories = row.BuilderHideAccessories
 	settings.Units = service.Units(row.Units)
 	settings.MinFit = service.FitLevel(row.MinFit)
+	settings.TasteEnabled = row.TasteEnabled
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
 		if row.LocationTimezone != nil {
@@ -135,6 +137,13 @@ func (s *SettingsStore) SetMinFit(ctx context.Context, userID uuid.UUID, level s
 	minFit := int16(level) //nolint:gosec // validated 0–5 by the service
 	if err := s.queries.UpsertUserMinFit(ctx, db.UpsertUserMinFitParams{UserID: userID, MinFit: minFit}); err != nil {
 		return fmt.Errorf("failed to set minimum fit: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsStore) SetTasteEnabled(ctx context.Context, userID uuid.UUID, enabled bool) error {
+	if err := s.queries.UpsertUserTasteEnabled(ctx, db.UpsertUserTasteEnabledParams{UserID: userID, TasteEnabled: enabled}); err != nil {
+		return fmt.Errorf("failed to set taste enabled: %w", err)
 	}
 	return nil
 }

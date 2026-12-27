@@ -42,7 +42,7 @@ func (q *Queries) GetLocationTimezone(ctx context.Context) (*string, error) {
 }
 
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, location_timezone FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, location_timezone, taste_enabled FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -58,6 +58,7 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.Units,
 		&i.MinFit,
 		&i.LocationTimezone,
+		&i.TasteEnabled,
 	)
 	return i, err
 }
@@ -185,6 +186,24 @@ type UpsertUserMinFitParams struct {
 
 func (q *Queries) UpsertUserMinFit(ctx context.Context, arg UpsertUserMinFitParams) error {
 	_, err := q.db.Exec(ctx, upsertUserMinFit, arg.UserID, arg.MinFit)
+	return err
+}
+
+const upsertUserTasteEnabled = `-- name: UpsertUserTasteEnabled :exec
+INSERT INTO user_settings (user_id, taste_enabled)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET taste_enabled = EXCLUDED.taste_enabled,
+    updated_at = now()
+`
+
+type UpsertUserTasteEnabledParams struct {
+	UserID       uuid.UUID `json:"user_id"`
+	TasteEnabled bool      `json:"taste_enabled"`
+}
+
+func (q *Queries) UpsertUserTasteEnabled(ctx context.Context, arg UpsertUserTasteEnabledParams) error {
+	_, err := q.db.Exec(ctx, upsertUserTasteEnabled, arg.UserID, arg.TasteEnabled)
 	return err
 }
 

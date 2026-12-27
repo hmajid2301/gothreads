@@ -688,6 +688,7 @@ type UserSetting struct {
 	Units                  string             `json:"units"`
 	MinFit                 int16              `json:"min_fit"`
 	LocationTimezone       *string            `json:"location_timezone"`
+	TasteEnabled           bool               `json:"taste_enabled"`
 }
 
 type Want struct {

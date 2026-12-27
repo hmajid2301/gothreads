@@ -50,6 +50,7 @@ type Settings struct {
 	BuilderHideAccessories bool
 	Units                  Units
 	MinFit                 FitLevel
+	TasteEnabled           bool
 }
 
 func (s Settings) DeleteConfirmPhrase() string {
@@ -68,6 +69,7 @@ type SettingsStore interface {
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 	SetUnits(ctx context.Context, userID uuid.UUID, u Units) error
 	SetMinFit(ctx context.Context, userID uuid.UUID, level FitLevel) error
+	SetTasteEnabled(ctx context.Context, userID uuid.UUID, enabled bool) error
 }
 
 type Geocoder interface {
@@ -142,6 +144,13 @@ func (s *SettingsService) SetMinFit(ctx context.Context, userID uuid.UUID, level
 	}
 	if err := s.store.SetMinFit(ctx, userID, level); err != nil {
 		return fmt.Errorf("failed to set minimum fit: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) SetTasteEnabled(ctx context.Context, userID uuid.UUID, enabled bool) error {
+	if err := s.store.SetTasteEnabled(ctx, userID, enabled); err != nil {
+		return fmt.Errorf("failed to set taste preference: %w", err)
 	}
 	return nil
 }

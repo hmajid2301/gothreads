@@ -180,3 +180,28 @@ func TestUnitSettingsMinFit(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(html, `name="min_fit" value="4" checked`)+strings.Count(html, `name="min_fit" value="3" checked`), "one choice checked")
 	assert.NotContains(t, html, `value="3" checked`)
 }
+
+func TestUnitSettingsTasteToggle(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name    string
+		enabled bool
+	}{
+		{name: "on", enabled: true},
+		{name: "off"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.Settings(pages.SettingsView{Settings: service.Settings{TasteEnabled: tt.enabled}}).Render(t.Context(), &buf))
+			html := buf.String()
+
+			for _, s := range []string{`hx-put="/settings/taste"`, "Use my taste in suggestions", `role="switch"`, `name="taste_enabled"`, `href="/taste"`} {
+				assert.Contains(t, html, s)
+			}
+			assert.Equal(t, tt.enabled, strings.Contains(html, `name="taste_enabled" value="true" checked`))
+		})
+	}
+}

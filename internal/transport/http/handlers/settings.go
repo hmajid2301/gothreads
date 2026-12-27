@@ -31,6 +31,7 @@ type SettingsService interface {
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
 	SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
+	SetTasteEnabled(ctx context.Context, userID uuid.UUID, enabled bool) error
 	SetMinFit(ctx context.Context, userID uuid.UUID, level service.FitLevel) error
 }
 
@@ -429,6 +430,37 @@ func (h *SettingsHandler) SetBuilderPrefs(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type setTasteRequest struct {
+	TasteEnabled string `json:"taste_enabled" validate:"omitempty,oneof=true"`
+}
+
+func (h *SettingsHandler) SetTaste(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	var req setTasteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	if err := h.settings.SetTasteEnabled(ctx, user.UserID, req.TasteEnabled == "true"); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set taste preference", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save preference")
+		return
+	}
+	templ.Handler(components.Toast("Saved", components.ToastSuccess)).ServeHTTP(w, r)
 }
 
 type setMinFitRequest struct {

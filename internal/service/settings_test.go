@@ -153,6 +153,39 @@ func TestUnitSettingsService_SetBuilderHideAccessories(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsService_SetTasteEnabled(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		enabled bool
+		err     error
+		wantErr bool
+	}{
+		{name: "turns on", enabled: true},
+		{name: "turns off"},
+		{name: "store failure", err: assert.AnError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockSettingsStore(t)
+			store.EXPECT().SetTasteEnabled(mock.Anything, userID, tt.enabled).Return(tt.err)
+
+			err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).SetTasteEnabled(t.Context(), userID, tt.enabled)
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, assert.AnError)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestUnitSettingsService_SetMinFit(t *testing.T) {
 	t.Parallel()
 

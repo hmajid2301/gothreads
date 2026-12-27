@@ -61,3 +61,10 @@ VALUES ($1, $2)
 ON CONFLICT (user_id) DO UPDATE
 SET min_fit = EXCLUDED.min_fit,
     updated_at = now();
+
+-- name: UpsertUserTasteEnabled :exec
+INSERT INTO user_settings (user_id, taste_enabled)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET taste_enabled = EXCLUDED.taste_enabled,
+    updated_at = now();

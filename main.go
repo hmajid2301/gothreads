@@ -667,7 +667,7 @@ func mainLogic() error {
 			Items: itemService, Outfits: outfitService, Calendar: calendarService,
 			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Taste: tasteProfileService, Visual: visualService,
-			Imports: importService, ProductImports: productImportService, Timezones: settingsStore,
+			Imports: importService, ProductImports: productImportService, Timezones: settingsStore, Images: productPageClient,
 		})
 		if err != nil {
 			return err
@@ -778,6 +778,7 @@ type newMCPHandlerInput struct {
 	Imports        transport_mcp.ImportLock
 	ProductImports transport_mcp.ProductImportService
 	Timezones      transport_mcp.TimezoneReader
+	Images         transport_mcp.ImageFetcher
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -787,7 +788,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
 		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Taste: in.Taste, Imports: in.Imports, Timezones: in.Timezones,
-		ProductImports: in.ProductImports,
+		ProductImports: in.ProductImports, Images: in.Images,
 	}
 	if in.Visual != nil {
 		serverInput.Visual = in.Visual

@@ -83,11 +83,15 @@ func (t *tools) searchItemsByImage(ctx context.Context, _ *mcp.CallToolRequest, 
 	return nil, hitsOutput(hits, visualLimit(in.Limit), ""), nil
 }
 
-func decodeSearchImage(raw string) ([]byte, error) {
+func base64Payload(raw string) string {
 	if _, data, ok := strings.Cut(raw, ";base64,"); ok {
 		raw = data
 	}
-	raw = strings.TrimSpace(raw)
+	return strings.TrimSpace(raw)
+}
+
+func decodeSearchImage(raw string) ([]byte, error) {
+	raw = base64Payload(raw)
 	if base64.StdEncoding.DecodedLen(len(raw)) > maxImageSearchBytes+3 {
 		return nil, fmt.Errorf("%w: %w", errInvalidInput, errImageTooLarge)
 	}

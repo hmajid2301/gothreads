@@ -48,6 +48,72 @@ func (_m *MockItemService) EXPECT() *MockItemService_Expecter {
 	return &MockItemService_Expecter{mock: &_m.Mock}
 }
 
+// AddItemPhoto provides a mock function for the type MockItemService
+func (_mock *MockItemService) AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddItemPhoto")
+	}
+
+	var r0 service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddItemPhotoInput) (service.ItemUpload, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddItemPhotoInput) service.ItemUpload); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.ItemUpload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.AddItemPhotoInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_AddItemPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddItemPhoto'
+type MockItemService_AddItemPhoto_Call struct {
+	*mock.Call
+}
+
+// AddItemPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.AddItemPhotoInput
+func (_e *MockItemService_Expecter) AddItemPhoto(ctx any, input any) *MockItemService_AddItemPhoto_Call {
+	return &MockItemService_AddItemPhoto_Call{Call: _e.mock.On("AddItemPhoto", ctx, input)}
+}
+
+func (_c *MockItemService_AddItemPhoto_Call) Run(run func(ctx context.Context, input service.AddItemPhotoInput)) *MockItemService_AddItemPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.AddItemPhotoInput
+		if args[1] != nil {
+			arg1 = args[1].(service.AddItemPhotoInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_AddItemPhoto_Call) Return(itemUpload service.ItemUpload, err error) *MockItemService_AddItemPhoto_Call {
+	_c.Call.Return(itemUpload, err)
+	return _c
+}
+
+func (_c *MockItemService_AddItemPhoto_Call) RunAndReturn(run func(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error)) *MockItemService_AddItemPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error) {
 	ret := _mock.Called(ctx, userID, input)

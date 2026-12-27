@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"gothreads/internal/identity"
@@ -21,18 +22,22 @@ var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
 func (t *tools) registerItems(srv *mcp.Server, write func(string, bool) *mcp.ToolAnnotations) {
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "create_item", Annotations: write("Create item", false),
-		Description: "Add an item to the wardrobe from its details, without reading a shop page. Needs a name and category. Returns the item. Requires write access.",
+		Name: "create_item", Annotations: &mcp.ToolAnnotations{Title: "Create item", DestructiveHint: new(false), OpenWorldHint: new(true)},
+		Description: fmt.Sprintf("Add an item to the wardrobe from its details, without reading a shop page. Needs a name and category. %s"+
+			"The first photo to finish processing becomes the cover unless one sets make_cover. The item is created even when a photo fails. "+
+			"Returns the item. Requires write access.", photosHelp),
 	}, t.createItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "update_item",
 		Annotations: &mcp.ToolAnnotations{
-			Title: "Update item", IdempotentHint: true, DestructiveHint: new(true), OpenWorldHint: new(false),
+			Title: "Update item", DestructiveHint: new(true), OpenWorldHint: new(true),
 		},
-		Description: "Edit an item. Only the fields you send change; an empty string, empty object or empty list clears one. " +
-			"materials replaces the whole list, so send every material from get_item with its part. " +
-			"Changing category may also need a new size (or {} to clear it) when the stored size system doesn't fit the new category. " +
-			"Saving publishes a draft. Returns the updated item. Requires write access.",
+		Description: fmt.Sprintf("Edit an item. Only the fields you send change; an empty string, empty object or empty list clears one. "+
+			"materials replaces the whole list, so send every material from get_item with its part. "+
+			"Changing category may also need a new size (or {} to clear it) when the stored size system doesn't fit the new category. "+
+			"Saving fields publishes a draft. %s"+
+			"Photos are appended and never replace or remove existing ones. "+
+			"Returns the updated item. Requires write access.", photosHelp),
 	}, t.updateItem)
 }
 
@@ -73,43 +78,55 @@ type itemFields struct {
 type updateItemInput struct {
 	ID string `json:"id" jsonschema:"UUID"`
 	itemFields
+	Photos []photoInput `json:"photos,omitempty" jsonschema:"photos to append"`
 }
 
-func (t *tools) updateItem(ctx context.Context, _ *mcp.CallToolRequest, in updateItemInput) (*mcp.CallToolResult, item, error) {
+type createItemInput struct {
+	itemFields
+	Photos []photoInput `json:"photos,omitempty" jsonschema:"photos to attach"`
+}
+
+func (t *tools) updateItem(ctx context.Context, _ *mcp.CallToolRequest, in updateItemInput) (*mcp.CallToolResult, itemWithPhotos, error) {
 	if err := t.writeAllowed(ctx); err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
 	}
-	if in.empty() {
-		return nil, item{}, fmt.Errorf("%w: send at least one field to change", errInvalidInput)
+	if in.empty() && len(in.Photos) == 0 {
+		return nil, itemWithPhotos{}, fmt.Errorf("%w: send at least one field to change", errInvalidInput)
 	}
 	fields, err := t.parseItemFields(ctx, in.itemFields)
 	if err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
+	}
+	photos, err := parsePhotos(in.Photos)
+	if err != nil {
+		return nil, itemWithPhotos{}, t.toolError(ctx, "update_item", err)
 	}
 	current, err := t.items.GetItem(ctx, id)
 	if err != nil {
-		return nil, item{}, t.toolError(ctx, "update_item", err)
+		return nil, itemWithPhotos{}, t.toolError(ctx, "update_item", err)
 	}
-	update := toUpdateItemInput(current)
-	if err := fields.apply(&update, current); err != nil {
-		return nil, item{}, err
+	if !in.empty() {
+		update := toUpdateItemInput(current)
+		if err := fields.apply(&update, current); err != nil {
+			return nil, itemWithPhotos{}, err
+		}
+		if update.Category == "" {
+			return nil, itemWithPhotos{}, fmt.Errorf("%w: set a category to publish this draft", errInvalidInput)
+		}
+		if _, err := t.items.UpdateItem(ctx, id, update); err != nil {
+			return nil, itemWithPhotos{}, t.toolError(ctx, "update_item", err)
+		}
 	}
-	if update.Category == "" {
-		return nil, item{}, fmt.Errorf("%w: set a category to publish this draft", errInvalidInput)
-	}
-	if _, err := t.items.UpdateItem(ctx, id, update); err != nil {
-		return nil, item{}, t.toolError(ctx, "update_item", err)
-	}
-	return t.itemDetail(ctx, "update_item", id)
+	return t.itemWithPhotos(ctx, itemWithPhotosInput{tool: "update_item", id: id, uploads: t.addPhotos(ctx, id, photos)})
 }
 
-func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in itemFields) (*mcp.CallToolResult, item, error) {
+func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in createItemInput) (*mcp.CallToolResult, itemWithPhotos, error) {
 	if err := t.writeAllowed(ctx); err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
 	}
 	if in.Name == nil {
 		in.Name = new("")
@@ -117,13 +134,17 @@ func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in itemF
 	if in.Category == nil {
 		in.Category = new("")
 	}
-	fields, err := t.parseItemFields(ctx, in)
+	fields, err := t.parseItemFields(ctx, in.itemFields)
 	if err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
+	}
+	photos, err := parsePhotos(in.Photos)
+	if err != nil {
+		return nil, itemWithPhotos{}, t.toolError(ctx, "create_item", err)
 	}
 	var draft service.UpdateItemInput
 	if err := fields.apply(&draft, service.Item{}); err != nil {
-		return nil, item{}, err
+		return nil, itemWithPhotos{}, err
 	}
 	user := identity.MustGetFromContext(ctx)
 	created, err := t.items.CreateItem(ctx, user.UserID, service.CreateItemInput{
@@ -134,9 +155,23 @@ func (t *tools) createItem(ctx context.Context, _ *mcp.CallToolRequest, in itemF
 		LaundryThreshold: draft.LaundryThreshold, OutdoorLayer: draft.OutdoorLayer, Seasons: draft.Seasons,
 	})
 	if err != nil {
-		return nil, item{}, t.toolError(ctx, "create_item", err)
+		return nil, itemWithPhotos{}, t.toolError(ctx, "create_item", err)
 	}
-	return t.itemDetail(ctx, "create_item", created.ID)
+	return t.itemWithPhotos(ctx, itemWithPhotosInput{tool: "create_item", id: created.ID, uploads: t.addPhotos(ctx, created.ID, photos)})
+}
+
+type itemWithPhotosInput struct {
+	tool    string
+	id      uuid.UUID
+	uploads []photoResult
+}
+
+func (t *tools) itemWithPhotos(ctx context.Context, in itemWithPhotosInput) (*mcp.CallToolResult, itemWithPhotos, error) {
+	_, out, err := t.itemDetail(ctx, in.tool, in.id)
+	if err != nil {
+		return nil, itemWithPhotos{}, err
+	}
+	return nil, itemWithPhotos{item: out, PhotoUploads: in.uploads}, nil
 }
 
 // toUpdateItemInput leaves ImageURL and CareInstructions unset because UpdateItem keeps the stored

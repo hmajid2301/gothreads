@@ -1046,7 +1046,8 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 	}{
 		{tool: "delete_wishlist", wantDestructive: true},
 		{tool: "import_item_from_url", wantOpenWorld: true},
-		{tool: "update_item", wantDestructive: true},
+		{tool: "update_item", wantDestructive: true, wantOpenWorld: true},
+		{tool: "create_item", wantOpenWorld: true},
 		{tool: "update_outfit"},
 	}
 
@@ -1114,6 +1115,7 @@ type testEnv struct {
 	visual      *mocks.MockVisualSearch
 	imports     *mocks.MockImportLock
 	timezones   *mocks.MockTimezoneReader
+	images      *mocks.MockImageFetcher
 	zone        string
 
 	productImports *mocks.MockProductImportService
@@ -1152,6 +1154,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		taste:       mocks.NewMockTasteService(t),
 		imports:     mocks.NewMockImportLock(t),
 		timezones:   mocks.NewMockTimezoneReader(t),
+		images:      mocks.NewMockImageFetcher(t),
 
 		productImports: mocks.NewMockProductImportService(t),
 	}
@@ -1164,8 +1167,8 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
 		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Taste: env.taste, Imports: env.imports, Timezones: env.timezones,
-		ProductImports: env.productImports,
-		Now:            func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
+		ProductImports: env.productImports, Images: env.images,
+		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {
 		env.visual = mocks.NewMockVisualSearch(t)

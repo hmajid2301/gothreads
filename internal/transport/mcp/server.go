@@ -27,6 +27,7 @@ type ItemService interface {
 	GetItemUpload(ctx context.Context, userID, jobID uuid.UUID) (service.ItemUpload, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
+	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemUpload, error)
 }
 
 type OutfitService interface {
@@ -115,6 +116,7 @@ type NewServerInput struct {
 	Imports        ImportLock
 	ProductImports ProductImportService
 	Timezones      TimezoneReader
+	Images         ImageFetcher
 	Now            func() time.Time
 }
 
@@ -146,6 +148,7 @@ type tools struct {
 	imports        ImportLock
 	productImports ProductImportService
 	timezones      TimezoneReader
+	images         ImageFetcher
 	now            func() time.Time
 }
 
@@ -166,7 +169,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, images: input.Images, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -310,6 +313,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.setItemPattern)
 	t.registerWishlist(srv, write)
 	t.registerImports(srv, readOnly)
+	t.registerPhotoUploads(srv, readOnly)
 	t.registerItems(srv, write)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
@@ -365,7 +369,14 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),
-		errors.Is(err, service.ErrCollectionNameTaken):
+		errors.Is(err, service.ErrCollectionNameTaken),
+		errors.Is(err, errTooManyPhotos),
+		errors.Is(err, errPhotoTooLarge),
+		errors.Is(err, errPhotosTooLarge),
+		errors.Is(err, errUnsupportedImage),
+		errors.Is(err, errPhotoSource),
+		errors.Is(err, errPhotoBase64),
+		errors.Is(err, errPhotoUnreadable):
 		return fmt.Errorf("%w: %w", errInvalidInput, err)
 	default:
 		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))

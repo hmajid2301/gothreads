@@ -29,7 +29,7 @@ type Handler struct {
 	MetadataPath string
 }
 
-const maxRequestBytes = 1 << 20
+const maxRequestBytes = 12 << 20
 
 func NewHandler(input NewHandlerInput) (Handler, error) {
 	resource, err := url.Parse(input.ResourceURL)

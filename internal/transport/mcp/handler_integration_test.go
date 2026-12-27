@@ -369,10 +369,23 @@ type integrationEnv struct {
 
 func newIntegrationEnv(t *testing.T) *integrationEnv {
 	t.Helper()
+	return newIntegrationEnvWith(t, integrationDeps{})
+}
+
+type integrationDeps struct {
+	images transportmcp.ImageFetcher
+	items  func(pool *pgxpool.Pool) *service.ItemService
+}
+
+func newIntegrationEnvWith(t *testing.T, deps integrationDeps) *integrationEnv {
+	t.Helper()
 
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	items := gothreadstest.NewItemService(pool)
+	if deps.items != nil {
+		items = deps.items(pool)
+	}
 	wearStore := store.NewWearStore(pool)
 	wishlistStore := store.NewWishlistStore(pool)
 
@@ -387,6 +400,7 @@ func newIntegrationEnv(t *testing.T) *integrationEnv {
 		Wear:           service.NewWearService(wearStore),
 		WishlistReader: wishlistStore,
 		WishlistWriter: service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Logger: logger}),
+		Images:         deps.images,
 		Now:            func() time.Time { return time.Now() },
 	})
 	oidcProvider, err := oidc.NewProvider(t.Context(), env.provider.Issuer())

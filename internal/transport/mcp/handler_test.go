@@ -1002,6 +1002,7 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		{name: "log_wear is blocked", tool: "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, itemID), wantError: "import in progress"},
 		{name: "update_wishlist is blocked", tool: "update_wishlist", args: fmt.Sprintf(`{"id":%q,"name":"Loafers"}`, itemID), wantError: "import in progress"},
 		{name: "delete_wishlist is blocked", tool: "delete_wishlist", args: fmt.Sprintf(`{"id":%q}`, itemID), wantError: "import in progress"},
+		{name: "import_item_from_url is blocked", tool: "import_item_from_url", args: `{"url":"https://shop.example.com/loafers"}`, wantError: "import in progress"},
 		{
 			name: "read tool still works", tool: "list_wishlist", args: `{}`,
 			setup: func(env *testEnv) { env.wantsR.EXPECT().ListWants(mock.Anything).Return(nil, nil) },
@@ -1028,6 +1029,43 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 			}
 			require.False(t, result.IsError, textOf(result))
 		})
+	}
+}
+
+func TestUnitMCPToolAnnotations(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		tool            string
+		wantDestructive bool
+		wantOpenWorld   bool
+	}{
+		{tool: "delete_wishlist", wantDestructive: true},
+		{tool: "import_item_from_url", wantOpenWorld: true},
+	}
+
+	env := newTestEnv(t)
+	env.users.EXPECT().GetUserByOAuthSub(mock.Anything, "user-sub").Return(service.User{ID: uuid.Must(uuid.NewV7())}, nil)
+	token := env.provider.IssueToken(t, map[string]any{"sub": "user-sub", "scope": readScope})
+
+	resp := env.post(t, token, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var rpc struct {
+		Result mcp.ListToolsResult `json:"result"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&rpc))
+	annotations := make(map[string]*mcp.ToolAnnotations, len(rpc.Result.Tools))
+	for _, tool := range rpc.Result.Tools {
+		annotations[tool.Name] = tool.Annotations
+	}
+	for _, tt := range tests {
+		got := annotations[tt.tool]
+		require.NotNil(t, got, tt.tool)
+		require.NotNil(t, got.DestructiveHint, tt.tool)
+		require.NotNil(t, got.OpenWorldHint, tt.tool)
+		assert.Equal(t, tt.wantDestructive, *got.DestructiveHint, tt.tool)
+		assert.Equal(t, tt.wantOpenWorld, *got.OpenWorldHint, tt.tool)
 	}
 }
 
@@ -1070,6 +1108,8 @@ type testEnv struct {
 	imports     *mocks.MockImportLock
 	timezones   *mocks.MockTimezoneReader
 	zone        string
+
+	productImports *mocks.MockProductImportService
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -1104,6 +1144,8 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		insights:    mocks.NewMockInsightsService(t),
 		imports:     mocks.NewMockImportLock(t),
 		timezones:   mocks.NewMockTimezoneReader(t),
+
+		productImports: mocks.NewMockProductImportService(t),
 	}
 	env.imports.EXPECT().Running(mock.Anything).Return(importRunning, nil).Maybe()
 	env.timezones.EXPECT().LocationTimezone(mock.Anything).RunAndReturn(func(context.Context) (string, error) { return env.zone, nil }).Maybe()
@@ -1114,7 +1156,8 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
 		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Imports: env.imports, Timezones: env.timezones,
-		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
+		ProductImports: env.productImports,
+		Now:            func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {
 		env.visual = mocks.NewMockVisualSearch(t)

@@ -23,6 +23,7 @@ type ItemService interface {
 	UpdateArchiveDetails(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)
 	SetItemFormality(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
 	SetItemPattern(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
+	GetItemUpload(ctx context.Context, userID, jobID uuid.UUID) (service.ItemUpload, error)
 }
 
 type OutfitService interface {
@@ -100,10 +101,11 @@ type NewServerInput struct {
 	Gaps           GapsService
 	Insights       InsightsService
 	// Visual is nil when no embedding server is configured.
-	Visual    VisualSearch
-	Imports   ImportLock
-	Timezones TimezoneReader
-	Now       func() time.Time
+	Visual         VisualSearch
+	Imports        ImportLock
+	ProductImports ProductImportService
+	Timezones      TimezoneReader
+	Now            func() time.Time
 }
 
 type TimezoneReader interface {
@@ -115,24 +117,25 @@ type ImportLock interface {
 }
 
 type tools struct {
-	logger      *slog.Logger
-	scopes      Scopes
-	items       ItemService
-	outfits     OutfitService
-	calendar    CalendarService
-	wear        WearService
-	wantsR      WishlistReader
-	wantsW      WishlistWriter
-	weather     WeatherService
-	repairs     RepairService
-	colours     ColourOverrideService
-	collections CollectionService
-	gaps        GapsService
-	insights    InsightsService
-	visual      VisualSearch
-	imports     ImportLock
-	timezones   TimezoneReader
-	now         func() time.Time
+	logger         *slog.Logger
+	scopes         Scopes
+	items          ItemService
+	outfits        OutfitService
+	calendar       CalendarService
+	wear           WearService
+	wantsR         WishlistReader
+	wantsW         WishlistWriter
+	weather        WeatherService
+	repairs        RepairService
+	colours        ColourOverrideService
+	collections    CollectionService
+	gaps           GapsService
+	insights       InsightsService
+	visual         VisualSearch
+	imports        ImportLock
+	productImports ProductImportService
+	timezones      TimezoneReader
+	now            func() time.Time
 }
 
 var (
@@ -152,7 +155,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -290,6 +293,7 @@ func (t *tools) register(srv *mcp.Server) {
 		Description: "Set an item's fabric pattern (none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other), or clear it with an empty string. Returns the updated item. Requires write access.",
 	}, t.setItemPattern)
 	t.registerWishlist(srv, write)
+	t.registerImports(srv, readOnly)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)

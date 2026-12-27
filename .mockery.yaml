@@ -238,4 +238,5 @@ packages:
       InsightsService:
       VisualSearch:
       ImportLock:
+      ProductImportService:
       TimezoneReader:

@@ -8,6 +8,7 @@ import (
 	"context"
 	"gothreads/internal/service"
 
+	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -109,6 +110,186 @@ func (_c *MockWishlistWriter_CreateWant_Call) Return(want service.Want, err erro
 }
 
 func (_c *MockWishlistWriter_CreateWant_Call) RunAndReturn(run func(ctx context.Context, in service.CreateWantInput) (service.Want, error)) *MockWishlistWriter_CreateWant_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteWant provides a mock function for the type MockWishlistWriter
+func (_mock *MockWishlistWriter) DeleteWant(ctx context.Context, id uuid.UUID) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteWant")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockWishlistWriter_DeleteWant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteWant'
+type MockWishlistWriter_DeleteWant_Call struct {
+	*mock.Call
+}
+
+// DeleteWant is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockWishlistWriter_Expecter) DeleteWant(ctx any, id any) *MockWishlistWriter_DeleteWant_Call {
+	return &MockWishlistWriter_DeleteWant_Call{Call: _e.mock.On("DeleteWant", ctx, id)}
+}
+
+func (_c *MockWishlistWriter_DeleteWant_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockWishlistWriter_DeleteWant_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistWriter_DeleteWant_Call) Return(err error) *MockWishlistWriter_DeleteWant_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockWishlistWriter_DeleteWant_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) error) *MockWishlistWriter_DeleteWant_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetWant provides a mock function for the type MockWishlistWriter
+func (_mock *MockWishlistWriter) GetWant(ctx context.Context, id uuid.UUID) (service.Want, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetWant")
+	}
+
+	var r0 service.Want
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.Want, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.Want); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(service.Want)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWishlistWriter_GetWant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetWant'
+type MockWishlistWriter_GetWant_Call struct {
+	*mock.Call
+}
+
+// GetWant is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockWishlistWriter_Expecter) GetWant(ctx any, id any) *MockWishlistWriter_GetWant_Call {
+	return &MockWishlistWriter_GetWant_Call{Call: _e.mock.On("GetWant", ctx, id)}
+}
+
+func (_c *MockWishlistWriter_GetWant_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockWishlistWriter_GetWant_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistWriter_GetWant_Call) Return(want service.Want, err error) *MockWishlistWriter_GetWant_Call {
+	_c.Call.Return(want, err)
+	return _c
+}
+
+func (_c *MockWishlistWriter_GetWant_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (service.Want, error)) *MockWishlistWriter_GetWant_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateWant provides a mock function for the type MockWishlistWriter
+func (_mock *MockWishlistWriter) UpdateWant(ctx context.Context, in service.UpdateWantInput) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateWant")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UpdateWantInput) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockWishlistWriter_UpdateWant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWant'
+type MockWishlistWriter_UpdateWant_Call struct {
+	*mock.Call
+}
+
+// UpdateWant is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.UpdateWantInput
+func (_e *MockWishlistWriter_Expecter) UpdateWant(ctx any, in any) *MockWishlistWriter_UpdateWant_Call {
+	return &MockWishlistWriter_UpdateWant_Call{Call: _e.mock.On("UpdateWant", ctx, in)}
+}
+
+func (_c *MockWishlistWriter_UpdateWant_Call) Run(run func(ctx context.Context, in service.UpdateWantInput)) *MockWishlistWriter_UpdateWant_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.UpdateWantInput
+		if args[1] != nil {
+			arg1 = args[1].(service.UpdateWantInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistWriter_UpdateWant_Call) Return(err error) *MockWishlistWriter_UpdateWant_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockWishlistWriter_UpdateWant_Call) RunAndReturn(run func(ctx context.Context, in service.UpdateWantInput) error) *MockWishlistWriter_UpdateWant_Call {
 	_c.Call.Return(run)
 	return _c
 }

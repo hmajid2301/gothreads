@@ -102,6 +102,7 @@ type want struct {
 	Category             string   `json:"category,omitempty"`
 	Swatch               string   `json:"swatch,omitempty"`
 	Formality            string   `json:"formality,omitempty"`
+	Size                 string   `json:"size,omitempty"`
 	Links                []string `json:"links,omitempty"`
 	NewOutfits           *int     `json:"new_outfits,omitempty"`
 	NewOutfitsUpperBound bool     `json:"new_outfits_upper_bound,omitempty"`
@@ -886,6 +887,9 @@ func toCalendarDay(d service.OutfitDay) calendarDay {
 
 func toWant(w service.Want) want {
 	out := want{ID: w.ID.String(), Kind: string(w.Kind), Name: w.Name, Notes: w.Notes, Brand: w.Brand, Category: w.Category, Swatch: w.Swatch, Formality: w.Formality}
+	if w.Size != nil {
+		out.Size = w.Size.String()
+	}
 	for _, l := range w.Links {
 		out.Links = append(out.Links, l.URL)
 	}

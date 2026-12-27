@@ -999,7 +999,9 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		setup     func(env *testEnv)
 		wantError string
 	}{
-		{name: "write tool is blocked", tool: "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, itemID), wantError: "import in progress"},
+		{name: "log_wear is blocked", tool: "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, itemID), wantError: "import in progress"},
+		{name: "update_wishlist is blocked", tool: "update_wishlist", args: fmt.Sprintf(`{"id":%q,"name":"Loafers"}`, itemID), wantError: "import in progress"},
+		{name: "delete_wishlist is blocked", tool: "delete_wishlist", args: fmt.Sprintf(`{"id":%q}`, itemID), wantError: "import in progress"},
 		{
 			name: "read tool still works", tool: "list_wishlist", args: `{}`,
 			setup: func(env *testEnv) { env.wantsR.EXPECT().ListWants(mock.Anything).Return(nil, nil) },

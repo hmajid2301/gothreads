@@ -223,6 +223,10 @@ func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) er
 	return s.store.UpdateWant(ctx, in)
 }
 
+func (s *WishlistService) DeleteWant(ctx context.Context, id uuid.UUID) error {
+	return s.store.DeleteWant(ctx, id)
+}
+
 func validateWantStyle(swatch, level string) error {
 	if swatch != "" && !colours.Valid(swatch) {
 		return fmt.Errorf("%w: unknown swatch %q", ErrInvalidWantStyle, swatch)

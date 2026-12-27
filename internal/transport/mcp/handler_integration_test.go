@@ -155,6 +155,58 @@ func TestIntegrationMCPWishlist(t *testing.T) {
 	}
 }
 
+func TestIntegrationMCPWishlistEditAndDelete(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	env.createUser(t, "dave")
+	env.createUser(t, "erin")
+	dave := env.provider.IssueToken(t, map[string]any{"sub": "dave", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+	erin := env.provider.IssueToken(t, map[string]any{"sub": "erin", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+
+	created := env.callTool(t, dave, "add_to_wishlist", `{"kind":"product","name":"Loafers","url":"https://shop.example.com/loafers","category":"Shoes","notes":"Tan"}`)
+	require.False(t, created.IsError, textOf(created))
+	var entry struct {
+		ID string `json:"id"`
+	}
+	raw, err := json.Marshal(created.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &entry))
+
+	updated := env.callTool(t, dave, "update_wishlist", fmt.Sprintf(`{"id":%q,"brand":"Loake","size":{"system":"uk","value":"9"}}`, entry.ID))
+	require.False(t, updated.IsError, textOf(updated))
+	raw, err = json.Marshal(updated.StructuredContent)
+	require.NoError(t, err)
+	for _, want := range []string{`"brand":"Loake"`, `"name":"Loafers"`, `"notes":"Tan"`, `"category":"Shoes"`, `"size":"UK 9"`, `"links":["https://shop.example.com/loafers"]`} {
+		assert.Contains(t, string(raw), want)
+	}
+
+	foreignUpdate := env.callTool(t, erin, "update_wishlist", fmt.Sprintf(`{"id":%q,"brand":"Hijacked"}`, entry.ID))
+	require.True(t, foreignUpdate.IsError)
+	assert.Contains(t, textOf(foreignUpdate), "not found")
+
+	foreignDelete := env.callTool(t, erin, "delete_wishlist", fmt.Sprintf(`{"id":%q}`, entry.ID))
+	require.True(t, foreignDelete.IsError)
+	assert.Contains(t, textOf(foreignDelete), "not found")
+
+	untouched := env.callTool(t, dave, "list_wishlist", `{}`)
+	require.False(t, untouched.IsError, textOf(untouched))
+	raw, err = json.Marshal(untouched.StructuredContent)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), entry.ID)
+	assert.Contains(t, string(raw), `"brand":"Loake"`)
+	assert.NotContains(t, string(raw), "Hijacked")
+
+	deleted := env.callTool(t, dave, "delete_wishlist", fmt.Sprintf(`{"id":%q}`, entry.ID))
+	require.False(t, deleted.IsError, textOf(deleted))
+
+	listed := env.callTool(t, dave, "list_wishlist", `{}`)
+	require.False(t, listed.IsError, textOf(listed))
+	raw, err = json.Marshal(listed.StructuredContent)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), entry.ID)
+}
+
 type integrationEnv struct {
 	*testEnv
 	pool  *pgxpool.Pool

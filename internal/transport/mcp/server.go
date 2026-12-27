@@ -49,6 +49,9 @@ type WishlistReader interface {
 
 type WishlistWriter interface {
 	CreateWant(ctx context.Context, in service.CreateWantInput) (service.Want, error)
+	GetWant(ctx context.Context, id uuid.UUID) (service.Want, error)
+	UpdateWant(ctx context.Context, in service.UpdateWantInput) error
+	DeleteWant(ctx context.Context, id uuid.UUID) error
 }
 
 type RepairService interface {
@@ -286,6 +289,7 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "set_item_pattern", Annotations: write("Set item pattern", true),
 		Description: "Set an item's fabric pattern (none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other), or clear it with an empty string. Returns the updated item. Requires write access.",
 	}, t.setItemPattern)
+	t.registerWishlist(srv, write)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
@@ -318,6 +322,12 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidSwatchPair),
 		errors.Is(err, service.ErrInvalidWantStyle),
 		errors.Is(err, service.ErrInvalidWantCategory),
+		errors.Is(err, service.ErrSizeSystemNotAllowed),
+		errors.Is(err, service.ErrSizeValueInvalid),
+		errors.Is(err, service.ErrTooManyExtraSizes),
+		errors.Is(err, service.ErrExtraSizeWithoutMain),
+		errors.Is(err, service.ErrFitInvalid),
+		errors.Is(err, service.ErrFitNoteTooLong),
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),

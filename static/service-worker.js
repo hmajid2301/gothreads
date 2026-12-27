@@ -1,6 +1,14 @@
 const STATIC_CACHE = "gothreads-static-v1";
 const PAGES_CACHE = "gothreads-pages-v1";
 const OFFLINE_URL = "/static/offline.html";
+const QUICK_URL = "/quick";
+const QUICK_QUEUED_URL = "/quick/queued";
+const QUICK_WEAR_URL = "/quick/wear";
+const QUEUE_DB = "gothreads-offline";
+const QUEUE_STORE = "quick-wear";
+const QUEUE_SYNC_TAG = "quick-wear";
+const REPLAY_TIMEOUT_MS = 15000;
+const RETRY_STATUSES = [401, 403, 408, 409, 429];
 
 const PRECACHE = [
   OFFLINE_URL,
@@ -47,19 +55,48 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("sync", (event) => {
+  if (event.tag === QUEUE_SYNC_TAG) {
+    event.waitUntil(
+      replayQueue().then((drained) => {
+        if (!drained) {
+          throw new Error("quick log queue not drained");
+        }
+      }),
+    );
+  }
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "replay-queue") {
+    event.waitUntil(replayQueue());
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") {
-    return;
-  }
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
     return;
   }
 
+  // Only htmx taps from our own pages; a cross-site form post must reach the network untouched.
+  if (
+    request.method === "POST" &&
+    url.pathname === QUICK_WEAR_URL &&
+    request.mode !== "navigate" &&
+    request.headers.get("HX-Request") === "true"
+  ) {
+    event.respondWith(quickWear(request));
+    return;
+  }
+
+  if (request.method !== "GET") {
+    return;
+  }
+
   if (url.pathname === "/logout") {
-    event.waitUntil(caches.delete(PAGES_CACHE));
+    event.waitUntil(Promise.all([caches.delete(PAGES_CACHE), clearQueue()]));
     return;
   }
 
@@ -86,7 +123,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate" || request.headers.get("HX-Boosted") === "true") {
-    event.respondWith(networkFirst(request, PAGES_CACHE));
+    const response = networkFirst(request, PAGES_CACHE);
+    event.respondWith(response);
+    event.waitUntil(response.then(() => Promise.all([warmQuick(url.pathname === QUICK_URL), replayQueue()])));
   }
 });
 
@@ -131,4 +170,130 @@ function offlineResponse() {
         }),
     ),
   );
+}
+
+function quickWear(request) {
+  return request
+    .clone()
+    .text()
+    .then((body) => {
+      const entry = { key: crypto.randomUUID(), body, queuedAt: Date.now() };
+      const headers = new Headers(request.headers);
+      headers.set("Idempotency-Key", entry.key);
+      return fetch(request.url, { method: "POST", headers, body, credentials: "same-origin" }).catch(() =>
+        queueEntry(entry).then(() => queuedResponse()),
+      );
+    });
+}
+
+function queuedResponse() {
+  return caches.match(QUICK_QUEUED_URL, { cacheName: PAGES_CACHE }).then(
+    (cached) =>
+      cached ||
+      new Response('<section id="quick-log"><p role="status">Logged offline · will sync</p></section>', {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+  );
+}
+
+// Caches the quick log for offline launches. The queued fragment is refreshed on every quick log
+// visit, and the quick log once a day so an offline launch doesn't show yesterday's tiles.
+function warmQuick(refreshQueued) {
+  return caches.open(PAGES_CACHE).then((cache) =>
+    Promise.all(
+      [QUICK_URL, QUICK_QUEUED_URL].map((path) =>
+        cache.match(path).then((hit) => {
+          const stale = path === QUICK_QUEUED_URL ? refreshQueued : hit && cachedBeforeToday(hit);
+          if (hit && !stale) {
+            return undefined;
+          }
+          return fetch(path, { credentials: "same-origin", redirect: "manual" })
+            .then((response) => {
+              if (response.ok && !response.headers.has("X-Gothreads-Flash")) {
+                return cache.put(path, response);
+              }
+              return undefined;
+            })
+            .catch(() => undefined);
+        }),
+      ),
+    ),
+  );
+}
+
+function cachedBeforeToday(response) {
+  const date = response.headers.get("Date");
+  return !date || new Date(date).toDateString() !== new Date().toDateString();
+}
+
+let replaying = null;
+
+function replayQueue() {
+  if (!replaying) {
+    replaying = drainQueue().finally(() => {
+      replaying = null;
+    });
+  }
+  return replaying;
+}
+
+// Resolves true once the queue is empty; false when the network, session or server says try later.
+// Other 4xx replies are final (too old, outfit gone), so those entries are dropped.
+async function drainQueue() {
+  const entries = await queueRequest("readonly", (store) => store.getAll());
+  for (const entry of entries) {
+    let response;
+    try {
+      response = await fetch(QUICK_WEAR_URL, {
+        method: "POST",
+        credentials: "same-origin",
+        redirect: "manual",
+        signal: AbortSignal.timeout(REPLAY_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": entry.key,
+          "X-Queued-At": new Date(entry.queuedAt).toISOString(),
+        },
+        body: entry.body,
+      });
+    } catch {
+      return false;
+    }
+    if (response.type === "opaqueredirect" || RETRY_STATUSES.includes(response.status) || response.status >= 500) {
+      return false;
+    }
+    await queueRequest("readwrite", (store) => store.delete(entry.key));
+  }
+  return true;
+}
+
+function queueEntry(entry) {
+  return queueRequest("readwrite", (store) => store.put(entry)).then(() =>
+    self.registration.sync ? self.registration.sync.register(QUEUE_SYNC_TAG).catch(() => undefined) : undefined,
+  );
+}
+
+function clearQueue() {
+  return queueRequest("readwrite", (store) => store.clear()).catch(() => undefined);
+}
+
+function queueRequest(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(QUEUE_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(QUEUE_STORE, { keyPath: "key" });
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction(QUEUE_STORE, mode);
+      const request = run(tx.objectStore(QUEUE_STORE));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(request.result);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    };
+  });
 }

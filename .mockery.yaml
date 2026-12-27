@@ -8,6 +8,7 @@ packages:
       UserStore:
       TasteStore:
       TastePrompter:
+      IdempotencyStore:
       TasteProfileStore:
       TasteSummarizer:
       TasteJobStore:
@@ -129,6 +130,7 @@ packages:
       OutfitSuggestService:
       TripSuggestService:
       TastePruneService:
+      IdempotencyPruneService:
       TasteProfileRefresher:
       TasteRefreshJobService:
   gothreads/internal/service/visual:

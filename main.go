@@ -415,6 +415,7 @@ func mainLogic() error {
 	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
 	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
+	idempotencyService := service.NewIdempotencyService(store.NewIdempotencyStore(pool))
 	tasteService := service.NewTasteService(tasteStore, logger)
 	handler.Register(jobprocessors.TasteProfileRefreshUserKind, &jobprocessors.TasteProfileRefresh{Svc: tasteProfileService, Logger: logger})
 	handler.Register(service.TasteProfileRefreshJobKind, &jobprocessors.TasteRefreshNow{Svc: tasteProfileService})
@@ -436,6 +437,11 @@ func mainLogic() error {
 				Name:      jobprocessors.TasteSignalPruneKind,
 				Schedule:  jobs.Daily(3, 15),
 				Processor: &jobprocessors.TasteSignalPrune{Svc: tasteService, Logger: logger},
+			},
+			{
+				Name:      jobprocessors.IdempotencyKeyPruneKind,
+				Schedule:  jobs.Daily(3, 45),
+				Processor: &jobprocessors.IdempotencyKeyPrune{Svc: idempotencyService, Logger: logger},
 			},
 		},
 	}

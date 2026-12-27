@@ -33,7 +33,7 @@ func WeatherAttribution(variant WeatherAttributionVariant) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p><a class=\"underline\" href=\"https://open-meteo.com/\">Weather data: Open-Meteo</a> <span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p><a class=\"underline\" href=\"https://open-meteo.com/\">Weather data: Open-Meteo</a>. <span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

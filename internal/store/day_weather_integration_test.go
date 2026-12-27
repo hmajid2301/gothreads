@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -21,9 +22,11 @@ func TestIntegrationDayWeatherRLS(t *testing.T) {
 	weather := store.NewDayWeatherStore(pool)
 	reader := service.NewRecordedWeatherService(weather)
 	day := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
-	first := service.RecordedWeather{UserID: a, Day: day, TempMinC: 2, TempMaxC: 9, PrecipitationMM: 4.1,
+	first := service.RecordedWeather{
+		UserID: a, Day: day, TempMinC: 2, TempMaxC: 9, PrecipitationMM: 4.1,
 		WeatherCode: 61, Latitude: 51, Longitude: 0, Timezone: "Europe/London", LocationName: "London",
-		LocationBasis: service.WeatherHomeDaily, Source: service.WeatherPastForecast}
+		LocationBasis: service.WeatherHomeDaily, Source: service.WeatherPastForecast,
+	}
 	second := first
 	second.UserID, second.TempMaxC = b, 13
 
@@ -34,8 +37,15 @@ func TestIntegrationDayWeatherRLS(t *testing.T) {
 	require.True(t, forced)
 	require.NoError(t, weather.InsertDayWeather(ctxA, first))
 	require.NoError(t, weather.InsertDayWeather(ctxB, second))
-	require.Error(t, weather.InsertDayWeather(ctxB, first))
-	require.Error(t, weather.InsertDayWeather(t.Context(), second))
+	assertWeatherPolicyDenial(t, weather.InsertDayWeather(ctxB, first))
+	assertWeatherPolicyDenial(t, weather.InsertDayWeather(t.Context(), second))
+
+	unused := first
+	unused.Day = day.AddDate(0, 0, 1)
+	assertWeatherPolicyDenial(t, weather.InsertDayWeather(ctxB, unused))
+	unused.UserID = b
+	assertWeatherPolicyDenial(t, weather.InsertDayWeather(t.Context(), unused))
+
 	retry := first
 	retry.TempMaxC = 20
 	require.NoError(t, weather.InsertDayWeather(ctxA, retry))
@@ -77,8 +87,9 @@ func TestIntegrationDayWeatherRLS(t *testing.T) {
 		})
 	}
 
-	_, err := pool.Exec(ctxA, `UPDATE day_weather SET user_id = $2 WHERE user_id = $1`, a, b)
-	require.Error(t, err)
+	_, err := pool.Exec(ctxA, `UPDATE day_weather SET user_id = $2, day = $3 WHERE user_id = $1`, a, b, unused.Day)
+	assertWeatherPolicyDenial(t, err)
+
 	tag, err := pool.Exec(ctxB, `DELETE FROM day_weather WHERE user_id = $1`, b)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, tag.RowsAffected())
@@ -88,4 +99,11 @@ func TestIntegrationDayWeatherRLS(t *testing.T) {
 	got, err := reader.ByRange(ctxA, service.WeatherRangeInput{UserID: a, From: day, Through: day})
 	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+func assertWeatherPolicyDenial(t *testing.T, err error) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	require.ErrorAs(t, err, &pgErr)
+	require.Equal(t, "42501", pgErr.Code)
 }

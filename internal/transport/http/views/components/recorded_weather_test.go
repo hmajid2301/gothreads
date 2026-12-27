@@ -1,6 +1,7 @@
 package components
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -22,9 +23,7 @@ func TestUnitWeatherAttribution(t *testing.T) {
 
 			require.NoError(t, WeatherAttribution(tt.variant).Render(t.Context(), &out))
 
-			assert.Contains(t, out.String(), `href="https://open-meteo.com/"`)
-			assert.Contains(t, out.String(), "Weather data: Open-Meteo")
-			assert.Contains(t, out.String(), tt.explanation)
+			assert.Contains(t, out.String(), fmt.Sprintf(`href="https://open-meteo.com/">Weather data: Open-Meteo</a>. <span>%s</span>`, tt.explanation))
 		})
 	}
 }
@@ -34,5 +33,5 @@ func TestUnitWeatherHomeAssumption(t *testing.T) {
 
 	require.NoError(t, WeatherHomeAssumption().Render(t.Context(), &out))
 
-	assert.Contains(t, out.String(), "Estimated using your saved home location")
+	assert.Equal(t, "<p>Estimated using your saved home location</p>", out.String())
 }

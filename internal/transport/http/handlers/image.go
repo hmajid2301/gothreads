@@ -1,9 +1,7 @@
 package handlers
 
 import (
-	"bytes"
 	"fmt"
-	"image"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,10 +15,7 @@ import (
 const unsupportedImageMessage = "Only JPG, PNG or WebP allowed"
 
 
-const (
-	maxImageSize = 15 << 20
-	maxPixels    = 20_000_000
-)
+const maxImageSize = imageprocessing.MaxUploadBytes
 
 var allowedContentTypes = map[string]bool{
 	"image/jpeg": true,
@@ -51,14 +46,7 @@ func validateImageType(data []byte) error {
 }
 
 func validateImageDimensions(data []byte) error {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return fmt.Errorf("decode image config: %w", err)
-	}
-	if cfg.Width*cfg.Height > maxPixels {
-		return fmt.Errorf("failed to validate image dimensions: image too large: %dx%d (max %d pixels)", cfg.Width, cfg.Height, maxPixels)
-	}
-	return nil
+	return imageprocessing.CheckDimensions(data, imageprocessing.MaxUploadPixels)
 }
 
 func readImageUpload(logger *slog.Logger, w http.ResponseWriter, r *http.Request) ([]byte, bool) {

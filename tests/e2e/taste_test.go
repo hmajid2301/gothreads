@@ -1,6 +1,10 @@
 package e2e
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -8,6 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
+	"gothreads/internal/seed"
+	"gothreads/internal/service/ai"
+	"gothreads/internal/store/db"
 )
 
 func TestE2ETasteEditPersists(t *testing.T) {
@@ -92,6 +99,63 @@ func TestE2ETasteRefreshKeepsTyping(t *testing.T) {
 	require.Equal(t, "1", marker, "the refresh replaced the textarea the user was typing in")
 }
 
+func TestE2ETasteFeedsSuggestions(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("taste-prompts@example.com")
+	page := setupTestWithLogin(t, email)
+	owner := resolveUser(t, email).ID
+	outfits, err := seed.LoadOutfits(t.Context(), seedPool, seedS3, owner, "brunch")
+	require.NoError(t, err)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	rows, err := db.New(seedPool).GetOutfitItems(ctx, outfits["brunch"])
+	require.NoError(t, err)
+	note := fmt.Sprintf("You favour olive chinos %s", owner)
+	seedTasteProfile(t, tasteSeed{email: email, summary: fmt.Sprintf("- %s", note), edited: true})
+	result := ai.OutfitSuggestion{Name: "Olive Weekend", Description: "Built around your olive chinos."}
+	for _, row := range rows {
+		result.Items = append(result.Items, ai.SuggestedItem{ID: row.Item.ID.String(), Name: row.Item.Name, Category: row.Item.Category, Reason: "Suits your taste."})
+	}
+	registerTasteSuggestMock(t, tasteSuggestMock{match: fmt.Sprintf("(?s)USER TASTE PROFILE.*%s.*%s", note, rows[0].Item.ID), result: result})
+
+	gotoAndWait(t, page, webappURL+"/outfits/new")
+	waitForAlpine(t, page)
+	openBuilderDetails(t, page)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Olive Weekend", playwright.LocatorAssertionsToHaveValueOptions{Timeout: playwright.Float(20000)}))
+
+	gotoAndWait(t, page, webappURL+"/settings")
+	waitForAlpine(t, page)
+	row := page.Locator("#suggestions")
+	require.NoError(t, row.Locator("summary").Click())
+	toggle := row.GetByRole("switch", playwright.LocatorGetByRoleOptions{Name: "Use my taste in suggestions"})
+	require.NoError(t, expect.Locator(toggle).ToBeChecked())
+	resp, err := page.ExpectResponse("**/settings/taste", func() error {
+		return row.Locator("label:has(input[name='taste_enabled'])").Click()
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status())
+
+	gotoAndWait(t, page, webappURL+"/settings")
+	require.NoError(t, row.Locator("summary").Click())
+	require.NoError(t, expect.Locator(toggle).Not().ToBeChecked())
+
+	result.Name = "Plain Weekend"
+	registerTasteSuggestMock(t, tasteSuggestMock{match: fmt.Sprintf("(?s)ID %s", rows[0].Item.ID), result: result})
+	gotoAndWait(t, page, webappURL+"/outfits/new")
+	waitForAlpine(t, page)
+	openBuilderDetails(t, page)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Plain Weekend", playwright.LocatorAssertionsToHaveValueOptions{Timeout: playwright.Float(20000)}))
+
+	sent := smockerRequestBodies(t, rows[0].Item.ID.String())
+	require.GreaterOrEqual(t, len(sent), 2)
+	require.Contains(t, sent[0], note)
+	last := sent[len(sent)-1]
+	require.NotContains(t, last, note)
+	require.NotContains(t, last, "USER TASTE PROFILE")
+}
+
 type tasteSeed struct {
 	email         string
 	summary       string
@@ -132,4 +196,53 @@ func tasteSignalCount(t *testing.T, email string) int {
 	var n int
 	require.NoError(t, seedPool.QueryRow(ctx, `SELECT count(*) FROM taste_signals WHERE user_id = $1`, user.ID).Scan(&n))
 	return n
+}
+
+type tasteSuggestMock struct {
+	match  string
+	result ai.OutfitSuggestion
+}
+
+func registerTasteSuggestMock(t *testing.T, m tasteSuggestMock) {
+	t.Helper()
+	reply, err := json.Marshal(m.result)
+	require.NoError(t, err)
+	registerSmockerMocks(t, fmt.Sprintf(`
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldMatch
+      value: %q
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-taste","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":%q},"finish_reason":"stop"}]}
+`, m.match, string(reply)))
+}
+
+func smockerRequestBodies(t *testing.T, contains string) []string {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("%s/history", smockerAdminURL()), nil)
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var history []struct {
+		Request struct {
+			Path       string `json:"path"`
+			BodyString string `json:"body_string"`
+		} `json:"request"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&history))
+	var bodies []string
+	for _, h := range history {
+		if h.Request.Path == "/v1/chat/completions" && strings.Contains(h.Request.BodyString, contains) {
+			bodies = append(bodies, h.Request.BodyString)
+		}
+	}
+	return bodies
 }

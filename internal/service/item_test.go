@@ -811,7 +811,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 			Label:   "back.png",
 			Status:  service.JobStatusCompleted,
 			Payload: fmt.Appendf(nil, `{"item_id":"%s","item_name":"Navy Oxford Shirt","source_filename":"back.png","keep_background":true}`, itemID),
-			Result:  []byte(`{"photo_id":"p","photo_url":"/images/items/u/photos/i/back.png"}`),
+			Result:  []byte(`{"photo_url":"/images/items/u/photos/i/back.png","cover":true}`),
 		}}, nil)
 
 		result, err := svc.ListRecentItemUploads(t.Context(), userID, 0)
@@ -820,7 +820,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		require.Len(t, result, 1)
 		assert.Equal(t, "back.png", result[0].SourceFilename)
 		assert.Nil(t, result[0].CreatedItem)
-		assert.Equal(t, &service.ItemUploadPhoto{ItemID: itemID, ItemName: "Navy Oxford Shirt", KeepBackground: true, PhotoURL: "/images/items/u/photos/i/back.png"}, result[0].Photo)
+		assert.Equal(t, &service.ItemUploadPhoto{ItemID: itemID, ItemName: "Navy Oxford Shirt", KeepBackground: true, PhotoURL: "/images/items/u/photos/i/back.png", Cover: true}, result[0].Photo)
 	})
 
 	t.Run("should return wrapped error when list fails", func(t *testing.T) {

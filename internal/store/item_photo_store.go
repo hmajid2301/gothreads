@@ -110,12 +110,14 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: row.ID}); err != nil {
 				return fmt.Errorf("failed to make item photo the cover: %w", err)
 			}
+			// The swap deletes the photo row or rewrites it to hold the old cover, so its ID no longer names this photo.
+			result.Photo.ID = uuid.Nil
 			result.BecameCover = true
 		}
 		if _, err := q.ClaimJobUploadOriginals(ctx, uuid.NullUUID{UUID: input.JobID, Valid: true}); err != nil {
 			return fmt.Errorf("failed to claim item photo original: %w", err)
 		}
-		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{PhotoID: row.ID.String(), PhotoURL: row.ImageUrl})
+		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{PhotoURL: row.ImageUrl, Cover: result.BecameCover})
 		if err != nil {
 			return fmt.Errorf("failed to marshal item photo result: %w", err)
 		}

@@ -48,6 +48,7 @@ type ItemUploadPhoto struct {
 	ItemName       string
 	KeepBackground bool
 	PhotoURL       string
+	Cover          bool
 }
 
 type ItemUpload struct {
@@ -237,9 +238,10 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		upload.SourceFilename = firstNonEmpty(state.SourceFilename, row.Label)
 		upload.RetriedAs = state.RetriedAs != ""
 		upload.PhotoRetryable = row.PhotoRetryable
+		result := itemPhotoResult(row.Result)
 		upload.Photo = &ItemUploadPhoto{
 			ItemID: parseUUIDOrNil(state.ItemID), ItemName: state.ItemName, KeepBackground: state.KeepBackground,
-			PhotoURL: itemPhotoResultURL(row.Result),
+			PhotoURL: result.PhotoURL, Cover: result.Cover,
 		}
 		return upload
 	case ItemImportLinkJobKind:
@@ -284,12 +286,12 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 	return upload
 }
 
-func itemPhotoResultURL(raw []byte) string {
+func itemPhotoResult(raw []byte) jobpayloads.ItemPhotoResult {
 	var result jobpayloads.ItemPhotoResult
 	if len(raw) == 0 || json.Unmarshal(raw, &result) != nil {
-		return ""
+		return jobpayloads.ItemPhotoResult{}
 	}
-	return result.PhotoURL
+	return result
 }
 
 func parseUUIDOrNil(raw string) uuid.UUID {

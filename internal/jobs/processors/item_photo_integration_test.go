@@ -38,9 +38,11 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 		name      string
 		cover     string
 		makeCover bool
+		wantCover bool
 	}{
-		{name: "make cover moves the old cover into the photos", cover: "/images/cover.png", makeCover: true},
-		{name: "an item without a cover gets the photo as its cover", cover: ""},
+		{name: "make cover moves the old cover into the photos", cover: "/images/cover.png", makeCover: true, wantCover: true},
+		{name: "an item without a cover gets the photo as its cover", cover: "", wantCover: true},
+		{name: "a photo added to an item with a cover stays a photo", cover: "/images/cover.png"},
 	}
 
 	for _, tt := range tests {
@@ -56,10 +58,20 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 
 			saved, err := itemService.GetItem(ctx, item.ID)
 			require.NoError(t, err)
-			require.Contains(t, saved.ImageURL, "/photos/")
-			if tt.cover == "" {
+			upload, err := itemService.GetItemUpload(ctx, userID, jobID)
+			require.NoError(t, err)
+			require.NotNil(t, upload.Photo)
+			require.Equal(t, tt.wantCover, upload.Photo.Cover)
+			switch {
+			case !tt.wantCover:
+				require.Equal(t, tt.cover, saved.ImageURL)
+				require.Len(t, saved.Photos, 1)
+				require.Equal(t, upload.Photo.PhotoURL, saved.Photos[0].ImageURL)
+			case tt.cover == "":
+				require.Equal(t, upload.Photo.PhotoURL, saved.ImageURL)
 				require.Empty(t, saved.Photos)
-			} else {
+			default:
+				require.Equal(t, upload.Photo.PhotoURL, saved.ImageURL)
 				require.Len(t, saved.Photos, 1)
 				require.Equal(t, tt.cover, saved.Photos[0].ImageURL)
 			}

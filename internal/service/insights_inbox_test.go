@@ -157,8 +157,11 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
 				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
-				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{{Name: "Old Coat", Archived: true}}, nil)
-				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{}).Return([]service.Repair{resole}, nil)
+				oldCoat := service.Item{Name: "Old Coat", Archived: true}
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{oldCoat}, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{oldCoat}).Return([]service.Item{oldCoat}, nil)
+				archivedResole := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: boots.ID, Kind: "shoe_repair", DoneOn: ptr(inboxToday), ItemArchived: true}
+				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{IncludeArchived: true}).Return([]service.Repair{resole, archivedResole}, nil)
 				m.weather.EXPECT().Forecast(mock.Anything).Return(map[string]service.Weather{"2026-12-27": {TempMin: -1}}, nil)
 				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(map[string]bool{}, nil)
 				m.states.EXPECT().ClearedSince(mock.Anything, mock.Anything).Return(nil, nil).Times(2)
@@ -178,7 +181,7 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 			setup: func(m inboxMocks) {
 				loads(m)
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{}).Return(nil, nil)
+				m.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{IncludeArchived: true}).Return(nil, nil)
 				m.weather.EXPECT().Forecast(mock.Anything).Return(nil, dbErr)
 			},
 			withRest: true,
@@ -236,6 +239,70 @@ func TestUnitInsightsServiceInbox(t *testing.T) {
 			}
 			require.NoError(t, err)
 			tt.check(t, got)
+		})
+	}
+}
+
+func TestUnitInsightsServiceOverview(t *testing.T) {
+	t.Parallel()
+
+	now := func() time.Time { return inboxToday.Add(15 * time.Hour) }
+	tee := washing("Tee", 6)
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name         string
+		states       func(m inboxMocks)
+		wantInboxErr string
+		wantCards    int
+	}{
+		{
+			name: "loads the wardrobe once for the stats and the inbox",
+			states: func(m inboxMocks) {
+				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Once()
+				m.states.EXPECT().Suppressed(mock.Anything, inboxToday).Return(nil, nil).Once()
+				m.states.EXPECT().ClearedSince(mock.Anything, mock.Anything).Return(nil, nil).Times(2)
+			},
+			wantCards: 1,
+		},
+		{
+			name: "an inbox error still returns the stats",
+			states: func(m inboxMocks) {
+				m.calendar.EXPECT().ListOutfitDays(mock.Anything, mock.Anything, mock.Anything).Return(nil, dbErr).Once()
+			},
+			wantInboxErr: "failed to list planned days",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := newInboxMocks(t)
+			outfits := mocks.NewMockInsightsOutfits(t)
+			m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil).Once()
+			m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{tee}, nil).Once()
+			m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: inboxToday}}, nil).Once()
+			m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil).Once()
+			m.store.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Once()
+			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Once()
+			tt.states(m)
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{
+				Store: m.store, Items: m.items, Costs: m.costs, Calendar: m.calendar, States: m.states, Outfits: outfits, Now: now,
+			})
+
+			got, err := svc.Overview(t.Context(), service.InsightsRange30d)
+
+			require.NoError(t, err)
+			assert.Equal(t, 1, got.Insights.Wears)
+			assert.Len(t, got.Inbox.Cards, tt.wantCards)
+			if tt.wantInboxErr != "" {
+				require.ErrorIs(t, got.InboxErr, dbErr)
+				assert.Contains(t, got.InboxErr.Error(), tt.wantInboxErr)
+				assert.Equal(t, 1, got.Inbox.Strip.Washing, "the strip still fills in")
+				assert.Equal(t, 2026, got.Inbox.Review.Year)
+				return
+			}
+			require.NoError(t, got.InboxErr)
 		})
 	}
 }

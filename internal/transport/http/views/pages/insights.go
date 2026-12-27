@@ -24,22 +24,65 @@ func plural(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-func insightsCompared(in service.Insights) string {
+func stripCaption(in service.Insights) string {
 	if in.Previous == nil {
+		return titleCase(fmt.Sprintf("your %s", in.Range.Label()))
+	}
+	return fmt.Sprintf("Your %s, compared with the previous %d days", in.Range.Label(), in.RangeDays)
+}
+
+func titleCase(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func daysDressedSubline(in service.Insights, s service.InboxStrip) string {
+	week := fmt.Sprintf("%d of the last 7 days", s.LoggedThisWeek)
+	if in.RangeDays == 0 {
+		return week
+	}
+	return fmt.Sprintf("%d%% of days · %s", in.DaysDressed*100/in.RangeDays, week)
+}
+
+func costPerWear(in service.Insights) (service.Money, bool) {
+	if in.Spend == nil {
+		return service.Money{}, false
+	}
+	return in.Spend.PerWear()
+}
+
+func costPerWearDelta(cpw service.Money, s service.InboxStrip) (service.Money, bool) {
+	if s.CostPerWearDelta == nil || s.CostPerWearDelta.Currency != cpw.Currency {
+		return service.Money{}, false
+	}
+	return *s.CostPerWearDelta, true
+}
+
+func costPerWearEmpty(in service.Insights) string {
+	if in.Spend == nil {
+		return "Add prices to your items"
+	}
+	return fmt.Sprintf("%s, wear your priced items to see this", moneySubline(in.Spend, in.Money))
+}
+
+func costPerWearSubline(in service.Insights) string {
+	if in.Spend == nil {
 		return ""
 	}
-	return fmt.Sprintf("Compared with the previous %d days", in.RangeDays)
-}
-
-func heroDays(in service.Insights) string {
-	if in.RangeDays == 0 {
-		return plural(in.DaysDressed, "day")
+	line := moneySubline(in.Spend, in.Money)
+	if len(in.Stats.Spend) > 1 {
+		line = fmt.Sprintf("%s · %s pieces only", line, in.Spend.Total.Currency)
 	}
-	return fmt.Sprintf("%d of %d days", in.DaysDressed, in.RangeDays)
+	return line
 }
 
-func heroPieces(in service.Insights) string {
-	return fmt.Sprintf("and reached for %d of your %s.", in.ItemsWorn, plural(in.TotalItems, "piece"))
+func weekBarFill(current bool) string {
+	if current {
+		return "bg-primary"
+	}
+	return "bg-info"
 }
 
 func signedDelta(cur, prev int, unit string) (string, bool, bool) {
@@ -70,21 +113,6 @@ func closetDelta(in service.Insights) (string, bool, bool) {
 		return "", false, false
 	}
 	return signedDelta(in.ClosetInUse, in.Previous.ClosetInUse, "pt")
-}
-
-func previousDaysLabel(in service.Insights) (string, bool) {
-	if in.Previous == nil {
-		return "", false
-	}
-	d := in.DaysDressed - in.Previous.DaysDressed
-	switch {
-	case d > 0:
-		return fmt.Sprintf("▲ %s more than last period", plural(d, "day")), true
-	case d < 0:
-		return fmt.Sprintf("▼ %s fewer than last period", plural(-d, "day")), true
-	default:
-		return "", false
-	}
 }
 
 func weekBarPercent(days int) int {

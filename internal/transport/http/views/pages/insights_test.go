@@ -76,15 +76,14 @@ func TestUnitInsightsPage(t *testing.T) {
 			view: pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d, RangeDays: 90}},
 			want: []string{
 				"<!doctype html>", "Insights",
-				"Nothing logged in the last 90 days yet",
+				"Log a few wears and this fills up.",
 				"Add prices and log wears to see cost per wear.",
 				"No closet ghosts",
 				"Analyse my wardrobe",
-				"Add prices to your items",
-				"Log wears to see this",
 				"Log wears to see your favourites rise.",
+				`<section id="insight-cards" hidden></section>`,
 			},
-			notWant: []string{"Fun facts", `id="worth-a-look"`, `id="season-favourites"`, "▲", "▼"},
+			notWant: []string{"Fun facts", `id="weekly"`, `id="season-favourites"`, "▲", "▼"},
 		},
 		{
 			name: "full page",
@@ -95,14 +94,14 @@ func TestUnitInsightsPage(t *testing.T) {
 			},
 			want: []string{
 				`id="insights"`,
-				"68 of 90 days", "and reached for 3 of your 4 pieces.",
-				"Compared with the previous 90 days",
-				"6-day streak", "best 21 days", "9 days more than last period",
-				`hx-get="/insights/stats?range=30d"`, `hx-select="#insights"`, `hx-target="#insights"`, `hx-push-url="true"`,
-				`href="/insights/stats?range=all"`, `aria-current="page"`,
-				"Days dressed", "▲ 9", "75% of days logged",
-				"Closet in use", "75%", "▲ 4 pts",
+				"Your last 90 days, compared with the previous 90 days",
+				"Logging streak", "6 days", "best 21 days",
+				`hx-get="/insights?range=30d"`, `hx-select="#insights"`, `hx-target="#insights"`, `hx-push-url="true"`,
+				`href="/insights?range=all"`, `aria-current="page"`,
+				"Days dressed", "▲ 9", "75% of days",
+				"Wardrobe worn", "75%", "▲ 4 pts", "3 of 4 pieces",
 				"Avg outfit", ">1.8 <span", "all-time", "£2.92", "£272 spent",
+				`id="weekly"`, "Days dressed per week", "data-week-bar",
 				"Not worn in the last 90 days.",
 				"Wool Overcoat", fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID),
 				`id="most-worn-items"`, `id="most-worn-outfits"`, "Mint Chinos", "30×", "Friday office", "14×",
@@ -130,8 +129,8 @@ func TestUnitInsightsPage(t *testing.T) {
 		{
 			name:    "all time hides comparisons",
 			view:    pages.InsightsView{Insights: allTime},
-			want:    []string{">68 days</span>", "Never worn. Give each one a job"},
-			notWant: []string{"Compared with", "▲", "▼", "more days than last period", "% of days logged"},
+			want:    []string{"Your all time", "Never worn. Give each one a job"},
+			notWant: []string{"Compared with", "▲", "▼", "% of days"},
 		},
 		{
 			name:    "every day used a saved outfit",
@@ -148,15 +147,18 @@ func TestUnitInsightsPage(t *testing.T) {
 					{ItemCostPerWear: service.ItemCostPerWear{Item: coat, Cost: service.Money{Minor: 5500, Currency: "GBP"}}, WearsToTarget: 216},
 				},
 			}},
-			want:    []string{"Paid off = under 1.00 EUR per wear", "▲ 1 day more than last period", "▲ 1 pt<"},
+			want:    []string{"Paid off = under 1.00 EUR per wear", "▲ 1 pt<"},
 			notWant: []string{"1 days", "1 pts"},
 		},
 		{
 			name: "priced but never worn",
-			view: pages.InsightsView{Insights: service.Insights{
-				Range: service.InsightsRange90d,
-				Spend: &service.CurrencySpend{Total: service.Money{Minor: 8500, Currency: "GBP"}},
-			}},
+			view: pages.InsightsView{
+				Insights: service.Insights{
+					Range: service.InsightsRange90d,
+					Spend: &service.CurrencySpend{Total: service.Money{Minor: 8500, Currency: "GBP"}},
+				},
+				Inbox: service.InboxView{HasWears: true},
+			},
 			want: []string{"£85 spent, wear your priced items to see this"},
 		},
 	}
@@ -224,6 +226,15 @@ func TestUnitInsightsNetCost(t *testing.T) {
 			notWant: []string{"recovered"},
 		},
 		{
+			name: "cost per wear says which currency it covers when there are several",
+			in: service.Insights{
+				Range: service.InsightsRange90d, Spend: spend,
+				Stats: service.WardrobeStats{Spend: []service.CurrencySpend{*spend, {Total: service.Money{Minor: 5000, Currency: "EUR"}, Wears: 4}}},
+			},
+			want:    []string{"£10.50", "£105 spent · GBP pieces only"},
+			notWant: []string{"€"},
+		},
+		{
 			name: "net cost column, price line and excluded info",
 			in: service.Insights{
 				Range: service.InsightsRange90d, Spend: spend,
@@ -261,7 +272,7 @@ func TestUnitInsightsNetCost(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.Insights(pages.InsightsView{Insights: tt.in}))
+			html := render(t, pages.Insights(pages.InsightsView{Insights: tt.in, Inbox: service.InboxView{HasWears: true}}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

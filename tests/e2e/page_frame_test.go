@@ -14,7 +14,7 @@ func TestE2EPageFrameSharesOneLeftEdge(t *testing.T) {
 	page := setupTestWithLogin(t, uniqueEmail("page-frame@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 900))
 
-	paths := []string{"/wardrobe", "/collections", "/outfits", "/calendar", "/ask", "/insights", "/insights/stats", "/wishlist", "/repairs", "/trips", "/sharing", "/sizes", "/settings"}
+	paths := []string{"/wardrobe", "/collections", "/outfits", "/calendar", "/ask", "/insights", "/wishlist", "/repairs", "/trips", "/sharing", "/sizes", "/settings"}
 
 	for _, path := range paths {
 		gotoAndWait(t, page, fmt.Sprintf("%s%s", webappURL, path))

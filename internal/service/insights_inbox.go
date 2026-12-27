@@ -3,12 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-
-	"gothreads/internal/clock"
 )
 
 const cpwDeltaDays = 30
@@ -65,6 +64,16 @@ func BuildInbox(in BuildInboxInput) InboxView {
 		ClearedLastWeek: in.ClearedLastWeek,
 		HasWears:        len(in.ItemWears)+len(in.OutfitWears) > 0,
 		Review:          reviewLink(in.Today, in.ItemWears, in.OutfitWears),
+	}
+}
+
+func inboxWithoutCards(data wardrobeData) InboxView {
+	in := BuildInboxInput{Today: data.Today, Location: data.Location, Items: data.Items, ItemWears: data.ItemWears, OutfitWears: data.OutfitWears}
+	return InboxView{
+		Today:    in.Today,
+		Strip:    inboxStrip(in, activeItems(in.Items)),
+		HasWears: len(in.ItemWears)+len(in.OutfitWears) > 0,
+		Review:   reviewLink(in.Today, in.ItemWears, in.OutfitWears),
 	}
 }
 
@@ -222,7 +231,15 @@ func (in BuildInboxInput) location() *time.Location {
 }
 
 func (s *InsightsService) Inbox(ctx context.Context) (InboxView, error) {
-	in, err := s.inboxInput(ctx)
+	data, err := s.loadWardrobe(ctx)
+	if err != nil {
+		return InboxView{}, err
+	}
+	return s.inbox(ctx, data)
+}
+
+func (s *InsightsService) inbox(ctx context.Context, data wardrobeData) (InboxView, error) {
+	in, err := s.inboxInput(ctx, data)
 	if err != nil {
 		return InboxView{}, err
 	}
@@ -245,7 +262,11 @@ func (s *InsightsService) Card(ctx context.Context, key string) (Insight, error)
 	if _, err := InsightRule(key); err != nil {
 		return Insight{}, err
 	}
-	in, err := s.inboxInput(ctx)
+	data, err := s.loadWardrobe(ctx)
+	if err != nil {
+		return Insight{}, err
+	}
+	in, err := s.inboxInput(ctx, data)
 	if err != nil {
 		return Insight{}, err
 	}
@@ -256,42 +277,15 @@ func (s *InsightsService) Card(ctx context.Context, key string) (Insight, error)
 	return card, nil
 }
 
-func (s *InsightsService) inboxInput(ctx context.Context) (BuildInboxInput, error) {
-	loc := clock.Location(ctx)
-	in := BuildInboxInput{Today: clock.TodayAt(s.now(), loc), Location: loc}
-	items, err := s.items.ListItems(ctx)
-	if err != nil {
-		return in, fmt.Errorf("failed to list items: %w", err)
+func (s *InsightsService) inboxInput(ctx context.Context, data wardrobeData) (BuildInboxInput, error) {
+	in := BuildInboxInput{
+		Today: data.Today, Location: data.Location, Items: data.Items, ItemWears: data.ItemWears, OutfitWears: data.OutfitWears,
+		Archived: data.Archived,
+		Repairs:  slices.DeleteFunc(slices.Clone(data.Repairs), func(r Repair) bool { return r.ItemArchived }),
 	}
-	if s.costs != nil {
-		if items, err = s.costs.AttachRepairCosts(ctx, items); err != nil {
-			return in, fmt.Errorf("failed to attach repair costs: %w", err)
-		}
-	}
-	in.Items = items
-	if in.ItemWears, err = s.store.ListItemWearsSince(ctx, time.Time{}); err != nil {
-		return in, fmt.Errorf("failed to list item wears: %w", err)
-	}
-	if in.OutfitWears, err = s.store.ListOutfitWearsSince(ctx, time.Time{}); err != nil {
-		return in, fmt.Errorf("failed to list outfit wears: %w", err)
-	}
+	var err error
 	if in.Planned, err = s.calendar.ListOutfitDays(ctx, in.Today, in.Today.AddDate(0, 0, planAheadDays-1)); err != nil {
 		return in, fmt.Errorf("failed to list planned days: %w", err)
-	}
-	return s.loadRuleExtras(ctx, in)
-}
-
-func (s *InsightsService) loadRuleExtras(ctx context.Context, in BuildInboxInput) (BuildInboxInput, error) {
-	var err error
-	if s.archived != nil {
-		if in.Archived, err = s.archived.ListArchivedItems(ctx); err != nil {
-			return in, fmt.Errorf("failed to list archived items: %w", err)
-		}
-	}
-	if s.repairs != nil {
-		if in.Repairs, err = s.repairs.ListRepairs(ctx, RepairFilter{}); err != nil {
-			return in, fmt.Errorf("failed to list repairs: %w", err)
-		}
 	}
 	if s.weather != nil {
 		if in.Forecast, err = s.weather.Forecast(ctx); err != nil {

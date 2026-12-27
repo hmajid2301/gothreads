@@ -35,17 +35,6 @@ var insightStateActions = map[string]string{
 
 var insightLinkActions = map[string]bool{"styled": true, "planned": true}
 
-func (h *InsightsHandler) Inbox(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	view, err := h.inbox.Inbox(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to load insight inbox", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	templ.Handler(pages.InsightsInbox(view)).ServeHTTP(w, r)
-}
-
 func (h *InsightsHandler) Card(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	key := r.PathValue("key")

@@ -767,51 +767,94 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	}
 }
 
+type InsightsOverview struct {
+	Insights Insights
+	Inbox    InboxView
+	InboxErr error
+}
+
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
-	today := clock.TodayAt(s.now(), clock.Location(ctx))
-	items, err := s.items.ListItems(ctx)
+	data, err := s.loadWardrobe(ctx)
 	if err != nil {
-		return Insights{}, fmt.Errorf("failed to list items: %w", err)
+		return Insights{}, err
 	}
-	archived, err := s.archived.ListArchivedItems(ctx)
+	return s.buildPage(ctx, data, r)
+}
+
+func (s *InsightsService) Overview(ctx context.Context, r InsightsRange) (InsightsOverview, error) {
+	data, err := s.loadWardrobe(ctx)
 	if err != nil {
-		return Insights{}, fmt.Errorf("failed to list archived items: %w", err)
+		return InsightsOverview{}, err
+	}
+	insights, err := s.buildPage(ctx, data, r)
+	if err != nil {
+		return InsightsOverview{}, err
+	}
+	out := InsightsOverview{Insights: insights}
+	if out.Inbox, out.InboxErr = s.inbox(ctx, data); out.InboxErr != nil {
+		out.Inbox = inboxWithoutCards(data)
+	}
+	return out, nil
+}
+
+type wardrobeData struct {
+	Today       time.Time
+	Location    *time.Location
+	Items       []Item
+	Archived    []Item
+	ItemWears   []ItemWear
+	OutfitWears []OutfitWear
+	Repairs     []Repair
+}
+
+func (s *InsightsService) loadWardrobe(ctx context.Context) (wardrobeData, error) {
+	loc := clock.Location(ctx)
+	data := wardrobeData{Today: clock.TodayAt(s.now(), loc), Location: loc}
+	var err error
+	if data.Items, err = s.items.ListItems(ctx); err != nil {
+		return data, fmt.Errorf("failed to list items: %w", err)
+	}
+	if s.archived != nil {
+		if data.Archived, err = s.archived.ListArchivedItems(ctx); err != nil {
+			return data, fmt.Errorf("failed to list archived items: %w", err)
+		}
 	}
 	if s.costs != nil {
-		if items, err = s.costs.AttachRepairCosts(ctx, items); err != nil {
-			return Insights{}, fmt.Errorf("failed to attach repair costs: %w", err)
-		}
-		if archived, err = s.costs.AttachRepairCosts(ctx, archived); err != nil {
-			return Insights{}, fmt.Errorf("failed to attach archived repair costs: %w", err)
+		if data.Items, err = s.costs.AttachRepairCosts(ctx, data.Items); err != nil {
+			return data, fmt.Errorf("failed to attach repair costs: %w", err)
 		}
 	}
+	if s.costs != nil && len(data.Archived) > 0 {
+		if data.Archived, err = s.costs.AttachRepairCosts(ctx, data.Archived); err != nil {
+			return data, fmt.Errorf("failed to attach archived repair costs: %w", err)
+		}
+	}
+	if data.ItemWears, err = s.store.ListItemWearsSince(ctx, time.Time{}); err != nil {
+		return data, fmt.Errorf("failed to list item wears: %w", err)
+	}
+	if data.OutfitWears, err = s.store.ListOutfitWearsSince(ctx, time.Time{}); err != nil {
+		return data, fmt.Errorf("failed to list outfit wears: %w", err)
+	}
+	if s.repairs != nil {
+		if data.Repairs, err = s.repairs.ListRepairs(ctx, RepairFilter{IncludeArchived: true}); err != nil {
+			return data, fmt.Errorf("failed to list repairs: %w", err)
+		}
+	}
+	return data, nil
+}
+
+func (s *InsightsService) buildPage(ctx context.Context, data wardrobeData, r InsightsRange) (Insights, error) {
 	outfits, err := s.outfits.ListOutfits(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list outfits: %w", err)
-	}
-	itemWears, err := s.store.ListItemWearsSince(ctx, time.Time{})
-	if err != nil {
-		return Insights{}, fmt.Errorf("failed to list item wears: %w", err)
-	}
-	outfitWears, err := s.store.ListOutfitWearsSince(ctx, time.Time{})
-	if err != nil {
-		return Insights{}, fmt.Errorf("failed to list outfit wears: %w", err)
 	}
 	lastWorn, err := s.store.ListLastWornDates(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list last worn dates: %w", err)
 	}
-	var repairs []Repair
-	if s.repairs != nil {
-		repairs, err = s.repairs.ListRepairs(ctx, RepairFilter{IncludeArchived: true})
-		if err != nil {
-			return Insights{}, fmt.Errorf("failed to list repairs: %w", err)
-		}
-	}
-
 	return BuildInsights(BuildInsightsInput{
-		Today: today, Range: r, Items: items, Outfits: outfits,
-		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn, ArchivedItems: archived, Repairs: repairs,
-		Location: clock.Location(ctx),
+		Today: data.Today, Range: r, Items: data.Items, Outfits: outfits,
+		ItemWears: data.ItemWears, OutfitWears: data.OutfitWears, LastWorn: lastWorn, ArchivedItems: data.Archived, Repairs: data.Repairs,
+		Location: data.Location,
 	}), nil
 }

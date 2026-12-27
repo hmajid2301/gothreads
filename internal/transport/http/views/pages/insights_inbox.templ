@@ -5,42 +5,19 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
-	"gothreads/internal/transport/http/views/layouts"
 )
-
-templ InsightsInbox(in service.InboxView) {
-	@layouts.Base("Insights", "insights") {
-		<div id="insights-inbox" x-data="{ kind: 'all' }" class="flex flex-col gap-6">
-			@components.PageHeader(components.PageHeaderInput{Title: "Insights", Lede: insightsLead(in, false)}) {
-				<a data-year-link href={ templ.SafeURL(fmt.Sprintf("/insights/%d", in.Review.Year)) } class={ reviewLinkClass(in.Review.Highlight) }>{ reviewLinkLabel(in.Review) }</a>
-			}
-			if in.HasWears {
-				@insightsStrip(in.Strip)
-			} else {
-				<section aria-label="Your numbers" class="rounded-card border-border bg-card shadow-card flex items-center gap-4 border-3 p-5">
-					@components.Gopher(components.GopherHappy, "h-12 w-auto shrink-0")
-					<p class="text-foreground">
-						Log a few wears and this fills up.
-						<a href="/calendar" class="font-semibold underline">Open the calendar →</a>
-					</p>
-				</section>
-			}
-			@InsightCards(in, false)
-			@insightsCleared(in, false)
-			@insightsAsk()
-		</div>
-		@components.RepairModal()
-	}
-}
 
 templ InsightsInboxOOB(in service.InboxView) {
 	@insightsLead(in, true)
 	@insightsCleared(in, true)
 	if len(in.Cards) == 0 {
 		@InsightCards(in, true)
+	} else {
+		@insightChips(in.Cards, true)
 	}
 }
 
@@ -61,75 +38,59 @@ templ insightsLead(in service.InboxView, oob bool) {
 	</p>
 }
 
-templ insightsStrip(s service.InboxStrip) {
-	<section aria-label="Your numbers" class="flex flex-col gap-2">
-		<dl class="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
-			@stripTile("Logged this week") {
-				<b>{ fmt.Sprint(s.LoggedThisWeek) }</b> <span class="text-muted-foreground text-sm font-medium">of 7 days</span>
-			}
-			@stripTile("Worn this month") {
-				<b>{ fmt.Sprint(s.WornThisMonth) }</b> <span class="text-muted-foreground text-sm font-medium">{ fmt.Sprintf("of %d pieces", s.TotalItems) }</span>
-			}
-			@stripTile("Cost per wear") {
-				if s.CostPerWear == nil {
-					<b>—</b>
-				} else {
-					<b>{ components.MoneyPerWear(*s.CostPerWear) }</b>
-					if s.CostPerWearDelta != nil {
-						<span class={ "text-sm font-medium", cpwDeltaClass(*s.CostPerWearDelta) } title="Compared with 30 days ago">{ cpwDelta(*s.CostPerWearDelta) }</span>
-					}
-				}
-			}
-			@stripTile("Logging streak") {
-				<b>{ plural(s.Streak, "day") }</b>
-			}
-			@stripTile("Away") {
-				<b>{ fmt.Sprint(s.Washing) }</b> <span class="text-muted-foreground text-sm font-medium">washing</span>
-				· <b>{ fmt.Sprint(s.AtRepair) }</b> <span class="text-muted-foreground text-sm font-medium">at repair</span>
-			}
-		</dl>
-		<a href="/insights/stats" class="text-foreground self-end text-sm font-semibold underline">All numbers →</a>
-	</section>
-}
-
-templ stripTile(label string) {
-	<div class="rounded-card border-border bg-card shadow-card min-w-40 shrink-0 border-3 px-4 py-3 whitespace-nowrap lg:min-w-0">
-		<dt class="text-muted-foreground text-sm">{ label }</dt>
-		<dd class="text-foreground text-xl font-bold">
-			{ children... }
-		</dd>
-	</div>
-}
-
 templ InsightCards(in service.InboxView, oob bool) {
-	<section
-		id="insight-cards"
-		if oob {
-			hx-swap-oob="true"
-		}
-		aria-labelledby="insight-cards-heading"
-		class="flex flex-col gap-4"
-	>
-		<h2 id="insight-cards-heading" class="sr-only">Worth a look</h2>
-		if len(in.Cards) == 0 {
-			<div class="rounded-card border-border bg-card shadow-card flex items-center gap-4 border-3 p-6">
-				@components.Gopher(components.GopherHappy, "h-14 w-auto shrink-0")
-				<p class="text-foreground text-lg font-semibold">Nothing needs a look this week.</p>
-			</div>
-		} else {
-			<div role="group" aria-label="Show" class="flex flex-wrap gap-2">
-				@insightChip("all", "All", len(in.Cards))
-				for _, r := range insightRulesPresent(in.Cards) {
-					@insightChip(r.rule, service.InsightRuleLabel(r.rule), r.count)
-				}
-			</div>
+	if len(in.Cards) == 0 {
+		<section
+			id="insight-cards"
+			if oob {
+				hx-swap-oob="true"
+			}
+			hidden
+		></section>
+	} else {
+		<section
+			id="insight-cards"
+			if oob {
+				hx-swap-oob="true"
+			}
+			x-data="{ kind: 'all' }"
+			aria-labelledby="insight-cards-heading"
+			class="mb-6 flex flex-col gap-3"
+		>
+			<h2 id="insight-cards-heading" class="text-foreground text-xl font-bold">Worth a look</h2>
+			@insightChips(in.Cards, false)
 			<ol id="insight-list" class="flex flex-col gap-3">
 				for _, c := range in.Cards {
 					@insightRow(c)
 				}
 			</ol>
+		</section>
+	}
+}
+
+templ insightChips(cards []service.Insight, oob bool) {
+	{{ rules := insightRulesPresent(cards) }}
+	<div
+		id="insight-chips"
+		if oob {
+			hx-swap-oob="true"
 		}
-	</section>
+		x-init={ insightChipsReset(rules) }
+		if len(rules) > 1 {
+			role="group"
+			aria-label="Show"
+			class="flex flex-wrap gap-2"
+		} else {
+			hidden
+		}
+	>
+		if len(rules) > 1 {
+			@insightChip("all", "All", len(cards))
+			for _, r := range rules {
+				@insightChip(r.rule, service.InsightRuleLabel(r.rule), r.count)
+			}
+		}
+	</div>
 }
 
 templ insightChip(kind, label string, n int) {
@@ -283,7 +244,7 @@ templ insightsCleared(in service.InboxView, oob bool) {
 		}
 	>
 		if len(in.Cleared) > 0 {
-			<details class="rounded-card border-border-soft border-3 border-dashed p-4">
+			<details class="rounded-card border-border-soft mb-6 border-3 border-dashed p-4">
 				<summary class="text-foreground cursor-pointer font-semibold">{ fmt.Sprintf("Cleared this month · %d", len(in.Cleared)) }</summary>
 				<ul class="text-muted-foreground mt-3 flex flex-col gap-1.5 text-sm">
 					for _, c := range in.Cleared {
@@ -296,7 +257,7 @@ templ insightsCleared(in service.InboxView, oob bool) {
 }
 
 templ insightsAsk() {
-	<form method="get" action="/ask" class="rounded-card border-border bg-highlight text-ink shadow-card flex flex-col gap-3 border-3 p-5 md:flex-row md:items-center md:gap-5">
+	<form method="get" action="/ask" class="rounded-card border-border bg-highlight text-ink shadow-card mt-6 flex flex-col gap-3 border-3 p-5 md:flex-row md:items-center md:gap-5">
 		@components.Gopher(components.GopherHappy, "hidden h-14 w-14 shrink-0 md:block")
 		<label for="insights-ask" class="font-bold md:w-56 md:shrink-0">Ask about your wardrobe</label>
 		<input
@@ -331,6 +292,17 @@ const insightButtonClass = "rounded-btn bg-primary text-ink border-border shadow
 type insightRuleCount struct {
 	rule  string
 	count int
+}
+
+func insightChipsReset(rules []insightRuleCount) string {
+	if len(rules) <= 1 {
+		return "kind = 'all'"
+	}
+	names := make([]string, len(rules))
+	for i, r := range rules {
+		names[i] = fmt.Sprintf("'%s'", r.rule)
+	}
+	return fmt.Sprintf("if (kind !== 'all' && ![%s].includes(kind)) kind = 'all'", strings.Join(names, ", "))
 }
 
 func insightRulesPresent(cards []service.Insight) []insightRuleCount {

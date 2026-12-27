@@ -11,6 +11,7 @@ import (
 
 type InsightsView struct {
 	Insights  service.Insights
+	Inbox     service.InboxView
 	Occasions []service.OccasionCount
 	Analysis  service.WardrobeAnalysisState
 }
@@ -19,16 +20,14 @@ templ Insights(view InsightsView) {
 	{{ in := view.Insights }}
 	@layouts.Base("Insights", "insights") {
 		<div id="insights">
-			@components.PageHeader(components.PageHeaderInput{Title: "Insights", Subtitle: insightsCompared(in)}) {
+			@components.PageHeader(components.PageHeaderInput{Title: "Insights", Lede: insightsLead(view.Inbox, false)}) {
+				<a data-year-link href={ templ.SafeURL(fmt.Sprintf("/insights/%d", view.Inbox.Review.Year)) } class={ reviewLinkClass(view.Inbox.Review.Highlight) }>{ reviewLinkLabel(view.Inbox.Review) }</a>
 				@insightsRangeSwitch(in.Range)
 			}
-			@insightsHero(in)
-			<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-				@daysDressedCard(in)
-				@closetInUseCard(in)
-				@avgOutfitCard(in)
-				@costPerWearCard(in.Spend, in.Money)
-			</section>
+			@insightsStrip(view)
+			@InsightCards(view.Inbox, false)
+			@insightsCleared(view.Inbox, false)
+			@weeklyChart(in)
 			<h2 class="text-foreground mb-3 text-xl font-bold">Top rotation 🏆</h2>
 			<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 				@mostWornItems(in)
@@ -47,7 +46,9 @@ templ Insights(view InsightsView) {
 			@leavingCard(in.Leaving, in.Range)
 			@repairsCard(in.Repairs, in.Range)
 			@WardrobeAnalysis(view.Analysis)
+			@insightsAsk()
 		</div>
+		@components.RepairModal()
 	}
 }
 
@@ -58,7 +59,7 @@ templ insightsRangeSwitch(current service.InsightsRange) {
 func insightsRangeTabs(current service.InsightsRange) []components.Tab {
 	tabs := make([]components.Tab, 0, len(service.InsightsRanges))
 	for _, r := range service.InsightsRanges {
-		href := fmt.Sprintf("/insights/stats?range=%s", r)
+		href := fmt.Sprintf("/insights?range=%s", r)
 		tabs = append(tabs, components.Tab{
 			Label:  r.Short(),
 			Href:   href,
@@ -69,131 +70,108 @@ func insightsRangeTabs(current service.InsightsRange) []components.Tab {
 	return tabs
 }
 
-templ insightsHero(in service.Insights) {
-	<section aria-label="Overview" class="rounded-card border-border bg-highlight text-ink shadow-card mb-6 grid grid-cols-1 gap-6 border-3 p-6 md:grid-cols-5">
-		<div class="md:col-span-3">
-			<p class="text-sm font-bold tracking-wider uppercase">Your { in.Range.Label() }</p>
-			if in.DaysDressed == 0 {
-				<div class="flex items-center gap-4">
-					@components.Gopher(components.GopherHappy, "h-16 w-auto shrink-0")
-					<div>
-						<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
-						<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
+templ insightsStrip(view InsightsView) {
+	{{ in, s := view.Insights, view.Inbox.Strip }}
+	if !view.Inbox.HasWears && in.Wears == 0 && in.DaysDressed == 0 {
+		<section aria-label="Your numbers" class="rounded-card border-border bg-card shadow-card mb-6 flex items-center gap-4 border-3 p-5">
+			@components.Gopher(components.GopherHappy, "h-12 w-auto shrink-0")
+			<p class="text-foreground">
+				Log a few wears and this fills up.
+				<a href="/calendar" class="font-semibold underline">Open the calendar →</a>
+			</p>
+		</section>
+	} else {
+		<section aria-label="Your numbers" class="mb-6 flex flex-col gap-2">
+			<p class="text-muted-foreground text-sm font-semibold">{ stripCaption(in) }</p>
+			<dl class="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+				@stripTile("Days dressed") {
+					{{ label, ok, up := daysDelta(in) }}
+					<p class="text-foreground text-2xl font-bold">{ fmt.Sprint(in.DaysDressed) } @delta(label, ok, up)</p>
+					<p class="text-muted-foreground text-xs">{ daysDressedSubline(in, s) }</p>
+				}
+				@stripTile("Wardrobe worn") {
+					{{ label, ok, up := closetDelta(in) }}
+					<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("%d%%", in.ClosetInUse) } @delta(label, ok, up)</p>
+					<div class="bg-surface border-border mt-1 h-2 overflow-hidden rounded-full border" aria-hidden="true">
+						<div class="bg-secondary h-full" style={ fmt.Sprintf("width: %d%%", in.ClosetInUse) }></div>
 					</div>
-				</div>
-			} else {
-				<p class="mt-2 text-2xl leading-snug font-bold md:text-3xl">
-					You got dressed on
-					<span class="bg-card text-foreground border-border rounded-lg border-2 px-2 whitespace-nowrap">{ heroDays(in) }</span>
-					{ heroPieces(in) }
-				</p>
-			}
-			<div class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
-				if in.Streak > 0 {
-					<span class="bg-card text-foreground border-border rounded-full border-2 px-3 py-1">{ fmt.Sprintf("🔥 %d-day streak", in.Streak) }</span>
+					<p class="text-muted-foreground mt-1 text-xs">{ fmt.Sprintf("%d of %d pieces · %d this month", in.ItemsWorn, in.TotalItems, s.WornThisMonth) }</p>
 				}
-				if in.BestStreak > 1 {
-					<span class="bg-card text-foreground border-border rounded-full border-2 px-3 py-1">{ fmt.Sprintf("🏅 best %d days", in.BestStreak) }</span>
-				}
-				if label, ok := previousDaysLabel(in); ok {
-					<span class="bg-secondary text-ink border-border rounded-full border-2 px-3 py-1">{ label }</span>
-				}
-			</div>
-		</div>
-		if len(in.Weekly) > 0 && in.DaysDressed > 0 {
-			<figure class="md:col-span-2">
-				<figcaption class="mb-2 flex justify-between text-xs font-bold">
-					<span>Days dressed per week</span>
-					<span>{ plural(len(in.Weekly), "week") }</span>
-				</figcaption>
-				<div class="bg-card border-border flex h-32 items-end gap-0.5 rounded-xl border-2 p-2" aria-hidden="true">
-					for i, v := range in.Weekly {
-						<div data-week-bar class="flex h-full flex-1 flex-col justify-end">
-							if v == 0 {
-								<div class="border-border-soft bg-surface h-1 rounded-t-sm border border-dashed"></div>
-							} else {
-								<div
-									class={ "border-border rounded-t-md border-2", templ.KV("bg-primary", i == len(in.Weekly)-1), templ.KV("bg-info", i != len(in.Weekly)-1) }
-									style={ fmt.Sprintf("height: %d%%", weekBarPercent(v)) }
-								></div>
+				@stripTile("Cost / wear (all-time)") {
+					if cpw, ok := costPerWear(in); ok {
+						<p class="text-foreground text-2xl font-bold">
+							{ components.MoneyPerWear(cpw) }
+							if d, ok := costPerWearDelta(cpw, s); ok {
+								<span class={ "text-sm font-medium", cpwDeltaClass(d) } title="Compared with 30 days ago">{ cpwDelta(d) }</span>
 							}
-						</div>
+						</p>
+						<p data-money-subline class="text-muted-foreground text-xs">{ costPerWearSubline(in) }</p>
+					} else {
+						<p class="text-foreground text-2xl font-bold">—</p>
+						<p class="text-muted-foreground text-xs">{ costPerWearEmpty(in) }</p>
 					}
-				</div>
-				<p class="mt-1 text-right text-xs font-semibold">this week</p>
-			</figure>
-		}
-	</section>
+				}
+				@stripTile("Logging streak") {
+					<p class="text-foreground text-2xl font-bold">{ plural(in.Streak, "day") }</p>
+					if in.BestStreak > 1 {
+						<p class="text-muted-foreground text-xs">{ fmt.Sprintf("best %d days", in.BestStreak) }</p>
+					}
+				}
+				@stripTile("Avg outfit") {
+					if in.AvgOutfit > 0 {
+						<p class="text-foreground text-2xl font-bold">{ fmt.Sprintf("%.1f", in.AvgOutfit) } <span class="text-muted-foreground text-sm font-medium">pieces</span></p>
+						<p class="text-muted-foreground text-xs">{ plural(in.Wears, "item-wear") } logged</p>
+					} else {
+						<p class="text-foreground text-2xl font-bold">—</p>
+						<p class="text-muted-foreground text-xs">Log wears to see this</p>
+					}
+				}
+				@stripTile("Away") {
+					<p class="text-foreground text-2xl font-bold">
+						{ fmt.Sprint(s.Washing) } <span class="text-muted-foreground text-sm font-medium">washing</span>
+						· { fmt.Sprint(s.AtRepair) } <span class="text-muted-foreground text-sm font-medium">at repair</span>
+					</p>
+				}
+			</dl>
+		</section>
+	}
 }
 
-templ kpiCard() {
-	<div class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover border-3 p-5 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5">
-		{ children... }
+templ stripTile(label string) {
+	<div class="rounded-card border-border bg-card shadow-card min-w-44 shrink-0 border-3 px-4 py-3 lg:min-w-0">
+		<dt class="text-muted-foreground text-sm font-semibold">{ label }</dt>
+		<dd class="mt-0.5">
+			{ children... }
+		</dd>
 	</div>
-}
-
-templ kpiLabel(label string) {
-	<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ label }</p>
 }
 
 templ delta(label string, ok bool, up bool) {
 	if ok {
-		<span class={ "text-sm", templ.KV("text-success", up), templ.KV("text-error", !up) }>{ label }</span>
+		<span class={ "text-sm font-medium", templ.KV("text-success", up), templ.KV("text-error", !up) }>{ label }</span>
 	}
 }
 
-templ daysDressedCard(in service.Insights) {
-	@kpiCard() {
-		@kpiLabel("Days dressed")
-		{{ label, ok, up := daysDelta(in) }}
-		<p class="text-foreground mt-1.5 text-3xl font-bold">{ fmt.Sprintf("%d", in.DaysDressed) } @delta(label, ok, up)</p>
-		if in.RangeDays > 0 {
-			<p class="text-muted-foreground mt-1 text-xs">{ fmt.Sprintf("%d%% of days logged", in.DaysDressed*100/in.RangeDays) }</p>
-		}
-	}
-}
-
-templ closetInUseCard(in service.Insights) {
-	@kpiCard() {
-		@kpiLabel("Closet in use")
-		{{ label, ok, up := closetDelta(in) }}
-		<p class="text-foreground mt-1.5 text-3xl font-bold">{ fmt.Sprintf("%d%%", in.ClosetInUse) } @delta(label, ok, up)</p>
-		<div class="bg-surface border-border mt-2 h-2 overflow-hidden rounded-full border" aria-hidden="true">
-			<div class="bg-secondary h-full" style={ fmt.Sprintf("width: %d%%", in.ClosetInUse) }></div>
-		</div>
-		<p class="text-muted-foreground mt-1 text-xs">{ fmt.Sprintf("%d of %d pieces worn", in.ItemsWorn, in.TotalItems) }</p>
-	}
-}
-
-templ avgOutfitCard(in service.Insights) {
-	@kpiCard() {
-		@kpiLabel("Avg outfit")
-		if in.AvgOutfit > 0 {
-			<p class="text-foreground mt-1.5 text-3xl font-bold">{ fmt.Sprintf("%.1f", in.AvgOutfit) } <span class="text-muted-foreground text-sm">pieces</span></p>
-			<p class="text-muted-foreground mt-1 text-xs">{ plural(in.Wears, "item-wear") } logged</p>
-		} else {
-			<p class="text-foreground mt-1.5 text-3xl font-bold">—</p>
-			<p class="text-muted-foreground mt-1 text-xs">Log wears to see this</p>
-		}
-	}
-}
-
-templ costPerWearCard(spend *service.CurrencySpend, money *service.CurrencyMoney) {
-	@kpiCard() {
-		<p class="text-muted-foreground flex flex-wrap items-center gap-1 text-sm font-semibold tracking-wider uppercase">
-			Cost / wear
-			<span class="bg-surface rounded-full px-1.5 tracking-normal normal-case">all-time</span>
-		</p>
-		if spend == nil {
-			<p class="text-foreground mt-1.5 text-3xl font-bold">—</p>
-			<p class="text-muted-foreground mt-1 text-xs">Add prices to your items</p>
-		} else if cpw, ok := spend.PerWear(); ok {
-			<p class="text-foreground mt-1.5 text-3xl font-bold">{ components.MoneyPerWear(cpw) }</p>
-			<p data-money-subline class="text-muted-foreground mt-1 text-xs">{ moneySubline(spend, money) }</p>
-		} else {
-			<p class="text-foreground mt-1.5 text-3xl font-bold">—</p>
-			<p class="text-muted-foreground mt-1 text-xs">{ fmt.Sprintf("%s, wear your priced items to see this", moneySubline(spend, money)) }</p>
-		}
+templ weeklyChart(in service.Insights) {
+	if len(in.Weekly) > 0 && in.DaysDressed > 0 {
+		<section id="weekly" aria-label="Days dressed per week" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
+			<div class="mb-3 flex items-baseline justify-between gap-2">
+				<h2 class="text-foreground font-bold">Days dressed per week</h2>
+				<span class="text-muted-foreground text-xs">{ plural(len(in.Weekly), "week") }</span>
+			</div>
+			<div class="bg-surface border-border flex h-32 items-end gap-0.5 rounded-xl border-2 p-2" aria-hidden="true">
+				for i, v := range in.Weekly {
+					<div data-week-bar class="flex h-full flex-1 flex-col justify-end">
+						if v == 0 {
+							<div class="border-border-soft bg-card h-1 rounded-t-sm border border-dashed"></div>
+						} else {
+							<div class={ "border-border rounded-t-md border-2", weekBarFill(i == len(in.Weekly)-1) } style={ fmt.Sprintf("height: %d%%", weekBarPercent(v)) }></div>
+						}
+					</div>
+				}
+			</div>
+			<p class="text-muted-foreground mt-1 text-right text-xs font-semibold">this week</p>
+		</section>
 	}
 }
 

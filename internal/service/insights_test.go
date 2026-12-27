@@ -701,7 +701,6 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, mock.Anything).Return(nil, dbErr)
 			},
 			wantErr: "failed to list item wears",

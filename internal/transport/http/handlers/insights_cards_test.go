@@ -19,36 +19,6 @@ import (
 	"gothreads/internal/transport/http/handlers/mocks"
 )
 
-func TestUnitInsightsHandler_Inbox(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		err      error
-		wantCode int
-		want     []string
-	}{
-		{name: "renders the inbox", wantCode: http.StatusOK, want: []string{"<!doctype html>", `id="insight-list"`, "Tee has been in the wash for 6 days"}},
-		{name: "load error", err: assert.AnError, wantCode: http.StatusInternalServerError},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			m := newInsightsHandlerMocks(t)
-			m.inbox.EXPECT().Inbox(mock.Anything).Return(inboxWith(washCard), tt.err)
-
-			w := httptest.NewRecorder()
-			m.handler().Inbox(w, authedRequest(t, http.MethodGet, "/insights", nil, uuid.Must(uuid.NewV7())))
-
-			assert.Equal(t, tt.wantCode, w.Code)
-			for _, s := range tt.want {
-				assert.Contains(t, w.Body.String(), s)
-			}
-		})
-	}
-}
-
 func TestUnitInsightsHandler_Card(t *testing.T) {
 	t.Parallel()
 
@@ -113,6 +83,16 @@ func TestUnitInsightsHandler_SetState(t *testing.T) {
 			want: []string{
 				`id="insights-lead" hx-swap-oob="true"`, `id="insights-cleared" hx-swap-oob="true"`, "Marked done",
 				`hx-delete="/insights/cards/stuck_wash:2026-12-19/state"`, ">Undo<",
+				`id="insight-chips" hx-swap-oob="true" x-init="kind = &#39;all&#39;" hidden`,
+			},
+			notWant: []string{`id="insight-cards"`, `aria-label="Show"`},
+		},
+		{
+			name: "chips refresh when two rules are left", action: "clear", set: &service.SetInsightStateInput{Key: key, State: service.InsightCleared},
+			after: inboxWith(washCard, neverWornCard), wantCode: http.StatusOK,
+			want: []string{
+				`id="insight-chips" hx-swap-oob="true"`, `aria-label="Show"`,
+				`x-init="if (kind !== &#39;all&#39; &amp;&amp; ![&#39;stuck_wash&#39;, &#39;never_worn&#39;].includes(kind)) kind = &#39;all&#39;"`,
 			},
 			notWant: []string{`id="insight-cards"`},
 		},
@@ -125,8 +105,8 @@ func TestUnitInsightsHandler_SetState(t *testing.T) {
 			wantCode: http.StatusOK, want: []string{"Won&#39;t show this one again", ">Undo<"},
 		},
 		{
-			name: "the last card shows the empty state", action: "clear", set: &service.SetInsightStateInput{Key: key, State: service.InsightCleared},
-			wantCode: http.StatusOK, want: []string{`id="insight-cards" hx-swap-oob="true"`, "Nothing needs a look this week."},
+			name: "the last card hides the section", action: "clear", set: &service.SetInsightStateInput{Key: key, State: service.InsightCleared},
+			wantCode: http.StatusOK, want: []string{`<section id="insight-cards" hx-swap-oob="true" hidden>`},
 		},
 		{name: "unknown action", action: "explode", wantCode: http.StatusNotFound},
 		{
@@ -211,6 +191,10 @@ var washCard = service.Insight{
 	Why:    "These went into the wash 5 or more days ago and haven't been marked washed.",
 	Items:  []service.ItemRef{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Note: "6 days"}},
 	Action: service.InsightAction{Label: "Mark washed", Post: "/items/bulk", Record: "marked_washed", ClearsOnSuccess: true},
+}
+
+var neverWornCard = service.Insight{
+	Key: "never_worn:01", Rule: service.RuleNeverWorn, Headline: "You haven't worn the Oxford shirt", Evidence: "Added in March", Badge: "1",
 }
 
 func inboxWith(cards ...service.Insight) service.InboxView {

@@ -126,10 +126,11 @@ func TestE2EInsightsInboxEmpty(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
 
-	require.NoError(t, expect.Locator(page.Locator("#insight-cards")).ToContainText("Nothing needs a look this week."))
+	require.NoError(t, expect.Locator(page.Locator("#insight-cards")).ToBeHidden())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Worth a look"})).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.GetByText("Log a few wears and this fills up.")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#insight-list")).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "All numbers →"})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("#insights-ask")).ToBeVisible())
 }
 
 func setupInboxTest(t *testing.T, base string) playwright.Page {

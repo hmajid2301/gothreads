@@ -47,23 +47,23 @@ func (_m *MockInsightsPager) EXPECT() *MockInsightsPager_Expecter {
 	return &MockInsightsPager_Expecter{mock: &_m.Mock}
 }
 
-// Page provides a mock function for the type MockInsightsPager
-func (_mock *MockInsightsPager) Page(ctx context.Context, r service.InsightsRange) (service.Insights, error) {
+// Overview provides a mock function for the type MockInsightsPager
+func (_mock *MockInsightsPager) Overview(ctx context.Context, r service.InsightsRange) (service.InsightsOverview, error) {
 	ret := _mock.Called(ctx, r)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Page")
+		panic("no return value specified for Overview")
 	}
 
-	var r0 service.Insights
+	var r0 service.InsightsOverview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.InsightsRange) (service.Insights, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.InsightsRange) (service.InsightsOverview, error)); ok {
 		return returnFunc(ctx, r)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.InsightsRange) service.Insights); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.InsightsRange) service.InsightsOverview); ok {
 		r0 = returnFunc(ctx, r)
 	} else {
-		r0 = ret.Get(0).(service.Insights)
+		r0 = ret.Get(0).(service.InsightsOverview)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.InsightsRange) error); ok {
 		r1 = returnFunc(ctx, r)
@@ -73,19 +73,19 @@ func (_mock *MockInsightsPager) Page(ctx context.Context, r service.InsightsRang
 	return r0, r1
 }
 
-// MockInsightsPager_Page_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Page'
-type MockInsightsPager_Page_Call struct {
+// MockInsightsPager_Overview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Overview'
+type MockInsightsPager_Overview_Call struct {
 	*mock.Call
 }
 
-// Page is a helper method to define mock.On call
+// Overview is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r service.InsightsRange
-func (_e *MockInsightsPager_Expecter) Page(ctx any, r any) *MockInsightsPager_Page_Call {
-	return &MockInsightsPager_Page_Call{Call: _e.mock.On("Page", ctx, r)}
+func (_e *MockInsightsPager_Expecter) Overview(ctx any, r any) *MockInsightsPager_Overview_Call {
+	return &MockInsightsPager_Overview_Call{Call: _e.mock.On("Overview", ctx, r)}
 }
 
-func (_c *MockInsightsPager_Page_Call) Run(run func(ctx context.Context, r service.InsightsRange)) *MockInsightsPager_Page_Call {
+func (_c *MockInsightsPager_Overview_Call) Run(run func(ctx context.Context, r service.InsightsRange)) *MockInsightsPager_Overview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -103,12 +103,12 @@ func (_c *MockInsightsPager_Page_Call) Run(run func(ctx context.Context, r servi
 	return _c
 }
 
-func (_c *MockInsightsPager_Page_Call) Return(insights service.Insights, err error) *MockInsightsPager_Page_Call {
-	_c.Call.Return(insights, err)
+func (_c *MockInsightsPager_Overview_Call) Return(insightsOverview service.InsightsOverview, err error) *MockInsightsPager_Overview_Call {
+	_c.Call.Return(insightsOverview, err)
 	return _c
 }
 
-func (_c *MockInsightsPager_Page_Call) RunAndReturn(run func(ctx context.Context, r service.InsightsRange) (service.Insights, error)) *MockInsightsPager_Page_Call {
+func (_c *MockInsightsPager_Overview_Call) RunAndReturn(run func(ctx context.Context, r service.InsightsRange) (service.InsightsOverview, error)) *MockInsightsPager_Overview_Call {
 	_c.Call.Return(run)
 	return _c
 }

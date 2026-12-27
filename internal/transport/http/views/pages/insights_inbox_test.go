@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,7 +15,7 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestUnitInsightsInboxPage(t *testing.T) {
+func TestUnitInsightsPageInbox(t *testing.T) {
 	t.Parallel()
 
 	tee := service.ItemRef{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Note: "6 days"}
@@ -50,8 +51,9 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 			want: []string{
 				"<!doctype html>", "<h1", "Insights",
 				`id="insights-lead"`, ">2 things</b> worth a look this week.", "You cleared 4 last week.",
-				"Logged this week", ">6</b>", "of 7 days", "Worn this month", "of 86 pieces", "£0.94", "↓ 4p",
-				"Logging streak", "23 days", "Away", "7</b>", "washing", "at repair", `href="/insights/stats"`, "All numbers →",
+				`aria-label="Your numbers"`, "Days dressed", "6 of the last 7 days", "Wardrobe worn", "38 this month", "£0.94", "↓ 4p",
+				"Logging streak", "Away", "7 <span", "washing", "at repair",
+				`<h2 id="insight-cards-heading" class="text-foreground text-xl font-bold">Worth a look</h2>`,
 				`role="group" aria-label="Show"`, `@click="kind = &#39;all&#39;"`, `@click="kind = &#39;stuck_wash&#39;"`, "In the wash", "Never worn",
 				`All <span class="tabular-nums opacity-70">2</span>`, "aria-pressed:bg-info aria-pressed:text-ink",
 				`<ol id="insight-list"`, `data-rule="stuck_wash"`, `x-show="kind === &#39;all&#39; || kind === &#39;stuck_wash&#39;"`, "x-cloak",
@@ -63,18 +65,18 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 				`action="/ask"`, `name="q"`, "Ask the stylist", "Ask about your wardrobe", `placeholder="Which jumper do I wear least?"`,
 				`href="/insights/2026"`, "Your 2026 so far →",
 			},
-			notWant: []string{"Nothing needs a look this week.", "Log a few wears and this fills up.", "threaded", ":class"},
+			notWant: []string{"Log a few wears and this fills up.", "threaded", ":class", "All numbers", "/insights/stats"},
 		},
 		{
 			name:    "no cards",
 			view:    service.InboxView{Strip: strip, HasWears: true, Cleared: full.Cleared},
-			want:    []string{"Nothing needs a look this week.", "Logged this week", "Cleared this month · 1"},
-			notWant: []string{`id="insight-list"`, "You cleared", `role="group" aria-label="Show"`, "worth a look this week."},
+			want:    []string{`<section id="insight-cards" hidden></section>`, "Days dressed", "Cleared this month · 1"},
+			notWant: []string{`id="insight-list"`, "You cleared", `role="group" aria-label="Show"`, "worth a look this week.", "Worth a look"},
 		},
 		{
 			name:    "no cards but cleared last week",
 			view:    service.InboxView{Strip: strip, HasWears: true, ClearedLastWeek: 3},
-			want:    []string{"Nothing needs a look this week.", "You cleared 3 last week."},
+			want:    []string{`<section id="insight-cards" hidden></section>`, "You cleared 3 last week."},
 			notWant: []string{"worth a look this week."},
 		},
 		{
@@ -90,20 +92,20 @@ func TestUnitInsightsInboxPage(t *testing.T) {
 				fmt.Sprintf(`hx-get="/items/%s/repairs/new?mode=away&amp;insight=repair_due%%3A%s%%3Aabc"`, knit.ID, knit.ID), `hx-target="#repair-modal"`,
 				"open-repair-modal", `id="repair-modal"`, "Log a repair", "bg-primary-light text-ink", "Repairs",
 			},
-			notWant: []string{"/clear?next="},
+			notWant: []string{"/clear?next=", `role="group" aria-label="Show"`},
 		},
 		{
 			name:    "no wears ever",
 			view:    service.InboxView{},
-			want:    []string{"Log a few wears and this fills up.", `href="/calendar"`, "Nothing needs a look this week."},
-			notWant: []string{"Logged this week", "Cleared this month"},
+			want:    []string{"Log a few wears and this fills up.", `href="/calendar"`, `<section id="insight-cards" hidden></section>`},
+			notWant: []string{"Days dressed", "Cleared this month"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := render(t, pages.InsightsInbox(tt.view))
+			got := render(t, inboxPage(tt.view))
 
 			for _, s := range tt.want {
 				assert.Contains(t, got, s)
@@ -134,7 +136,7 @@ func TestUnitInsightsInboxReviewLink(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.InsightsInbox(service.InboxView{Review: tt.link}))
+			html := render(t, inboxPage(service.InboxView{Review: tt.link}))
 
 			link := html[strings.Index(html, "data-year-link"):]
 			link = link[:strings.Index(link, "</a>")]
@@ -156,7 +158,7 @@ func TestUnitInsightRowIDs(t *testing.T) {
 		{Key: "stuck_wash:2026-12-20", Rule: service.RuleStuckWash, Headline: "B"},
 	}}
 
-	got := render(t, pages.InsightsInbox(view))
+	got := render(t, inboxPage(view))
 
 	ids := regexp.MustCompile(`<li id="insight-[0-9a-f]{8}"`).FindAllString(got, -1)
 	require.Len(t, ids, 2)
@@ -184,4 +186,9 @@ func TestUnitInsightCardDetail(t *testing.T) {
 	} {
 		assert.Contains(t, got, s)
 	}
+}
+
+func inboxPage(inbox service.InboxView) templ.Component {
+	spend := &service.CurrencySpend{Total: service.Money{Minor: 9400, Currency: "GBP"}, Wears: 100}
+	return pages.Insights(pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d, RangeDays: 90, Spend: spend}, Inbox: inbox})
 }

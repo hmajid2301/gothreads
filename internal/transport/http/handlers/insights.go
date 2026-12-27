@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -15,7 +16,7 @@ import (
 )
 
 type InsightsPager interface {
-	Page(ctx context.Context, r service.InsightsRange) (service.Insights, error)
+	Overview(ctx context.Context, r service.InsightsRange) (service.InsightsOverview, error)
 	Year(ctx context.Context, year int) (service.YearReview, error)
 }
 
@@ -43,11 +44,11 @@ func NewInsightsHandler(in NewInsightsHandlerInput) *InsightsHandler {
 	}
 }
 
-func (h *InsightsHandler) Stats(w http.ResponseWriter, r *http.Request) {
+func (h *InsightsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	insights, err := h.insights.Page(ctx, service.ParseInsightsRange(r.URL.Query().Get("range")))
+	overview, err := h.insights.Overview(ctx, service.ParseInsightsRange(r.URL.Query().Get("range")))
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to load insights", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -61,12 +62,17 @@ func (h *InsightsHandler) Stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if overview.InboxErr != nil {
+		h.logger.ErrorContext(ctx, "failed to load insight inbox", slog.Any("error", overview.InboxErr))
+	}
+
+	insights := overview.Insights
 	occasions, err := h.occasions.WearCounts(ctx, insights.Since)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to load occasion wear counts", slog.Any("error", err))
 	}
 
-	templ.Handler(pages.Insights(pages.InsightsView{Insights: insights, Occasions: occasions, Analysis: analysis})).ServeHTTP(w, r)
+	templ.Handler(pages.Insights(pages.InsightsView{Insights: insights, Inbox: overview.Inbox, Occasions: occasions, Analysis: analysis})).ServeHTTP(w, r)
 }
 
 func (h *InsightsHandler) Year(w http.ResponseWriter, r *http.Request) {
@@ -108,5 +114,9 @@ func reviewYear(raw string) (int, bool) {
 }
 
 func RedirectToInsights(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/insights/stats", http.StatusMovedPermanently)
+	target := "/insights"
+	if r.URL.RawQuery != "" {
+		target = fmt.Sprintf("%s?%s", target, r.URL.RawQuery)
+	}
+	http.Redirect(w, r, target, http.StatusMovedPermanently)
 }

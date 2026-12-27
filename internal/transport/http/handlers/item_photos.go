@@ -98,6 +98,8 @@ func photosQueuedMessage(n int) string {
 	return fmt.Sprintf("Adding %d photos", n)
 }
 
+const htmxStopPolling = 286
+
 func (h *ItemHandler) Photos(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -109,7 +111,13 @@ func (h *ItemHandler) Photos(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := h.service.GetItem(ctx, itemID)
 	if err != nil {
-		h.photoUploadError(w, r, err)
+		w.Header().Set("HX-Reswap", "none")
+		if errors.Is(err, service.ErrItemNotFound) {
+			w.WriteHeader(htmxStopPolling)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to reload item photos", slog.Any("error", err))
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	pending, err := h.service.CountPendingItemPhotos(ctx, user.UserID, itemID)

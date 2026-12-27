@@ -189,12 +189,15 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 		name       string
 		have       string
 		pending    int
+		getErr     error
 		wantStatus int
 		wantIn     []string
 		wantNotIn  []string
 	}{
 		{name: "nothing new while photos are pending", have: "2", pending: 1, wantStatus: http.StatusNoContent},
 		{name: "new photo while others are pending keeps polling", have: "1", pending: 1, wantStatus: http.StatusOK, wantIn: []string{`src="/images/back.png?w=480"`, `hx-trigger="every 2s"`, "?have=2"}},
+		{name: "deleted item stops polling without a toast", have: "1", getErr: service.ErrItemNotFound, wantStatus: 286, wantNotIn: []string{"toast"}},
+		{name: "a failed reload keeps the gallery without a toast", have: "1", getErr: assert.AnError, wantStatus: http.StatusNoContent, wantNotIn: []string{"toast"}},
 		{name: "all photos done stops polling", have: "1", wantStatus: http.StatusOK, wantIn: []string{`id="item-gallery"`, `hx-swap-oob="innerHTML:#care-photo-options"`}, wantNotIn: []string{`hx-trigger="every 2s"`}},
 	}
 
@@ -203,8 +206,10 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupMockTest(t)
-			svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
-			svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
+			svc.EXPECT().GetItem(mock.Anything, itemID).Return(item, tt.getErr)
+			if tt.getErr == nil {
+				svc.EXPECT().CountPendingItemPhotos(mock.Anything, userID, itemID).Return(tt.pending, nil)
+			}
 
 			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/items/%s/photos?have=%s", itemID, tt.have), nil, userID)
 			req.SetPathValue("id", itemID.String())
@@ -213,6 +218,9 @@ func TestUnitItemHandler_Photos(t *testing.T) {
 			handler.Photos(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.getErr != nil {
+				assert.Equal(t, "none", w.Header().Get("HX-Reswap"))
+			}
 			for _, s := range tt.wantIn {
 				assert.Contains(t, w.Body.String(), s)
 			}

@@ -236,6 +236,10 @@ func TestUnitItemService_CountPendingItemPhotos(t *testing.T) {
 	job := func(item uuid.UUID, status string) service.JobSnapshot {
 		return service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: status, Payload: fmt.Appendf(nil, `{"item_id":%q}`, item)}
 	}
+	stuck := func(j service.JobSnapshot) service.JobSnapshot {
+		j.NeedsOperator = true
+		return j
+	}
 
 	tests := []struct {
 		name string
@@ -250,6 +254,11 @@ func TestUnitItemService_CountPendingItemPhotos(t *testing.T) {
 				job(itemID, service.JobStatusCompleted), job(itemID, service.JobStatusFailed), job(other, service.JobStatusQueued),
 			},
 			want: 3,
+		},
+		{
+			name: "jobs waiting for an operator don't count",
+			jobs: []service.JobSnapshot{job(itemID, service.JobStatusQueued), stuck(job(itemID, service.JobStatusProcessing))},
+			want: 1,
 		},
 	}
 

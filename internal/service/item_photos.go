@@ -230,7 +230,7 @@ func (s *ItemService) CountPendingItemPhotos(ctx context.Context, userID, itemID
 	pending := 0
 	for _, row := range rows {
 		upload := itemUploadFromSnapshot(row)
-		if upload.Photo.ItemID == itemID && upload.Status.Active() {
+		if upload.Photo.ItemID == itemID && upload.Status.Active() && !upload.NeedsOperator {
 			pending++
 		}
 	}

@@ -232,7 +232,7 @@ func TestUnitInsightColdSnapHistory(t *testing.T) {
 		{
 			name: "detail discloses an assumed home location",
 			part: pages.InsightCardDetail(card(last(service.WeatherHomeAssumed))),
-			want: []string{"Estimated using your saved home location"},
+			want: []string{"Estimated using your saved home location."},
 		},
 		{
 			name:    "no match keeps the forecast card",

@@ -53,7 +53,7 @@ func TestE2EInsightsColdSnapHistory(t *testing.T) {
 			openInsightRow(t, row)
 			history := row.GetByRole("region", playwright.LocatorGetByRoleOptions{Name: "Last time it was this cold"})
 			require.NoError(t, expect.Locator(history).ToContainText(fmt.Sprintf("%s · daily low −6°C", cold.Format("2 Jan 2006"))))
-			require.NoError(t, expect.Locator(history).ToContainText("Estimated using your saved home location"))
+			require.NoError(t, expect.Locator(history).ToContainText("Estimated using your saved home location."))
 			require.NoError(t, expect.Locator(history.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Weather data: Open-Meteo"})).ToBeVisible())
 			require.NoError(t, expect.Locator(history.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Black Leather Jacket"})).ToBeVisible())
 			require.NoError(t, expect.Locator(history).Not().ToContainText("Rust Bomber Jacket"))

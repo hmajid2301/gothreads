@@ -467,7 +467,7 @@ func TestUnitDayPane(t *testing.T) {
 			name: "several outfits mark the main one and offer to switch",
 			in:   pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn, secondWorn}, Outfits: []service.Outfit{sleep}},
 			want: []string{
-				"data-main ", "data-main-badge", ">Main</span>", ">Make main</button>", `aria-pressed="false"`,
+				`data-main aria-current="true"`, "data-main-badge", ">Main</span>", ">Make main</button>",
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/main"`, secondWorn.ID), `aria-label="Make Gym the main outfit"`,
 				"＋ Add another outfit", `x-show="adding"`, "Add another outfit</h4>", "adding: false",
 			},
@@ -477,7 +477,7 @@ func TestUnitDayPane(t *testing.T) {
 			name:    "one outfit needs no main controls but folds the picker",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn}, Outfits: []service.Outfit{sleep}},
 			want:    []string{"＋ Add another outfit", "adding: false"},
-			missing: []string{"Make main", "data-main-badge", "data-main "},
+			missing: []string{"Make main", "data-main-badge", "data-main ", `aria-current="true"`},
 		},
 		{
 			name:    "an empty day keeps the picker open",

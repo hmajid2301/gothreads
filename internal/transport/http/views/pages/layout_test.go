@@ -89,7 +89,10 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 	casual := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Casual"}
 	pane := pages.DayPane(pages.DayPaneInput{
 		Day: day, Cutoff: day, Occasions: []service.Occasion{casual},
-		Entries: []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Gig Night", Status: service.OutfitDayPlanned, Occasions: []service.Occasion{casual}}},
+		Entries: []service.OutfitDay{
+			{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Gig Night", Status: service.OutfitDayPlanned, Occasions: []service.Occasion{casual}, Main: true},
+			{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Late Supper", Status: service.OutfitDayPlanned},
+		},
 	})
 	weather := service.Weather{Code: 3, TempMin: 9, TempMax: 14}
 
@@ -142,6 +145,7 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 				{"size-10", "md:size-8"},
 				{"has-checked:bg-highlight", "py-2.5", "md:py-0.5"},
 				{"border-dashed", "py-2.5", "md:py-0.5"},
+				{"cursor-pointer", "rounded-full", "py-2.5", "md:py-0.5", "hover:bg-surface"},
 			},
 		},
 		{

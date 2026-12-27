@@ -304,6 +304,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 		x-data="{ open: false }"
 		if in.showMain() && entry.Main {
 			data-main
+			aria-current="true"
 		}
 		aria-label={ entry.OutfitName }
 		class="border-border bg-card relative flex flex-wrap gap-3 rounded-2xl border-2 p-2 pr-10 shadow-sm"
@@ -326,9 +327,8 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 							:hx-vals={ todayVals }
 							hx-target={ dayPaneTarget }
 							hx-swap="innerHTML"
-							aria-pressed="false"
 							aria-label={ fmt.Sprintf("Make %s the main outfit", entry.OutfitName) }
-							class="border-border bg-card text-foreground hover:bg-surface rounded-full border-2 px-2 text-xs font-semibold"
+							class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-2 py-2.5 text-xs font-semibold md:py-0.5"
 						>Make main</button>
 					}
 				</div>
@@ -394,7 +394,7 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 				<span x-show="on && open" x-cloak aria-hidden="true">✕</span>
 			</label>
 		}
-		<button type="button" x-show="!open" @click="open = true" :aria-expanded="open.toString()" aria-expanded="false" class="text-muted-foreground hover:text-foreground border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-2.5 text-xs font-semibold md:py-0.5">＋ occasion</button>
+		<button type="button" x-show="!open" x-cloak @click="open = true" :aria-expanded="open.toString()" aria-expanded="false" class="text-muted-foreground hover:text-foreground border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-2.5 text-xs font-semibold md:py-0.5">＋ occasion</button>
 		<span x-show="open" x-cloak class="flex w-full flex-wrap items-center gap-1.5">
 			<input
 				type="text"
@@ -421,7 +421,7 @@ templ dayPaneAdd(in DayPaneInput) {
 		class="flex scroll-mt-24 flex-col gap-2"
 	>
 		if len(in.Entries) > 0 {
-			<div x-show="!adding" class="flex gap-2">
+			<div x-show="!adding" x-cloak class="flex gap-2">
 				<button
 					type="button"
 					@click="adding = true; $nextTick(() => $refs.search?.focus())"
@@ -458,6 +458,7 @@ templ dayPaneAdd(in DayPaneInput) {
 						{{ id := opt.Outfit.ID.String() }}
 						<li
 							x-show={ fmt.Sprintf("q === '' ? (all || %d < %d) : $el.dataset.name.toLowerCase().includes(q.toLowerCase())", k, pickerShown) }
+							x-cloak
 							data-name={ opt.Outfit.Name }
 						>
 							<button
@@ -477,7 +478,7 @@ templ dayPaneAdd(in DayPaneInput) {
 					}
 				</ul>
 				if len(options) > pickerShown {
-					<button type="button" x-show="!all && q === ''" @click="all = true" class="text-foreground cursor-pointer self-start text-sm font-semibold underline underline-offset-4">{ fmt.Sprintf("Show all %d outfits", len(options)) }</button>
+					<button type="button" x-show="!all && q === ''" x-cloak @click="all = true" class="text-foreground cursor-pointer self-start text-sm font-semibold underline underline-offset-4">{ fmt.Sprintf("Show all %d outfits", len(options)) }</button>
 				}
 			}
 			<div id="day-pane-errors" aria-live="polite"></div>

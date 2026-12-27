@@ -35,14 +35,16 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
 	tests := []struct {
-		name      string
-		cover     string
-		makeCover bool
-		wantCover bool
+		name           string
+		cover          string
+		makeCover      bool
+		keepBackground bool
+		wantCover      bool
 	}{
 		{name: "make cover moves the old cover into the photos", cover: "/images/cover.png", makeCover: true, wantCover: true},
 		{name: "an item without a cover gets the photo as its cover", cover: "", wantCover: true},
 		{name: "a photo added to an item with a cover stays a photo", cover: "/images/cover.png"},
+		{name: "keep background is recorded on the result", cover: "/images/cover.png", keepBackground: true},
 	}
 
 	for _, tt := range tests {
@@ -53,7 +55,7 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 			require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), "items/source.png", "image/png"))
 
 			require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.ItemPhotoJob{
-				JobID: jobID, ItemID: item.ID, SourceImageKey: "items/source.png", MakeCover: tt.makeCover,
+				JobID: jobID, ItemID: item.ID, SourceImageKey: "items/source.png", MakeCover: tt.makeCover, KeepBackground: tt.keepBackground,
 			})))
 
 			saved, err := itemService.GetItem(ctx, item.ID)
@@ -62,6 +64,7 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, upload.Photo)
 			require.Equal(t, tt.wantCover, upload.Photo.Cover)
+			require.Equal(t, tt.keepBackground, upload.Photo.BackgroundKept)
 			switch {
 			case !tt.wantCover:
 				require.Equal(t, tt.cover, saved.ImageURL)

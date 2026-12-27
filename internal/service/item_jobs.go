@@ -137,7 +137,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to analyze image: %w: %w", errUploadAnalysis, err)
 	}
 
-	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
+	final, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
 		userID: userID, jobID: input.JobID, image: orientedBytes, keepBackground: input.KeepBackground,
 	})
 	if err != nil {
@@ -155,13 +155,13 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			ColorSwatch:      analysis.ColorSwatch,
 			Formality:        analysis.Formality,
 			Pattern:          analysis.Pattern,
-			ImageURL:         imageProxyURL(finalImageKey),
+			ImageURL:         imageProxyURL(final.key),
 			Materials:        SanitizeMaterials(materialsFromAI(analysis.Materials)),
 			CareInstructions: analysis.CareInstructions,
 		},
 	})
 	if (err != nil || result.Item.ID == uuid.Nil) && !errors.Is(err, ErrItemJobCommitUnknown) {
-		if releaseErr := releaseUploadCandidate(ctx, s.objects, finalImageKey); releaseErr != nil {
+		if releaseErr := releaseUploadCandidate(ctx, s.objects, final.key); releaseErr != nil {
 			s.logger.WarnContext(ctx, "failed to release analyzed image", "job_id", input.JobID, "error", releaseErr)
 		}
 	}
@@ -194,24 +194,29 @@ func (in finalImageInput) key(ext string) string {
 	return ItemImageKey(in.userID, ext)
 }
 
-func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (string, error) {
+type finalImage struct {
+	key            string
+	backgroundKept bool
+}
+
+func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (finalImage, error) {
 	if !in.keepBackground {
 		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
 		if err == nil {
 			key := in.key(".png")
 			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", itemEdit: in.itemEdit}); err != nil {
-				return "", fmt.Errorf("failed to upload cleaned image: %w", err)
+				return finalImage{}, fmt.Errorf("failed to upload cleaned image: %w", err)
 			}
-			return key, nil
+			return finalImage{key: key}, nil
 		}
 	}
 
 	media := imageprocessing.DetectMedia(in.image)
 	key := in.key(media.Extension)
 	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType, itemEdit: in.itemEdit}); err != nil {
-		return "", fmt.Errorf("failed to upload processed image: %w", err)
+		return finalImage{}, fmt.Errorf("failed to upload processed image: %w", err)
 	}
-	return key, nil
+	return finalImage{key: key, backgroundKept: true}, nil
 }
 
 type candidateImage struct {

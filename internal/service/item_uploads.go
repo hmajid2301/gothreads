@@ -49,6 +49,7 @@ type ItemUploadPhoto struct {
 	KeepBackground bool
 	PhotoURL       string
 	Cover          bool
+	BackgroundKept bool
 }
 
 type ItemUpload struct {
@@ -242,7 +243,7 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		result := itemPhotoResult(row.Result)
 		upload.Photo = &ItemUploadPhoto{
 			ItemID: parseUUIDOrNil(state.ItemID), ItemName: state.ItemName, KeepBackground: state.KeepBackground,
-			PhotoURL: result.PhotoURL, Cover: result.Cover,
+			PhotoURL: result.PhotoURL, Cover: result.Cover, BackgroundKept: result.BackgroundKept,
 		}
 		return upload
 	case ItemImportLinkJobKind:

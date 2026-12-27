@@ -80,6 +80,7 @@ type CompleteItemPhotoJobInput struct {
 	JobID, UserID, ItemID uuid.UUID
 	UploadKey             string
 	MakeCover             bool
+	BackgroundKept        bool
 	MaxPhotos             int
 }
 
@@ -201,7 +202,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 		return ItemPhoto{}, fmt.Errorf("failed to process item photo: %w: %w: %w", ErrJobPermanent, errUploadUnreadable, err)
 	}
 
-	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
+	final, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
 		userID: user.UserID, photoItemID: input.ItemID, image: oriented, keepBackground: input.KeepBackground, itemEdit: true,
 	})
 	if err != nil {
@@ -209,7 +210,8 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 	}
 
 	result, err := s.transactions.CompleteItemPhotoJob(ctx, CompleteItemPhotoJobInput{
-		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
+		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: final.key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
+		BackgroundKept: final.backgroundKept,
 	})
 	switch {
 	case errors.Is(err, ErrItemPhotoLimit):

@@ -257,8 +257,9 @@ type ItemPhotoState struct {
 }
 
 type ItemPhotoResult struct {
-	PhotoURL string `json:"photo_url"`
-	Cover    bool   `json:"cover,omitempty"`
+	PhotoURL       string `json:"photo_url"`
+	Cover          bool   `json:"cover,omitempty"`
+	BackgroundKept bool   `json:"background_kept,omitempty"`
 }
 
 func MarshalItemPhotoState(state ItemPhotoState) ([]byte, error) {

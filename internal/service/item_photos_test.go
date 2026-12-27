@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -202,11 +203,15 @@ func TestUnitItemService_ProcessItemPhoto(t *testing.T) {
 				if !tt.keepBackground {
 					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), tt.rembgErr)
 				}
+				backgroundKept := tt.keepBackground || tt.rembgErr != nil
+				isUploaded := mock.MatchedBy(func(data []byte) bool {
+					return bytes.Equal(data, []byte("clean")) != backgroundKept
+				})
 				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
-				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, wantType).Return(nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, isUploaded, isPhotoKey, wantType).Return(nil)
 				store.transactions.EXPECT().CompleteItemPhotoJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemPhotoJobInput) bool {
 					return in.JobID == jobID && in.UserID == userID && in.ItemID == itemID && in.MakeCover == tt.makeCover &&
-						in.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(in.UploadKey, fmt.Sprintf("items/%s/photos/%s/", userID, itemID))
+						in.BackgroundKept == backgroundKept && in.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(in.UploadKey, fmt.Sprintf("items/%s/photos/%s/", userID, itemID))
 				})).Return(service.CompleteItemPhotoJobResult{Photo: service.ItemPhoto{ID: photoID}, BecameCover: tt.becameCover}, tt.completeErr)
 			}
 			if tt.wantStatus != "" {

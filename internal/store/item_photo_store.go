@@ -117,7 +117,9 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 		if _, err := q.ClaimJobUploadOriginals(ctx, uuid.NullUUID{UUID: input.JobID, Valid: true}); err != nil {
 			return fmt.Errorf("failed to claim item photo original: %w", err)
 		}
-		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{PhotoURL: row.ImageUrl, Cover: result.BecameCover})
+		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{
+			PhotoURL: row.ImageUrl, Cover: result.BecameCover, BackgroundKept: input.BackgroundKept,
+		})
 		if err != nil {
 			return fmt.Errorf("failed to marshal item photo result: %w", err)
 		}

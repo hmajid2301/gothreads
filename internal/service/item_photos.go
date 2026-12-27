@@ -110,6 +110,9 @@ func (s *ItemService) queueItemPhoto(ctx context.Context, input queueItemPhotoIn
 	if err != nil {
 		return ItemUpload{}, fmt.Errorf("failed to parse item photo item id: %w", err)
 	}
+	if err := imageprocessing.CheckDimensions(input.file.ImageData, imageprocessing.MaxUploadPixels); err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to check item photo: %w", err)
+	}
 	media := imageprocessing.DetectMedia(input.file.ImageData)
 	state := input.state
 	state.SourceFilename = input.file.Filename

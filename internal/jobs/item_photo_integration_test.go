@@ -53,7 +53,7 @@ func TestIntegrationWorker_ItemPhotosRunOneJobEach(t *testing.T) {
 		keepBackground bool
 	}{
 		{name: "back.png", data: mustCreateTestPNG(t)},
-		{name: "broken.png", data: []byte("not an image")},
+		{name: "broken.png", data: gothreadstest.PNGHeader(10, 10)},
 		{name: "label.png", data: mustCreateTestPNG(t), keepBackground: true},
 	}
 	for _, u := range uploads {

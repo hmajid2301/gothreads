@@ -14,7 +14,9 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/jobpayloads"
+	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
 
@@ -28,6 +30,7 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 
 	tests := []struct {
 		name           string
+		data           []byte
 		missing        bool
 		full           bool
 		keepBackground bool
@@ -41,6 +44,8 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		{name: "keep background and make cover travel with the job", keepBackground: true, makeCover: true, wantStatus: service.ItemUploadStatusQueued},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
 		{name: "item at the photo limit queues nothing", full: true, wantErr: service.ErrItemPhotoLimit},
+		{name: "too many pixels is rejected before storing anything", data: gothreadstest.PNGHeader(30000, 30000), wantErr: imageprocessing.ErrTooManyPixels},
+		{name: "unreadable bytes are rejected before storing anything", data: []byte("not an image"), wantErr: imageprocessing.ErrUnreadable},
 		{name: "storage failure records a failed upload for the dock", putErr: storeErr, wantStatus: service.ItemUploadStatusFailed},
 		{name: "enqueue failure deletes the original and records a failed upload", enqueueErr: storeErr, wantStatus: service.ItemUploadStatusFailed},
 		{name: "unknown commit outcome is returned as is", enqueueErr: service.ErrJobDispatchCommitUnknown, wantErr: service.ErrJobDispatchCommitUnknown},
@@ -51,7 +56,13 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 			t.Parallel()
 
 			svc, store, uploads, photos, _, _, jobs := newTestItemService(t)
+			data := testPNG
+			if tt.data != nil {
+				data = tt.data
+			}
 			switch {
+			case tt.data != nil:
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, nil)
 			case tt.missing:
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			case tt.full:
@@ -86,7 +97,7 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 			}
 
 			got, err := svc.AddItemPhoto(t.Context(), service.AddItemPhotoInput{
-				UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: testPNG, KeepBackground: tt.keepBackground, MakeCover: tt.makeCover,
+				UserID: userID, ItemID: itemID, Filename: "back.png", ImageData: data, KeepBackground: tt.keepBackground, MakeCover: tt.makeCover,
 			})
 
 			if tt.wantErr != nil {

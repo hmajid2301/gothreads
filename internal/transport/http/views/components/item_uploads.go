@@ -320,7 +320,7 @@ func photoItemURL(u service.ItemUpload) string {
 	if u.Photo == nil || u.Photo.ItemID == uuid.Nil || u.Status != service.ItemUploadStatusCompleted {
 		return ""
 	}
-	return fmt.Sprintf("/items/%s/edit", u.Photo.ItemID)
+	return fmt.Sprintf("/items/%s", u.Photo.ItemID)
 }
 
 func canRetryPhoto(u service.ItemUpload) bool {

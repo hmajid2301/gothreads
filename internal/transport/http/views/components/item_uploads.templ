@@ -188,7 +188,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 				>Review</a>
 			}
 			if href := photoItemURL(upload); href != "" {
-				<a href={ templ.SafeURL(href) } class="border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">Open</a>
+				<a href={ templ.SafeURL(href) } aria-label={ fmt.Sprintf("Open %s", upload.Photo.ItemName) } class="border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">Open</a>
 			}
 		</div>
 		if canRetryImport(upload) {

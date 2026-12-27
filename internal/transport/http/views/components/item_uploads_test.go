@@ -320,7 +320,7 @@ func TestUnitUploadDockItemPhotos(t *testing.T) {
 	failed := photo("blurry.jpg", service.ItemUploadStatusFailed)
 	failed.ErrorMessage = "Couldn't read that photo. Try a JPG, PNG or WebP."
 	failed.PhotoRetryable = true
-	editURL := fmt.Sprintf(`href="/items/%s/edit"`, itemID)
+	itemURL := fmt.Sprintf(`href="/items/%s"`, itemID)
 
 	tests := []struct {
 		name    string
@@ -337,8 +337,8 @@ func TestUnitUploadDockItemPhotos(t *testing.T) {
 		{
 			name:    "finished photo links to the item and shows the new photo",
 			uploads: []service.ItemUpload{done},
-			want:    []string{"Photos · 1 photo added", "Added to Navy Oxford Shirt", editURL, ">Open</a>", `src="/images/items/u/photos/i/back.png?w=480"`},
-			missing: []string{"Review", "Added to wardrobe", "background kept"},
+			want:    []string{"Photos · 1 photo added", "Added to Navy Oxford Shirt", itemURL, `aria-label="Open Navy Oxford Shirt"`, ">Open</a>", `src="/images/items/u/photos/i/back.png?w=480"`},
+			missing: []string{"Review", "Added to wardrobe", "background kept", fmt.Sprintf(`/items/%s/edit`, itemID)},
 		},
 		{
 			name:    "kept background is called out",

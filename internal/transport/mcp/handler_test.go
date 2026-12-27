@@ -1005,6 +1005,7 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		{name: "create_item is blocked", tool: "create_item", args: `{"name":"Grey tee","category":"Tops"}`, wantError: "import in progress"},
 		{name: "update_item is blocked", tool: "update_item", args: fmt.Sprintf(`{"id":%q,"name":"Grey tee"}`, itemID), wantError: "import in progress"},
 		{name: "import_item_from_url is blocked", tool: "import_item_from_url", args: `{"url":"https://shop.example.com/loafers"}`, wantError: "import in progress"},
+		{name: "update_taste_profile is blocked", tool: "update_taste_profile", args: `{"bullets":["Navy"]}`, wantError: "import in progress"},
 		{
 			name: "read tool still works", tool: "list_wishlist", args: `{}`,
 			setup: func(env *testEnv) { env.wantsR.EXPECT().ListWants(mock.Anything).Return(nil, nil) },
@@ -1107,6 +1108,7 @@ type testEnv struct {
 	collections *mocks.MockCollectionService
 	gaps        *mocks.MockGapsService
 	insights    *mocks.MockInsightsService
+	taste       *mocks.MockTasteService
 	visual      *mocks.MockVisualSearch
 	imports     *mocks.MockImportLock
 	timezones   *mocks.MockTimezoneReader
@@ -1145,6 +1147,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		collections: mocks.NewMockCollectionService(t),
 		gaps:        mocks.NewMockGapsService(t),
 		insights:    mocks.NewMockInsightsService(t),
+		taste:       mocks.NewMockTasteService(t),
 		imports:     mocks.NewMockImportLock(t),
 		timezones:   mocks.NewMockTimezoneReader(t),
 
@@ -1158,7 +1161,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Imports: env.imports, Timezones: env.timezones,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Taste: env.taste, Imports: env.imports, Timezones: env.timezones,
 		ProductImports: env.productImports,
 		Now:            func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}

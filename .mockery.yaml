@@ -245,6 +245,7 @@ packages:
       ColourOverrideService:
       GapsService:
       InsightsService:
+      TasteService:
       VisualSearch:
       ImportLock:
       ProductImportService:

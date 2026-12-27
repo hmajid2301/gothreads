@@ -83,6 +83,11 @@ type InsightsService interface {
 	Inbox(ctx context.Context) (service.InboxView, error)
 }
 
+type TasteService interface {
+	Profile(ctx context.Context) (service.TasteProfileView, error)
+	SaveSummary(ctx context.Context, summary string) (service.TasteProfile, error)
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -103,6 +108,7 @@ type NewServerInput struct {
 	Collections    CollectionService
 	Gaps           GapsService
 	Insights       InsightsService
+	Taste          TasteService
 	// Visual is nil when no embedding server is configured.
 	Visual         VisualSearch
 	Imports        ImportLock
@@ -134,6 +140,7 @@ type tools struct {
 	collections    CollectionService
 	gaps           GapsService
 	insights       InsightsService
+	taste          TasteService
 	visual         VisualSearch
 	imports        ImportLock
 	productImports ProductImportService
@@ -158,7 +165,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -303,6 +310,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerCollections(srv, readOnly, write)
 	t.registerGaps(srv, readOnly)
 	t.registerInsights(srv, readOnly)
+	t.registerTaste(srv, readOnly, write)
 	t.registerVisual(srv, readOnly)
 }
 

@@ -47,6 +47,11 @@ type TastePrompt struct {
 	Enabled bool
 }
 
+type TasteProfileView struct {
+	Profile TasteProfile
+	Enabled bool
+}
+
 type TastePrompter interface {
 	PromptTaste(ctx context.Context) string
 }
@@ -135,6 +140,18 @@ func (s *TasteProfileService) PromptTaste(ctx context.Context) string {
 		return ""
 	}
 	return strings.TrimSpace(prompt.Summary)
+}
+
+func (s *TasteProfileService) Profile(ctx context.Context) (TasteProfileView, error) {
+	profile, err := s.store.GetTasteProfile(ctx)
+	if err != nil {
+		return TasteProfileView{}, fmt.Errorf("failed to get taste profile: %w", err)
+	}
+	prompt, err := s.store.GetTastePrompt(ctx)
+	if err != nil {
+		return TasteProfileView{}, fmt.Errorf("failed to get taste setting: %w", err)
+	}
+	return TasteProfileView{Profile: profile, Enabled: prompt.Enabled}, nil
 }
 
 func promptTaste(ctx context.Context, taste TastePrompter) string {

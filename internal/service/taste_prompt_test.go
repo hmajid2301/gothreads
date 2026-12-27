@@ -18,8 +18,6 @@ import (
 	"gothreads/internal/service/mocks"
 )
 
-const promptTaste = "- You lean towards navy\n- You skip loafers"
-
 func TestUnitTasteProfilePromptTaste(t *testing.T) {
 	t.Parallel()
 
@@ -30,9 +28,9 @@ func TestUnitTasteProfilePromptTaste(t *testing.T) {
 		want    string
 		wantLog bool
 	}{
-		{name: "enabled with a summary", prompt: service.TastePrompt{Summary: promptTaste, Enabled: true}, want: promptTaste},
+		{name: "enabled with a summary", prompt: service.TastePrompt{Summary: tasteFixture, Enabled: true}, want: tasteFixture},
 		{name: "trims the summary", prompt: service.TastePrompt{Summary: "\n  - Navy  \n", Enabled: true}, want: "- Navy"},
-		{name: "turned off in settings", prompt: service.TastePrompt{Summary: promptTaste}},
+		{name: "turned off in settings", prompt: service.TastePrompt{Summary: tasteFixture}},
 		{name: "blank summary", prompt: service.TastePrompt{Summary: " \n ", Enabled: true}},
 		{name: "store error leaves the prompt alone", err: assert.AnError, wantLog: true},
 	}
@@ -53,6 +51,55 @@ func TestUnitTasteProfilePromptTaste(t *testing.T) {
 	}
 }
 
+func TestUnitTasteProfileView(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		profile   service.TasteProfile
+		profErr   error
+		prompt    service.TastePrompt
+		promptErr error
+		want      service.TasteProfileView
+		wantErr   bool
+	}{
+		{
+			name:    "profile with the setting",
+			profile: service.TasteProfile{Summary: tasteFixture, SignalCount: 4},
+			prompt:  service.TastePrompt{Summary: tasteFixture, Enabled: true},
+			want:    service.TasteProfileView{Profile: service.TasteProfile{Summary: tasteFixture, SignalCount: 4}, Enabled: true},
+		},
+		{
+			name:    "turned off",
+			profile: service.TasteProfile{Summary: tasteFixture},
+			prompt:  service.TastePrompt{Summary: tasteFixture},
+			want:    service.TasteProfileView{Profile: service.TasteProfile{Summary: tasteFixture}},
+		},
+		{name: "profile error", profErr: assert.AnError, wantErr: true},
+		{name: "setting error", promptErr: assert.AnError, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockTasteProfileStore(t)
+			store.EXPECT().GetTasteProfile(mock.Anything).Return(tt.profile, tt.profErr)
+			if tt.profErr == nil {
+				store.EXPECT().GetTastePrompt(mock.Anything).Return(tt.prompt, tt.promptErr)
+			}
+
+			got, err := service.NewTasteProfileService(service.TasteProfileServiceInput{Store: store}).Profile(t.Context())
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, assert.AnError)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUnitTasteReachesPrompts(t *testing.T) {
 	t.Parallel()
 
@@ -69,9 +116,9 @@ func TestUnitTasteReachesPrompts(t *testing.T) {
 			t.Parallel()
 
 			taste := mocks.NewMockTastePrompter(t)
-			taste.EXPECT().PromptTaste(mock.Anything).Return(promptTaste)
+			taste.EXPECT().PromptTaste(mock.Anything).Return(tasteFixture)
 
-			assert.Equal(t, promptTaste, tt.run(t, taste))
+			assert.Equal(t, tasteFixture, tt.run(t, taste))
 		})
 		t.Run(tt.name+" without a taste source", func(t *testing.T) {
 			t.Parallel()
@@ -153,3 +200,5 @@ func newGapDepsWithTaste(t *testing.T, taste service.TastePrompter) gapDeps {
 	})
 	return d
 }
+
+const tasteFixture = "- You lean towards navy\n- You skip loafers"

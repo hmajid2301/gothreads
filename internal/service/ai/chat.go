@@ -66,6 +66,7 @@ type ChatInput struct {
 	Message string
 	History []ChatMessage
 	Context ChatContext
+	Taste   string
 }
 
 type ChatEventKind int
@@ -236,6 +237,7 @@ func chatMessages(in ChatInput) []openai.ChatCompletionMessageParamUnion {
 func chatUserMessage(in ChatInput) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "USER MESSAGE: %s\n", in.Message)
+	b.WriteString(tasteBlock(in.Taste))
 
 	if len(in.Context.Wardrobe) > 0 {
 		b.WriteString("\nWARDROBE:\n")

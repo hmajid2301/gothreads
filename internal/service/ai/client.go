@@ -297,6 +297,7 @@ type SuggestOutfitInput struct {
 	Category      string
 	Brief         string
 	Context       string
+	Taste         string
 }
 
 func suggestFor(tags []string) string {
@@ -388,6 +389,7 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 	if trip := strings.TrimSpace(input.Context); trip != "" {
 		fmt.Fprintf(&preferences, "\nTRIP CONTEXT: %s\n", trip)
 	}
+	preferences.WriteString(tasteBlock(input.Taste))
 	if input.CurrentSeason != "" {
 		fmt.Fprintf(&preferences, "\nCURRENT SEASON: %s. Prefer current-season and all-year garments. Off-season pieces remain available when the request, weather, or wardrobe warrants them.\n", input.CurrentSeason)
 	}
@@ -411,7 +413,7 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 		},
 	}
 
-	private := brief != "" || len(input.SavedLooks) > 0
+	private := brief != "" || len(input.SavedLooks) > 0 || strings.TrimSpace(input.Taste) != ""
 	responseText, err := c.completeJSONReply(ctx, jsonCompletion{Params: params, Private: private})
 	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
 		if private {

@@ -1,4 +1,4 @@
--- name: InsertDayWeather :exec
+-- name: InsertDayWeather :execrows
 INSERT INTO day_weather (
     user_id, day, temp_min_c, temp_max_c, precipitation_mm, weather_code,
     latitude, longitude, timezone, location_name, location_basis, source

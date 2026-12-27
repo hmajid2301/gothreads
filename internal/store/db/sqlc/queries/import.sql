@@ -320,3 +320,6 @@ UPDATE items i SET
     wears_since_wash = LEAST(i.wears_since_wash, coalesce(w.n, 0))
 FROM (SELECT it.id, (SELECT count(DISTINCT wh.worn_on) FROM wear_history wh WHERE wh.item_id = it.id)::int AS n FROM items it WHERE it.user_id = app_current_user_id()) w
 WHERE i.id = w.id AND i.user_id = app_current_user_id();
+
+-- name: WipeUserDayWeather :exec
+DELETE FROM day_weather WHERE user_id = app_current_user_id();

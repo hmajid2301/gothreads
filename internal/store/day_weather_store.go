@@ -25,16 +25,20 @@ func (s *DayWeatherStore) InsertDayWeather(ctx context.Context, w service.Record
 }
 
 func insertDayWeather(ctx context.Context, q *db.Queries, w service.RecordedWeather) error {
-	err := q.InsertDayWeather(ctx, db.InsertDayWeatherParams{
-		UserID: w.UserID, Day: weatherCivilDate(w.Day), TempMinC: w.TempMinC, TempMaxC: w.TempMaxC,
-		PrecipitationMm: w.PrecipitationMM, WeatherCode: w.WeatherCode, Latitude: w.Latitude,
-		Longitude: w.Longitude, Timezone: w.Timezone, LocationName: w.LocationName,
-		LocationBasis: string(w.LocationBasis), Source: string(w.Source),
-	})
+	_, err := q.InsertDayWeather(ctx, dayWeatherParams(w))
 	if err != nil {
 		return fmt.Errorf("failed to insert day weather: %w", err)
 	}
 	return nil
+}
+
+func dayWeatherParams(w service.RecordedWeather) db.InsertDayWeatherParams {
+	return db.InsertDayWeatherParams{
+		UserID: w.UserID, Day: weatherCivilDate(w.Day), TempMinC: w.TempMinC, TempMaxC: w.TempMaxC,
+		PrecipitationMm: w.PrecipitationMM, WeatherCode: w.WeatherCode, Latitude: w.Latitude,
+		Longitude: w.Longitude, Timezone: w.Timezone, LocationName: w.LocationName,
+		LocationBasis: string(w.LocationBasis), Source: string(w.Source),
+	}
 }
 
 func (s *DayWeatherStore) ListDayWeatherByDays(ctx context.Context, in service.WeatherDaysInput) ([]service.RecordedWeather, error) {

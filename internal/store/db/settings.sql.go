@@ -42,7 +42,7 @@ func (q *Queries) GetLocationTimezone(ctx context.Context) (*string, error) {
 }
 
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, location_timezone, taste_enabled FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, location_timezone, taste_enabled, weather_generation FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -59,6 +59,7 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.MinFit,
 		&i.LocationTimezone,
 		&i.TasteEnabled,
+		&i.WeatherGeneration,
 	)
 	return i, err
 }

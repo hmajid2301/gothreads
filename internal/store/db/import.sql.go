@@ -1347,6 +1347,15 @@ func (q *Queries) WipeUserColourOverrides(ctx context.Context) error {
 	return err
 }
 
+const wipeUserDayWeather = `-- name: WipeUserDayWeather :exec
+DELETE FROM day_weather WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) WipeUserDayWeather(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, wipeUserDayWeather)
+	return err
+}
+
 const wipeUserFitChecks = `-- name: WipeUserFitChecks :exec
 DELETE FROM item_fit_checks WHERE user_id = app_current_user_id()
 `

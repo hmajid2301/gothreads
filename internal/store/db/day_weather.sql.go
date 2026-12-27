@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const insertDayWeather = `-- name: InsertDayWeather :exec
+const insertDayWeather = `-- name: InsertDayWeather :execrows
 INSERT INTO day_weather (
     user_id, day, temp_min_c, temp_max_c, precipitation_mm, weather_code,
     latitude, longitude, timezone, location_name, location_basis, source
@@ -35,8 +35,8 @@ type InsertDayWeatherParams struct {
 	Source          string      `json:"source"`
 }
 
-func (q *Queries) InsertDayWeather(ctx context.Context, arg InsertDayWeatherParams) error {
-	_, err := q.db.Exec(ctx, insertDayWeather,
+func (q *Queries) InsertDayWeather(ctx context.Context, arg InsertDayWeatherParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertDayWeather,
 		arg.UserID,
 		arg.Day,
 		arg.TempMinC,
@@ -50,7 +50,10 @@ func (q *Queries) InsertDayWeather(ctx context.Context, arg InsertDayWeatherPara
 		arg.LocationBasis,
 		arg.Source,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listDayWeatherByDays = `-- name: ListDayWeatherByDays :many

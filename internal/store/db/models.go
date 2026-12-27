@@ -712,6 +712,7 @@ type UserSetting struct {
 	MinFit                 int16              `json:"min_fit"`
 	LocationTimezone       *string            `json:"location_timezone"`
 	TasteEnabled           bool               `json:"taste_enabled"`
+	WeatherGeneration      uuid.UUID          `json:"weather_generation"`
 }
 
 type Want struct {
@@ -777,4 +778,12 @@ type WearHistory struct {
 	Notes           *string            `json:"notes"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	CalendarEntryID uuid.NullUUID      `json:"calendar_entry_id"`
+}
+
+type WeatherHistoryBudget struct {
+	ID            bool               `json:"id"`
+	NextSlotAt    pgtype.Timestamptz `json:"next_slot_at"`
+	CooldownUntil pgtype.Timestamptz `json:"cooldown_until"`
+	BudgetDay     pgtype.Date        `json:"budget_day"`
+	UsedToday     int32              `json:"used_today"`
 }

@@ -148,7 +148,7 @@ func (h *VisualHandler) DismissDuplicate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := h.validate.Struct(req); err != nil {
-		h.renderValidation(w, r, err)
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "That look-alike isn't in your wardrobe")
 		return
 	}
 	err = h.visual.DismissDuplicate(ctx, visual.DismissInput{ItemID: itemID, OtherItemID: uuid.FromStringOrNil(req.OtherItemID)})
@@ -169,7 +169,7 @@ func (h *VisualHandler) DismissDuplicate(w http.ResponseWriter, r *http.Request)
 		h.logger.WarnContext(ctx, "failed to recheck duplicates", slog.String("item_id", itemID.String()), slog.Any("error", err))
 	}
 	if err != nil || len(state.Hits) == 0 {
-		templ.Handler(components.DuplicatesCleared()).ServeHTTP(w, r)
+		templ.Handler(templ.Join(components.DuplicatesCleared(), components.Toast("Got it, won't suggest that again", components.ToastSuccess))).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(components.DuplicateBanner(itemID.String(), state.Hits)).ServeHTTP(w, r)
@@ -192,7 +192,7 @@ func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.validate.Struct(req); err != nil {
-		h.renderValidation(w, r, err)
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "That look-alike isn't in your wardrobe")
 		return
 	}
 	match, err := h.items.MarkAsCopy(ctx, service.MarkAsCopyInput{ItemID: itemID, OfItemID: uuid.FromStringOrNil(req.OfItemID)})
@@ -214,7 +214,7 @@ func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to mark as copy")
 		return
 	}
-	templ.Handler(templ.Join(components.DuplicateMarked(match), components.Toast(fmt.Sprintf("Now ×%d", max(match.CopyCount, 2)), components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(components.DuplicateMarked(match), components.Toast(fmt.Sprintf("Now ×%d", match.CopyCount), components.ToastSuccess))).ServeHTTP(w, r)
 }
 
 func (h *VisualHandler) SearchPhoto(w http.ResponseWriter, r *http.Request) {

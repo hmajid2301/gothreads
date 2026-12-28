@@ -167,7 +167,7 @@ func (h *ItemHandler) ArchiveCopy(w http.ResponseWriter, r *http.Request) {
 	if err := h.validate.Struct(req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) {
-			templ.Handler(components.FormErrors(errs), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
 		}
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick which copies to archive")

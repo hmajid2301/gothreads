@@ -130,7 +130,7 @@ func TestUnitVisualHandler(t *testing.T) {
 		},
 		{
 			name: "different item on the last chip clears the banner", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
-			body: jsonBody(dismissBody), wantStatus: http.StatusOK, wantBody: []string{`id="item-duplicates" hidden`},
+			body: jsonBody(dismissBody), wantStatus: http.StatusOK, wantBody: []string{`id="item-duplicates" hidden`, "Got it, won&#39;t suggest that again"},
 			setup: func(v *mocks.MockVisualSearcher, _ *mocks.MockVisualItems) {
 				v.EXPECT().DismissDuplicate(mock.Anything, visual.DismissInput{ItemID: itemID, OtherItemID: matchID}).Return(nil)
 				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{}, nil)
@@ -138,7 +138,7 @@ func TestUnitVisualHandler(t *testing.T) {
 		},
 		{
 			name: "different item validates the body", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
-			body: jsonBody(`{"other_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`role="alert"`},
+			body: jsonBody(`{"other_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`id="toast-container"`, "look-alike isn&#39;t in your wardrobe"},
 		},
 		{
 			name: "different item 404s for someone else's item", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
@@ -157,7 +157,7 @@ func TestUnitVisualHandler(t *testing.T) {
 		},
 		{
 			name: "mark copy validates the body", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",
-			body: jsonBody(`{"of_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`role="alert"`, "of_item_id"},
+			body: jsonBody(`{"of_item_id":"nope"}`), wantStatus: http.StatusBadRequest, wantBody: []string{`id="toast-container"`, "look-alike isn&#39;t in your wardrobe"},
 		},
 		{
 			name: "mark copy 404s for someone else's item", route: markCopy, method: http.MethodPost, target: "/items/%s/mark-copy",

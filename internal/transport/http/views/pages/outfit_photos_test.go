@@ -19,19 +19,42 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 		{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans", Category: "Bottoms"},
 	}
 	photo := service.OutfitPhoto{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfits/me.jpg"}
-	gopher := []string{
+	unfit := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Leather Belt", Category: "Accessories"}}
+	dressed := []string{
 		`id="outfit-gopher"`,
 		`aria-label="Gopher wearing Grey Crew Tee, Dark Straight Jeans, and Navy Overshirt"`,
 		"No photo yet, here’s the gopher in it.",
 	}
+	hanger := []string{
+		`id="outfit-gopher"`,
+		`aria-label="Gopher holding an empty hanger"`,
+		"No photo yet.",
+	}
 
 	for _, tt := range []struct {
-		name   string
-		outfit service.Outfit
-		gopher bool
+		name    string
+		outfit  service.Outfit
+		want    []string
+		notWant []string
 	}{
-		{name: "no photo shows the gopher", outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items}, gopher: true},
-		{name: "a photo hides the gopher", outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items, Photos: []service.OutfitPhoto{photo}}},
+		{
+			name:    "no photo shows the gopher",
+			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items},
+			want:    dressed,
+			notWant: []string{`aria-label="View full size photo"`},
+		},
+		{
+			name:    "no photo and nothing the gopher can wear shows the hanger without claiming it is dressed",
+			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Belted", Items: unfit},
+			want:    hanger,
+			notWant: []string{"here’s the gopher in it"},
+		},
+		{
+			name:    "a photo hides the gopher",
+			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items, Photos: []service.OutfitPhoto{photo}},
+			want:    []string{`aria-label="View full size photo"`},
+			notWant: append(dressed, "No photo yet"),
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -40,15 +63,11 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 
 			assert.Contains(t, body, `id="outfit-photos"`)
 			assert.Contains(t, body, `name="image"`)
-			for _, want := range gopher {
-				if tt.gopher {
-					assert.Contains(t, body, want)
-				} else {
-					assert.NotContains(t, body, want)
-				}
+			for _, want := range tt.want {
+				assert.Contains(t, body, want)
 			}
-			if !tt.gopher {
-				assert.Contains(t, body, `src="/images/outfits/me.jpg?w=480"`)
+			for _, notWant := range tt.notWant {
+				assert.NotContains(t, body, notWant)
 			}
 		})
 	}

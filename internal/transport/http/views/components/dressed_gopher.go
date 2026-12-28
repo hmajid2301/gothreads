@@ -56,6 +56,10 @@ func newDressedGopherScene(in DressedGopherInput) dressedGopherScene {
 	return s
 }
 
+func GopherCanWear(items []service.Item) bool {
+	return !dressGopher(items).empty()
+}
+
 func (s dressedGopherScene) id(name string) string {
 	return fmt.Sprintf("%s-%s", s.prefix, name)
 }

@@ -48,7 +48,11 @@ templ OutfitPhotos(outfit service.Outfit) {
 		</form>
 		if len(outfit.Photos) == 0 {
 			<p class="text-muted-foreground max-w-48 min-w-0 self-center text-xs">
-				No photo yet, here’s the gopher in it.
+				if components.GopherCanWear(outfit.Items) {
+					No photo yet, here’s the gopher in it.
+				} else {
+					No photo yet.
+				}
 				<span class="text-foreground font-semibold">Snap one next time you wear it.</span>
 			</p>
 		}

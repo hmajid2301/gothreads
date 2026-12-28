@@ -469,10 +469,6 @@ func outfitWearHeadline(outfit service.Outfit, today time.Time) string {
 	}
 }
 
-func itemDueForWash(item service.Item) bool {
-	return item.InWash || item.Laundry.AtLimit()
-}
-
 func outfitScoreSticker(outfit service.Outfit) string {
 	switch {
 	case outfit.ManualRating != nil:

@@ -20,50 +20,48 @@ import (
 const eagerThumbCount = 8
 
 type ItemThumbData struct {
-	ID               string
-	Href             string
-	Name             string
-	Category         string
-	Brand            string
-	AccessoryType    string
-	OuterwearType    string
-	ImageURL         string
-	WearsSinceWash   int
-	LaundryThreshold int
-	IsDraft          bool
-	InWash           bool
-	AtRepair         bool
-	RepairDueOn      *time.Time
-	CopyCount        int
-	ArchivedNote     string
-	Archived         bool
-	Archive          service.ArchiveDetails
-	Fit              service.FitLevel
-	Backdrop         string
-	PhotoLuminance   *float32
+	ID             string
+	Href           string
+	Name           string
+	Category       string
+	Brand          string
+	AccessoryType  string
+	OuterwearType  string
+	ImageURL       string
+	DueWash        bool
+	IsDraft        bool
+	InWash         bool
+	AtRepair       bool
+	RepairDueOn    *time.Time
+	CopyCount      int
+	ArchivedNote   string
+	Archived       bool
+	Archive        service.ArchiveDetails
+	Fit            service.FitLevel
+	Backdrop       string
+	PhotoLuminance *float32
 }
 
-func ThumbFromItem(item service.Item) ItemThumbData {
+func ThumbFromItem(item service.Item, today time.Time) ItemThumbData {
 	return ItemThumbData{
-		ID:               item.ID.String(),
-		Name:             item.Name,
-		Category:         item.Category,
-		Brand:            item.Brand,
-		AccessoryType:    item.AccessoryType,
-		OuterwearType:    item.OuterwearType,
-		ImageURL:         item.ImageURL,
-		WearsSinceWash:   item.Laundry.WearsSinceWash,
-		LaundryThreshold: item.Laundry.Threshold,
-		IsDraft:          item.IsDraft,
-		InWash:           item.InWash,
-		AtRepair:         item.AtRepair,
-		RepairDueOn:      item.RepairNextDueOn,
-		CopyCount:        item.CopyCount,
-		ArchivedNote:     item.ArchivedNote,
-		Archived:         item.Archived,
-		Archive:          item.Archive,
-		Fit:              item.Fit.Level,
-		PhotoLuminance:   item.ImageLuminance,
+		ID:             item.ID.String(),
+		Name:           item.Name,
+		Category:       item.Category,
+		Brand:          item.Brand,
+		AccessoryType:  item.AccessoryType,
+		OuterwearType:  item.OuterwearType,
+		ImageURL:       item.ImageURL,
+		DueWash:        item.DueForWash(today),
+		IsDraft:        item.IsDraft,
+		InWash:         item.InWash,
+		AtRepair:       item.AtRepair,
+		RepairDueOn:    item.RepairNextDueOn,
+		CopyCount:      item.CopyCount,
+		ArchivedNote:   item.ArchivedNote,
+		Archived:       item.Archived,
+		Archive:        item.Archive,
+		Fit:            item.Fit.Level,
+		PhotoLuminance: item.ImageLuminance,
 	}
 }
 
@@ -115,7 +113,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(item.href())).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 88, Col: 36}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 86, Col: 36}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
@@ -177,7 +175,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				var templ_7745c5c3_Var5 string
 				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Thumb(item.ImageURL)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 95, Col: 32}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 93, Col: 32}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 				if templ_7745c5c3_Err != nil {
@@ -190,7 +188,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 96, Col: 21}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 94, Col: 21}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 				if templ_7745c5c3_Err != nil {
@@ -277,7 +275,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				var templ_7745c5c3_Var9 string
 				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(badge).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 115, Col: 32}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 113, Col: 32}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 				if templ_7745c5c3_Err != nil {
@@ -322,7 +320,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(badge)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 117, Col: 14}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 115, Col: 14}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 			if templ_7745c5c3_Err != nil {
@@ -333,7 +331,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = WearSticker(item.ID, item.DueWash, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -351,7 +349,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				var templ_7745c5c3_Var13 string
 				templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("×%d", item.CopyCount))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 126, Col: 172}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 124, Col: 172}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 				if templ_7745c5c3_Err != nil {
@@ -388,7 +386,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 139, Col: 74}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 137, Col: 74}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -406,7 +404,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(sub)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 141, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 139, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 			if templ_7745c5c3_Err != nil {
@@ -439,7 +437,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(item.ArchivedNote)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 149, Col: 82}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 147, Col: 82}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
@@ -470,7 +468,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			var templ_7745c5c3_Var17 string
 			templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(fmt.Sprintf("/items/%s#fit", item.ID))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 157, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 155, Col: 66}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
 			if templ_7745c5c3_Err != nil {
@@ -489,7 +487,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 	})
 }
 
-func WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) templ.Component {
+func WearSticker(itemID string, due, oob bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -513,7 +511,7 @@ func WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) templ.C
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("wear-sticker-%s", itemID)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 165, Col: 45}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_thumb.templ`, Line: 163, Col: 45}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
 		if templ_7745c5c3_Err != nil {
@@ -533,7 +531,7 @@ func WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) templ.C
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if threshold > 0 && wearsSinceWash >= threshold {
+		if due {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<span class=\"text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm\">wash me!</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

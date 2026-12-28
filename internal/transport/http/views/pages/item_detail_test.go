@@ -767,6 +767,36 @@ func TestUnitWearHistory(t *testing.T) {
 	}
 }
 
+func TestUnitItemCopiesWashBadge(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name     string
+		laundry  service.Laundry
+		wantWash int
+	}{
+		{name: "last allowed wear today stays fresh", laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: today}, wantWash: 0},
+		{name: "last allowed wear yesterday is due", laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: today.AddDate(0, 0, -1)}, wantWash: 1},
+		{name: "past the limit today is due", laundry: service.Laundry{WearsSinceWash: 3, Threshold: 2, LastWorn: today}, wantWash: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			worn := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Laundry: tt.laundry}
+			spare := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Laundry: service.Laundry{Threshold: 2}}
+
+			html := render(t, pages.ItemCopies(pages.ItemCopiesInput{Item: worn, Copies: []service.Item{worn, spare}, Today: today}))
+
+			assert.Equal(t, tt.wantWash, strings.Count(html, "wash me!"))
+			assert.Equal(t, 2-tt.wantWash, strings.Count(html, ">fresh<"))
+		})
+	}
+}
+
 func TestUnitItemDetailNoOldTilesOrRemoveLinks(t *testing.T) {
 	t.Parallel()
 

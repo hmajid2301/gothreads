@@ -35,7 +35,7 @@ func TestUnitGapsPlacement(t *testing.T) {
 		},
 		{
 			name:   "collection page under the count panel, scoped to the collection",
-			html:   render(t, pages.CollectionDetailPage(service.CollectionDetail{Collection: service.Collection{ID: collectionID, Name: "Capsule"}})),
+			html:   render(t, pages.CollectionDetailPage(service.CollectionDetail{Collection: service.Collection{ID: collectionID, Name: "Capsule"}}, time.Time{})),
 			loader: fmt.Sprintf(`hx-get="/gaps?collection_id=%s" hx-trigger="load"`, collectionID),
 			before: "data-count-panel", after: "Build an outfit", title: "this collection doesn",
 		},

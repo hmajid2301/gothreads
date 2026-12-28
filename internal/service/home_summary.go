@@ -51,7 +51,7 @@ func (s HomeSummary) Empty() bool {
 func BuildHomeSummary(in HomeSummaryInput) HomeSummary {
 	s := HomeSummary{
 		Repairs: SummarizeRepairs(in.Repairs, in.Today),
-		Laundry: SummarizeLaundry(in.Items, in.Location),
+		Laundry: SummarizeLaundry(SummarizeLaundryInput{Items: in.Items, Today: in.Today, Location: in.Location}),
 		Idle:    summaryIdle(in.Items, in.LastWorn, in.Today),
 	}
 	for _, item := range in.Items {
@@ -92,8 +92,14 @@ func SummarizeRepairs(repairs []Repair, today time.Time) *SummaryRepairs {
 	return out
 }
 
-func SummarizeLaundry(items []Item, loc *time.Location) *SummaryLaundry {
-	due := DueForWash(items, len(items))
+type SummarizeLaundryInput struct {
+	Items    []Item
+	Today    time.Time
+	Location *time.Location
+}
+
+func SummarizeLaundry(in SummarizeLaundryInput) *SummaryLaundry {
+	due := DueForWash(in.Items, in.Today)
 	if len(due) == 0 {
 		return nil
 	}
@@ -109,8 +115,8 @@ func SummarizeLaundry(items []Item, loc *time.Location) *SummaryLaundry {
 			out.OldestInWash = item.InWashSince
 		}
 	}
-	if out.OldestInWash != nil && loc != nil {
-		day := clock.TodayAt(*out.OldestInWash, loc)
+	if out.OldestInWash != nil && in.Location != nil {
+		day := clock.TodayAt(*out.OldestInWash, in.Location)
 		out.OldestInWash = &day
 	}
 	return out

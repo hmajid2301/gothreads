@@ -222,14 +222,14 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		Wears:      len(wears),
 		TotalItems: len(items),
 		Stats:      SummarizeWardrobe(SummarizeWardrobeInput{Active: items, Archived: in.ArchivedItems}),
-		DueCount:   len(DueForWash(items, len(items))),
+		DueCount:   len(DueForWash(items, in.Today)),
 	}
 
 	days := dressedDays(wears, outfitWears)
 	out.DaysDressed = len(days)
 	out.Previous = previousPeriod(in.Range, since, activeWears, in.OutfitWears, len(items))
 	out.Weekly = weekly(in.Range, in.Today, since, activeWears, in.OutfitWears)
-	if due := DueForWash(items, 1); len(due) > 0 {
+	if due := DueForWash(items, in.Today); len(due) > 0 {
 		out.MostOverdue = &due[0]
 	}
 	out.AvgOutfit = avgOutfit(wears)

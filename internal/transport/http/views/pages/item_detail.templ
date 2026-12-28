@@ -209,7 +209,7 @@ templ ItemTabPanel(in ItemDetailInput) {
 templ itemOverview(in ItemDetailInput) {
 	{{ item := in.Item }}
 	@itemOutfits(item.ID, in.Outfits)
-	@ItemCopies(item, in.Copies)
+	@ItemCopies(ItemCopiesInput{Item: item, Copies: in.Copies, Today: in.today(ctx)})
 	if components.DuplicateWatchOn(ctx, item) {
 		@components.DuplicateWatch(item.ID.String(), 0)
 	}
@@ -457,15 +457,22 @@ func archiveDialogLabel(item service.Item) string {
 	return "Archive item"
 }
 
-templ ItemCopies(item service.Item, copies []service.Item) {
-	@itemCopies(item, copies, false)
+type ItemCopiesInput struct {
+	Item   service.Item
+	Copies []service.Item
+	Today  time.Time
 }
 
-templ ItemCopiesOOB(item service.Item, copies []service.Item) {
-	@itemCopies(item, copies, true)
+templ ItemCopies(in ItemCopiesInput) {
+	@itemCopies(in, false)
 }
 
-templ itemCopies(item service.Item, copies []service.Item, oob bool) {
+templ ItemCopiesOOB(in ItemCopiesInput) {
+	@itemCopies(in, true)
+}
+
+templ itemCopies(in ItemCopiesInput, oob bool) {
+	{{ item, copies := in.Item, in.Copies }}
 	if !item.Archived {
 		<section
 			id="item-copies"
@@ -525,7 +532,7 @@ templ itemCopies(item service.Item, copies []service.Item, oob bool) {
 				<div id="item-copies-list" class="mt-3 hidden flex-col gap-2 copies-open:flex">
 					<p x-show="archiving" x-cloak class="border-border bg-highlight text-ink rounded-xl border-2 px-3 py-2 text-sm font-semibold">Tap Archive on the one that’s gone.</p>
 					for _, copy := range copies {
-						@itemCopyRow(item.ID, copy)
+						@itemCopyRow(itemCopyRowInput{PageID: item.ID, Copy: copy, Today: in.Today})
 					}
 				</div>
 			} else {
@@ -557,12 +564,19 @@ func copiesInWash(copies []service.Item) int {
 
 const copyStepClass = "border-border bg-card text-foreground hover:shadow-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-3 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
 
-templ itemCopyRow(pageID uuid.UUID, copy service.Item) {
+type itemCopyRowInput struct {
+	PageID uuid.UUID
+	Copy   service.Item
+	Today  time.Time
+}
+
+templ itemCopyRow(in itemCopyRowInput) {
+	{{ pageID, copy := in.PageID, in.Copy }}
 	{{ label := components.CopyLabel(ctx, copy) }}
 	<div class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-3 shadow-sm sm:gap-3">
 		if copy.InWash {
 			<span class="text-2xs border-border bg-info text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">in the wash</span>
-		} else if copy.Laundry.AtLimit() {
+		} else if copy.Laundry.Due(in.Today) {
 			<span class="text-2xs border-border bg-accent text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">wash me!</span>
 		} else {
 			<span class="text-2xs border-border bg-secondary text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">fresh</span>

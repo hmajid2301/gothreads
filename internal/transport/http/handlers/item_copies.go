@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
@@ -120,7 +121,7 @@ func (h *ItemHandler) Copies(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	templ.Handler(pages.ItemCopies(item, copies)).ServeHTTP(w, r)
+	templ.Handler(pages.ItemCopies(pages.ItemCopiesInput{Item: item, Copies: copies, Today: clock.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) AddCopy(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +145,7 @@ func (h *ItemHandler) AddCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	templ.Handler(templ.Join(
-		pages.ItemCopiesOOB(item, copies),
+		pages.ItemCopiesOOB(pages.ItemCopiesInput{Item: item, Copies: copies, Today: clock.Today(ctx)}),
 		components.Toast(fmt.Sprintf("Now ×%d", len(copies)), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -202,7 +203,7 @@ func (h *ItemHandler) ArchiveCopy(w http.ResponseWriter, r *http.Request) {
 		response.SuccessWithToast(w, r, msg)
 		return
 	}
-	templ.Handler(templ.Join(pages.ItemCopiesOOB(item, copies), components.Toast(msg, components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(pages.ItemCopiesOOB(pages.ItemCopiesInput{Item: item, Copies: copies, Today: clock.Today(ctx)}), components.Toast(msg, components.ToastSuccess))).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) loadCopies(w http.ResponseWriter, r *http.Request) (service.Item, []service.Item, bool) {

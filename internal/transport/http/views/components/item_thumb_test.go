@@ -3,8 +3,11 @@ package components_test
 import (
 	"bytes"
 	"regexp"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -245,24 +248,12 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
-			name: "wear sticker hidden before first wear",
+			name: "no wash sticker when not due",
 			modify: func(d *components.ItemThumbData) {
-				d.LaundryThreshold = 5
+				d.DueWash = false
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.NotContains(t, html, "0/5")
-			},
-		},
-		{
-			name: "no wear counter when worn below threshold",
-			modify: func(d *components.ItemThumbData) {
-				d.WearsSinceWash = 2
-				d.LaundryThreshold = 5
-			},
-			check: func(t *testing.T, html string) {
-				t.Helper()
-				assert.NotContains(t, html, "2/5")
 				assert.NotContains(t, html, "wash me")
 			},
 		},
@@ -284,8 +275,7 @@ func TestUnitItemThumb(t *testing.T) {
 		{
 			name: "wash sticker when due",
 			modify: func(d *components.ItemThumbData) {
-				d.WearsSinceWash = 5
-				d.LaundryThreshold = 5
+				d.DueWash = true
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
@@ -314,6 +304,37 @@ func TestUnitItemThumb(t *testing.T) {
 			var buf bytes.Buffer
 			require.NoError(t, components.ItemThumb(data, 0).Render(t.Context(), &buf))
 			tt.check(t, buf.String())
+		})
+	}
+}
+
+func TestUnitThumbFromItemDueWash(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		laundry service.Laundry
+		inWash  bool
+		want    bool
+	}{
+		{name: "last allowed wear today", laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: today}, want: false},
+		{name: "last allowed wear yesterday", laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: today.AddDate(0, 0, -1)}, want: true},
+		{name: "worn past the limit today", laundry: service.Laundry{WearsSinceWash: 3, Threshold: 2, LastWorn: today}, want: true},
+		{name: "in the wash shows the status badge instead", laundry: service.Laundry{WearsSinceWash: 3, Threshold: 2}, inWash: true, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Laundry: tt.laundry, InWash: tt.inWash}
+
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemThumb(components.ThumbFromItem(item, today), 0).Render(t.Context(), &buf))
+
+			assert.Equal(t, tt.want, strings.Contains(buf.String(), "wash me!"))
 		})
 	}
 }

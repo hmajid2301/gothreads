@@ -3,6 +3,7 @@ package pages_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -15,7 +16,7 @@ func TestUnitBuilderPicker(t *testing.T) {
 	t.Parallel()
 
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops", ImageURL: "/images/tee.png"}
-	oxford := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
+	oxford := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3, LastWorn: time.Now()}}
 	repair := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Torn Tee", Category: "Tops", AtRepair: true}
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms", ColorSwatch: "Navy"}
 	collection := uuid.Must(uuid.NewV7())

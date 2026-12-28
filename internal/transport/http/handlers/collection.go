@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/flash"
@@ -144,7 +145,7 @@ func (h *CollectionHandler) Show(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.CollectionDetailPage(detail)).ServeHTTP(w, r)
+	templ.Handler(pages.CollectionDetailPage(detail, clock.Today(ctx))).ServeHTTP(w, r)
 }
 
 func (h *CollectionHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +313,7 @@ func (h *CollectionHandler) renderBody(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	templ.Handler(templ.Join(
-		pages.CollectionBody(detail),
+		pages.CollectionBody(detail, clock.Today(r.Context())),
 		pages.CollectionHeaderOOB(detail),
 		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)

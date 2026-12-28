@@ -3,6 +3,7 @@ package components
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/visual"
@@ -19,12 +20,12 @@ templ ItemSimilarPlaceholder(itemID string) {
 	<section id={ ItemSimilarID } hx-get={ fmt.Sprintf("/items/%s/similar", itemID) } hx-trigger="revealed" hx-swap="outerHTML" aria-label="Looks similar"></section>
 }
 
-templ LooksSimilar(hits []visual.Hit) {
+templ LooksSimilar(hits []visual.Hit, today time.Time) {
 	<section id={ ItemSimilarID } aria-labelledby="item-similar-title" class="flex flex-col gap-3">
 		<h2 id="item-similar-title" class="text-foreground font-bold">Looks similar</h2>
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 			for i, hit := range hits {
-				@ItemThumb(ThumbFromItem(hit.Item), i+eagerThumbCount)
+				@ItemThumb(ThumbFromItem(hit.Item, today), i+eagerThumbCount)
 			}
 		</div>
 	</section>

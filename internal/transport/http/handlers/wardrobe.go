@@ -173,6 +173,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		Filter: filter, FilterValues: filterValues, DestinationCounts: destCounts,
 		MissingFormality: missingFormality,
 		Collections:      collections,
+		Today:            clock.Today(ctx),
 	})).ServeHTTP(w, r)
 }
 
@@ -202,7 +203,7 @@ func (h *WardrobeHandler) filteredItems(ctx context.Context, filter service.Item
 			return nil, nil, err
 		}
 		if filter.Due {
-			items = service.DueForWash(items, len(items))
+			items = service.DueForWash(items, clock.Today(ctx))
 		}
 		if !filter.NotWorn {
 			return items, nil, nil

@@ -30,10 +30,10 @@ func RecentOutfits(days []OutfitDay, limit int) []Outfit {
 	return out
 }
 
-func DueForWash(items []Item, limit int) []Item {
+func DueForWash(items []Item, today time.Time) []Item {
 	var due []Item
 	for _, item := range items {
-		if item.InWash || item.Laundry.AtLimit() {
+		if item.DueForWash(today) {
 			due = append(due, item)
 		}
 	}
@@ -48,7 +48,7 @@ func DueForWash(items []Item, limit int) []Item {
 		}
 		return cmp.Compare(b.Laundry.WearsSinceWash-b.Laundry.Threshold, a.Laundry.WearsSinceWash-a.Laundry.Threshold)
 	})
-	return due[:min(len(due), limit)]
+	return due
 }
 
 type HomeAlternative struct {

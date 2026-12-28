@@ -198,10 +198,15 @@ func TestUnitRecentOutfits(t *testing.T) {
 func TestUnitDueForWash(t *testing.T) {
 	t.Parallel()
 
+	today := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	wornToday := func(item service.Item) service.Item {
+		item.Laundry.LastWorn = today
+		return item
+	}
+
 	tests := []struct {
 		name  string
 		items []service.Item
-		limit int
 		want  []string
 	}{
 		{
@@ -212,22 +217,17 @@ func TestUnitDueForWash(t *testing.T) {
 				laundryItem("Over", 9, 5),
 				laundryItem("Never", 12, service.NeverWashThreshold),
 			},
-			limit: 6,
-			want:  []string{"Over", "At"},
+			want: []string{"Over", "At"},
 		},
 		{
-			name: "capped at limit",
-			items: []service.Item{
-				laundryItem("A", 3, 1), laundryItem("B", 3, 1), laundryItem("C", 3, 1), laundryItem("D", 3, 1),
-			},
-			limit: 2,
-			want:  []string{"A", "B"},
+			name:  "last allowed wear today is not due yet",
+			items: []service.Item{wornToday(laundryItem("Wearing", 2, 2)), wornToday(laundryItem("Past it", 3, 2))},
+			want:  []string{"Past it"},
 		},
-		{name: "nothing due", items: []service.Item{laundryItem("Fresh", 0, 3)}, limit: 6},
+		{name: "nothing due", items: []service.Item{laundryItem("Fresh", 0, 3)}},
 		{
 			name:  "items in the wash come first even below threshold",
 			items: []service.Item{laundryItem("Over", 9, 5), inWash(laundryItem("Basket", 0, 5)), inWash(laundryItem("Never", 0, service.NeverWashThreshold))},
-			limit: 6,
 			want:  []string{"Basket", "Never", "Over"},
 		},
 	}
@@ -235,7 +235,7 @@ func TestUnitDueForWash(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, names(service.DueForWash(tt.items, tt.limit)))
+			assert.Equal(t, tt.want, names(service.DueForWash(tt.items, today)))
 		})
 	}
 }

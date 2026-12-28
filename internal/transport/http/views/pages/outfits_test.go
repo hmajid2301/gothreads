@@ -146,6 +146,34 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	assert.NotContains(t, body, "2× Accessories")
 }
 
+func TestUnitOutfitDetailLastAllowedWear(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name     string
+		lastWorn time.Time
+		want     int
+	}{
+		{name: "worn today at the limit", lastWorn: today, want: 0},
+		{name: "last worn yesterday at the limit", lastWorn: today.AddDate(0, 0, -1), want: 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: tt.lastWorn}}
+			outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Errands", Items: []service.Item{tee}}
+
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: outfit, Today: today}))
+
+			assert.Equal(t, tt.want, strings.Count(html, ">wash me<"), "flat lay and item list badges")
+		})
+	}
+}
+
 func TestUnitOutfitDetailWear(t *testing.T) {
 	t.Parallel()
 

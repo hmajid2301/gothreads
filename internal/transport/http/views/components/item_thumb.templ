@@ -11,50 +11,48 @@ import (
 const eagerThumbCount = 8
 
 type ItemThumbData struct {
-	ID               string
-	Href             string
-	Name             string
-	Category         string
-	Brand            string
-	AccessoryType    string
-	OuterwearType    string
-	ImageURL         string
-	WearsSinceWash   int
-	LaundryThreshold int
-	IsDraft          bool
-	InWash           bool
-	AtRepair         bool
-	RepairDueOn      *time.Time
-	CopyCount        int
-	ArchivedNote     string
-	Archived         bool
-	Archive          service.ArchiveDetails
-	Fit              service.FitLevel
-	Backdrop         string
-	PhotoLuminance   *float32
+	ID             string
+	Href           string
+	Name           string
+	Category       string
+	Brand          string
+	AccessoryType  string
+	OuterwearType  string
+	ImageURL       string
+	DueWash        bool
+	IsDraft        bool
+	InWash         bool
+	AtRepair       bool
+	RepairDueOn    *time.Time
+	CopyCount      int
+	ArchivedNote   string
+	Archived       bool
+	Archive        service.ArchiveDetails
+	Fit            service.FitLevel
+	Backdrop       string
+	PhotoLuminance *float32
 }
 
-func ThumbFromItem(item service.Item) ItemThumbData {
+func ThumbFromItem(item service.Item, today time.Time) ItemThumbData {
 	return ItemThumbData{
-		ID:               item.ID.String(),
-		Name:             item.Name,
-		Category:         item.Category,
-		Brand:            item.Brand,
-		AccessoryType:    item.AccessoryType,
-		OuterwearType:    item.OuterwearType,
-		ImageURL:         item.ImageURL,
-		WearsSinceWash:   item.Laundry.WearsSinceWash,
-		LaundryThreshold: item.Laundry.Threshold,
-		IsDraft:          item.IsDraft,
-		InWash:           item.InWash,
-		AtRepair:         item.AtRepair,
-		RepairDueOn:      item.RepairNextDueOn,
-		CopyCount:        item.CopyCount,
-		ArchivedNote:     item.ArchivedNote,
-		Archived:         item.Archived,
-		Archive:          item.Archive,
-		Fit:              item.Fit.Level,
-		PhotoLuminance:   item.ImageLuminance,
+		ID:             item.ID.String(),
+		Name:           item.Name,
+		Category:       item.Category,
+		Brand:          item.Brand,
+		AccessoryType:  item.AccessoryType,
+		OuterwearType:  item.OuterwearType,
+		ImageURL:       item.ImageURL,
+		DueWash:        item.DueForWash(today),
+		IsDraft:        item.IsDraft,
+		InWash:         item.InWash,
+		AtRepair:       item.AtRepair,
+		RepairDueOn:    item.RepairNextDueOn,
+		CopyCount:      item.CopyCount,
+		ArchivedNote:   item.ArchivedNote,
+		Archived:       item.Archived,
+		Archive:        item.Archive,
+		Fit:            item.Fit.Level,
+		PhotoLuminance: item.ImageLuminance,
 	}
 }
 
@@ -117,7 +115,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 						>{ badge }</span>
 					</div>
 				} else {
-					@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)
+					@WearSticker(item.ID, item.DueWash, false)
 				}
 				if item.CopyCount > 1 || item.IsDraft {
 					<div class="absolute top-2.5 left-2.5 flex flex-col items-start gap-1">
@@ -160,7 +158,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 	</div>
 }
 
-templ WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) {
+templ WearSticker(itemID string, due, oob bool) {
 	<div
 		id={ fmt.Sprintf("wear-sticker-%s", itemID) }
 		if oob {
@@ -168,7 +166,7 @@ templ WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) {
 		}
 		class="absolute top-2.5 right-2.5 -rotate-6"
 	>
-		if threshold > 0 && wearsSinceWash >= threshold {
+		if due {
 			<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
 				wash me!
 			</span>

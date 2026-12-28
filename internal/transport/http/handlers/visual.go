@@ -99,7 +99,7 @@ func (h *VisualHandler) Similar(w http.ResponseWriter, r *http.Request) {
 	if len(hits) == 0 {
 		return
 	}
-	templ.Handler(components.LooksSimilar(hits)).ServeHTTP(w, r)
+	templ.Handler(components.LooksSimilar(hits, clock.Today(ctx))).ServeHTTP(w, r)
 }
 
 func (h *VisualHandler) Duplicates(w http.ResponseWriter, r *http.Request) {

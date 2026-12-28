@@ -86,7 +86,7 @@ func OutfitDetail(in OutfitDetailInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = outfitFlatLay(in.Outfit).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = outfitFlatLay(in.Outfit, in.Today).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -130,7 +130,7 @@ func OutfitDetail(in OutfitDetailInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = outfitDetailItems(in.Outfit).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = outfitDetailItems(in.Outfit, in.Today).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1286,7 +1286,7 @@ func planDayState() string {
 	return `{ planOpen: false, today: new Date().toLocaleDateString('en-CA'), planDate: new Date(Date.now() + 86400000).toLocaleDateString('en-CA') }`
 }
 
-func outfitFlatLay(outfit service.Outfit) templ.Component {
+func outfitFlatLay(outfit service.Outfit, today time.Time) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1366,7 +1366,7 @@ func outfitFlatLay(outfit service.Outfit) templ.Component {
 			}
 		}
 		if len(outfit.Items) > 0 {
-			templ_7745c5c3_Err = components.OutfitLayout(outfit.Items).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.OutfitLayout(outfit.Items, today).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1384,7 +1384,7 @@ func outfitFlatLay(outfit service.Outfit) templ.Component {
 	})
 }
 
-func outfitDetailItems(outfit service.Outfit) templ.Component {
+func outfitDetailItems(outfit service.Outfit, today time.Time) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1459,7 +1459,7 @@ func outfitDetailItems(outfit service.Outfit) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = outfitDetailItem(item).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = outfitDetailItem(item, today).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1476,7 +1476,7 @@ func outfitDetailItems(outfit service.Outfit) templ.Component {
 	})
 }
 
-func outfitDetailItem(item service.Item) templ.Component {
+func outfitDetailItem(item service.Item, today time.Time) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1636,7 +1636,7 @@ func outfitDetailItem(item service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if itemDueForWash(item) {
+		if item.DueForWash(today) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "<span class=\"bg-accent text-ink border-border rounded-full border-2 px-2.5 py-0.5 text-xs font-bold\">wash me</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

@@ -25,7 +25,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 				<div x-data="{ view: 'lay' }" class="flex flex-col gap-3">
 					@components.SegmentedTabs(components.SegmentedTabsInput{Label: "Outfit views", ID: "outfit", Model: "view", Tabs: outfitViews})
 					<div id="outfit-panel-lay" role="tabpanel" aria-labelledby="outfit-tab-lay" x-show="view === 'lay'" x-cloak>
-						@outfitFlatLay(in.Outfit)
+						@outfitFlatLay(in.Outfit, in.Today)
 					</div>
 					<div id="outfit-panel-card" role="tabpanel" aria-labelledby="outfit-tab-card" x-show="view === 'card'" x-cloak>
 						@components.OutfitCard(components.OutfitCardInput{Outfit: in.Outfit})
@@ -41,7 +41,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 					@outfitTitle(in.Outfit, in.Today)
 					@outfitWearActions(in)
 					@outfitRatings(in.Outfit)
-					@outfitDetailItems(in.Outfit)
+					@outfitDetailItems(in.Outfit, in.Today)
 					@outfitWearHistory(in.Outfit, in.Today)
 					<section>
 						<h2 class="text-foreground mb-2 font-bold">You in this</h2>
@@ -351,7 +351,7 @@ func planDayState() string {
 	return `{ planOpen: false, today: new Date().toLocaleDateString('en-CA'), planDate: new Date(Date.now() + 86400000).toLocaleDateString('en-CA') }`
 }
 
-templ outfitFlatLay(outfit service.Outfit) {
+templ outfitFlatLay(outfit service.Outfit, today time.Time) {
 	<div class="flex flex-col gap-3">
 		if outfit.Cover != "" {
 			<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
@@ -361,7 +361,7 @@ templ outfitFlatLay(outfit service.Outfit) {
 			</div>
 		}
 		if len(outfit.Items) > 0 {
-			@components.OutfitLayout(outfit.Items)
+			@components.OutfitLayout(outfit.Items, today)
 		} else {
 			<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
 				<p class="bg-surface text-muted-foreground flex h-64 items-center justify-center rounded-xl text-sm font-semibold">No pieces yet</p>
@@ -370,20 +370,20 @@ templ outfitFlatLay(outfit service.Outfit) {
 	</div>
 }
 
-templ outfitDetailItems(outfit service.Outfit) {
+templ outfitDetailItems(outfit service.Outfit, today time.Time) {
 	<section>
 		<h2 class="text-foreground mb-2 font-bold">Items</h2>
 		<ul class="space-y-2">
 			for _, item := range outfit.Items {
 				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
-					@outfitDetailItem(item)
+					@outfitDetailItem(item, today)
 				</a>
 			}
 		</ul>
 	</section>
 }
 
-templ outfitDetailItem(item service.Item) {
+templ outfitDetailItem(item service.Item, today time.Time) {
 	<div class="border-border bg-card shadow-card rounded-card flex items-center gap-3 border-3 p-2">
 		if item.ImageURL != "" {
 			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class={ "h-12 w-12 rounded-xl object-cover", components.PhotoBackdrop(components.PhotoBackdropInput{Luminance: item.ImageLuminance}) }/>
@@ -402,7 +402,7 @@ templ outfitDetailItem(item service.Item) {
 				<p class="text-muted-foreground truncate text-xs">{ item.Brand }</p>
 			}
 		</div>
-		if itemDueForWash(item) {
+		if item.DueForWash(today) {
 			<span class="bg-accent text-ink border-border rounded-full border-2 px-2.5 py-0.5 text-xs font-bold">wash me</span>
 		}
 		<span class="text-muted-foreground" aria-hidden="true">›</span>

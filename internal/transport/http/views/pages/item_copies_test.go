@@ -64,7 +64,7 @@ func TestUnitItemCopies(t *testing.T) {
 			ctx := clock.WithNow(t.Context(), time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC))
 
 			var buf bytes.Buffer
-			require.NoError(t, pages.ItemCopies(tt.item, tt.copies).Render(ctx, &buf))
+			require.NoError(t, pages.ItemCopies(pages.ItemCopiesInput{Item: tt.item, Copies: tt.copies, Today: clock.Today(ctx)}).Render(ctx, &buf))
 			got := buf.String()
 
 			for _, want := range tt.want {

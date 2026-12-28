@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -20,6 +21,7 @@ type WardrobeView struct {
 	// MissingFormality is only loaded on the unfiltered closet view.
 	MissingFormality int
 	Collections      []service.Collection
+	Today            time.Time
 }
 
 func (v WardrobeView) collectionName() string {
@@ -501,7 +503,7 @@ templ wardrobeEmptyState(view WardrobeView) {
 
 templ wardrobeCard(view WardrobeView, item service.Item, i int) {
 	<div class="relative">
-		@components.ItemThumb(components.ThumbFromItem(item), i)
+		@components.ItemThumb(components.ThumbFromItem(item, view.Today), i)
 		if view.Filter.Due {
 			<button
 				type="button"

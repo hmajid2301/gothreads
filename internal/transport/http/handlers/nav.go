@@ -69,7 +69,7 @@ func (h *NavHandler) More(w http.ResponseWriter, r *http.Request) {
 		func() (layouts.MoreHint, error) {
 			items, err := h.items.ListItems(ctx)
 			due := 0
-			if l := service.SummarizeLaundry(items, nil); l != nil {
+			if l := service.SummarizeLaundry(service.SummarizeLaundryInput{Items: items, Today: today}); l != nil {
 				due = l.Count
 			}
 			return layouts.LaundryHint(due), err

@@ -17,6 +17,7 @@ func TestUnitOutfitStatusLine(t *testing.T) {
 	clean := service.Item{Name: "Chinos", Laundry: service.Laundry{Threshold: 4, WearsSinceWash: 1}}
 	due := service.Item{Name: "White Tee", Laundry: service.Laundry{Threshold: 1, WearsSinceWash: 1}}
 	inWash := service.Item{Name: "Oxford Shirt", InWash: true}
+	lastWear := service.Item{Name: "Grey Tee", Laundry: service.Laundry{Threshold: 2, WearsSinceWash: 2, LastWorn: today}}
 
 	tests := []struct {
 		name   string
@@ -30,6 +31,7 @@ func TestUnitOutfitStatusLine(t *testing.T) {
 		{name: "every piece needs a wash", outfit: service.Outfit{Items: []service.Item{due, inWash}}, want: "Never worn · 2 pieces · all need a wash"},
 		{name: "worn before", outfit: service.Outfit{WornCount: 3, LastWorn: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), Items: []service.Item{clean}}, want: "Last worn 2 Dec · 3× · 1 piece · all clean"},
 		{name: "worn today", outfit: service.Outfit{WornCount: 1, LastWorn: today, Items: []service.Item{clean}}, want: "Worn today · 1× · 1 piece · all clean"},
+		{name: "last allowed wear is today", outfit: service.Outfit{WornCount: 2, LastWorn: today, Items: []service.Item{lastWear}}, want: "Worn today · 2× · 1 piece · all clean"},
 	}
 
 	for _, tt := range tests {

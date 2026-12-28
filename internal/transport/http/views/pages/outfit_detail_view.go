@@ -66,7 +66,7 @@ func outfitStatusLine(outfit service.Outfit, today time.Time) string {
 		parts = append(parts, fmt.Sprintf("%d×", outfit.WornCount))
 	}
 	if n := len(outfit.Items); n > 0 {
-		parts = append(parts, piecesLabel(n), outfitCleanLine(outfit.Items))
+		parts = append(parts, piecesLabel(n), outfitCleanLine(outfit.Items, today))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -78,10 +78,10 @@ func piecesLabel(n int) string {
 	return fmt.Sprintf("%d pieces", n)
 }
 
-func outfitCleanLine(items []service.Item) string {
+func outfitCleanLine(items []service.Item, today time.Time) string {
 	dirty := 0
 	for _, item := range items {
-		if itemDueForWash(item) {
+		if item.DueForWash(today) {
 			dirty++
 		}
 	}

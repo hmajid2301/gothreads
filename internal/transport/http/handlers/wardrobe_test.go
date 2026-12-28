@@ -704,6 +704,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"},
 	}
 	match := []service.Item{active[0]}
+	now := time.Date(2026, 12, 28, 18, 0, 0, 0, time.UTC)
+	wearing := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: clock.TodayAt(now, time.UTC)}}
 	topsGroup := uuid.Must(uuid.NewV7())
 	topsCopy := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee (copy)", Category: "Tops", GroupID: &topsGroup}
 	topsAnchor := service.Item{ID: topsGroup, Name: "Tee", Category: "Tops", GroupID: &topsGroup}
@@ -753,6 +755,14 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			results:     active,
 			want:        []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
 			gridMissing: []string{"Jeans"},
+		},
+		{
+			name:        "due filter leaves out the last allowed wear made today",
+			url:         "/wardrobe?due=1",
+			wantFilter:  service.ItemFilter{Due: true, Sort: service.ItemSortCategory},
+			results:     []service.Item{active[0], wearing},
+			want:        []string{"Nike Tee", "1 item"},
+			gridMissing: []string{"Grey Tee"},
 		},
 		{
 			name:        "copies group into a single tile with a count",
@@ -841,7 +851,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
-			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+			req := authedRequest(t, http.MethodGet, tt.url, nil, userID)
+			handler.ShowWardrobe(w, req.WithContext(clock.WithNow(req.Context(), now)))
 
 			require.Equal(t, http.StatusOK, w.Code)
 			body := w.Body.String()

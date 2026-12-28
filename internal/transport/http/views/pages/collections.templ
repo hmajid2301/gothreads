@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -208,11 +209,11 @@ templ collectionSeasonRadio(value, label string, checked bool) {
 	</label>
 }
 
-templ CollectionDetailPage(d service.CollectionDetail) {
+templ CollectionDetailPage(d service.CollectionDetail, today time.Time) {
 	@layouts.Base(d.Name, "wardrobe") {
 		<div x-data="{ editOpen: false, shareOpen: false, deleteOpen: false, pickerOpen: false }" @share-link-created.window="navigator.clipboard.writeText($event.detail.url).catch(() => {})">
 			@CollectionHeader(d)
-			@CollectionBody(d)
+			@CollectionBody(d, today)
 			@collectionEditModal(d)
 			@collectionShareModal(d)
 			@collectionDeleteModal(d)
@@ -258,7 +259,7 @@ templ CollectionHeader(d service.CollectionDetail) {
 	</header>
 }
 
-templ CollectionBody(d service.CollectionDetail) {
+templ CollectionBody(d service.CollectionDetail, today time.Time) {
 	<div id="collection-body" class="flex flex-col gap-6">
 		@collectionCountPanel(d)
 		@collectionGaps(d)
@@ -278,7 +279,7 @@ templ CollectionBody(d service.CollectionDetail) {
 				<h2 class="text-foreground mb-3 font-bold">{ g.Label } <span class="text-muted-foreground font-semibold">· { fmt.Sprint(len(g.Items)) }</span></h2>
 				<div class="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 					for i, item := range g.Items {
-						@collectionTile(d.ID, item, i)
+						@collectionTile(collectionTileInput{CollectionID: d.ID, Item: item, Index: i, Today: today})
 					}
 				</div>
 			</section>
@@ -289,7 +290,7 @@ templ CollectionBody(d service.CollectionDetail) {
 				<p class="text-muted-foreground mb-3 text-xs">Still in the collection, but left out of the count and target until you unarchive them.</p>
 				<div class="grid grid-cols-2 gap-5 opacity-60 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 					for i, item := range d.Archived {
-						@collectionTile(d.ID, item, i)
+						@collectionTile(collectionTileInput{CollectionID: d.ID, Item: item, Index: i, Today: today})
 					}
 				</div>
 			</section>
@@ -352,15 +353,22 @@ templ collectionGaps(d service.CollectionDetail) {
 	</section>
 }
 
-templ collectionTile(collectionID uuid.UUID, item service.Item, i int) {
-	<div class="relative" data-collection-item={ item.ID.String() }>
-		@components.ItemThumb(collectionThumb(item), i)
+type collectionTileInput struct {
+	CollectionID uuid.UUID
+	Item         service.Item
+	Index        int
+	Today        time.Time
+}
+
+templ collectionTile(in collectionTileInput) {
+	<div class="relative" data-collection-item={ in.Item.ID.String() }>
+		@components.ItemThumb(collectionThumb(in.Item, in.Today), in.Index)
 		<button
 			type="button"
-			hx-delete={ fmt.Sprintf("/collections/%s/items/%s", collectionID, item.ID) }
+			hx-delete={ fmt.Sprintf("/collections/%s/items/%s", in.CollectionID, in.Item.ID) }
 			hx-target="#collection-body"
 			hx-swap="outerHTML"
-			aria-label={ fmt.Sprintf("Remove %s from collection", item.Name) }
+			aria-label={ fmt.Sprintf("Remove %s from collection", in.Item.Name) }
 			class="border-border bg-card text-foreground hover:bg-surface absolute right-2 bottom-2 z-10 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 text-sm font-bold shadow-sm"
 		>✕</button>
 	</div>

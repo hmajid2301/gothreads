@@ -59,7 +59,7 @@ func TestE2EImage_OutfitPhotosLoadThumbnails(t *testing.T) {
 	href, err := page.Locator(fmt.Sprintf("a[href^='/outfits/']:has-text('%s')", outfitName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, page.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#outfit-no-photo input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
 		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	detailImg := page.Locator(fmt.Sprintf("#outfit-photos img[alt='%s']", outfitName))
@@ -84,7 +84,7 @@ func TestE2EImage_OutfitDetailPhotoFullSizeOnClick(t *testing.T) {
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, outfitName, itemName)
 	openOutfit(t, page, outfitName)
-	require.NoError(t, page.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#outfit-no-photo input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
 		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	youInThis := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"}).Last()

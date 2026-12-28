@@ -328,6 +328,13 @@ func TestUnitOutfitDetailPhotoLightbox(t *testing.T) {
 
 			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}))
 
+			noPhoto := strings.Index(html, `id="outfit-no-photo"`)
+			wearHistory := strings.Index(html, `aria-label="Wear history"`)
+			assert.Greater(t, noPhoto, strings.Index(html, `id="outfit-panel-stack"`))
+			assert.Less(t, noPhoto, wearHistory)
+			assert.Greater(t, strings.Index(html, `id="outfit-photos"`), wearHistory)
+			assert.NotContains(t, html, `id="outfit-no-photo" hx-swap-oob`)
+			assert.Equal(t, tt.buttons == 0, strings.Contains(html, `id="outfit-gopher"`))
 			assert.Equal(t, tt.buttons, strings.Count(html, `aria-label="View full size photo"`))
 			assert.Equal(t, tt.buttons, strings.Count(html, `data-full="/images/outfit-photos/me.png"`))
 			assert.NotContains(t, html, `src="/images/outfit-photos/me.png"`, "full size never loads up front")

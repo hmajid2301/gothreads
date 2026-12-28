@@ -212,7 +212,7 @@ func TestE2ESharing_SharedOutfitPhotoFullSizeOnClick(t *testing.T) {
 	createItemViaAPI(t, owner, itemName, "Tops")
 	createOutfitViaUI(t, owner, outfitName, itemName)
 	openOutfit(t, owner, outfitName)
-	require.NoError(t, owner.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, owner.Locator("#outfit-no-photo input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
 		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	ownerPhoto := owner.Locator(fmt.Sprintf("#outfit-photos img[alt='%s']", outfitName))

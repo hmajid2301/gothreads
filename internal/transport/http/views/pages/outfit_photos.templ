@@ -8,61 +8,82 @@ import (
 )
 
 templ OutfitPhotos(outfit service.Outfit) {
-	<div id="outfit-photos" class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
-		if len(outfit.Photos) == 0 {
-			<figure id="outfit-gopher" class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
-				<span class="bg-surface flex h-40 w-32 items-end justify-center rounded-lg px-1 pb-1.5 sm:h-48 sm:w-40">
-					@components.DressedGopher(components.DressedGopherInput{Items: outfit.Items, Variant: components.DressedGopherDressed})
-				</span>
-			</figure>
+	@outfitPhotoStrip(outfit)
+	@outfitNoPhoto(outfit, true)
+}
+
+templ outfitNoPhoto(outfit service.Outfit, swap bool) {
+	<div
+		id="outfit-no-photo"
+		if swap {
+			hx-swap-oob="true"
 		}
-		for _, photo := range outfit.Photos {
-			<div class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
-				<button type="button" data-full={ photo.ImageURL } data-alt={ outfit.Name } @click={ openPhotoLightbox } aria-label="View full size photo" class="block cursor-zoom-in">
-					<img src={ components.Thumb(photo.ImageURL) } alt={ outfit.Name } loading="lazy" decoding="async" class="h-24 w-20 rounded-lg object-cover"/>
-				</button>
-				<button
-					hx-delete={ fmt.Sprintf("/outfits/%s/photos/%s", outfit.ID.String(), photo.ID.String()) }
-					hx-target="#outfit-photos"
-					hx-swap="outerHTML"
-					aria-label="Remove photo"
-					class="text-ink bg-accent border-border absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-sm"
-				>✕</button>
-			</div>
-		}
-		<form
-			hx-post={ fmt.Sprintf("/outfits/%s/photos", outfit.ID.String()) }
-			hx-encoding="multipart/form-data"
-			hx-ext="ignore:json-enc"
-			hx-trigger="change"
-			hx-target="#outfit-photos"
-			hx-swap="outerHTML"
-			hx-disabled-elt="find input"
-		>
-			<label class={ outfitPhotoAddClass(len(outfit.Photos) == 0) }>
-				<span class="text-xl" aria-hidden="true">📸</span>
-				<span class="text-foreground font-semibold">+ Photo</span>
-				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
-			</label>
-			@components.UploadingIndicator("", "Uploading…")
-		</form>
+		hidden?={ len(outfit.Photos) > 0 }
+	>
 		if len(outfit.Photos) == 0 {
-			<p class="text-muted-foreground max-w-48 min-w-0 self-center text-xs">
-				if components.GopherCanWear(outfit.Items) {
-					No photo yet, here’s the gopher in it.
-				} else {
-					No photo yet.
-				}
-				<span class="text-foreground font-semibold">Snap one next time you wear it.</span>
-			</p>
+			<section class="border-border bg-card shadow-card rounded-card border-3 p-3">
+				<h2 class="text-foreground mb-2 px-1 font-bold">You in this</h2>
+				<figure class="bg-surface rounded-lg p-2">
+					<div id="outfit-gopher" class="mx-auto w-full max-w-64 sm:max-w-80">
+						@components.DressedGopher(components.DressedGopherInput{Items: outfit.Items, Variant: components.DressedGopherDressed})
+					</div>
+					<figcaption class="text-muted-foreground mt-1 px-2 text-center text-sm">
+						if components.GopherCanWear(outfit.Items) {
+							No photo yet, here’s the gopher in it.
+						} else {
+							No photo yet.
+						}
+						<span class="text-foreground font-semibold">Snap one next time you wear it.</span>
+					</figcaption>
+				</figure>
+				<div class="mt-3 flex justify-center">
+					@outfitPhotoUpload(outfit, "flex min-h-11 items-center gap-2 px-4")
+				</div>
+			</section>
 		}
 	</div>
 }
 
-// The empty-state "+ Photo" tile matches the gopher frame's outer height (h-40/h-48 + p-1 + border-2).
-func outfitPhotoAddClass(empty bool) string {
-	if empty {
-		return "border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-43 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3 sm:h-51"
-	}
-	return "border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3"
+templ outfitPhotoStrip(outfit service.Outfit) {
+	<section id="outfit-photos" hidden?={ len(outfit.Photos) == 0 }>
+		if len(outfit.Photos) > 0 {
+			<h2 class="text-foreground mb-2 font-bold">You in this</h2>
+			<div class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
+				for _, photo := range outfit.Photos {
+					<div class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
+						<button type="button" data-full={ photo.ImageURL } data-alt={ outfit.Name } @click={ openPhotoLightbox } aria-label="View full size photo" class="block cursor-zoom-in">
+							<img src={ components.Thumb(photo.ImageURL) } alt={ outfit.Name } loading="lazy" decoding="async" class="h-24 w-20 rounded-lg object-cover"/>
+						</button>
+						<button
+							hx-delete={ fmt.Sprintf("/outfits/%s/photos/%s", outfit.ID.String(), photo.ID.String()) }
+							hx-target="#outfit-photos"
+							hx-swap="outerHTML"
+							aria-label="Remove photo"
+							class="text-ink bg-accent border-border absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-sm"
+						>✕</button>
+					</div>
+				}
+				@outfitPhotoUpload(outfit, "flex h-24 w-20 flex-col items-center justify-center gap-1")
+			</div>
+		}
+	</section>
+}
+
+templ outfitPhotoUpload(outfit service.Outfit, layout string) {
+	<form
+		hx-post={ fmt.Sprintf("/outfits/%s/photos", outfit.ID.String()) }
+		hx-encoding="multipart/form-data"
+		hx-ext="ignore:json-enc"
+		hx-trigger="change"
+		hx-target="#outfit-photos"
+		hx-swap="outerHTML"
+		hx-disabled-elt="find input"
+	>
+		<label class={ "border-border bg-surface hover:bg-card focus-within:ring-primary-strong cursor-pointer rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3", layout }>
+			<span class="text-xl" aria-hidden="true">📸</span>
+			<span class="text-foreground font-semibold">+ Photo</span>
+			<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
+		</label>
+		@components.UploadingIndicator("", "Uploading…")
+	</form>
 }

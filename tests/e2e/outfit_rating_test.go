@@ -68,7 +68,7 @@ func TestE2EOutfits_RatingHarmonyFromPhotos(t *testing.T) {
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: "Harmony Photo Blazer", Category: "Tops", Color: "Navy"})
 	createOutfitViaUI(t, page, "Harmony Navy Fit", "Harmony Photo Blazer")
 	openOutfit(t, page, "Harmony Navy Fit")
-	require.NoError(t, page.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#outfit-no-photo input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
 		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(600, 800)},
 	}))
 	require.NoError(t, expect.Locator(page.Locator("#outfit-photos img")).ToHaveCount(1))

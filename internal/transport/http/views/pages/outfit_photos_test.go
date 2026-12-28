@@ -20,10 +20,6 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 	}
 	photo := service.OutfitPhoto{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfits/me.jpg"}
 	unfit := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Leather Belt", Category: "Accessories"}}
-	bigTiles := []string{
-		`class="bg-surface flex h-40 w-32 items-end justify-center rounded-lg px-1 pb-1.5 sm:h-48 sm:w-40"`,
-		`class="border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-43 w-20 cursor-pointer`,
-	}
 	dressed := []string{
 		`id="outfit-gopher"`,
 		`aria-label="Gopher wearing Grey Crew Tee, Dark Straight Jeans, and Navy Overshirt"`,
@@ -44,7 +40,7 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 		{
 			name:    "no photo shows the gopher",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items},
-			want:    append(dressed, bigTiles...),
+			want:    dressed,
 			notWant: []string{`aria-label="View full size photo"`},
 		},
 		{
@@ -56,8 +52,8 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 		{
 			name:    "a photo hides the gopher",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items, Photos: []service.OutfitPhoto{photo}},
-			want:    []string{`aria-label="View full size photo"`, `flex h-24 w-20 cursor-pointer`},
-			notWant: append(append(dressed, "No photo yet"), bigTiles...),
+			want:    []string{`aria-label="View full size photo"`, `flex h-24 w-20 flex-col`},
+			notWant: append(dressed, "No photo yet"),
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,6 +62,8 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 			body := render(t, pages.OutfitPhotos(tt.outfit))
 
 			assert.Contains(t, body, `id="outfit-photos"`)
+			assert.Contains(t, body, `id="outfit-no-photo" hx-swap-oob="true"`)
+			assert.Contains(t, body, `hx-target="#outfit-photos"`)
 			assert.Contains(t, body, `name="image"`)
 			for _, want := range tt.want {
 				assert.Contains(t, body, want)

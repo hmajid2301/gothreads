@@ -36,6 +36,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 					<div id="outfit-panel-stack" role="tabpanel" aria-labelledby="outfit-tab-stack" x-show="view === 'stack'" x-cloak>
 						@outfitStack(in.Outfit)
 					</div>
+					@outfitNoPhoto(in.Outfit, false)
 				</div>
 				<div class="space-y-5">
 					@outfitTitle(in.Outfit, in.Today)
@@ -43,10 +44,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 					@outfitRatings(in.Outfit)
 					@outfitDetailItems(in.Outfit, in.Today)
 					@outfitWearHistory(in.Outfit, in.Today)
-					<section>
-						<h2 class="text-foreground mb-2 font-bold">You in this</h2>
-						@OutfitPhotos(in.Outfit)
-					</section>
+					@outfitPhotoStrip(in.Outfit)
 					if !in.Outfit.IsDraft {
 						@outfitShareLinks(in.ShareRows)
 					}

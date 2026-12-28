@@ -26,7 +26,7 @@ func TripBag(p service.Packing) []TripBagPiece {
 	rows := make([]TripBagPiece, 0, len(p.Rows))
 	for _, row := range p.Rows {
 		item := row.Piece.Item
-		rows = append(rows, TripBagPiece{Item: item, DaysWorn: len(row.Days), DueWash: item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold, Unused: row.Piece.Extra && len(row.Days) == 0 && !row.Piece.Worn})
+		rows = append(rows, TripBagPiece{Item: item, DaysWorn: len(row.Days), DueWash: item.Laundry.AtLimit(), Unused: row.Piece.Extra && len(row.Days) == 0 && !row.Piece.Worn})
 	}
 	return rows
 }

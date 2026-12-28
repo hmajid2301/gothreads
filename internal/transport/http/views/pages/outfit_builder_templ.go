@@ -3142,7 +3142,7 @@ func builderItemCard(item service.Item, trip *BuilderTrip, member bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 		}
-		if builderItemDueWash(item) {
+		if item.Laundry.AtLimit() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 243, "<span class=\"text-2xs border-border bg-accent text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold\">wash me!</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

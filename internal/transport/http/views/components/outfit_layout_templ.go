@@ -26,7 +26,7 @@ func outfitLayoutItems(items []service.Item) []service.Item {
 }
 
 func outfitLayoutWashDue(item service.Item) bool {
-	return item.InWash || item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
+	return item.InWash || item.Laundry.AtLimit()
 }
 
 func OutfitLayout(items []service.Item) templ.Component {

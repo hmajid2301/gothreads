@@ -100,10 +100,6 @@ func builderTripWarnings(items []service.Item, trip *BuilderTrip) []builderTripW
 	return warnings
 }
 
-func builderItemDueWash(item service.Item) bool {
-	return item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
-}
-
 func builderTripState(in OutfitBuilderInput) string {
 	trip := in.Trip
 	if trip == nil {

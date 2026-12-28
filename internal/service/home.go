@@ -33,8 +33,7 @@ func RecentOutfits(days []OutfitDay, limit int) []Outfit {
 func DueForWash(items []Item, limit int) []Item {
 	var due []Item
 	for _, item := range items {
-		l := item.Laundry
-		if item.InWash || (l.Threshold > NeverWashThreshold && l.WearsSinceWash >= l.Threshold) {
+		if item.InWash || item.Laundry.AtLimit() {
 			due = append(due, item)
 		}
 	}

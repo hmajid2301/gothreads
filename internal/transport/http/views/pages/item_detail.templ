@@ -562,7 +562,7 @@ templ itemCopyRow(pageID uuid.UUID, copy service.Item) {
 	<div class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-3 shadow-sm sm:gap-3">
 		if copy.InWash {
 			<span class="text-2xs border-border bg-info text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">in the wash</span>
-		} else if copy.Laundry.Threshold > 0 && copy.Laundry.WearsSinceWash >= copy.Laundry.Threshold {
+		} else if copy.Laundry.AtLimit() {
 			<span class="text-2xs border-border bg-accent text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">wash me!</span>
 		} else {
 			<span class="text-2xs border-border bg-secondary text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">fresh</span>

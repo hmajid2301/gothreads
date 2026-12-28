@@ -682,7 +682,7 @@ func builderPickerCard(v BuilderPickerView, item service.Item) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		if builderItemDueWash(item) {
+		if item.Laundry.AtLimit() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<span class=\"text-2xs border-border bg-accent text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold\">wash me!</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

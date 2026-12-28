@@ -78,7 +78,7 @@ func tripPickerOptions(p pages.TripPicker, outfits []service.Outfit, season stri
 			if bag[item.ID] {
 				option.InBag++
 			}
-			option.DueWash = option.DueWash || item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
+			option.DueWash = option.DueWash || item.Laundry.AtLimit()
 		}
 		if !p.Bag || option.InBag*2 >= len(outfit.Items) {
 			options = append(options, option)

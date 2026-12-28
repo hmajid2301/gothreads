@@ -136,7 +136,7 @@ templ builderPickerCard(v BuilderPickerView, item service.Item) {
 			if item.IsDraft {
 				@components.DraftBadge()
 			}
-			if builderItemDueWash(item) {
+			if item.Laundry.AtLimit() {
 				<span class="text-2xs border-border bg-accent text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold">wash me!</span>
 			}
 		</div>

@@ -76,6 +76,7 @@
   --color-ink: #3A1F3D;
   --color-sticker-edge: var(--color-ink);
   --color-gopher-cream: #FFE9D6;
+  --color-gopher-unknown: #B5ABA6;
   --color-gopher-garment: color-mix(in srgb, currentColor 84%, var(--color-white));
   --color-gopher-trim: color-mix(in srgb, currentColor 70%, var(--color-ink));
 
@@ -241,6 +242,7 @@
 [data-theme="dark"] {
   --color-background: #221726;
   --color-sticker-edge: #FFF4EC;
+  --color-gopher-unknown: #A99D98;
   --color-card: #2F2134;
   --color-surface: #3A2A40;
   --color-photo: #EDE6EF;

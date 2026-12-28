@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
@@ -110,9 +111,12 @@ func dressGopher(items []service.Item) gopherWardrobe {
 		if swatch == "" {
 			swatch = colours.Match(item.Name)
 		}
+		if swatch == "" {
+			swatch = gopherGarmentSwatch(item.Name)
+		}
 		colour := gopherSwatches[swatch]
 		if colour == "" {
-			colour = gopherSwatches[gopherDefaults[slot]]
+			colour = "text-gopher-unknown"
 		}
 		pattern := item.Pattern
 		if swatch == "Stripes" || strings.Contains(strings.ToLower(item.Name), "stripe") {
@@ -232,7 +236,23 @@ var (
 	gopherCoat      = regexp.MustCompile(`\b(?:coat|overcoat|raincoat|parka|trench|mac|blazer|suit)\b`)
 )
 
-var gopherDefaults = [gopherSlotCount]string{"White", "Navy", "Grey", "Navy", "Grey", "Grey", "Burgundy", "Brown"}
+func gopherGarmentSwatch(name string) string {
+	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	}) {
+		switch word {
+		case "jeans", "denim":
+			return "Blue"
+		case "chino", "chinos", "khaki", "khakis":
+			return "Beige"
+		case "cords", "corduroy":
+			return "Brown"
+		case "jogger", "joggers", "sweatpant", "sweatpants":
+			return "Grey"
+		}
+	}
+	return ""
+}
 
 var gopherSwatches = map[string]string{
 	"Beige": "text-swatch-beige", "Black": "text-swatch-black", "Blue": "text-swatch-blue", "Brown": "text-swatch-brown",

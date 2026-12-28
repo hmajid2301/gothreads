@@ -16,13 +16,13 @@ import (
 )
 
 type builderItem struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	ImageURL string `json:"imageUrl"`
-	Layer      int    `json:"layer"`
-	Outdoor    bool   `json:"outdoor"`
-	PhotoTone  components.PhotoTone `json:"photoTone"`
+	ID        string               `json:"id"`
+	Name      string               `json:"name"`
+	Category  string               `json:"category"`
+	ImageURL  string               `json:"imageUrl"`
+	Layer     int                  `json:"layer"`
+	Outdoor   bool                 `json:"outdoor"`
+	PhotoTone components.PhotoTone `json:"photoTone"`
 }
 
 type OutfitBuilderInput struct {
@@ -39,12 +39,12 @@ type OutfitBuilderInput struct {
 
 func builderItemData(item service.Item) templ.Attributes {
 	return templ.Attributes{
-		"data-id":        item.ID.String(),
-		"data-name":      item.Name,
-		"data-category":  item.Category,
-		"data-image-url": components.Thumb(item.ImageURL),
-		"data-layer":     fmt.Sprintf("%d", service.FlatLayLayer(item)),
-		"data-outdoor":   fmt.Sprintf("%t", service.IsOutdoorLayer(item)),
+		"data-id":         item.ID.String(),
+		"data-name":       item.Name,
+		"data-category":   item.Category,
+		"data-image-url":  components.Thumb(item.ImageURL),
+		"data-layer":      fmt.Sprintf("%d", service.FlatLayLayer(item)),
+		"data-outdoor":    fmt.Sprintf("%t", service.IsOutdoorLayer(item)),
 		"data-photo-tone": string(components.Tone(item.ImageLuminance)),
 	}
 }
@@ -491,4 +491,3 @@ func (in OutfitBuilderInput) detailsOpen() bool {
 	o := in.Outfit
 	return o != nil && (o.Description != "" || len(o.Tags) > 0 || len(o.Seasons) > 0)
 }
-

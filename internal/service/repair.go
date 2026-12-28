@@ -63,19 +63,19 @@ func RepairKindLabel(kind string) string {
 }
 
 type Repair struct {
-	ID, ItemID    uuid.UUID
-	Kind          string
-	Description   string
-	Cost          *Money
-	DoneBy        string
-	DroppedOn     *time.Time
-	DueOn, DoneOn *time.Time
-	Photos        []RepairPhoto
-	CreatedAt     time.Time
-	ItemName      string
-	ItemImageURL  string
+	ID, ItemID         uuid.UUID
+	Kind               string
+	Description        string
+	Cost               *Money
+	DoneBy             string
+	DroppedOn          *time.Time
+	DueOn, DoneOn      *time.Time
+	Photos             []RepairPhoto
+	CreatedAt          time.Time
+	ItemName           string
+	ItemImageURL       string
 	ItemImageLuminance *float32
-	ItemArchived  bool
+	ItemArchived       bool
 }
 
 type RepairPhoto struct {

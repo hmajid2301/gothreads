@@ -1,10 +1,10 @@
 package store_test
 
 import (
-	"slices"
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"testing"
 	"time"
 

@@ -84,7 +84,7 @@ type updateItemInput struct {
 
 type createItemInput struct {
 	itemFields
-	Quantity *int        `json:"quantity,omitempty" jsonschema:"how many identical ones you own, 1-12, default 1"`
+	Quantity *int         `json:"quantity,omitempty" jsonschema:"how many identical ones you own, 1-12, default 1"`
 	Photos   []photoInput `json:"photos,omitempty" jsonschema:"photos to attach"`
 }
 

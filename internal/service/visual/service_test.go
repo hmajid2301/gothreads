@@ -282,11 +282,11 @@ func TestUnitSweeperRunOnce(t *testing.T) {
 }
 
 type serviceDeps struct {
-	items    *mocks.MockItems
-	store    *mocks.MockStore
-	photos   *mocks.MockPhotos
-	embedder *aimocks.MockEmbedder
-	rembg    *servicemocks.MockBgRemover
+	items      *mocks.MockItems
+	store      *mocks.MockStore
+	photos     *mocks.MockPhotos
+	embedder   *aimocks.MockEmbedder
+	rembg      *servicemocks.MockBgRemover
 	enqueuer   *servicemocks.MockItemEmbedEnqueuer
 	dismissals *mocks.MockDismissals
 }

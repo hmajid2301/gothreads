@@ -14,9 +14,9 @@ import (
 
 	"gothreads/internal/identity"
 	jobprocessors "gothreads/internal/jobs/processors"
-	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/seed"
 	"gothreads/internal/service"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/queue"
 )
 

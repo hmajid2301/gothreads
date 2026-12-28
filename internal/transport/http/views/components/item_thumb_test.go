@@ -196,7 +196,7 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
-			name: "multiple copies show the count badge",
+			name:   "multiple copies show the count badge",
 			modify: func(d *components.ItemThumbData) { d.CopyCount = 3 },
 			check: func(t *testing.T, html string) {
 				t.Helper()
@@ -294,7 +294,7 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
-			name: "archived note shows under the name",
+			name:   "archived note shows under the name",
 			modify: func(d *components.ItemThumbData) { d.ArchivedNote = "sold on Vinted" },
 			check: func(t *testing.T, html string) {
 				t.Helper()

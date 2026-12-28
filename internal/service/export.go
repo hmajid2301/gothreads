@@ -1,12 +1,12 @@
 package service
 
 import (
-	"gothreads/internal/service/carelabel"
-
 	"context"
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"gothreads/internal/service/carelabel"
 
 	"github.com/gofrs/uuid/v5"
 )

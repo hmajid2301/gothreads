@@ -16,7 +16,7 @@ import (
 const MaxCopies = 12
 
 var (
-	ErrTooManyCopies = fmt.Errorf("you can own at most %d copies of an item", MaxCopies)
+	ErrTooManyCopies   = fmt.Errorf("you can own at most %d copies of an item", MaxCopies)
 	ErrCopySelection   = errors.New("pick copies of this item to archive")
 	ErrMixedCategories = errors.New("copies must all be in one category")
 )
@@ -29,10 +29,10 @@ type GroupCopiesInput struct {
 }
 
 type CreateCopiesInput struct {
-	UserID     uuid.UUID
-	SourceID   uuid.UUID
-	GroupID    uuid.UUID
-	Items      []CreateItemInput
+	UserID   uuid.UUID
+	SourceID uuid.UUID
+	GroupID  uuid.UUID
+	Items    []CreateItemInput
 }
 
 type ArchiveCopiesInput struct {
@@ -111,10 +111,10 @@ func (s *ItemService) AddItemCopies(ctx context.Context, in AddItemCopiesInput) 
 		items[i] = copyInput(src, images[i])
 	}
 	added, err := s.transactions.CreateCopies(ctx, CreateCopiesInput{
-		UserID:     in.UserID,
-		SourceID:   src.ID,
-		GroupID:    groupID,
-		Items:      items,
+		UserID:   in.UserID,
+		SourceID: src.ID,
+		GroupID:  groupID,
+		Items:    items,
 	})
 	if err != nil {
 		s.dropCopiedCovers(ctx, src.ImageURL, images)

@@ -30,8 +30,12 @@ func TestIntegrationDismissalStore(t *testing.T) {
 		name string
 		act  func() error
 	}{
-		{name: "stores a pair", act: func() error { return dismissals.DismissDuplicate(ctx, visual.DismissInput{ItemID: a.ID, OtherItemID: b.ID}) }},
-		{name: "the reverse pair is the same row", act: func() error { return dismissals.DismissDuplicate(ctx, visual.DismissInput{ItemID: b.ID, OtherItemID: a.ID}) }},
+		{name: "stores a pair", act: func() error {
+			return dismissals.DismissDuplicate(ctx, visual.DismissInput{ItemID: a.ID, OtherItemID: b.ID})
+		}},
+		{name: "the reverse pair is the same row", act: func() error {
+			return dismissals.DismissDuplicate(ctx, visual.DismissInput{ItemID: b.ID, OtherItemID: a.ID})
+		}},
 		{name: "another user's item is ignored", act: func() error {
 			return dismissals.DismissDuplicate(ctx, visual.DismissInput{ItemID: a.ID, OtherItemID: strangerItem.ID})
 		}},

@@ -132,16 +132,16 @@ type want struct {
 }
 
 type searchItemsInput struct {
-	Query       string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
-	Category    string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
-	Brand       string `json:"brand,omitempty"`
-	Color       string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
-	Swatch      string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
-	Pattern     string `json:"pattern,omitempty" jsonschema:"fabric pattern: none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; none for items without a pattern"`
-	Season      string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
-	Formality   string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
-	Favourite   bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
-	Archived    bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
+	Query        string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
+	Category     string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
+	Brand        string `json:"brand,omitempty"`
+	Color        string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
+	Swatch       string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
+	Pattern      string `json:"pattern,omitempty" jsonschema:"fabric pattern: none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; none for items without a pattern"`
+	Season       string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
+	Formality    string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
+	Favourite    bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
+	Archived     bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
 	Destination  string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
 	ExpandCopies bool   `json:"expand_copies,omitempty" jsonschema:"list every copy of a copy group instead of one result per group"`
 	Limit        int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`

@@ -67,9 +67,9 @@ func TestUnitUpdateItem_Quantity(t *testing.T) {
 			wantRedirect: fmt.Sprintf("/items/%s", itemID),
 		},
 		{
-			name:     "lowering without picking a copy changes nothing",
-			quantity: []string{"2"},
-			setup:    func(svc *mocks.MockItemService) { expectCopies(svc, item, copies) },
+			name:       "lowering without picking a copy changes nothing",
+			quantity:   []string{"2"},
+			setup:      func(svc *mocks.MockItemService) { expectCopies(svc, item, copies) },
 			wantStatus: http.StatusBadRequest,
 			wantBody:   "Pick which copies to archive",
 		},

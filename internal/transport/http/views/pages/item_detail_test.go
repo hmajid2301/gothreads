@@ -723,8 +723,14 @@ func TestUnitWearHistory(t *testing.T) {
 		{
 			name: "the weekday pattern moves into the caption above the grid",
 			events: []service.WearEvent{
-				{WornOn: day(time.December, 4)}, {WornOn: day(time.November, 27)}, {WornOn: day(time.November, 20)}, {WornOn: day(time.November, 13)},
-				{WornOn: day(time.November, 6)}, {WornOn: day(time.October, 30)}, {WornOn: day(time.December, 14), OutfitName: "Work"}, {WornOn: day(time.October, 13)},
+				{WornOn: day(time.December, 4)},
+				{WornOn: day(time.November, 27)},
+				{WornOn: day(time.November, 20)},
+				{WornOn: day(time.November, 13)},
+				{WornOn: day(time.November, 6)},
+				{WornOn: day(time.October, 30)},
+				{WornOn: day(time.December, 14), OutfitName: "Work"},
+				{WornOn: day(time.October, 13)},
 			},
 			want:    []string{"Worn 8 times · last on 14 Dec with Work", "Mostly Fridays"},
 			missing: []string{"most often", "streak"},

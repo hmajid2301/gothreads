@@ -167,9 +167,9 @@ var (
 	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:-light)?(?:/\d+)?(?:[\s"]|$)`)
 	lightTextRe      = regexp.MustCompile(`(?:^|[\s"])text-(?:foreground|white)(?:/\d+)?(?:[\s"]|$)`)
 	// ink stays plum in dark mode, so it is unreadable on card, surface and background.
-	neutralBgRe = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
-	inkRe       = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
-	inkMisuseRe = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
+	neutralBgRe     = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)
+	inkRe           = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
+	inkMisuseRe     = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-background\b`)
 	doubleQuoteRe   = regexp.MustCompile(`"[^"]*"`)
 	customUtilityRe = regexp.MustCompile(`(?m)^@utility ([a-z][a-z0-9-]*?)(-\*)? \{`)
 	singleQuoteRe   = regexp.MustCompile(`'[^']*'`)

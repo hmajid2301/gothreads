@@ -88,8 +88,10 @@ func TestIntegrationEmbeddingStore_SweepFunctions(t *testing.T) {
 	candidates, err := embeddings.ListItemsNeedingEmbedding(t.Context(), visual.ListNeedingEmbeddingInput{Key: embedKey, Limit: 1000})
 	require.NoError(t, err)
 	require.ElementsMatch(t, []visual.SweepCandidate{
-		{ItemID: missing.ID, UserID: userA}, {ItemID: staleKey.ID, UserID: userB},
-		{ItemID: staleModel.ID, UserID: userB}, {ItemID: staleDims.ID, UserID: userB},
+		{ItemID: missing.ID, UserID: userA},
+		{ItemID: staleKey.ID, UserID: userB},
+		{ItemID: staleModel.ID, UserID: userB},
+		{ItemID: staleDims.ID, UserID: userB},
 	}, candidates)
 	_, err = embeddings.GetItemEmbedding(ctxA, staleKey.ID)
 	require.ErrorIs(t, err, service.ErrNotFound, "the app role still cannot read other users' rows directly")

@@ -46,7 +46,7 @@ var staticFiles embed.FS
 
 const (
 	photoLightInterval = 10 * time.Minute
-	lowestJobPriority = 4
+	lowestJobPriority  = 4
 )
 
 var (
@@ -492,12 +492,12 @@ func mainLogic() error {
 		embedKey := visual.ModelKey{Model: conf.Embed.Model, Dims: conf.Embed.Dims}
 		embedStore := store.NewEmbeddingStore(pool)
 		visualService = visual.NewService(visual.NewServiceInput{
-			Logger:    logger,
-			Embedder:  ai.NewEmbedClient(ai.NewEmbedClientInput{BaseURL: conf.Embed.BaseURL, Model: conf.Embed.Model, Dims: conf.Embed.Dims}),
-			Store:     embedStore,
-			Items:     itemService,
-			Photos:    s3Client,
-			BgRemover: rembgClient,
+			Logger:     logger,
+			Embedder:   ai.NewEmbedClient(ai.NewEmbedClientInput{BaseURL: conf.Embed.BaseURL, Model: conf.Embed.Model, Dims: conf.Embed.Dims}),
+			Store:      embedStore,
+			Items:      itemService,
+			Photos:     s3Client,
+			BgRemover:  rembgClient,
 			Enqueuer:   itemJobEnqueuer,
 			Dismissals: store.NewDismissalStore(queries),
 			Key:        embedKey,

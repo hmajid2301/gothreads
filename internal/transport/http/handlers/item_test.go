@@ -1,8 +1,8 @@
 package handlers_test
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"

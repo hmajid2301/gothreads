@@ -131,7 +131,9 @@ func TestUnitItemService_SetCopyCount(t *testing.T) {
 			setup: func(p *itemTestPersistence) {
 				expectItemWithPhotos(p.MockItemQueries, anchor, nil)
 				p.EXPECT().ListCopies(mock.Anything, groupID).Return(copies, nil)
-				p.transactions.EXPECT().ArchiveCopies(mock.Anything, mock.MatchedBy(func(in service.ArchiveCopiesInput) bool { return in.GroupID == groupID && assert.ObjectsAreEqual([]uuid.UUID{third}, in.ItemIDs) })).Return(nil)
+				p.transactions.EXPECT().ArchiveCopies(mock.Anything, mock.MatchedBy(func(in service.ArchiveCopiesInput) bool {
+					return in.GroupID == groupID && assert.ObjectsAreEqual([]uuid.UUID{third}, in.ItemIDs)
+				})).Return(nil)
 			},
 			wantArchived: []uuid.UUID{third},
 		},
@@ -151,7 +153,9 @@ func TestUnitItemService_SetCopyCount(t *testing.T) {
 			setup: func(p *itemTestPersistence) {
 				expectItemWithPhotos(p.MockItemQueries, anchor, nil)
 				p.EXPECT().ListCopies(mock.Anything, groupID).Return(copies, nil)
-				p.transactions.EXPECT().ArchiveCopies(mock.Anything, mock.MatchedBy(func(in service.ArchiveCopiesInput) bool { return in.GroupID == groupID && assert.ObjectsAreEqual([]uuid.UUID{stranger}, in.ItemIDs) })).Return(service.ErrCopySelection)
+				p.transactions.EXPECT().ArchiveCopies(mock.Anything, mock.MatchedBy(func(in service.ArchiveCopiesInput) bool {
+					return in.GroupID == groupID && assert.ObjectsAreEqual([]uuid.UUID{stranger}, in.ItemIDs)
+				})).Return(service.ErrCopySelection)
 			},
 			wantErr: service.ErrCopySelection,
 		},

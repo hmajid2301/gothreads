@@ -111,7 +111,10 @@ func TestE2EOutfitBuilderGopherFollowsPickOrder(t *testing.T) {
 	pickBuilderItem(t, page, "Outerwear", jumperName)
 	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("aria-label", fmt.Sprintf("Gopher wearing %s", jumperName)), "the newest pick wins the shared slot")
 
-	require.NoError(t, builderSlot(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Remove %s", hoodieName)}).Click())
+	removeHoodie := builderSlot(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Remove %s", hoodieName)})
+	require.NoError(t, removeHoodie.Click())
+	require.NoError(t, expect.Locator(removeHoodie).ToHaveCount(0))
+	require.NoError(t, expect.Locator(builderSlot(page, "Tops").Locator("button[data-open-slot]:visible")).ToHaveAttribute("x-ref", "slot-empty-Tops"))
 	pickBuilderItem(t, page, "Tops", hoodieName)
 	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("aria-label", fmt.Sprintf("Gopher wearing %s", hoodieName)), "a re-picked item goes back on top")
 

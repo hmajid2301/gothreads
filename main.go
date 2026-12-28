@@ -339,7 +339,7 @@ func mainLogic() error {
 	insightsService := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
 		Trips: tripService, Calendar: wearStore, States: insightStateService, Weather: weatherService,
-		History: service.NewRecordedWeatherService(store.NewDayWeatherStore(pool)), Settings: settingsService,
+		History: recordedWeather, Settings: settingsService,
 	})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,

@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
@@ -52,32 +51,44 @@ func seedYear(t *testing.T, email string) {
 	require.NoError(t, seed.LoadYear(t.Context(), seed.LoadYearInput{Pool: seedPool, UserID: resolveUser(t, email).ID, Today: time.Now()}))
 }
 
+func seedCompletedYear(t *testing.T, email string) int {
+	t.Helper()
+	seedUser(t, email)
+	user := resolveUser(t, email)
+	lastYear := time.Now().UTC().Year() - 1
+	end := time.Date(lastYear, time.December, 31, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, seed.LoadYear(t.Context(), seed.LoadYearInput{Pool: seedPool, UserID: user.ID, Today: end}))
+
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	_, err := seedPool.Exec(ctx, `UPDATE items SET left_on = $2 WHERE user_id = $1 AND archived_at IS NOT NULL`, user.ID, end)
+	require.NoError(t, err)
+	return lastYear
+}
+
 func logWear(t *testing.T, email string, day time.Time) {
 	t.Helper()
-	ctx := identity.SetInContext(t.Context(), identity.User{UserID: resolveUser(t, email).ID, IsAuthenticated: true})
+	logWearDays(t, yearWeatherFixture{email: email, days: []time.Time{day}})
+}
+
+func logWearDays(t *testing.T, in yearWeatherFixture) {
+	t.Helper()
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: resolveUser(t, in.email).ID, IsAuthenticated: true})
 	rows, err := db.New(seedPool).ListItems(ctx, false)
 	require.NoError(t, err)
 	require.NotEmpty(t, rows)
-	_, err = store.NewWearStore(seedPool).CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: rows[0].Item.ID, WornOn: day, Source: service.WearSourceManual})
-	require.NoError(t, err)
+	wears := store.NewWearStore(seedPool)
+	for _, day := range in.days {
+		_, err := wears.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: rows[0].Item.ID, WornOn: day, Source: service.WearSourceManual})
+		require.NoError(t, err)
+	}
 }
 
-func seedYearWeather(t *testing.T, email string) {
+func seedRecordedWeather(t *testing.T, in yearWeatherFixture) {
 	t.Helper()
-	require.NoError(t, seed.LoadYearWeather(t.Context(), seed.LoadYearWeatherInput{Pool: seedPool, UserID: resolveUser(t, email).ID, Today: time.Now()}))
-}
-
-func seedWeatherOnLoggedDays(t *testing.T, email string, n int) {
-	t.Helper()
-	user := resolveUser(t, email)
+	user := resolveUser(t, in.email)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
-	rows, err := seedPool.Query(ctx, `SELECT DISTINCT worn_on FROM wear_history WHERE worn_on >= date_trunc('year', now())::date AND worn_on < now()::date ORDER BY worn_on LIMIT $1`, n)
-	require.NoError(t, err)
-	days, err := pgx.CollectRows(rows, pgx.RowTo[time.Time])
-	require.NoError(t, err)
-	require.Len(t, days, n)
 	weather := store.NewDayWeatherStore(seedPool)
-	for _, day := range days {
+	for _, day := range in.days {
 		require.NoError(t, weather.InsertDayWeather(ctx, service.RecordedWeather{
 			UserID: user.ID, Day: day, TempMinC: 2, TempMaxC: 9, PrecipitationMM: 4.1, WeatherCode: 61,
 			Latitude: 51.51, Longitude: -0.13, Timezone: "Europe/London", LocationName: "London",
@@ -91,4 +102,9 @@ func setUnits(t *testing.T, email string, units service.Units) {
 	user := resolveUser(t, email)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
 	require.NoError(t, store.NewSettingsStore(db.New(seedPool)).SetUnits(ctx, user.ID, units))
+}
+
+type yearWeatherFixture struct {
+	email string
+	days  []time.Time
 }

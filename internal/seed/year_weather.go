@@ -28,13 +28,16 @@ var weatherGap = [2]string{"02-03", "02-23"}
 var tripZones = map[string]string{"Lisbon": "Europe/Lisbon", "Copenhagen": "Europe/Copenhagen"}
 
 type LoadYearWeatherInput struct {
-	Pool   *pgxpool.Pool
-	UserID uuid.UUID
-	Today  time.Time
+	Pool  *pgxpool.Pool
+	User  service.User
+	Today time.Time
 }
 
 func LoadYearWeather(ctx context.Context, in LoadYearWeatherInput) error {
-	ctx = identity.SetInContext(ctx, identity.User{UserID: in.UserID, IsAuthenticated: true})
+	if in.User.OAuthSubject != fmt.Sprintf("seed:%s", in.User.Email) {
+		return nil
+	}
+	ctx = identity.SetInContext(ctx, identity.User{UserID: in.User.ID, IsAuthenticated: true})
 	weather := store.NewDayWeatherStore(in.Pool)
 	today := dateOnly(in.Today)
 	rng := rand.New(rand.NewPCG(uint64(today.Year()), 11))
@@ -44,7 +47,7 @@ func LoadYearWeather(ctx context.Context, in LoadYearWeatherInput) error {
 			continue
 		}
 		if err := weather.InsertDayWeather(ctx, seedDayWeather(seedDayWeatherInput{
-			userID: in.UserID, day: day, today: today, jitter: jitter, wet: wetRoll < weatherWetChance, rain: rain,
+			userID: in.User.ID, day: day, today: today, jitter: jitter, wet: wetRoll < weatherWetChance, rain: rain,
 		})); err != nil {
 			return fmt.Errorf("failed to seed weather for %s: %w", day.Format(time.DateOnly), err)
 		}

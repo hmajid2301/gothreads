@@ -14,6 +14,7 @@ import (
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
+	"gothreads/internal/store/db"
 )
 
 func TestIntegrationSeedYearWeather(t *testing.T) {
@@ -21,10 +22,12 @@ func TestIntegrationSeedYearWeather(t *testing.T) {
 
 	pool := gothreadstest.NewDB(t)
 	owner := uuid.Must(uuid.NewV7())
-	_, err := pool.Exec(t.Context(), `INSERT INTO users (id, email, name, oauth_subject, oauth_provider) VALUES ($1, $2, 'Seed', $2, 'test')`, owner, owner.String())
+	_, err := pool.Exec(t.Context(), `INSERT INTO users (id, email, name, oauth_subject, oauth_provider) VALUES ($1, $2, 'Seed', 'seed:' || $2, 'test')`, owner, owner.String())
+	require.NoError(t, err)
+	user, err := store.NewUserStore(db.New(pool)).GetUserByEmail(t.Context(), owner.String())
 	require.NoError(t, err)
 	today := time.Date(2026, time.December, 27, 0, 0, 0, 0, time.UTC)
-	in := LoadYearWeatherInput{Pool: pool, UserID: owner, Today: today}
+	in := LoadYearWeatherInput{Pool: pool, User: user, Today: today}
 
 	require.NoError(t, LoadYearWeather(t.Context(), in))
 	require.NoError(t, LoadYearWeather(t.Context(), in), "reloading keeps the recorded days")
@@ -43,4 +46,25 @@ func TestIntegrationSeedYearWeather(t *testing.T) {
 	assert.Equal(t, "Europe/Lisbon", lisbon.Timezone)
 	assert.Equal(t, service.WeatherHomeAssumed, rows[time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)].LocationBasis)
 	assert.Equal(t, service.WeatherHomeDaily, rows[today.AddDate(0, 0, -1)].LocationBasis)
+}
+
+func TestIntegrationSeedYearWeatherSkipsExistingRealAccounts(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	owner := uuid.Must(uuid.NewV7())
+	_, err := pool.Exec(t.Context(), `INSERT INTO users (id, email, name, oauth_subject, oauth_provider) VALUES ($1, 'real@example.com', 'Real', $2, 'authentik')`, owner, owner.String())
+	require.NoError(t, err)
+	user, err := store.NewUserStore(db.New(pool)).GetUserByEmail(t.Context(), "real@example.com")
+	require.NoError(t, err)
+	today := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
+
+	require.NoError(t, LoadYearWeather(t.Context(), LoadYearWeatherInput{Pool: pool, User: user, Today: today}))
+
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	rows, err := service.NewRecordedWeatherService(store.NewDayWeatherStore(pool)).ByRange(ctx, service.WeatherRangeInput{
+		UserID: owner, From: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC), Through: today,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, rows, "synthetic rows would prevent real collection on these dates")
 }

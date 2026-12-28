@@ -245,7 +245,7 @@ SET
     outerwear_type = sqlc.narg(outerwear_type),
     color_swatch = sqlc.narg(color_swatch),
     cover_colour_checked_url = CASE
-        WHEN sqlc.narg(color_swatch)::text IS NULL THEN ''
+        WHEN sqlc.narg(color_swatch)::text IS NULL AND NULLIF(color_swatch, '') IS NOT NULL THEN image_url
         ELSE cover_colour_checked_url
     END,
     formality = sqlc.narg(formality),
@@ -437,7 +437,7 @@ UPDATE items
 SET color_swatch = NULLIF(sqlc.arg(swatch)::text, ''), cover_colour_checked_url = image_url
 WHERE id = sqlc.arg(item_id) AND user_id = app_current_user_id()
     AND image_url = sqlc.arg(image_url)::text AND NULLIF(color_swatch, '') IS NULL
-    AND COALESCE(cover_colour_checked_url NOT IN ('', image_url), true);
+    AND cover_colour_checked_url IS DISTINCT FROM image_url;
 
 -- name: SetItemImageLuminance :execrows
 UPDATE items SET image_luminance = sqlc.narg(luminance)::real, image_luminance_checked_at = clock_timestamp()

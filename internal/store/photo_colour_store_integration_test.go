@@ -34,7 +34,8 @@ func TestIntegrationPhotoColourBackfill(t *testing.T) {
 		name, cover, swatch, want string
 		owner                     uuid.UUID
 		image                     []byte
-		candidate                 bool
+		candidate, save           bool
+		newCover                  string
 	}{
 		{name: "empty", owner: alice, cover: "/images/items/navy.png", image: navy, candidate: true, want: "Navy"},
 		{name: "another owner", owner: bob, cover: "/images/items/white.png", image: white, candidate: true, want: "White"},
@@ -42,6 +43,9 @@ func TestIntegrationPhotoColourBackfill(t *testing.T) {
 		{name: "opaque cover and a cut-out extra", owner: alice, cover: "/images/items/full.png", image: opaquePNG(t), candidate: true},
 		{name: "external cover", owner: alice, cover: "https://shop.example/coat.png"},
 		{name: "no cover", owner: alice},
+		{name: "empty swatch left empty", owner: alice, cover: "/images/items/navy.png", image: navy, save: true, candidate: true, want: "Navy"},
+		{name: "cleared swatch", owner: alice, cover: "/images/items/navy.png", image: navy, swatch: "Pink", save: true},
+		{name: "new cover after clear", owner: alice, cover: "/images/items/navy.png", swatch: "Pink", save: true, newCover: "/images/items/white.png", image: white, candidate: true, want: "White"},
 	}
 	ids := make([]uuid.UUID, len(tests))
 	var eligible []uuid.UUID
@@ -50,8 +54,16 @@ func TestIntegrationPhotoColourBackfill(t *testing.T) {
 		item, err := env.items.CreateItem(ctx, tt.owner, service.CreateItemInput{Name: tt.name, Category: "Tops", ImageURL: tt.cover, ColorSwatch: tt.swatch})
 		require.NoError(t, err)
 		ids[i] = item.ID
+		if tt.save {
+			item, err = env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Renamed", Category: "Tops"})
+			require.NoError(t, err)
+		}
+		if tt.newCover != "" {
+			item, err = env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: item.Name, Category: "Tops", ImageURL: tt.newCover})
+			require.NoError(t, err)
+		}
 		if tt.image != nil {
-			photos[tt.cover[len("/images/"):]] = tt.image
+			photos[item.ImageURL[len("/images/"):]] = tt.image
 		}
 		if tt.candidate {
 			eligible = append(eligible, item.ID)
@@ -122,20 +134,20 @@ func TestIntegrationSetCoverPhotoSwatch(t *testing.T) {
 	colourStore := store.NewPhotoColourStore(env.pool)
 	tests := []struct {
 		name, swatch, writeURL, want string
-		wrongUser, clear             bool
+		wrongUser, save              bool
 	}{
 		{name: "current empty cover", writeURL: "/images/current.png", want: "Navy"},
 		{name: "stale cover", writeURL: "/images/previous.png"},
 		{name: "user swatch added before save", swatch: "Pink", writeURL: "/images/current.png", want: "Pink"},
-		{name: "user clears a previous swatch", swatch: "Pink", clear: true, writeURL: "/images/current.png"},
-		{name: "user saves no swatch while backfill is measuring", clear: true, writeURL: "/images/current.png"},
+		{name: "user clears a previous swatch", swatch: "Pink", save: true, writeURL: "/images/current.png"},
+		{name: "user leaves swatch empty while backfill is measuring", save: true, writeURL: "/images/current.png", want: "Navy"},
 		{name: "another owner", writeURL: "/images/current.png", wrongUser: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			item, err := env.items.CreateItem(ctx, owner, service.CreateItemInput{Name: tt.name, Category: "Tops", ImageURL: "/images/current.png", ColorSwatch: tt.swatch})
 			require.NoError(t, err)
-			if tt.clear {
+			if tt.save {
 				_, err := env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: tt.name, Category: "Tops"})
 				require.NoError(t, err)
 			}

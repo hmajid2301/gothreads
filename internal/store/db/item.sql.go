@@ -1541,7 +1541,7 @@ UPDATE items
 SET color_swatch = NULLIF($1::text, ''), cover_colour_checked_url = image_url
 WHERE id = $2 AND user_id = app_current_user_id()
     AND image_url = $3::text AND NULLIF(color_swatch, '') IS NULL
-    AND COALESCE(cover_colour_checked_url NOT IN ('', image_url), true)
+    AND cover_colour_checked_url IS DISTINCT FROM image_url
 `
 
 type SetCoverPhotoSwatchParams struct {
@@ -2195,7 +2195,7 @@ SET
     outerwear_type = $18,
     color_swatch = $19,
     cover_colour_checked_url = CASE
-        WHEN $19::text IS NULL THEN ''
+        WHEN $19::text IS NULL AND NULLIF(color_swatch, '') IS NOT NULL THEN image_url
         ELSE cover_colour_checked_url
     END,
     formality = $20,

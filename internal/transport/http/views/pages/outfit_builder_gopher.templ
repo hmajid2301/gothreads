@@ -8,9 +8,9 @@ import (
 templ builderGopherPreview(items []service.Item) {
 	<div
 		class="col-span-2 flex items-center gap-3 sm:gap-4"
-		x-init="$watch('pickerSelected()', () => $nextTick(() => $dispatch('builder-selection-changed')))"
+		x-init="$watch('gopherIds()', () => $nextTick(() => $dispatch('builder-selection-changed')))"
 	>
-		<input type="hidden" id="builder-gopher-items" name="items" form="builder-gopher-query" :value="pickerSelected()"/>
+		<input type="hidden" id="builder-gopher-items" name="items" form="builder-gopher-query" :value="gopherIds()"/>
 		<figure
 			id="builder-gopher"
 			class="w-24 shrink-0 sm:w-28"

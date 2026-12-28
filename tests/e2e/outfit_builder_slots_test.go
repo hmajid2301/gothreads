@@ -92,3 +92,35 @@ func TestE2EOutfitBuilderPreselectsItems(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(builderPicker(page, "Tops")).ToBeVisible(), "the picker opens on the first empty slot")
 }
+
+func TestE2EOutfitBuilderGopherFollowsPickOrder(t *testing.T) {
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("builder-gopher-order@example.com"))
+	suffix := time.Now().Format("150405.000")
+	hoodieName := fmt.Sprintf("Grey Pullover Hoodie %s", suffix)
+	jumperName := fmt.Sprintf("Lambswool Jumper %s", suffix)
+	createItemViaAPI(t, page, hoodieName, "Tops")
+	createItemViaAPI(t, page, jumperName, "Outerwear")
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	gopher := page.Locator("#builder-gopher svg[role='img']")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+	waitForAlpine(t, page)
+	pickBuilderItem(t, page, "Tops", hoodieName)
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("aria-label", fmt.Sprintf("Gopher wearing %s", hoodieName)))
+	pickBuilderItem(t, page, "Outerwear", jumperName)
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("aria-label", fmt.Sprintf("Gopher wearing %s", jumperName)), "the newest pick wins the shared slot")
+
+	require.NoError(t, builderSlot(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Remove %s", hoodieName)}).Click())
+	pickBuilderItem(t, page, "Tops", hoodieName)
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("aria-label", fmt.Sprintf("Gopher wearing %s", hoodieName)), "a re-picked item goes back on top")
+
+	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(fmt.Sprintf("Gopher order %s", suffix)))
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+
+	list, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Items", Exact: playwright.Bool(true)}).Locator("xpath=..").InnerText()
+	require.NoError(t, err)
+	jumper, hoodie := strings.Index(list, jumperName), strings.Index(list, hoodieName)
+	require.True(t, jumper >= 0 && jumper < hoodie, "saved order should follow the rows (Outerwear, Tops), got %q", list)
+}

@@ -35,7 +35,7 @@ func TestUnitBuilderGopherInitialPreview(t *testing.T) {
 				assert.NotContains(t, body, `id="builder-gopher"`)
 				return
 			}
-			for _, want := range []string{`id="builder-gopher"`, `aria-label="` + tt.label + `"`, `viewBox="16 20 262 236"`, `hx-get="/outfits/new/gopher"`, `hx-sync="this:replace"`, `hx-target="this"`, `hx-include="#builder-gopher-items"`, `hx-trigger="builder-selection-changed from:body"`, `form="builder-gopher-query"`} {
+			for _, want := range []string{`id="builder-gopher"`, `aria-label="` + tt.label + `"`, `viewBox="16 20 262 236"`, `hx-get="/outfits/new/gopher"`, `hx-sync="this:replace"`, `hx-target="this"`, `hx-include="#builder-gopher-items"`, `hx-trigger="builder-selection-changed from:body"`, `form="builder-gopher-query"`, `:value="gopherIds()"`, `$watch('gopherIds()'`} {
 				assert.Contains(t, body, want)
 			}
 			assert.NotContains(t, body, `motion-safe:animate-gopher-pop`)

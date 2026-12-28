@@ -31,7 +31,7 @@ func builderGopherPreview(items []service.Item) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"col-span-2 flex items-center gap-3 sm:gap-4\" x-init=\"$watch('pickerSelected()', () => $nextTick(() => $dispatch('builder-selection-changed')))\"><input type=\"hidden\" id=\"builder-gopher-items\" name=\"items\" form=\"builder-gopher-query\" :value=\"pickerSelected()\"><figure id=\"builder-gopher\" class=\"w-24 shrink-0 sm:w-28\" aria-live=\"polite\" hx-get=\"/outfits/new/gopher\" hx-trigger=\"builder-selection-changed from:body\" hx-include=\"#builder-gopher-items\" hx-target=\"this\" hx-sync=\"this:replace\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"col-span-2 flex items-center gap-3 sm:gap-4\" x-init=\"$watch('gopherIds()', () => $nextTick(() => $dispatch('builder-selection-changed')))\"><input type=\"hidden\" id=\"builder-gopher-items\" name=\"items\" form=\"builder-gopher-query\" :value=\"gopherIds()\"><figure id=\"builder-gopher\" class=\"w-24 shrink-0 sm:w-28\" aria-live=\"polite\" hx-get=\"/outfits/new/gopher\" hx-trigger=\"builder-selection-changed from:body\" hx-include=\"#builder-gopher-items\" hx-target=\"this\" hx-sync=\"this:replace\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

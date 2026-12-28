@@ -2,6 +2,7 @@ package components_test
 
 import (
 	"bytes"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -81,8 +82,8 @@ func TestUnitDressedGopher(t *testing.T) {
 			require.NoError(t, components.DressedGopher(tt.input).Render(t.Context(), &buf))
 			html := buf.String()
 
-			assert.Contains(t, html, `aria-label="`+tt.label+`"`)
-			assert.Contains(t, html, `viewBox="`+tt.viewBox+`"`)
+			assert.Contains(t, html, fmt.Sprintf(`aria-label="%s"`, tt.label))
+			assert.Contains(t, html, fmt.Sprintf(`viewBox="%s"`, tt.viewBox))
 			assert.NotContains(t, html, "motion-safe:animate-gopher-pop")
 			for _, want := range tt.want {
 				assert.Contains(t, html, want)
@@ -128,31 +129,65 @@ func TestUnitDressedGopherStickerEdge(t *testing.T) {
 func TestUnitDressedGopherAnimate(t *testing.T) {
 	t.Parallel()
 
-	var buf bytes.Buffer
-	require.NoError(t, components.DressedGopher(components.DressedGopherInput{Variant: components.DressedGopherHanger, Animate: true}).Render(t.Context(), &buf))
+	for _, tt := range []struct {
+		name    string
+		animate bool
+	}{
+		{name: "animated", animate: true},
+		{name: "still"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Contains(t, buf.String(), "motion-safe:animate-gopher-pop")
+			html := renderGopher(t, components.DressedGopherInput{Variant: components.DressedGopherHanger, Animate: tt.animate})
+
+			assert.Equal(t, tt.animate, strings.Contains(html, "motion-safe:animate-gopher-pop"))
+		})
+	}
 }
 
 func TestUnitDressedGopherScopedIDs(t *testing.T) {
 	t.Parallel()
 
-	ids := regexp.MustCompile(`id="(gopher-[0-9a-f]{8})-silhouette"`)
-	prefix := func(in components.DressedGopherInput) string {
-		var buf bytes.Buffer
-		require.NoError(t, components.DressedGopher(in).Render(t.Context(), &buf))
-		m := ids.FindStringSubmatch(buf.String())
-		require.Len(t, m, 2)
-		assert.NotContains(t, buf.String(), `href="#gopher-silhouette"`)
-		return m[1]
-	}
 	tee := []service.Item{{Name: "White Crew Tee", Category: "Tops"}}
+	rain := components.DressedGopherInput{Items: tee, Variant: components.DressedGopherRain}
+	for _, tt := range []struct {
+		name  string
+		other components.DressedGopherInput
+		same  bool
+	}{
+		{name: "same scene shares defs", other: components.DressedGopherInput{Items: tee, Variant: components.DressedGopherRain, Animate: true}, same: true},
+		{name: "different variant", other: components.DressedGopherInput{Items: tee, Variant: components.DressedGopherSun}},
+		{name: "different items", other: components.DressedGopherInput{Variant: components.DressedGopherRain}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	rain := prefix(components.DressedGopherInput{Items: tee, Variant: components.DressedGopherRain})
+			base, other := gopherIDPrefix(t, rain), gopherIDPrefix(t, tt.other)
 
-	assert.Equal(t, rain, prefix(components.DressedGopherInput{Items: tee, Variant: components.DressedGopherRain, Animate: true}), "same scene shares defs")
-	assert.NotEqual(t, rain, prefix(components.DressedGopherInput{Items: tee, Variant: components.DressedGopherSun}))
-	assert.NotEqual(t, rain, prefix(components.DressedGopherInput{Variant: components.DressedGopherRain}))
+			assert.Equal(t, tt.same, base == other)
+		})
+	}
+}
+
+func renderGopher(t *testing.T, in components.DressedGopherInput) string {
+	t.Helper()
+
+	var buf bytes.Buffer
+	require.NoError(t, components.DressedGopher(in).Render(t.Context(), &buf))
+	return buf.String()
+}
+
+var gopherIDPattern = regexp.MustCompile(`id="(gopher-[0-9a-f]{8})-silhouette"`)
+
+func gopherIDPrefix(t *testing.T, in components.DressedGopherInput) string {
+	t.Helper()
+
+	html := renderGopher(t, in)
+	m := gopherIDPattern.FindStringSubmatch(html)
+	require.Len(t, m, 2)
+	assert.NotContains(t, html, `href="#gopher-silhouette"`)
+	return m[1]
 }
 
 func stickerEdge(t *testing.T, html string) (string, string) {

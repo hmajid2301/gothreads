@@ -60,14 +60,28 @@ func TestUnitGopherSlot(t *testing.T) {
 func TestUnitGopherNewestItemWins(t *testing.T) {
 	t.Parallel()
 
-	worn := dressGopher([]service.Item{
-		{Name: "White Crew Tee", Category: "Tops"},
-		{Name: "Navy Breton Tee", Category: "Tops"},
-		{Name: "Leather Belt", Category: "Accessories"},
-	})
+	tee := service.Item{Name: "White Crew Tee", Category: "Tops"}
+	breton := service.Item{Name: "Navy Breton Tee", Category: "Tops"}
+	belt := service.Item{Name: "Leather Belt", Category: "Accessories"}
+	hoodie := service.Item{Name: "Grey Pullover Hoodie", Category: "Tops"}
+	jumper := service.Item{Name: "Lambswool Jumper", Category: "Outerwear"}
+	for _, tt := range []struct {
+		name  string
+		items []service.Item
+		label string
+	}{
+		{name: "later top replaces earlier top", items: []service.Item{tee, breton, belt}, label: "Gopher wearing Navy Breton Tee"},
+		{name: "outerwear jumper picked after hoodie", items: []service.Item{hoodie, jumper}, label: "Gopher wearing Lambswool Jumper"},
+		{name: "hoodie picked after outerwear jumper", items: []service.Item{jumper, hoodie}, label: "Gopher wearing Grey Pullover Hoodie"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Equal(t, "Navy Breton Tee", worn[gopherTop].name)
-	assert.Equal(t, "Gopher wearing Navy Breton Tee", worn.label(DressedGopherDressed))
+			worn := dressGopher(tt.items)
+
+			assert.Equal(t, tt.label, worn.label(DressedGopherDressed))
+		})
+	}
 }
 
 func TestUnitGopherColour(t *testing.T) {

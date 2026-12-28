@@ -41,7 +41,7 @@ func TestUnitShowBuilderGopher(t *testing.T) {
 		{name: "malformed item", query: "wrong", status: http.StatusBadRequest},
 		{name: "too many distinct items", query: gopherIDList(51), status: http.StatusBadRequest},
 		{name: "fifty distinct items", query: gopherIDList(50), ids: gopherIDs(50), status: http.StatusOK, label: "Gopher holding an empty hanger"},
-		{name: "large repeated selection is deduplicated", query: strings.Repeat(tee.String()+",", 100) + tee.String(), ids: []uuid.UUID{tee}, items: []service.Item{oldTee}, status: http.StatusOK, label: "Gopher wearing White Tee"},
+		{name: "large repeated selection is deduplicated", query: fmt.Sprintf("%s%s", strings.Repeat(fmt.Sprintf("%s,", tee), 100), tee), ids: []uuid.UUID{tee}, items: []service.Item{oldTee}, status: http.StatusOK, label: "Gopher wearing White Tee"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -51,7 +51,7 @@ func TestUnitShowBuilderGopher(t *testing.T) {
 				svc.EXPECT().ListBuilderGopherItems(mock.Anything, tt.ids).Return(tt.items, nil).Once()
 			}
 			h := handlers.NewOutfitHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
-			req := authedRequest(t, http.MethodGet, "/outfits/new/gopher?items="+url.QueryEscape(tt.query), nil, owner)
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/outfits/new/gopher?items=%s", url.QueryEscape(tt.query)), nil, owner)
 			w := httptest.NewRecorder()
 
 			h.ShowBuilderGopher(w, req)
@@ -62,7 +62,7 @@ func TestUnitShowBuilderGopher(t *testing.T) {
 			}
 			if tt.status == http.StatusOK {
 				assert.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
-				assert.Contains(t, w.Body.String(), `aria-label="`+tt.label+`"`)
+				assert.Contains(t, w.Body.String(), fmt.Sprintf(`aria-label="%s"`, tt.label))
 				assert.Contains(t, w.Body.String(), `motion-safe:animate-gopher-pop`)
 			}
 		})

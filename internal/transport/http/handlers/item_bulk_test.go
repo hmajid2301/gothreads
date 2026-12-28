@@ -351,7 +351,8 @@ func TestUnitItemBulkHandler_CopiesPanel(t *testing.T) {
 		name     string
 		query    string
 		items    []service.Item
-		want     string
+		copies   []service.Item
+		want     []string
 		wantNot  string
 		lookedUp bool
 	}{
@@ -359,21 +360,29 @@ func TestUnitItemBulkHandler_CopiesPanel(t *testing.T) {
 			name:     "prefills the first name without its count",
 			query:    "?ids=" + a.String() + "&ids=" + b.String(),
 			items:    []service.Item{{ID: a, Name: "Navy socks (1 of 4)", Category: "Accessories"}, {ID: b, Name: "Navy socks (2 of 4)", Category: "Accessories"}},
-			want:     `value="Navy socks"`,
+			want:     []string{`value="Navy socks"`, "2 accessories → one card ×2", "bg-primary text-ink"},
+			lookedUp: true,
+		},
+		{
+			name:     "counts copies already grouped with the selection",
+			query:    "?ids=" + a.String() + "&ids=" + b.String(),
+			items:    []service.Item{{ID: a, Name: "White oxford", Category: "Tops", GroupID: &a}, {ID: b, Name: "White oxford", Category: "Tops"}},
+			copies:   []service.Item{{ID: a}, {ID: uuid.Must(uuid.NewV7())}, {ID: uuid.Must(uuid.NewV7())}},
+			want:     []string{"2 tops +2 already grouped → ×4"},
 			lookedUp: true,
 		},
 		{
 			name:     "mixed categories show a form error",
 			query:    "?ids=" + a.String() + "&ids=" + b.String(),
 			items:    []service.Item{{ID: a, Name: "Navy socks", Category: "Accessories"}, {ID: b, Name: "Navy tee", Category: "Tops"}},
-			want:     "Pick items from one category",
+			want:     []string{"Pick items from one category"},
 			wantNot:  `name="copy_name"`,
 			lookedUp: true,
 		},
 		{
 			name:    "one item is not enough",
 			query:   "?ids=" + a.String(),
-			want:    "Pick two or more items",
+			want:    []string{"Pick two or more items"},
 			wantNot: `name="copy_name"`,
 		},
 	}
@@ -386,6 +395,9 @@ func TestUnitItemBulkHandler_CopiesPanel(t *testing.T) {
 			if tt.lookedUp {
 				svc.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{a, b}).Return(tt.items, nil)
 			}
+			if tt.copies != nil {
+				svc.EXPECT().ActiveCopies(mock.Anything, tt.items[0]).Return(tt.copies, nil)
+			}
 			h := handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: svc, Validate: httptransport.NewRequestValidator(),
 			})
@@ -395,7 +407,9 @@ func TestUnitItemBulkHandler_CopiesPanel(t *testing.T) {
 			h.CopiesPanel(w, req)
 
 			require.Equal(t, http.StatusOK, w.Code)
-			assert.Contains(t, w.Body.String(), tt.want)
+			for _, want := range tt.want {
+				assert.Contains(t, w.Body.String(), want)
+			}
 			if tt.wantNot != "" {
 				assert.NotContains(t, w.Body.String(), tt.wantNot)
 			}

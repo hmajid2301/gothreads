@@ -24,6 +24,7 @@ type ItemBulkService interface {
 	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error)
 	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
 	ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)
+	ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error)
 }
 
 const groupCopiesAction = "group_copies"
@@ -237,5 +238,34 @@ func (h *ItemBulkHandler) CopiesPanel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{Name: service.CopyName(items[0].Name)})).ServeHTTP(w, r)
+	total, err := h.groupedTotal(r, items)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to count copies to group", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load the items")
+		return
+	}
+	templ.Handler(pages.BulkCopiesPanel(pages.BulkCopiesPanelInput{
+		Name: service.CopyName(items[0].Name), Category: items[0].Category, Selected: len(items), Total: total,
+	})).ServeHTTP(w, r)
+}
+
+func (h *ItemBulkHandler) groupedTotal(r *http.Request, items []service.Item) (int, error) {
+	total := 0
+	counted := make(map[uuid.UUID]bool, len(items))
+	for _, item := range items {
+		if item.GroupID == nil {
+			total++
+			continue
+		}
+		if counted[*item.GroupID] {
+			continue
+		}
+		counted[*item.GroupID] = true
+		copies, err := h.service.ActiveCopies(r.Context(), item)
+		if err != nil {
+			return 0, fmt.Errorf("failed to count copies of %s: %w", item.ID, err)
+		}
+		total += len(copies)
+	}
+	return total, nil
 }

@@ -674,7 +674,16 @@ templ bulkBar(view WardrobeView) {
 				}
 				@bulkCollectionPanel(view.Collections)
 				if !view.ShowArchived {
-					<div id="bulk-copies" x-show="panel === 'copies'" x-cloak aria-live="polite"></div>
+					<div
+						id="bulk-copies"
+						x-show="panel === 'copies'"
+						x-cloak
+						aria-live="polite"
+						hx-get="/items/bulk/copies"
+						hx-include="#bulk-items"
+						hx-trigger="copies-selection-changed delay:200ms"
+						x-init="$watch('selected', () => panel === 'copies' && $dispatch('copies-selection-changed'))"
+					></div>
 				}
 			</div>
 		</form>
@@ -765,8 +774,19 @@ templ formalityNudge(missing int) {
 }
 
 type BulkCopiesPanelInput struct {
-	Name  string
-	Error string
+	Name     string
+	Category string
+	Selected int
+	Total    int
+	Error    string
+}
+
+func (in BulkCopiesPanelInput) Outcome() string {
+	noun := service.CategoryNoun(in.Category, in.Selected)
+	if extra := in.Total - in.Selected; extra > 0 {
+		return fmt.Sprintf("%d %s +%d already grouped → ×%d", in.Selected, noun, extra, in.Total)
+	}
+	return fmt.Sprintf("%d %s → one card ×%d", in.Selected, noun, in.Total)
 }
 
 templ BulkCopiesPanel(in BulkCopiesPanelInput) {
@@ -793,9 +813,10 @@ templ BulkCopiesPanel(in BulkCopiesPanelInput) {
 				hx-target="#bulk-copies-error"
 				hx-swap="innerHTML"
 				:disabled="selected.length < 2"
-				class={ bulkButton, "disabled:opacity-50" }
+				class="border-border bg-primary text-ink hover:bg-primary-hover rounded-btn shadow-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
 			>Group as copies</button>
 		</div>
+		<p class="text-foreground mt-2 text-sm font-semibold" data-copies-outcome>{ in.Outcome() }</p>
 		<p class="text-muted-foreground mt-1 text-xs">Same thing, more than one: they become one card with a count. Clear the name to keep each one's own.</p>
 		<div id="bulk-copies-error" class="mt-2 empty:hidden"></div>
 	}

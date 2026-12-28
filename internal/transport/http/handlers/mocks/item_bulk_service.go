@@ -48,6 +48,74 @@ func (_m *MockItemBulkService) EXPECT() *MockItemBulkService_Expecter {
 	return &MockItemBulkService_Expecter{mock: &_m.Mock}
 }
 
+// ActiveCopies provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error) {
+	ret := _mock.Called(ctx, item)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ActiveCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.Item) ([]service.Item, error)); ok {
+		return returnFunc(ctx, item)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.Item) []service.Item); ok {
+		r0 = returnFunc(ctx, item)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.Item) error); ok {
+		r1 = returnFunc(ctx, item)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemBulkService_ActiveCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ActiveCopies'
+type MockItemBulkService_ActiveCopies_Call struct {
+	*mock.Call
+}
+
+// ActiveCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - item service.Item
+func (_e *MockItemBulkService_Expecter) ActiveCopies(ctx any, item any) *MockItemBulkService_ActiveCopies_Call {
+	return &MockItemBulkService_ActiveCopies_Call{Call: _e.mock.On("ActiveCopies", ctx, item)}
+}
+
+func (_c *MockItemBulkService_ActiveCopies_Call) Run(run func(ctx context.Context, item service.Item)) *MockItemBulkService_ActiveCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.Item
+		if args[1] != nil {
+			arg1 = args[1].(service.Item)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_ActiveCopies_Call) Return(items []service.Item, err error) *MockItemBulkService_ActiveCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemBulkService_ActiveCopies_Call) RunAndReturn(run func(ctx context.Context, item service.Item) ([]service.Item, error)) *MockItemBulkService_ActiveCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // BulkUpdate provides a mock function for the type MockItemBulkService
 func (_mock *MockItemBulkService) BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error) {
 	ret := _mock.Called(ctx, in)

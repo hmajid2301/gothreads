@@ -919,7 +919,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 
 	var kept []Item
-	if keepIDs := uniqueIDs(req.KeepItemIDs); len(keepIDs) > 0 {
+	if keepIDs := UniqueIDs(req.KeepItemIDs); len(keepIDs) > 0 {
 		kept, err = s.itemLister.ListItemsByID(ctx, keepIDs)
 		if err != nil {
 			return ai.OutfitSuggestion{}, fmt.Errorf("failed to list kept items for suggestion: %w", err)
@@ -1036,7 +1036,7 @@ func outfitNameItem(item Item) ai.OutfitNameItem {
 	}
 }
 
-func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
+func UniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	seen := make(map[uuid.UUID]bool, len(ids))
 	out := make([]uuid.UUID, 0, len(ids))
 	for _, id := range ids {

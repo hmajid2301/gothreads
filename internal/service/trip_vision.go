@@ -129,7 +129,7 @@ func tripReviewIDs(days []TripDay, packed []uuid.UUID, fixed []TripDay) []uuid.U
 	for _, day := range fixed {
 		ids = append(ids, day.ItemIDs...)
 	}
-	return uniqueIDs(ids)
+	return UniqueIDs(ids)
 }
 
 type tripReviewValidation struct {

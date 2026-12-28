@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,9 +66,7 @@ func (h *ItemHandler) checkCopyCount(w http.ResponseWriter, r *http.Request, ite
 	if want == len(active) {
 		return nil, true
 	}
-	ids := parseIDs(req.ArchiveIDs)
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	ids = slices.Compact(ids)
+	ids := service.UniqueIDs(parseIDs(req.ArchiveIDs))
 	if want < len(active) && len(ids) != len(active)-want {
 		msg, _ := copyErrorMessage(service.ErrCopySelection)
 		response.ErrorWithToast(w, r, http.StatusBadRequest, msg)

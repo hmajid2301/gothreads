@@ -12,7 +12,6 @@ const (
 	maxSamples  = 1 << 18
 )
 
-// ok is false when the image has no transparent pixels (it kept its background) or no opaque ones.
 func MeasureLuminance(data []byte) (luminance float64, ok bool, err error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {

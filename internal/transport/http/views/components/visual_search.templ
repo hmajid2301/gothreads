@@ -109,7 +109,7 @@ templ DuplicatesCleared() {
 
 templ DuplicateMarked(match service.Item) {
 	<div id={ ItemDuplicatesID } role="status" class="border-border bg-secondary text-ink rounded-card border-3 p-4 text-sm font-semibold">
-		{ fmt.Sprintf("Now ×%d · grouped with %s", max(match.CopyCount, 2), match.Name) }
+		{ fmt.Sprintf("Now ×%d · grouped with %s", match.CopyCount, match.Name) }
 	</div>
 }
 

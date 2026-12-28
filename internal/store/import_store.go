@@ -600,7 +600,7 @@ func (r *replacer) insightStates(ctx context.Context) error {
 func (r *replacer) dismissals(ctx context.Context) error {
 	for _, d := range r.e.Dismissals {
 		if err := r.q.ImportDuplicateDismissal(ctx, db.ImportDuplicateDismissalParams{ItemID: d.ItemID, OtherItemID: d.OtherItemID, CreatedAt: tsOrNow(d.CreatedAt)}); err != nil {
-			return err
+			return fmt.Errorf("failed to import duplicate dismissal: %w", err)
 		}
 	}
 	return nil

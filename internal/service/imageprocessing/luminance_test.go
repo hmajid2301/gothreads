@@ -70,7 +70,6 @@ type garment struct {
 	halo   *color.NRGBA
 }
 
-// cutout draws a garment in the middle of a transparent 48x48 canvas, like a background-removed photo.
 func cutout(t *testing.T, g garment) []byte {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, 48, 48))

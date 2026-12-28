@@ -218,6 +218,32 @@ func TestUnitInheritedInkOnNeutral(t *testing.T) {
 			name: "a closed ink block no longer applies",
 			html: `<div class="bg-highlight text-ink"></div><p class="bg-card">ok</p>`,
 		},
+		{
+			name: "a dark-mode text colour fixes the only theme where ink fails",
+			html: `<div class="bg-highlight text-ink"><span class="bg-card dark:text-foreground">x</span></div>`,
+		},
+		{
+			name: "a hover or breakpoint text colour does not count as setting one",
+			html: `<div class="bg-highlight text-ink"><span class="bg-card hover:text-foreground md:text-foreground">x</span></div>`,
+			bad:  true,
+		},
+		{
+			name: "an alpine class binding before the static class is not read as the class",
+			html: `<div class="bg-highlight text-ink"><span :class="open && 'text-foreground'" class="bg-card">x</span></div>`,
+			bad:  true,
+		},
+		{
+			name: "known gap: a child component lives in another file and is not seen",
+			html: `<div class="bg-highlight text-ink">@components.Chip()</div>`,
+		},
+		{
+			name: "known gap: classes from a Go helper are not seen",
+			html: `<div class="bg-highlight text-ink"><span class={ chipClass() }>x</span></div>`,
+		},
+		{
+			name: "known gap: a class expression is read only up to its first closing brace",
+			html: `<div class="bg-highlight text-ink"><span class={ chip(Opts{Big: true}), "bg-card" }>x</span></div>`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -233,12 +259,11 @@ func TestUnitInheritedInkOnNeutral(t *testing.T) {
 
 var (
 	tagRe      = regexp.MustCompile(`<(/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*?)(/?)>`)
-	classValRe = regexp.MustCompile(`\bclass=("[^"]*"|\{[^}]*\})`)
-	textUseRe  = regexp.MustCompile(`(?:^|[\s"'{])text-([a-z][a-z0-9-]*)`)
+	classValRe = regexp.MustCompile(`(?:^|\s)class=("[^"]*"|\{[^}]*\})`)
+	textUseRe  = regexp.MustCompile(`(?:^|[\s"'{])((?:[a-z0-9-]+:)*)text-([a-z][a-z0-9-]*)`)
 	voidTags   = map[string]bool{"img": true, "input": true, "br": true, "hr": true, "meta": true, "link": true, "source": true, "area": true, "col": true, "wbr": true}
 )
 
-// inheritedInkOnNeutral flags elements on a card, surface or background fill whose text colour is inherited from an ink ancestor.
 func inheritedInkOnNeutral(css, content string) []string {
 	type frame struct {
 		tag string
@@ -278,10 +303,13 @@ func inheritedInkOnNeutral(css, content string) []string {
 
 func textColour(css, classes string) (set, ink bool) {
 	for _, m := range textUseRe.FindAllStringSubmatch(classes, -1) {
-		name := m[1]
+		variant, name := m[1], m[2]
+		if variant != "" && variant != "dark:" {
+			continue
+		}
 		if name == "white" || name == "black" || strings.Contains(css, fmt.Sprintf("--color-%s:", name)) {
 			set = true
-			ink = ink || name == "ink"
+			ink = ink || (variant == "" && name == "ink")
 		}
 	}
 	return set, ink

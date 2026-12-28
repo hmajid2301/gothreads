@@ -36,7 +36,6 @@ func Cosine(a, b []float32) float32 {
 	return dot
 }
 
-// hitPool keeps published, active items with a current embedding, minus the query item, its copies and skipped groups.
 func hitPool(items []service.Item, vectors map[uuid.UUID][]float32, query service.Item, skip map[uuid.UUID]bool) []candidate {
 	pool := make([]candidate, 0, len(items))
 	for _, item := range items {
@@ -69,7 +68,6 @@ func skippedGroups(items []service.Item, skip map[uuid.UUID]bool) map[uuid.UUID]
 	return out
 }
 
-// collapseCopies keeps the best-ranked hit of each copy group, carrying the group's active copy count.
 func collapseCopies(ranked []Hit, items []service.Item) []Hit {
 	counts := make(map[uuid.UUID]int)
 	for _, item := range items {

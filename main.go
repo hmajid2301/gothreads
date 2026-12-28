@@ -46,7 +46,6 @@ var staticFiles embed.FS
 
 const (
 	photoLightInterval = 10 * time.Minute
-	// River runs priority 1 first and 4 last.
 	lowestJobPriority = 4
 )
 

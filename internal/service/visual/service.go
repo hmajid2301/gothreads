@@ -250,13 +250,16 @@ func (s *Service) DismissDuplicate(ctx context.Context, in DismissInput) error {
 	}
 	for _, id := range []uuid.UUID{in.ItemID, in.OtherItemID} {
 		if _, err := s.items.GetItem(ctx, id); err != nil {
-			return err
+			return fmt.Errorf("failed to load item to dismiss: %w", err)
 		}
 	}
 	if s.dismiss == nil {
 		return nil
 	}
-	return s.dismiss.DismissDuplicate(ctx, in)
+	if err := s.dismiss.DismissDuplicate(ctx, in); err != nil {
+		return fmt.Errorf("failed to dismiss duplicate: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) dismissedWith(ctx context.Context, itemID uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -265,7 +268,7 @@ func (s *Service) dismissedWith(ctx context.Context, itemID uuid.UUID) (map[uuid
 	}
 	ids, err := s.dismiss.ListDismissedWith(ctx, itemID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to list dismissed look-alikes: %w", err)
 	}
 	out := make(map[uuid.UUID]bool, len(ids))
 	for _, id := range ids {
@@ -274,7 +277,6 @@ func (s *Service) dismissedWith(ctx context.Context, itemID uuid.UUID) (map[uuid
 	return out, nil
 }
 
-// rankPool ranks the pool against vec, leaving out the query's copy group and the groups of skipped items, and keeps one hit per copy group.
 func (s *Service) rankPool(ctx context.Context, vec []float32, query service.Item, skip map[uuid.UUID]bool) ([]Hit, error) {
 	items, err := s.items.ListItems(ctx)
 	if err != nil {

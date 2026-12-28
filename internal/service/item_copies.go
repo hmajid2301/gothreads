@@ -64,7 +64,7 @@ func CopyName(name string) string {
 }
 
 func (s *ItemService) GroupItemsAsCopies(ctx context.Context, in GroupCopiesInput) ([]Item, error) {
-	ids := uniqueIDs(in.ItemIDs)
+	ids := UniqueIDs(in.ItemIDs)
 	ids = slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id == uuid.Nil })
 	if len(ids) < 2 {
 		return nil, ErrInvalidItem
@@ -184,7 +184,7 @@ func (s *ItemService) SetCopyCount(ctx context.Context, in SetCopyCountInput) (C
 		added, err := s.AddItemCopies(ctx, AddItemCopiesInput{UserID: in.UserID, ItemID: item.ID, Count: in.Count - len(active)})
 		return CopyCountResult{Added: added}, err
 	case in.Count < len(active):
-		ids := uniqueIDs(in.ArchiveIDs)
+		ids := UniqueIDs(in.ArchiveIDs)
 		if len(ids) != len(active)-in.Count {
 			return CopyCountResult{}, ErrCopySelection
 		}
@@ -200,7 +200,7 @@ func (s *ItemService) ArchiveCopies(ctx context.Context, item Item, ids []uuid.U
 	if item.GroupID == nil || len(ids) == 0 {
 		return ErrCopySelection
 	}
-	if err := s.transactions.ArchiveCopies(ctx, ArchiveCopiesInput{GroupID: *item.GroupID, ItemIDs: uniqueIDs(ids), LeftOn: s.today(ctx)}); err != nil {
+	if err := s.transactions.ArchiveCopies(ctx, ArchiveCopiesInput{GroupID: *item.GroupID, ItemIDs: UniqueIDs(ids), LeftOn: s.today(ctx)}); err != nil {
 		if errors.Is(err, ErrCopySelection) {
 			return err
 		}

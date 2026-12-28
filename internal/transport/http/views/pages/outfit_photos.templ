@@ -11,7 +11,7 @@ templ OutfitPhotos(outfit service.Outfit) {
 	<div id="outfit-photos" class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
 		if len(outfit.Photos) == 0 {
 			<figure id="outfit-gopher" class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
-				<span class="bg-surface flex h-24 w-20 items-end justify-center rounded-lg px-1 pb-1.5">
+				<span class="bg-surface flex h-40 w-32 items-end justify-center rounded-lg px-1 pb-1.5 sm:h-48 sm:w-40">
 					@components.DressedGopher(components.DressedGopherInput{Items: outfit.Items, Variant: components.DressedGopherDressed})
 				</span>
 			</figure>
@@ -39,7 +39,7 @@ templ OutfitPhotos(outfit service.Outfit) {
 			hx-swap="outerHTML"
 			hx-disabled-elt="find input"
 		>
-			<label class="border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3">
+			<label class={ outfitPhotoAddClass(len(outfit.Photos) == 0) }>
 				<span class="text-xl" aria-hidden="true">📸</span>
 				<span class="text-foreground font-semibold">+ Photo</span>
 				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
@@ -57,4 +57,12 @@ templ OutfitPhotos(outfit service.Outfit) {
 			</p>
 		}
 	</div>
+}
+
+// The empty-state "+ Photo" tile matches the gopher frame's outer height (h-40/h-48 + p-1 + border-2).
+func outfitPhotoAddClass(empty bool) string {
+	if empty {
+		return "border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-43 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3 sm:h-51"
+	}
+	return "border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3"
 }

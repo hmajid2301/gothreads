@@ -20,6 +20,10 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 	}
 	photo := service.OutfitPhoto{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfits/me.jpg"}
 	unfit := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Leather Belt", Category: "Accessories"}}
+	bigTiles := []string{
+		`class="bg-surface flex h-40 w-32 items-end justify-center rounded-lg px-1 pb-1.5 sm:h-48 sm:w-40"`,
+		`class="border-border bg-surface hover:bg-card focus-within:ring-primary-strong flex h-43 w-20 cursor-pointer`,
+	}
 	dressed := []string{
 		`id="outfit-gopher"`,
 		`aria-label="Gopher wearing Grey Crew Tee, Dark Straight Jeans, and Navy Overshirt"`,
@@ -40,7 +44,7 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 		{
 			name:    "no photo shows the gopher",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items},
-			want:    dressed,
+			want:    append(dressed, bigTiles...),
 			notWant: []string{`aria-label="View full size photo"`},
 		},
 		{
@@ -52,8 +56,8 @@ func TestUnitOutfitPhotosGopher(t *testing.T) {
 		{
 			name:    "a photo hides the gopher",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: items, Photos: []service.OutfitPhoto{photo}},
-			want:    []string{`aria-label="View full size photo"`},
-			notWant: append(dressed, "No photo yet"),
+			want:    []string{`aria-label="View full size photo"`, `flex h-24 w-20 cursor-pointer`},
+			notWant: append(append(dressed, "No photo yet"), bigTiles...),
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -241,17 +241,17 @@ type sizeStepperInput struct {
 templ sizeStepper(row service.SizeRow, in sizeStepperInput) {
 	<div role="group" aria-label={ fmt.Sprintf("%s size", in.Name) } class={ sizeStepperClass(row.Saved != nil) }>
 		<span class="text-muted-foreground pr-1 pl-2.5 text-xs font-medium" aria-hidden="true">{ in.Short }</span>
-		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "down", Label: "−", Step: in.Down})
+		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "down", Icon: "minus", Step: in.Down})
 		<b class="text-foreground min-w-10 text-center text-sm tabular-nums" aria-label={ fmt.Sprintf("%s %d", in.Name, in.Value) }>{ fmt.Sprint(in.Value) }</b>
-		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "up", Label: "＋", Step: in.Up})
+		@sizeStepButton(row, sizeStepButtonInput{Name: in.Name, Dir: "up", Icon: "plus", Step: in.Up})
 	</div>
 }
 
 type sizeStepButtonInput struct {
-	Name  string
-	Dir   string
-	Label string
-	Step  service.WaistLegStep
+	Name string
+	Dir  string
+	Icon string
+	Step service.WaistLegStep
 }
 
 templ sizeStepButton(row service.SizeRow, in sizeStepButtonInput) {
@@ -271,7 +271,9 @@ templ sizeStepButton(row service.SizeRow, in sizeStepButtonInput) {
 			aria-label={ fmt.Sprintf("%s %s", strings.ToUpper(in.Name[:1])+in.Name[1:], in.Dir) }
 		}
 		class="bg-surface text-foreground flex h-9 w-8 cursor-pointer items-center justify-center font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-	>{ in.Label }</button>
+	>
+		@components.Icon(in.Icon, "h-3.5 w-3.5")
+	</button>
 }
 
 templ sizeExceptions(row service.SizeRow) {

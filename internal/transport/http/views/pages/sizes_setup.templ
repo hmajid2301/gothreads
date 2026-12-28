@@ -199,8 +199,10 @@ templ setupStepper(row service.SizeRow, in setupStepperInput) {
 				aria-label={ fmt.Sprintf("%s down", in.Name) }
 				@click={ fmt.Sprintf("%s--", in.Name) }
 				:disabled={ fmt.Sprintf("%s <= %d", in.Name, in.Min) }
-				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center text-xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
-			>−</button>
+				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+			>
+				@components.Icon("minus", "h-5 w-5")
+			</button>
 			<b id={ fmt.Sprintf("setup-%s-%s", row.Key, in.Name) } x-text={ in.Name } aria-live="polite" class="text-foreground w-16 text-center text-3xl tabular-nums">{ setupStepperValue(row, in.Name) }</b>
 			<button
 				type="button"
@@ -208,8 +210,10 @@ templ setupStepper(row service.SizeRow, in setupStepperInput) {
 				aria-label={ fmt.Sprintf("%s up", in.Name) }
 				@click={ fmt.Sprintf("%s++", in.Name) }
 				:disabled={ fmt.Sprintf("%s >= %d", in.Name, in.Max) }
-				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center text-xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
-			>＋</button>
+				class="bg-surface text-foreground flex h-14 w-12 cursor-pointer items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+			>
+				@components.Icon("plus", "h-5 w-5")
+			</button>
 		</div>
 	</div>
 }

@@ -8,7 +8,14 @@ import (
 )
 
 templ OutfitPhotos(outfit service.Outfit) {
-	<div id="outfit-photos" class="scrollbar-hide flex gap-2 overflow-x-auto">
+	<div id="outfit-photos" class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
+		if len(outfit.Photos) == 0 {
+			<figure id="outfit-gopher" class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
+				<span class="bg-surface flex h-24 w-20 items-end justify-center rounded-lg px-1 pb-1.5">
+					@components.DressedGopher(components.DressedGopherInput{Items: outfit.Items, Variant: components.DressedGopherDressed})
+				</span>
+			</figure>
+		}
 		for _, photo := range outfit.Photos {
 			<div class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
 				<button type="button" data-full={ photo.ImageURL } data-alt={ outfit.Name } @click={ openPhotoLightbox } aria-label="View full size photo" class="block cursor-zoom-in">
@@ -39,5 +46,11 @@ templ OutfitPhotos(outfit service.Outfit) {
 			</label>
 			@components.UploadingIndicator("", "Uploading…")
 		</form>
+		if len(outfit.Photos) == 0 {
+			<p class="text-muted-foreground max-w-48 min-w-0 self-center text-xs">
+				No photo yet, here’s the gopher in it.
+				<span class="text-foreground font-semibold">Snap one next time you wear it.</span>
+			</p>
+		}
 	</div>
 }

@@ -14,6 +14,7 @@ import (
 
 type HomeView struct {
 	Today         time.Time
+	Now           time.Time
 	Day           *service.OutfitDay
 	Week          []service.WeekDay
 	WornCount     int
@@ -38,7 +39,7 @@ func (v HomeView) shortLocation() string {
 templ Home(view HomeView) {
 	@layouts.Base("Home", "home") {
 		<div class="flex flex-col gap-6 sm:gap-8">
-			<header class="flex items-start justify-between gap-4 sm:items-end sm:gap-6">
+			<header class="flex items-end justify-between gap-3 sm:gap-6">
 				<div class="max-w-3xl min-w-0">
 					{{ location := view.shortLocation() }}
 					<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
@@ -49,7 +50,7 @@ templ Home(view HomeView) {
 					</p>
 					<h1 class="text-foreground mt-2 text-3xl leading-tight font-bold sm:text-5xl">What are you <span class="mark-highlight px-1">wearing</span> today?</h1>
 				</div>
-				@homeWeatherSticker(view.Weather)
+				@HomeAvatar(view)
 			</header>
 			<div class="flex flex-col gap-4 empty:hidden">
 				if view.TripWash != nil {
@@ -74,30 +75,66 @@ templ Home(view HomeView) {
 	}
 }
 
-templ homeWeatherSticker(report service.WeatherReport) {
-	if report.Unavailable() {
-		<a id="weather-sticker" href="/settings" class="bg-surface text-foreground border-border flex h-24 w-24 shrink-0 rotate-6 flex-col items-center justify-center rounded-full border-3 border-dashed p-2 text-center text-sm font-semibold sm:h-32 sm:w-32">
-			<span aria-hidden="true" class="text-2xl sm:text-3xl">🌥️</span>
-			No forecast
-		</a>
-	} else if report.Location == nil {
-		<a id="weather-sticker" href="/settings" class="bg-highlight text-ink border-border shadow-card flex h-24 w-24 shrink-0 rotate-6 flex-col items-center justify-center rounded-full border-3 p-2 text-center text-sm font-semibold sm:h-32 sm:w-32">
-			<span aria-hidden="true" class="text-2xl sm:text-3xl">📍</span>
-			Set your location
-		</a>
+templ HomeAvatar(view HomeView) {
+	{{ g := homeGopherFor(view) }}
+	<figure
+		id="home-avatar"
+		hx-get="/"
+		hx-select="#home-avatar"
+		hx-swap="outerHTML"
+		hx-trigger="calendar-day-changed from:body"
+		hx-disinherit="*"
+		aria-label={ g.label }
+		class="relative -mb-3 w-24 shrink-0 sm:-mb-6 sm:w-48"
+	>
+		<div aria-hidden="true">
+			@components.DressedGopher(components.DressedGopherInput{Items: view.dayItems(), Variant: g.variant})
+		</div>
+		switch g.bubble.kind {
+			case homeBubbleDressMe:
+				<button
+					type="button"
+					id="home-avatar-dress"
+					data-day-editor-fallback="today-card"
+					hx-get={ dayURL(view.Today, "/edit", false) }
+					hx-target="#day-editor"
+					hx-swap="innerHTML"
+					hx-sync="#day-editor:replace"
+					class={ homeBubbleClass(g.bubble.kind) }
+				>
+					@homeBubbleText(g.bubble)
+				</button>
+			case homeBubbleWeather:
+				<span class={ homeBubbleClass(g.bubble.kind) }>
+					@homeBubbleText(g.bubble)
+				</span>
+		}
+	</figure>
+}
+
+templ homeBubbleText(b homeBubble) {
+	if b.short == b.text {
+		{ b.text }
+	} else {
+		<span class="sm:hidden">{ b.short }</span>
+		<span class="max-sm:hidden">{ b.text }</span>
 	}
+	<span aria-hidden="true" class={ homeBubbleTailClass(b.kind) }></span>
 }
 
 func swapChipID(item service.Item) string {
 	return fmt.Sprintf("swap-chip-%s", item.ID)
 }
 
-func (v HomeView) hourHints() []service.HourHint {
-	var items []service.Item
-	if v.Day != nil {
-		items = v.Day.Items
+func (v HomeView) dayItems() []service.Item {
+	if v.Day == nil {
+		return nil
 	}
-	return service.HourHints(v.Weather.Hours, items)
+	return v.Day.Items
+}
+
+func (v HomeView) hourHints() []service.HourHint {
+	return service.HourHints(v.Weather.Hours, v.dayItems())
 }
 
 func homeHourClass(rain bool) string {

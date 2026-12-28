@@ -392,6 +392,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		PastPlans:     pastPlans,
 		Summary:       summary,
 		Today:         today,
+		Now:           wallClock(ctx),
 		Day:           day,
 		Week:          week,
 		WornCount:     wornCount,
@@ -402,6 +403,13 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Home(view)).ServeHTTP(w, r)
+}
+
+// Hourly forecast times are local wall-clock times stored as UTC, so "now"
+// has to be expressed the same way to compare against them.
+func wallClock(ctx context.Context) time.Time {
+	n := clock.Now(ctx).In(clock.Location(ctx))
+	return time.Date(n.Year(), n.Month(), n.Day(), n.Hour(), n.Minute(), n.Second(), 0, time.UTC)
 }
 
 func (h *WardrobeHandler) openRepairs(ctx context.Context) []service.Repair {

@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,16 +45,16 @@ func TestUnitHomeHeadline(t *testing.T) {
 			missing: []string{"°C", "7–10°"},
 		},
 		{
-			name:    "no location asks for one",
+			name:    "no location",
 			weather: service.WeatherReport{},
-			want:    []string{"Friday 11 December", "Set your location"},
-			missing: []string{"°C"},
+			want:    []string{"Friday 11 December"},
+			missing: []string{"°C", "Set your location"},
 		},
 		{
-			name:    "location without forecast says weather is unavailable",
+			name:    "location without forecast",
 			weather: service.WeatherReport{Location: london},
-			want:    []string{"Friday 11 December", "London", "No forecast"},
-			missing: []string{"°C"},
+			want:    []string{"Friday 11 December", "London"},
+			missing: []string{"°C", "No forecast"},
 		},
 	}
 
@@ -72,6 +73,77 @@ func TestUnitHomeHeadline(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+		})
+	}
+}
+
+func TestUnitHomeAvatar(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans", Category: "Bottoms"}
+	planned := &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitName: "Market Run", Status: service.OutfitDayPlanned, Items: []service.Item{tee, jeans}}
+	rain := service.WeatherReport{
+		Location: &service.Location{Name: "London", Latitude: 51.5},
+		Weather:  &service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 80},
+		Hours: []service.HourWeather{
+			{Time: today.Add(8 * time.Hour), Code: 3, Temp: 8},
+			{Time: today.Add(12 * time.Hour), Code: 61, Temp: 9, PrecipChance: 80},
+		},
+	}
+
+	tests := []struct {
+		name    string
+		view    pages.HomeView
+		want    []string
+		missing []string
+	}{
+		{
+			name: "dressed in today's outfit",
+			view: pages.HomeView{Today: today, Day: planned},
+			want: []string{
+				`aria-label="Your gopher wearing today&#39;s outfit: White Crew Tee and Dark Straight Jeans."`,
+				"text-swatch-white",
+			},
+			missing: []string{"Dress me?", "Rain from", "-hanger-tag"},
+		},
+		{
+			name: "rain turn later today",
+			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Day: planned, Weather: rain},
+			want: []string{
+				`aria-label="Your gopher under an umbrella, wearing today&#39;s outfit: White Crew Tee and Dark Straight Jeans. Rain, up to 10°. Rain from 12pm."`,
+				"-umbrella", "☂️ Rain from 12pm", "☂️ 12pm",
+			},
+			missing: []string{"Dress me?"},
+		},
+		{
+			name: "nothing planned asks to be dressed",
+			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Weather: rain},
+			want: []string{
+				`aria-label="Your gopher holding an empty hanger: nothing planned for today yet. Rain, up to 10°."`,
+				"-hanger-tag", `id="home-avatar-dress"`, `hx-get="/calendar/days/2026-12-28/edit"`, `hx-target="#day-editor"`,
+				`hx-sync="#day-editor:replace"`, `data-day-editor-fallback="today-card"`, "Dress me?",
+			},
+			missing: []string{"Rain from", "-umbrella"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.HomeAvatar(tt.view))
+
+			for _, s := range append([]string{
+				`<figure id="home-avatar" hx-get="/" hx-select="#home-avatar" hx-swap="outerHTML" hx-trigger="calendar-day-changed from:body" hx-disinherit="*"`,
+			}, tt.want...) {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, 1, strings.Count(html, "aria-label=\"Your gopher"))
 		})
 	}
 }

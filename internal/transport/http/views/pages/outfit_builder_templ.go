@@ -520,7 +520,7 @@ func builderCanvasLayout(input OutfitBuilderInput) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<div class=\"grid gap-6 lg:grid-cols-5\"><div class=\"flex min-w-0 flex-col gap-4 lg:col-span-2\"><section id=\"selected-items\" aria-label=\"Your outfit\" class=\"bg-surface rounded-card grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<div class=\"grid gap-6 lg:grid-cols-5\"><div class=\"flex min-w-0 flex-col gap-4 lg:col-span-2\"><section id=\"selected-items\" aria-labelledby=\"builder-outfit-heading\" class=\"bg-surface rounded-card grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

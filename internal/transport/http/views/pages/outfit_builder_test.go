@@ -666,7 +666,7 @@ func TestUnitOutfitBuilderSlotCanvas(t *testing.T) {
 			name:  "slots run head to toe with optional ones last",
 			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
 			want: []string{
-				`<section id="selected-items" aria-label="Your outfit"`,
+				`<section id="selected-items" aria-labelledby="builder-outfit-heading"`, `<h2 id="builder-outfit-heading"`,
 				"＋ Top", "＋ Shoes", "＋ Accessory", "optional", "tap to choose", "Choosing…",
 				"＋ Layer", `aria-label="Add a layer to top"`,
 				`:data-stacked="slotItems(&#34;Tops&#34;).length &gt; 1"`,

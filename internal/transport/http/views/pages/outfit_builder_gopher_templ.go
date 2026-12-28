@@ -39,7 +39,7 @@ func builderGopherPreview(items []service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</figure><div class=\"min-w-0\"><h2 class=\"text-foreground text-lg font-bold\">Your outfit</h2><p class=\"text-muted-foreground text-sm\" x-text=\"selectedItems.length ? (selectedItems.length === 1 ? '1 piece selected.' : `${selectedItems.length} pieces selected.`) : 'Pick a piece to dress the gopher.'\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</figure><div class=\"min-w-0\"><h2 id=\"builder-outfit-heading\" class=\"text-foreground text-lg font-bold\">Your outfit</h2><p class=\"text-muted-foreground text-sm\" x-text=\"selectedItems.length ? (selectedItems.length === 1 ? '1 piece selected.' : `${selectedItems.length} pieces selected.`) : 'Pick a piece to dress the gopher.'\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

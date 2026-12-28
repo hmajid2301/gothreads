@@ -24,7 +24,7 @@ templ builderGopherPreview(items []service.Item) {
 			@components.DressedGopher(components.DressedGopherInput{Items: items, Variant: components.DressedGopherDressed})
 		</figure>
 		<div class="min-w-0">
-			<h2 class="text-foreground text-lg font-bold">Your outfit</h2>
+			<h2 id="builder-outfit-heading" class="text-foreground text-lg font-bold">Your outfit</h2>
 			<p class="text-muted-foreground text-sm" x-text="selectedItems.length ? (selectedItems.length === 1 ? '1 piece selected.' : `${selectedItems.length} pieces selected.`) : 'Pick a piece to dress the gopher.'">
 				if len(items) == 0 {
 					Pick a piece to dress the gopher.

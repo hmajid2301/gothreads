@@ -1,8 +1,10 @@
 package components
 
 import (
+	"context"
 	"fmt"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 )
 
@@ -21,7 +23,9 @@ templ QuantityField(in QuantityFieldInput) {
 				@click="n = Math.max(1, n - 1)"
 				:disabled="n <= 1"
 				class={ quantityStepClass }
-			>−</button>
+			>
+				@Icon("minus", "h-4 w-4")
+			</button>
 			<input
 				id={ in.ID }
 				type="number"
@@ -34,7 +38,7 @@ templ QuantityField(in QuantityFieldInput) {
 				value={ fmt.Sprint(max(1, len(in.Copies))) }
 				x-model.number="n"
 				aria-describedby={ fmt.Sprintf("%s-hint", in.ID) }
-				class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-16 rounded-xl border-2 px-2 py-2 text-center text-sm font-semibold focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong no-spinner w-16 rounded-xl border-2 px-2 py-2 text-center text-sm font-semibold focus:ring-3 focus:outline-none"
 			/>
 			<button
 				type="button"
@@ -42,7 +46,9 @@ templ QuantityField(in QuantityFieldInput) {
 				@click={ fmt.Sprintf("n = Math.min(%d, n + 1)", service.MaxCopies) }
 				:disabled={ fmt.Sprintf("n >= %d", service.MaxCopies) }
 				class={ quantityStepClass }
-			>＋</button>
+			>
+				@Icon("plus", "h-4 w-4")
+			</button>
 			<span id={ fmt.Sprintf("%s-hint", in.ID) } class="text-muted-foreground text-xs" x-text="quantityHint()"></span>
 		</div>
 		if len(in.Copies) > 1 {
@@ -50,32 +56,46 @@ templ QuantityField(in QuantityFieldInput) {
 				<legend class="text-foreground px-1 text-sm font-semibold" x-text="current - n === 1 ? 'Which copy goes?' : 'Which ' + (current - n) + ' copies go?'"></legend>
 				@CopyChoices(in.Copies)
 				<p class="text-muted-foreground text-xs">They're archived, not deleted, and keep their wear history.</p>
+				<label class="text-foreground flex cursor-pointer items-center gap-2 text-sm font-semibold">
+					<input type="checkbox" name="archive_confirmed" value="yes" :required="n < current" :disabled="n >= current" class="accent-primary h-4 w-4"/>
+					<span x-text="picked.length === 1 ? 'Yes, archive that copy' : 'Yes, archive those ' + picked.length + ' copies'">Yes, archive the copies I picked</span>
+				</label>
 			</fieldset>
 		}
 	</div>
 }
 
 templ CopyChoices(copies []service.Item) {
-	for i, copy := range copies {
+	for _, copy := range copies {
 		<label class="text-foreground flex cursor-pointer items-center gap-2 text-sm">
-			<input type="checkbox" name="archive_ids" value={ copy.ID.String() } class="accent-primary h-4 w-4"/>
-			<span class="font-semibold">{ fmt.Sprintf("Copy %d", i+1) }</span>
-			<span class="text-muted-foreground text-xs">{ CopyWearLabel(copy) }</span>
+			<input type="checkbox" name="archive_ids" value={ copy.ID.String() } x-model="picked" class="accent-primary h-4 w-4"/>
+			<span class="font-semibold">{ CopyLabel(ctx, copy) }</span>
+			if copy.InWash {
+				<span class="text-muted-foreground text-xs">· in the wash</span>
+			}
 		</label>
 	}
 }
 
-const quantityStepClass = "border-border bg-card text-foreground shadow-sm hover:shadow-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-3 text-lg font-bold disabled:cursor-not-allowed disabled:opacity-40"
+const quantityStepClass = "border-border bg-card text-foreground shadow-sm hover:shadow-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-3 disabled:cursor-not-allowed disabled:opacity-40"
 
-func CopyWearLabel(item service.Item) string {
-	label := fmt.Sprintf("%d wears", item.WearCount)
+func CopyLabel(ctx context.Context, item service.Item) string {
+	return fmt.Sprintf("%s · %s", CopyAdded(ctx, item), CopyWears(item))
+}
+
+func CopyAdded(ctx context.Context, item service.Item) string {
+	layout := "2 Jan 2006"
+	if item.CreatedAt.Year() == clock.Now(ctx).Year() {
+		layout = "2 Jan"
+	}
+	return fmt.Sprintf("Added %s", item.CreatedAt.Format(layout))
+}
+
+func CopyWears(item service.Item) string {
 	if item.WearCount == 1 {
-		label = "1 wear"
+		return "1 wear"
 	}
-	if item.InWash {
-		label = fmt.Sprintf("%s · in the wash", label)
-	}
-	return label
+	return fmt.Sprintf("%d wears", item.WearCount)
 }
 
 func quantityXData(current int) string {
@@ -83,6 +103,7 @@ func quantityXData(current int) string {
 	return fmt.Sprintf(`{
 		n: %[1]d,
 		current: %[1]d,
+		picked: [],
 		quantityHint() {
 			if (this.n > this.current) return this.current === 1 ? this.n + ' identical items, grouped as copies' : 'adds ' + (this.n - this.current);
 			if (this.n < this.current) return 'archives ' + (this.current - this.n);

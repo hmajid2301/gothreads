@@ -56,6 +56,7 @@
 @custom-variant field-focus (&:has(> input:focus-visible));
 @custom-variant htmx-request (&:is(.htmx-request, .htmx-request *));
 @custom-variant photo-light (&[data-photo-tone=light]);
+@custom-variant copies-open (&:where([data-copies-open] *));
 @custom-variant photo-dim (&[data-photo-tone=dim]);
 
 @theme {
@@ -402,6 +403,15 @@
 @utility pattern-paisley-soft {
   background-image: conic-gradient(from 45deg at 65% 50%, transparent 0 60deg, var(--color-photo) 60deg 120deg, transparent 120deg 180deg, var(--color-photo) 180deg 240deg, transparent 240deg 300deg, var(--color-photo) 300deg 360deg);
   background-size: 28px 28px;
+}
+
+@utility no-spinner {
+  appearance: textfield;
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
 }
 
 @utility photo-cutout {

@@ -113,6 +113,9 @@ templ EditItem(input EditItemInput) {
 									}
 								</div>
 							</fieldset>
+							if !item.Archived {
+								@components.QuantityField(components.QuantityFieldInput{ID: "edit-quantity", Copies: input.Copies})
+							}
 							<div x-show="category === 'Accessories'" x-cloak>
 								<label for="accessory_type" class="text-foreground mb-1.5 flex items-center gap-2 text-sm font-medium">Accessory type</label>
 								<select
@@ -154,9 +157,6 @@ templ EditItem(input EditItemInput) {
 							@FormalityPicker(FormalityPickerInput{ItemID: item.ID, Selected: item.Formality, AI: aiSource, CanAsk: item.Name != ""})
 							@PatternPicker(PatternPickerInput{ItemID: item.ID, Selected: item.Pattern, AI: aiSource, CanAsk: item.Name != ""})
 							@components.SeasonFields(item.Seasons)
-							if !item.Archived {
-								@components.QuantityField(components.QuantityFieldInput{ID: "edit-quantity", Copies: input.Copies})
-							}
 						</section>
 						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">
 							<summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold">

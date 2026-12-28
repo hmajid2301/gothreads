@@ -216,7 +216,7 @@ func HomeAvatar(view HomeView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"relative -mb-3 w-24 shrink-0 sm:-mb-6 sm:w-48\"><div aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"relative -mb-3 w-24 shrink-0 sm:-mb-6 sm:w-48\"><div aria-hidden=\"true\" class=\"flex h-28 items-end sm:h-56\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -167,6 +167,7 @@ func TestUnitHomeAvatar(t *testing.T) {
 
 			for _, s := range append([]string{
 				`<figure id="home-avatar" hx-get="/" hx-select="#home-avatar" hx-swap="outerHTML" hx-trigger="calendar-day-changed from:body" hx-disinherit="*"`,
+				`<div aria-hidden="true" class="flex h-28 items-end sm:h-56">`,
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}

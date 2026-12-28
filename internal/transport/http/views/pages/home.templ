@@ -87,7 +87,7 @@ templ HomeAvatar(view HomeView) {
 		aria-label={ g.label }
 		class="relative -mb-3 w-24 shrink-0 sm:-mb-6 sm:w-48"
 	>
-		<div aria-hidden="true">
+		<div aria-hidden="true" class="flex h-28 items-end sm:h-56">
 			@components.DressedGopher(components.DressedGopherInput{Items: view.dayItems(), Variant: g.variant})
 		</div>
 		switch g.bubble.kind {

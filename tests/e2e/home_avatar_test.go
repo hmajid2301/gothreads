@@ -1,7 +1,10 @@
 package e2e
 
 import (
+	"fmt"
+	"regexp"
 	"testing"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/assert"
@@ -35,4 +38,43 @@ func TestE2EHomeAvatarDressesFromTheDayEditor(t *testing.T) {
 	samePage, err := page.Evaluate(`() => window.homeAvatarPage === true`)
 	require.NoError(t, err)
 	assert.Equal(t, true, samePage, "the home page reloaded instead of refreshing the gopher")
+}
+
+func TestE2EHomeAvatarKeepsTheHeadingStillInTheRain(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("home-avatar-rain@example.com")
+	page := setupTestWithLogin(t, email)
+	setupSmockerMocks(t, "docker/smocker/geocoding.yaml")
+	registerSmockerMocks(t, forecastMocks(time.Now().UTC()))
+	seedOutfitWithItems(t, email, "Market Run", "bomber", "white-tee", "dark-jeans")
+	logOutfitsToday(t, page, "Market Run")
+	widths := []int{1440, 390}
+
+	dry := make(map[int]float64, len(widths))
+	for _, width := range widths {
+		dry[width] = homeHeadingY(t, page, width, "Your gopher wearing")
+	}
+	require.NoError(t, expect.Locator(page.Locator("#home-avatar-location")).ToHaveAttribute("href", "/settings"))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	expandSettingsRow(t, page, "weather")
+	require.NoError(t, page.GetByLabel("City").Fill("London"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save location"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#weather-location")).ToContainText("London, England, United Kingdom"))
+
+	for _, width := range widths {
+		assert.InDelta(t, dry[width], homeHeadingY(t, page, width, "Your gopher under an umbrella"), 0.5, "the heading moved with the weather at %dpx", width)
+	}
+}
+
+func homeHeadingY(t *testing.T, page playwright.Page, width int, label string) float64 {
+	t.Helper()
+
+	require.NoError(t, page.SetViewportSize(width, 1000))
+	gotoAndWait(t, page, webappURL+"/")
+	require.NoError(t, expect.Locator(page.Locator("#home-avatar")).ToHaveAttribute("aria-label", regexp.MustCompile(fmt.Sprintf("^%s", label))))
+	box, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Level: playwright.Int(1)}).BoundingBox()
+	require.NoError(t, err)
+	return box.Y
 }

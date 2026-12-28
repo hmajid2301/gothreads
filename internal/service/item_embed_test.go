@@ -26,20 +26,11 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 		name      string
 		draft     db.Item
 		match     db.Item
-		wantLink  *service.LinkCopyInput
 		wantMerge bool
 		wantErr   error
 	}{
-		{
-			name: "links the draft and the ungrouped match",
-			draft: draft, match: match,
-			wantLink: &service.LinkCopyInput{ItemID: draftID, GroupID: matchID, LinkSource: true},
-		},
-		{
-			name: "joins the match's existing group",
-			draft: draft, match: withGroup(match, groupID),
-			wantLink: &service.LinkCopyInput{ItemID: draftID, GroupID: groupID},
-		},
+		{name: "groups the draft with the ungrouped match", draft: draft, match: match, wantMerge: true},
+		{name: "joins the match's existing group", draft: draft, match: withGroup(match, groupID), wantMerge: true},
 		{name: "already in the same group is a no-op", draft: withGroup(draft, groupID), match: withGroup(match, groupID)},
 		{name: "merges its own copies into the match's group", draft: withGroup(draft, uuid.Must(uuid.NewV7())), match: match, wantMerge: true},
 		{name: "another user's match", draft: draft, match: db.Item{ID: matchID, UserID: uuid.Must(uuid.NewV7())}, wantErr: service.ErrItemNotFound},
@@ -52,9 +43,6 @@ func TestUnitItemService_MarkAsCopy(t *testing.T) {
 			svc, store, _, _, _, _, _ := newTestItemService(t)
 			expectItemWithPhotos(store.MockItemQueries, tt.draft, nil)
 			expectItemWithPhotos(store.MockItemQueries, tt.match, nil)
-			if tt.wantLink != nil {
-				store.transactions.EXPECT().LinkCopy(mock.Anything, *tt.wantLink).Return(nil)
-			}
 			if tt.wantMerge {
 				store.transactions.EXPECT().GroupCopies(mock.Anything, service.GroupCopiesInput{ItemIDs: []uuid.UUID{matchID, draftID}}).Return(matchID, nil)
 			}

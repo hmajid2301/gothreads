@@ -31,7 +31,6 @@ type CreateCopiesInput struct {
 	UserID     uuid.UUID
 	SourceID   uuid.UUID
 	GroupID    uuid.UUID
-	LinkSource bool
 	Items      []CreateItemInput
 }
 
@@ -114,7 +113,6 @@ func (s *ItemService) AddItemCopies(ctx context.Context, in AddItemCopiesInput) 
 		UserID:     in.UserID,
 		SourceID:   src.ID,
 		GroupID:    groupID,
-		LinkSource: src.GroupID == nil,
 		Items:      items,
 	})
 	if err != nil {

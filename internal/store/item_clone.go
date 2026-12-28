@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -14,31 +15,55 @@ import (
 	"gothreads/internal/store/db"
 )
 
+var errGroupMoved = errors.New("item group changed while waiting for its lock")
+
+const groupLockAttempts = 5
+
 func (s *ItemTransactions) CreateCopies(ctx context.Context, input service.CreateCopiesInput) ([]service.Item, error) {
 	params := make([]db.CreateItemParams, len(input.Items))
 	for i, in := range input.Items {
 		p, err := service.ItemInsertParams(input.UserID, in)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to build copy params: %w", err)
 		}
 		params[i] = p
 	}
 
+	group := input.GroupID
+	for range groupLockAttempts {
+		items, moved, err := s.createCopies(ctx, input.SourceID, group, params)
+		if errors.Is(err, errGroupMoved) {
+			group = moved
+			continue
+		}
+		return items, err
+	}
+	return nil, fmt.Errorf("failed to create copies: %w", errGroupMoved)
+}
+
+func (s *ItemTransactions) createCopies(ctx context.Context, sourceID, group uuid.UUID, params []db.CreateItemParams) ([]service.Item, uuid.UUID, error) {
 	var items []service.Item
+	var moved uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		items = items[:0]
 		q := s.queries.WithTx(tx)
-		group := input.GroupID
 		if group != uuid.Nil {
 			if err := q.LockItemGroup(ctx, group); err != nil {
 				return fmt.Errorf("failed to lock item group: %w", err)
 			}
-			if input.LinkSource {
-				if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{
-					ID:      input.SourceID,
-					GroupID: uuid.NullUUID{UUID: group, Valid: true},
-				}); err != nil {
-					return fmt.Errorf("failed to link source item group: %w", mapNotFound(err))
+			if sourceID != uuid.Nil {
+				key, err := q.GetItemGroupKey(ctx, sourceID)
+				if err != nil {
+					return fmt.Errorf("failed to read source item group: %w", mapNotFound(err))
+				}
+				if key.GroupKey != group {
+					moved = key.GroupKey
+					return errGroupMoved
+				}
+				if key.Ungrouped {
+					if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{ID: sourceID, GroupID: uuid.NullUUID{UUID: group, Valid: true}}); err != nil {
+						return fmt.Errorf("failed to link source item group: %w", mapNotFound(err))
+					}
 				}
 			}
 			active, err := q.CountActiveCopies(ctx, group)
@@ -68,9 +93,9 @@ func (s *ItemTransactions) CreateCopies(ctx context.Context, input service.Creat
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, moved, err
 	}
-	return items, nil
+	return items, uuid.Nil, nil
 }
 
 func (s *ItemTransactions) ArchiveCopies(ctx context.Context, input service.ArchiveCopiesInput) error {
@@ -98,32 +123,46 @@ func (s *ItemTransactions) ArchiveCopies(ctx context.Context, input service.Arch
 }
 
 func (s *ItemTransactions) GroupCopies(ctx context.Context, input service.GroupCopiesInput) (uuid.UUID, error) {
+	for range groupLockAttempts {
+		target, err := s.groupCopies(ctx, input)
+		if errors.Is(err, errGroupMoved) {
+			continue
+		}
+		return target, err
+	}
+	return uuid.Nil, fmt.Errorf("failed to group copies: %w", errGroupMoved)
+}
+
+func (s *ItemTransactions) groupCopies(ctx context.Context, input service.GroupCopiesInput) (uuid.UUID, error) {
 	var target uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		rows, err := q.ListGroupKeys(ctx, input.ItemIDs)
+		seen, err := q.ListGroupKeys(ctx, input.ItemIDs)
 		if err != nil {
 			return fmt.Errorf("failed to load items to group: %w", err)
+		}
+		keys := sortedGroupKeys(len(seen), func(i int) uuid.UUID { return seen[i].GroupKey })
+		for _, key := range keys {
+			if err := q.LockItemGroup(ctx, key); err != nil {
+				return fmt.Errorf("failed to lock item group: %w", err)
+			}
+		}
+		rows, err := q.LockGroupKeys(ctx, input.ItemIDs)
+		if err != nil {
+			return fmt.Errorf("failed to lock items to group: %w", err)
 		}
 		if len(rows) != len(input.ItemIDs) {
 			return service.ErrItemNotFound
 		}
-		keys := make([]uuid.UUID, 0, len(rows))
+		if !slices.Equal(keys, sortedGroupKeys(len(rows), func(i int) uuid.UUID { return rows[i].GroupKey })) {
+			return errGroupMoved
+		}
 		for _, row := range rows {
 			if row.Category != rows[0].Category {
 				return service.ErrMixedCategories
 			}
 			if row.ID == input.ItemIDs[0] {
 				target = row.GroupKey
-			}
-			if !slices.Contains(keys, row.GroupKey) {
-				keys = append(keys, row.GroupKey)
-			}
-		}
-		slices.SortFunc(keys, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-		for _, key := range keys {
-			if err := q.LockItemGroup(ctx, key); err != nil {
-				return fmt.Errorf("failed to lock item group: %w", err)
 			}
 		}
 		merged, err := q.MergeItemGroups(ctx, db.MergeItemGroupsParams{Target: target, Keys: keys})
@@ -155,18 +194,13 @@ func (s *ItemTransactions) GroupCopies(ctx context.Context, input service.GroupC
 	return target, nil
 }
 
-func (s *ItemTransactions) LinkCopy(ctx context.Context, input service.LinkCopyInput) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.queries.WithTx(tx)
-		group := uuid.NullUUID{UUID: input.GroupID, Valid: true}
-		if input.LinkSource {
-			if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{ID: input.GroupID, GroupID: group}); err != nil {
-				return fmt.Errorf("failed to link source item group: %w", mapNotFound(err))
-			}
+func sortedGroupKeys(n int, key func(int) uuid.UUID) []uuid.UUID {
+	keys := make([]uuid.UUID, 0, n)
+	for i := range n {
+		if k := key(i); !slices.Contains(keys, k) {
+			keys = append(keys, k)
 		}
-		if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{ID: input.ItemID, GroupID: group}); err != nil {
-			return fmt.Errorf("failed to link copy item group: %w", mapNotFound(err))
-		}
-		return nil
-	})
+	}
+	slices.SortFunc(keys, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	return keys
 }

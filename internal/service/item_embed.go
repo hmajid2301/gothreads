@@ -13,7 +13,6 @@ import (
 
 const ItemEmbedJobKind = "item.embed"
 
-
 type EnqueueItemEmbedInput struct {
 	UserID uuid.UUID
 	ItemID uuid.UUID
@@ -87,12 +86,6 @@ type MarkAsCopyInput struct {
 	OfItemID uuid.UUID
 }
 
-type LinkCopyInput struct {
-	ItemID     uuid.UUID
-	GroupID    uuid.UUID
-	LinkSource bool
-}
-
 func (s *ItemService) MarkAsCopy(ctx context.Context, in MarkAsCopyInput) (Item, error) {
 	if in.ItemID == in.OfItemID {
 		return Item{}, ErrInvalidItem
@@ -109,28 +102,16 @@ func (s *ItemService) MarkAsCopy(ctx context.Context, in MarkAsCopyInput) (Item,
 	if owner == uuid.Nil || item.UserID != owner || match.UserID != owner {
 		return Item{}, ErrItemNotFound
 	}
-	groupID := match.ID
-	if match.GroupID != nil {
-		groupID = *match.GroupID
-	}
-	switch {
-	case item.GroupID != nil && *item.GroupID == groupID:
-	case item.GroupID != nil:
-		if _, err := s.transactions.GroupCopies(ctx, GroupCopiesInput{ItemIDs: []uuid.UUID{match.ID, item.ID}}); err != nil {
+	if item.GroupID == nil || match.GroupID == nil || *item.GroupID != *match.GroupID {
+		groupID, err := s.transactions.GroupCopies(ctx, GroupCopiesInput{ItemIDs: []uuid.UUID{match.ID, item.ID}})
+		if err != nil {
 			if errors.Is(err, ErrMixedCategories) || errors.Is(err, ErrTooManyCopies) || errors.Is(err, ErrItemNotFound) {
 				return Item{}, err
 			}
-			return Item{}, fmt.Errorf("failed to merge copies: %w", err)
-		}
-	default:
-		if err := s.transactions.LinkCopy(ctx, LinkCopyInput{ItemID: item.ID, GroupID: groupID, LinkSource: match.GroupID == nil}); err != nil {
-			if errors.Is(err, ErrNotFound) {
-				return Item{}, ErrItemNotFound
-			}
 			return Item{}, fmt.Errorf("failed to mark item as copy: %w", err)
 		}
+		match.GroupID = &groupID
 	}
-	match.GroupID = &groupID
 	active, err := s.ActiveCopies(ctx, match)
 	if err != nil {
 		return Item{}, err

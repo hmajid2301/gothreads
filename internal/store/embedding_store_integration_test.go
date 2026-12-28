@@ -130,7 +130,7 @@ func TestIntegrationEmbeddingStore_ListingCap(t *testing.T) {
 	require.Len(t, candidates, 200)
 }
 
-func TestIntegrationItemTransactions_LinkCopyMatchesClone(t *testing.T) {
+func TestIntegrationItemTransactions_MarkAsCopyMatchesClone(t *testing.T) {
 	t.Parallel()
 	pool := gothreadstest.NewDB(t)
 	userID := createUser(t, pool)

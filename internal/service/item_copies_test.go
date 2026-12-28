@@ -119,7 +119,7 @@ func TestUnitItemService_SetCopyCount(t *testing.T) {
 				p.EXPECT().ListCopies(mock.Anything, groupID).Return(copies, nil)
 				expectItemWithPhotos(p.MockItemQueries, anchor, nil)
 				p.transactions.EXPECT().CreateCopies(mock.Anything, mock.MatchedBy(func(in service.CreateCopiesInput) bool {
-					return in.GroupID == groupID && !in.LinkSource && len(in.Items) == 2
+					return in.GroupID == groupID && len(in.Items) == 2
 				})).Return([]service.Item{{ID: uuid.Must(uuid.NewV7())}, {ID: uuid.Must(uuid.NewV7())}}, nil)
 			},
 			wantAdded: 2,

@@ -1029,9 +1029,9 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
 	})
-	wantCloneInput := func(withPhoto bool, linkSource bool, groupID uuid.UUID) any {
+	wantCloneInput := func(withPhoto bool, groupID uuid.UUID) any {
 		return mock.MatchedBy(func(in service.CreateCopiesInput) bool {
-			if in.UserID != userID || in.SourceID != itemID || in.GroupID != groupID || in.LinkSource != linkSource || len(in.Items) != 1 {
+			if in.UserID != userID || in.SourceID != itemID || in.GroupID != groupID || len(in.Items) != 1 {
 				return false
 			}
 			item := in.Items[0]
@@ -1063,7 +1063,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				expectItemWithPhotos(store, src, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
-				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, true, itemID)).Return([]service.Item{{ID: cloneID}}, nil)
+				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, itemID)).Return([]service.Item{{ID: cloneID}}, nil)
 			},
 		},
 		{
@@ -1072,7 +1072,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				noPhoto := src
 				noPhoto.ImageUrl = nil
 				expectItemWithPhotos(store, noPhoto, nil)
-				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(false, true, itemID)).Return([]service.Item{{ID: cloneID}}, nil)
+				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(false, itemID)).Return([]service.Item{{ID: cloneID}}, nil)
 			},
 		},
 		{
@@ -1083,7 +1083,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				expectItemWithPhotos(store, grouped, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
-				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, false, anchorID)).Return([]service.Item{{ID: cloneID}}, nil)
+				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, anchorID)).Return([]service.Item{{ID: cloneID}}, nil)
 			},
 		},
 		{
@@ -1107,7 +1107,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				expectItemWithPhotos(store, src, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isCopyKey, "image/webp").Return(nil)
-				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, true, itemID)).Return(nil, assert.AnError)
+				tx.EXPECT().CreateCopies(mock.Anything, wantCloneInput(true, itemID)).Return(nil, assert.AnError)
 				photos.EXPECT().DeleteImage(mock.Anything, isCopyKey).Return(nil)
 			},
 			wantErr: assert.AnError,

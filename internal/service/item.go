@@ -63,7 +63,6 @@ type ItemTransactions interface {
 	CreateCopies(ctx context.Context, input CreateCopiesInput) ([]Item, error)
 	ArchiveCopies(ctx context.Context, input ArchiveCopiesInput) error
 	GroupCopies(ctx context.Context, input GroupCopiesInput) (uuid.UUID, error)
-	LinkCopy(ctx context.Context, input LinkCopyInput) error
 }
 
 type ImageStorage interface {

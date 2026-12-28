@@ -30,7 +30,13 @@ RETURNING *;
 SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':item_group:' || sqlc.arg(group_id)::uuid::text, 0));
 
 -- name: CountActiveCopies :one
-SELECT count(*)::int FROM items WHERE group_id = sqlc.arg(group_id)::uuid AND archived_at IS NULL;
+SELECT count(*)::int FROM items WHERE COALESCE(group_id, id) = sqlc.arg(group_id)::uuid AND archived_at IS NULL;
+
+-- name: GetItemGroupKey :one
+SELECT COALESCE(group_id, id)::uuid AS group_key, (group_id IS NULL)::bool AS ungrouped
+FROM items
+WHERE id = sqlc.arg(id)::uuid
+FOR NO KEY UPDATE;
 
 -- name: ArchiveCopies :execrows
 UPDATE items SET archived_at = NOW(), left_on = sqlc.arg(left_on)::date, updated_at = NOW()
@@ -40,12 +46,18 @@ WHERE group_id = sqlc.arg(group_id)::uuid AND id = ANY(sqlc.arg(ids)::uuid[]) AN
 SELECT id, COALESCE(group_id, id)::uuid AS group_key, category
 FROM items
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id;
+
+-- name: LockGroupKeys :many
+SELECT id, COALESCE(group_id, id)::uuid AS group_key, category
+FROM items
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY id
 FOR NO KEY UPDATE;
 
 -- name: MergeItemGroups :many
 UPDATE items SET group_id = sqlc.arg(target)::uuid, updated_at = NOW()
-WHERE id = ANY(sqlc.arg(keys)::uuid[]) OR group_id = ANY(sqlc.arg(keys)::uuid[])
+WHERE COALESCE(group_id, id) = ANY(sqlc.arg(keys)::uuid[])
 RETURNING id, category, (archived_at IS NOT NULL)::bool AS archived;
 
 -- name: RenameItemGroup :exec

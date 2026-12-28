@@ -34,21 +34,27 @@ func (h *OutfitHandler) ShowBuilderGopher(w http.ResponseWriter, r *http.Request
 	templ.Handler(components.BuilderGopher(items, true)).ServeHTTP(w, r)
 }
 
+const maxGopherItems = 50
+
 func gopherItemIDs(raw string) ([]uuid.UUID, bool) {
 	if raw == "" {
 		return nil, true
 	}
-	ids := make([]uuid.UUID, 0, strings.Count(raw, ",")+1)
+	ids := make([]uuid.UUID, 0, min(strings.Count(raw, ",")+1, maxGopherItems))
 	seen := make(map[uuid.UUID]bool)
 	for part := range strings.SplitSeq(raw, ",") {
 		id, err := uuid.FromString(part)
 		if err != nil || id == uuid.Nil {
 			return nil, false
 		}
-		if !seen[id] {
-			ids = append(ids, id)
-			seen[id] = true
+		if seen[id] {
+			continue
 		}
+		if len(ids) == maxGopherItems {
+			return nil, false
+		}
+		ids = append(ids, id)
+		seen[id] = true
 	}
 	return ids, true
 }

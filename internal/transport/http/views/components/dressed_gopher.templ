@@ -1,68 +1,91 @@
 package components
 
-import "gothreads/internal/service"
-
-templ BuilderGopher(items []service.Item, animate bool) {
-	{{ worn := dressGopher(items) }}
-	<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 20 262 236" width="262" height="236" role="img" aria-label={ worn.label() } class={ "block h-auto w-full", templ.KV("motion-safe:animate-gopher-pop", animate) }>
+templ DressedGopher(in DressedGopherInput) {
+	{{ s := newDressedGopherScene(in) }}
+	{{ worn := s.worn }}
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox={ s.viewBox } width={ s.width } height={ s.height } role="img" aria-label={ s.label() } class={ "block h-auto w-full", templ.KV("motion-safe:animate-gopher-pop", in.Animate) }>
 		<defs>
-			<path id="gopher-body" d="M120 30Q182 30 184 92L186 168Q186 186 168 188H72Q54 186 54 168L56 92Q58 30 120 30Z"></path>
-			<path id="gopher-legs" d="M74 176H115L114 222H76ZM125 176H166L165 222H127Z"></path>
-			<clipPath id="gopher-body-clip"><use href="#gopher-body"></use></clipPath>
-			<pattern id="gopher-knit" width="8" height="9" patternUnits="userSpaceOnUse">
+			<path id={ s.id("body") } d="M120 30Q182 30 184 92L186 168Q186 186 168 188H72Q54 186 54 168L56 92Q58 30 120 30Z"></path>
+			<path id={ s.id("legs") } d="M74 176H115L114 222H76ZM125 176H166L165 222H127Z"></path>
+			<clipPath id={ s.id("body-clip") }><use href={ s.ref("body") }></use></clipPath>
+			<pattern id={ s.id("knit") } width="8" height="9" patternUnits="userSpaceOnUse">
 				<path d="M1 2L4 6L7 2" class="stroke-ink fill-none opacity-30" stroke-width="2"></path>
 			</pattern>
-			<pattern id="gopher-stripes" width="12" height="16" patternUnits="userSpaceOnUse">
+			<pattern id={ s.id("stripes") } width="12" height="16" patternUnits="userSpaceOnUse">
 				<path d="M0 8H12" class="stroke-ink opacity-30" stroke-width="4"></path>
 			</pattern>
-			<g id="gopher-feet">
+			<g id={ s.id("feet") }>
 				if worn[gopherShoes].shape == "trainers" {
 					<ellipse cx="92" cy="226" rx="24" ry="13"></ellipse><ellipse cx="148" cy="226" rx="24" ry="13"></ellipse>
 				} else {
 					<ellipse cx="92" cy="226" rx="24" ry="9"></ellipse><ellipse cx="148" cy="226" rx="24" ry="9"></ellipse>
 				}
 			</g>
-			<g id="gopher-outer-hem">
+			<g id={ s.id("outer-hem") }>
 				if worn[gopherOuter].shape == "coat" {
 					<path d="M54 174H103V216H65Q54 216 54 206ZM137 174H186V206Q186 216 175 216H137Z"></path>
 				} else if worn[gopherOuter].shape != "" {
 					<path d="M54 174H88V198H62Q54 198 54 190ZM152 174H186V190Q186 198 178 198H152Z"></path>
 				}
 			</g>
-			<g id="gopher-hat"><path d="M66 62Q66 29 120 29Q174 29 174 62Z"></path><rect x="58" y="50" width="124" height="22" rx="10"></rect></g>
-			<path id="gopher-scarf" d="M138 148L142 186L160 184L156 144ZM60 130Q120 152 180 130L182 146Q120 168 58 146Z"></path>
-			<path id="gopher-hanger-hook" d="M214 66Q214 54 224 54Q234 54 234 64Q234 72 226 76V86"></path>
-			<path id="gopher-hanger-bar" d="M226 86L190 112Q186 116 192 116H254Q260 116 256 112Z"></path>
-			<rect id="gopher-hanger-tag" x="204" y="124" width="30" height="30" rx="8" transform="rotate(-8 218 138)"></rect>
-			<g id="gopher-silhouette">
+			<g id={ s.id("hat") }><path d="M66 62Q66 29 120 29Q174 29 174 62Z"></path><rect x="58" y="50" width="124" height="22" rx="10"></rect></g>
+			<path id={ s.id("scarf") } d="M138 148L142 186L160 184L156 144ZM60 130Q120 152 180 130L182 146Q120 168 58 146Z"></path>
+			if s.hanger {
+				<path id={ s.id("hanger-hook") } d="M214 66Q214 54 224 54Q234 54 234 64Q234 72 226 76V86"></path>
+				<path id={ s.id("hanger-bar") } d="M226 86L190 112Q186 116 192 116H254Q260 116 256 112Z"></path>
+				<rect id={ s.id("hanger-tag") } x="204" y="124" width="30" height="30" rx="8" transform="rotate(-8 218 138)"></rect>
+			}
+			switch s.variant {
+				case DressedGopherRain:
+					<path id={ s.id("umbrella") } d="M132 18Q136-38 190-38Q244-38 248 18Q235 8 221 18Q206 8 190 18Q175 8 160 18Q146 8 132 18Z"></path>
+					<path id={ s.id("umbrella-shaft") } d="M190-38V-46M190 18L196 166Q197 178 186 178"></path>
+				case DressedGopherSun:
+					<g id={ s.id("sunglasses") }><rect x="73" y="70" width="44" height="30" rx="12"></rect><rect x="123" y="70" width="44" height="30" rx="12"></rect></g>
+			}
+			<g id={ s.id("silhouette") }>
 				<circle cx="74" cy="48" r="14"></circle><circle cx="166" cy="48" r="14"></circle>
-				<use href="#gopher-legs"></use><use href="#gopher-feet"></use><use href="#gopher-body"></use><use href="#gopher-outer-hem"></use>
+				<use href={ s.ref("legs") }></use><use href={ s.ref("feet") }></use><use href={ s.ref("body") }></use><use href={ s.ref("outer-hem") }></use>
 				<ellipse cx="50" cy="148" rx="12" ry="22" transform="rotate(16 50 148)"></ellipse><circle cx="44" cy="170" r="9"></circle>
 				<ellipse cx="190" cy="148" rx="12" ry="22" transform="rotate(-16 190 148)"></ellipse><circle cx="196" cy="170" r="9"></circle>
 				if worn[gopherHat].shape != "" {
-					<use href="#gopher-hat"></use>
+					<use href={ s.ref("hat") }></use>
 				}
 				if worn[gopherScarf].shape != "" {
-					<use href="#gopher-scarf"></use>
+					<use href={ s.ref("scarf") }></use>
 				}
-				if worn.empty() {
-					<use href="#gopher-hanger-bar"></use><use href="#gopher-hanger-tag"></use>
+				if s.hanger {
+					<use href={ s.ref("hanger-bar") }></use><use href={ s.ref("hanger-tag") }></use>
+				}
+				switch s.variant {
+					case DressedGopherRain:
+						<use href={ s.ref("umbrella") }></use>
+					case DressedGopherSun:
+						<use href={ s.ref("sunglasses") }></use>
+				}
+			</g>
+			<g id={ s.id("outline") } class="fill-none">
+				if s.hanger {
+					<use href={ s.ref("hanger-hook") }></use><path d="M207 160L216 116"></path>
+				}
+				if s.variant == DressedGopherRain {
+					<use href={ s.ref("umbrella-shaft") }></use>
 				}
 			</g>
 		</defs>
 		<g stroke-linejoin="round" stroke-linecap="round">
-			<use href="#gopher-silhouette" class="fill-shadow stroke-shadow" stroke-width="16" transform="translate(7 7)"></use>
+			<use href={ s.ref("silhouette") } class="fill-shadow stroke-shadow" stroke-width="16" transform="translate(7 7)"></use>
 			<g class="fill-sticker-edge stroke-sticker-edge" stroke-width="16">
-				<use href="#gopher-silhouette"></use>
-				if worn.empty() {
-					<use href="#gopher-hanger-hook" class="fill-none" stroke-width="11"></use><path d="M207 160L216 116" stroke-width="10"></path>
-				}
+				<use href={ s.ref("silhouette") }></use>
+				<use href={ s.ref("outline") } stroke-width="11"></use>
 			</g>
 			<g class="stroke-ink" stroke-width="6">
-				<g class="fill-info"><circle cx="74" cy="48" r="14"></circle><circle cx="166" cy="48" r="14"></circle><use href="#gopher-legs"></use></g>
+				if s.variant == DressedGopherRain {
+					@gopherUmbrella(s)
+				}
+				<g class="fill-info"><circle cx="74" cy="48" r="14"></circle><circle cx="166" cy="48" r="14"></circle><use href={ s.ref("legs") }></use></g>
 				if bottom := worn[gopherBottom]; bottom.shape != "" {
 					<g class={ bottom.colour }>
-						<use href="#gopher-legs" class="fill-gopher-garment"></use>
+						<use href={ s.ref("legs") } class="fill-gopher-garment"></use>
 						if bottom.shape == "joggers" {
 							<path d="M76 209H114V222H76ZM127 209H165V222H127Z" class="fill-gopher-trim" stroke-width="4"></path>
 							<path d="M83 213V219M91 213V219M99 213V219M107 213V219M134 213V219M142 213V219M150 213V219M158 213V219" stroke-width="2"></path>
@@ -71,37 +94,62 @@ templ BuilderGopher(items []service.Item, animate bool) {
 						}
 					</g>
 				}
-				@gopherFootwear(worn[gopherShoes])
-				<use href="#gopher-body" class="fill-info"></use>
-				<g clip-path="url(#gopher-body-clip)">
+				@gopherFootwear(s, worn[gopherShoes])
+				<use href={ s.ref("body") } class="fill-info"></use>
+				<g clip-path={ s.url("body-clip") }>
 					for _, slot := range []gopherSlot{gopherTop, gopherMid, gopherOuter} {
-						@gopherTorso(worn[slot])
+						@gopherTorso(s, worn[slot])
 					}
 				</g>
-				<use href="#gopher-body" class="fill-none"></use>
-				@gopherJacketDetails(worn[gopherOuter])
+				<use href={ s.ref("body") } class="fill-none"></use>
+				@gopherJacketDetails(s, worn[gopherOuter])
 				@gopherFace()
 				@gopherArms(worn)
 				if scarf := worn[gopherScarf]; scarf.shape != "" {
 					<g class={ scarf.colour }>
-						<use href="#gopher-scarf" class="fill-gopher-garment"></use>
+						<use href={ s.ref("scarf") } class="fill-gopher-garment"></use>
 						<path d="M98 147Q120 156 142 147M147 186L149 193M152 185L154 192M157 185L159 191" class="fill-none" stroke-width="3"></path>
 					</g>
 				}
 				if hat := worn[gopherHat]; hat.shape != "" {
 					<g class={ hat.colour }>
-						<use href="#gopher-hat" class="fill-gopher-garment"></use>
+						<use href={ s.ref("hat") } class="fill-gopher-garment"></use>
 						<path d="M68 55V67M78 55V67M88 55V67M98 55V67M108 55V67M118 55V67M128 55V67M138 55V67M148 55V67M158 55V67M168 55V67" stroke-width="3"></path>
 					</g>
 				}
-				if worn.empty() {
-					<use href="#gopher-hanger-hook" class="fill-none"></use><use href="#gopher-hanger-bar" class="fill-highlight"></use>
-					<path d="M207 160L216 116" stroke-width="5"></path><use href="#gopher-hanger-tag" class="fill-accent"></use>
+				if s.hanger {
+					<use href={ s.ref("hanger-hook") } class="fill-none"></use><use href={ s.ref("hanger-bar") } class="fill-highlight"></use>
+					<path d="M207 160L216 116" stroke-width="5"></path><use href={ s.ref("hanger-tag") } class="fill-accent"></use>
 					<text x="212" y="147" transform="rotate(-8 218 138)" class="fill-ink stroke-none font-sans text-2xl font-bold">?</text>
+				}
+				switch s.variant {
+					case DressedGopherRain:
+						<g id={ s.id("rain") } class="fill-info" stroke-width="3.5">
+							<path d="M42 12Q36 21 42 24Q48 21 42 12Z"></path><path d="M56-20Q50-11 56-8Q62-11 56-20Z"></path><path d="M26-6Q20 3 26 6Q32 3 26-6Z"></path>
+						</g>
+					case DressedGopherSun:
+						@gopherSunglasses(s)
+						<g id={ s.id("sun") } stroke-width="5">
+							<circle cx="34" cy="2" r="15" class="fill-highlight"></circle>
+							<path d="M34-24V-18M34 22V28M8 2H14M54 2H60M16-16L20-12M52-16L48-12M16 20L20 16M52 20L48 16" class="stroke-foreground" stroke-width="4"></path>
+						</g>
 				}
 			</g>
 		</g>
 	</svg>
+}
+
+templ gopherUmbrella(s dressedGopherScene) {
+	<use href={ s.ref("umbrella-shaft") } class="fill-none" stroke-width="5"></use>
+	<use href={ s.ref("umbrella") } class="fill-highlight"></use>
+	<path d="M190-38Q204-36 221 18Q206 8 190 18ZM160 18Q146 8 132 18Q136-20 166-34Q164-10 160 18Z" class="fill-accent" stroke-width="4"></path>
+	<path d="M160 18Q164-22 190-38M221 18Q218-22 190-38" class="fill-none" stroke-width="4"></path>
+}
+
+templ gopherSunglasses(s dressedGopherScene) {
+	<path d="M72 78H168M60 76L73 80M180 76L167 80" class="fill-none"></path>
+	<use href={ s.ref("sunglasses") } class="fill-ink" stroke-width="5"></use>
+	<path d="M82 79H92M132 79H142" class="stroke-white" stroke-width="4"></path>
 }
 
 templ gopherFace() {
@@ -115,18 +163,18 @@ templ gopherFace() {
 	</g>
 }
 
-templ gopherTorso(piece gopherPiece) {
+templ gopherTorso(s dressedGopherScene, piece gopherPiece) {
 	<g class={ piece.colour }>
 		switch piece.shape {
 			case "tee", "knit", "hoodie":
 				if piece.shape == "knit" {
 					<path d="M0 138H240V172H0Z" class="fill-gopher-garment"></path>
-					<path d="M0 140H240V163H0Z" fill="url(#gopher-knit)" class="stroke-none"></path>
+					<path d="M0 140H240V163H0Z" fill={ s.url("knit") } class="stroke-none"></path>
 					<path d="M0 163H240V172H0Z" class="fill-gopher-trim" stroke-width="4"></path>
 				} else {
 					<path d="M0 138H240V192H0Z" class="fill-gopher-garment"></path>
 					if piece.pattern == "stripes" {
-						<path d="M0 140H240V192H0Z" fill="url(#gopher-stripes)" class="stroke-none"></path>
+						<path d="M0 140H240V192H0Z" fill={ s.url("stripes") } class="stroke-none"></path>
 					}
 					<path d="M0 184H240" stroke-width="3" stroke-dasharray="1 6"></path>
 				}
@@ -145,10 +193,10 @@ templ gopherTorso(piece gopherPiece) {
 	</g>
 }
 
-templ gopherJacketDetails(piece gopherPiece) {
+templ gopherJacketDetails(s dressedGopherScene, piece gopherPiece) {
 	if piece.shape != "" {
 		<g class={ piece.colour }>
-			<use href="#gopher-outer-hem" class="fill-gopher-garment"></use>
+			<use href={ s.ref("outer-hem") } class="fill-gopher-garment"></use>
 			if piece.shape == "bomber" {
 				<path d="M54 188H88V198H62Q54 198 54 190ZM152 188H186V190Q186 198 178 198H152Z" class="fill-gopher-trim" stroke-width="4"></path>
 				<path d="M62 190V196M69 190V196M76 190V196M83 190V196M157 190V196M164 190V196M171 190V196M178 190V196" stroke-width="2"></path>
@@ -165,12 +213,12 @@ templ gopherJacketDetails(piece gopherPiece) {
 	}
 }
 
-templ gopherFootwear(piece gopherPiece) {
+templ gopherFootwear(s dressedGopherScene, piece gopherPiece) {
 	if piece.shape == "" {
-		<use href="#gopher-feet" class="fill-gopher-cream"></use>
+		<use href={ s.ref("feet") } class="fill-gopher-cream"></use>
 	} else {
 		<g class={ piece.colour }>
-			<use href="#gopher-feet" class="fill-gopher-garment"></use>
+			<use href={ s.ref("feet") } class="fill-gopher-garment"></use>
 			if piece.shape == "trainers" {
 				<path d="M70 229Q73 238 92 238Q111 238 114 229ZM126 229Q129 238 148 238Q167 238 170 229Z" class="fill-gopher-trim" stroke-width="3"></path>
 				<path d="M85 222H99M141 222H155" class="stroke-gopher-trim" stroke-width="3"></path>

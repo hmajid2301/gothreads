@@ -2,12 +2,78 @@ package components
 
 import (
 	"fmt"
+	"hash/fnv"
 	"regexp"
 	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
 )
+
+type DressedGopherVariant string
+
+const (
+	DressedGopherDressed DressedGopherVariant = "dressed"
+	DressedGopherHanger  DressedGopherVariant = "hanger"
+	DressedGopherRain    DressedGopherVariant = "rain"
+	DressedGopherSun     DressedGopherVariant = "sun"
+)
+
+type DressedGopherInput struct {
+	Items   []service.Item
+	Variant DressedGopherVariant
+	Animate bool
+}
+
+type dressedGopherScene struct {
+	worn          gopherWardrobe
+	variant       DressedGopherVariant
+	hanger        bool
+	weather       bool
+	viewBox       string
+	width, height string
+	prefix        string
+}
+
+func newDressedGopherScene(in DressedGopherInput) dressedGopherScene {
+	s := dressedGopherScene{variant: in.Variant, viewBox: "16 20 262 236", width: "262", height: "236"}
+	if in.Variant != DressedGopherHanger {
+		s.worn = dressGopher(in.Items)
+	}
+	switch in.Variant {
+	case DressedGopherRain, DressedGopherSun:
+		s.weather = true
+		s.viewBox, s.width, s.height = "4 -56 274 312", "274", "312"
+	default:
+		s.variant = DressedGopherDressed
+		s.hanger = s.worn.empty()
+	}
+	// Ids are hashed from the scene so several gophers can share a page:
+	// identical scenes reuse identical defs, different ones never collide.
+	h := fnv.New32a()
+	_, _ = fmt.Fprint(h, s.variant, s.hanger, s.worn)
+	s.prefix = fmt.Sprintf("gopher-%08x", h.Sum32())
+	return s
+}
+
+func (s dressedGopherScene) id(name string) string {
+	return fmt.Sprintf("%s-%s", s.prefix, name)
+}
+
+func (s dressedGopherScene) ref(name string) string {
+	return fmt.Sprintf("#%s", s.id(name))
+}
+
+func (s dressedGopherScene) url(name string) string {
+	return fmt.Sprintf("url(#%s)", s.id(name))
+}
+
+func (s dressedGopherScene) label() string {
+	if s.hanger {
+		return "Gopher holding an empty hanger"
+	}
+	return s.worn.label(s.variant)
+}
 
 type gopherSlot int
 
@@ -57,7 +123,19 @@ func (w gopherWardrobe) empty() bool {
 	return w == gopherWardrobe{}
 }
 
-func (w gopherWardrobe) label() string {
+func (w gopherWardrobe) label(variant DressedGopherVariant) string {
+	subject := "Gopher"
+	switch variant {
+	case DressedGopherRain:
+		subject = "Gopher under an umbrella"
+	case DressedGopherSun:
+		subject = "Gopher in sunglasses"
+	}
+	sep := " "
+	if subject != "Gopher" {
+		sep = ", "
+	}
+
 	var names []string
 	for _, piece := range w {
 		if piece.shape != "" {
@@ -66,13 +144,13 @@ func (w gopherWardrobe) label() string {
 	}
 	switch len(names) {
 	case 0:
-		return "Gopher holding an empty hanger"
+		return subject
 	case 1:
-		return fmt.Sprintf("Gopher wearing %s", names[0])
+		return fmt.Sprintf("%s%swearing %s", subject, sep, names[0])
 	case 2:
-		return fmt.Sprintf("Gopher wearing %s and %s", names[0], names[1])
+		return fmt.Sprintf("%s%swearing %s and %s", subject, sep, names[0], names[1])
 	default:
-		return fmt.Sprintf("Gopher wearing %s, and %s", strings.Join(names[:len(names)-1], ", "), names[len(names)-1])
+		return fmt.Sprintf("%s%swearing %s, and %s", subject, sep, strings.Join(names[:len(names)-1], ", "), names[len(names)-1])
 	}
 }
 

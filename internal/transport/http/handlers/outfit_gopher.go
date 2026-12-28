@@ -31,7 +31,7 @@ func (h *OutfitHandler) ShowBuilderGopher(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
-	templ.Handler(components.BuilderGopher(items, true)).ServeHTTP(w, r)
+	templ.Handler(components.DressedGopher(components.DressedGopherInput{Items: items, Variant: components.DressedGopherDressed, Animate: true})).ServeHTTP(w, r)
 }
 
 const maxGopherItems = 50

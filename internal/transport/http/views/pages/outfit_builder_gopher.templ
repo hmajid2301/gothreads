@@ -21,7 +21,7 @@ templ builderGopherPreview(items []service.Item) {
 			hx-target="this"
 			hx-sync="this:replace"
 		>
-			@components.BuilderGopher(items, false)
+			@components.DressedGopher(components.DressedGopherInput{Items: items, Variant: components.DressedGopherDressed})
 		</figure>
 		<div class="min-w-0">
 			<h2 class="text-foreground text-lg font-bold">Your outfit</h2>

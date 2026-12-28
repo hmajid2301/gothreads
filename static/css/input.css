@@ -4,7 +4,7 @@
 @source "../../internal/transport/http/views/components/icon.go";
 @source "../../internal/transport/http/views/components/outfit_card.go";
 @source "../../internal/transport/http/views/components/photo_backdrop.go";
-@source "../../internal/transport/http/views/components/builder_gopher.go";
+@source "../../internal/transport/http/views/components/dressed_gopher.go";
 @source "../offline.html";
 
 @font-face {

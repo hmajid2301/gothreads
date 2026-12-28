@@ -32,7 +32,7 @@ tasks:
       - static/css/input.css
       - internal/transport/http/views/**/*_templ.go
       - internal/transport/http/views/components/icon.go
-      - internal/transport/http/views/components/builder_gopher.go
+      - internal/transport/http/views/components/dressed_gopher.go
     generates:
       - static/css/output.css
     cmds:

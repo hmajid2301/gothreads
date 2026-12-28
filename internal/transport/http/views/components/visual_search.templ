@@ -43,7 +43,21 @@ templ DuplicateWatch(itemID string, poll int) {
 	></div>
 }
 
-templ DuplicateBanner(itemID string, hits []visual.Hit) {
+type DuplicateBannerInput struct {
+	ItemID string
+	Own    int
+	Hits   []visual.Hit
+}
+
+func (in DuplicateBannerInput) sameLabel(hit visual.Hit) string {
+	if hit.Item.CopyCount > 1 {
+		return fmt.Sprintf("Same item → ×%d", hit.Item.CopyCount+max(in.Own, 1))
+	}
+	return "Same item · I own more"
+}
+
+templ DuplicateBanner(in DuplicateBannerInput) {
+	{{ itemID, hits := in.ItemID, in.Hits }}
 	<div id={ ItemDuplicatesID } role="status" class="border-border bg-highlight text-ink rounded-card shadow-card flex flex-col gap-3 border-3 p-4">
 		<p class="text-sm font-semibold">
 			if len(hits) == 1 {
@@ -52,10 +66,10 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 				{ fmt.Sprintf("This looks like %d things you already own", len(hits)) }
 			}
 		</p>
-		<ul class="grid gap-2 sm:grid-cols-2" aria-label="Look-alikes">
+		<ul class="flex flex-col gap-2" aria-label="Look-alikes">
 			for _, hit := range hits {
-				<li class="border-border bg-card text-foreground flex min-w-0 flex-col gap-2 rounded-xl border-2 p-2 shadow-sm">
-					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", hit.Item.ID)) } class="flex min-w-0 items-center gap-2">
+				<li class="border-border bg-card text-foreground flex min-w-0 flex-col gap-2 rounded-xl border-2 p-2 shadow-sm sm:flex-row sm:items-center sm:gap-3">
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", hit.Item.ID)) } class="flex min-w-0 flex-1 items-center gap-2">
 						<span class={ "text-muted-foreground flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg", duplicateThumbFrame(hit.Item) }>
 							if hit.Item.ImageURL != "" {
 								<img src={ Thumb(hit.Item.ImageURL) } alt="" class={ "h-full w-full object-cover", PhotoCutout(hit.Item.ImageLuminance) }/>
@@ -70,7 +84,7 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 							}
 						</span>
 					</a>
-					<div class="flex flex-wrap gap-1.5">
+					<div class="flex shrink-0 flex-wrap gap-1.5">
 						<button
 							type="button"
 							hx-post={ fmt.Sprintf("/items/%s/mark-copy", itemID) }
@@ -79,7 +93,7 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 							hx-swap="outerHTML"
 							hx-disabled-elt="this"
 							class="rounded-btn border-border bg-primary text-ink hover:bg-primary-hover cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-						>Same thing, I own more than one</button>
+						>{ in.sameLabel(hit) }</button>
 						<button
 							type="button"
 							hx-post={ fmt.Sprintf("/items/%s/duplicates/dismiss", itemID) }
@@ -88,7 +102,7 @@ templ DuplicateBanner(itemID string, hits []visual.Hit) {
 							hx-swap="outerHTML"
 							hx-disabled-elt="this"
 							class="rounded-btn border-border bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-						>Different item</button>
+						>Not the same</button>
 					</div>
 				</li>
 			}

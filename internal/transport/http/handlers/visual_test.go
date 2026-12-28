@@ -93,11 +93,13 @@ func TestUnitVisualHandler(t *testing.T) {
 			name: "duplicates render the banner", route: duplicates, target: "/items/%s/duplicates?n=2", wantStatus: http.StatusOK,
 			setup: func(v *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
 				items.EXPECT().GetItem(mock.Anything, itemID).Return(draft, nil)
-				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: match}, {Item: published}}}, nil)
+				grouped := published
+				grouped.CopyCount = 3
+				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: match}, {Item: grouped}}}, nil)
 			},
 			wantBody: []string{
 				"This looks like 2 things you already own", "bg-highlight text-ink", "bg-card text-foreground", `title="Navy Crew Tee"`,
-				"Same thing, I own more than one", "Different item", "/duplicates/dismiss", matchID.String(),
+				"Same item · I own more", "Same item → ×4", "Not the same", "/duplicates/dismiss", matchID.String(),
 			},
 		},
 		{
@@ -123,9 +125,10 @@ func TestUnitVisualHandler(t *testing.T) {
 		{
 			name: "different item drops the chip and keeps the rest", route: dismiss, method: http.MethodPost, target: "/items/%s/duplicates/dismiss",
 			body: jsonBody(dismissBody), wantStatus: http.StatusOK, wantBody: []string{"Grey Tee"},
-			setup: func(v *mocks.MockVisualSearcher, _ *mocks.MockVisualItems) {
+			setup: func(v *mocks.MockVisualSearcher, items *mocks.MockVisualItems) {
 				v.EXPECT().DismissDuplicate(mock.Anything, visual.DismissInput{ItemID: itemID, OtherItemID: matchID}).Return(nil)
 				v.EXPECT().Duplicates(mock.Anything, itemID).Return(visual.DuplicateState{Hits: []visual.Hit{{Item: service.Item{ID: groupID, Name: "Grey Tee"}}}}, nil)
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(draft, nil)
 			},
 		},
 		{

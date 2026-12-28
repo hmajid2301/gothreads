@@ -127,7 +127,7 @@ func (h *VisualHandler) Duplicates(w http.ResponseWriter, r *http.Request) {
 	case state.Pending && query.N < components.MaxDuplicatePolls:
 		templ.Handler(components.DuplicateWatch(item.ID.String(), query.N+1)).ServeHTTP(w, r)
 	case len(state.Hits) > 0:
-		templ.Handler(components.DuplicateBanner(item.ID.String(), state.Hits)).ServeHTTP(w, r)
+		templ.Handler(components.DuplicateBanner(components.DuplicateBannerInput{ItemID: item.ID.String(), Own: h.ownCopies(r, item), Hits: state.Hits})).ServeHTTP(w, r)
 	}
 }
 
@@ -172,7 +172,29 @@ func (h *VisualHandler) DismissDuplicate(w http.ResponseWriter, r *http.Request)
 		templ.Handler(templ.Join(components.DuplicatesCleared(), components.Toast("Got it, won't suggest that again", components.ToastSuccess))).ServeHTTP(w, r)
 		return
 	}
-	templ.Handler(components.DuplicateBanner(itemID.String(), state.Hits)).ServeHTTP(w, r)
+	own := 1
+	if item, err := h.items.GetItem(ctx, itemID); err == nil {
+		own = h.ownCopies(r, item)
+	}
+	templ.Handler(components.DuplicateBanner(components.DuplicateBannerInput{ItemID: itemID.String(), Own: own, Hits: state.Hits})).ServeHTTP(w, r)
+}
+
+func (h *VisualHandler) ownCopies(r *http.Request, item service.Item) int {
+	if item.GroupID == nil {
+		return 1
+	}
+	copies, err := h.items.ListCopies(r.Context(), item.GroupID)
+	if err != nil {
+		h.logger.WarnContext(r.Context(), "failed to count own copies", slog.String("item_id", item.ID.String()), slog.Any("error", err))
+		return 1
+	}
+	active := 0
+	for _, c := range copies {
+		if !c.Archived {
+			active++
+		}
+	}
+	return max(active, 1)
 }
 
 func (h *VisualHandler) MarkCopy(w http.ResponseWriter, r *http.Request) {

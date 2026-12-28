@@ -36,6 +36,7 @@ type OutfitService interface {
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
+	ListBuilderGopherItems(ctx context.Context, ids []uuid.UUID) ([]service.Item, error)
 	ColourHarmonies(ctx context.Context) outfitformula.Harmonies
 	CreateDraft(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SaveDraft(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)

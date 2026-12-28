@@ -1,0 +1,35 @@
+package pages
+
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ builderGopherPreview(items []service.Item) {
+	<div
+		class="col-span-2 flex items-center gap-3 sm:gap-4"
+		x-init="$watch('pickerSelected()', () => $nextTick(() => $dispatch('builder-selection-changed')))"
+	>
+		<input type="hidden" id="builder-gopher-items" name="items" form="builder-gopher-query" :value="pickerSelected()"/>
+		<figure
+			id="builder-gopher"
+			class="w-24 shrink-0 sm:w-28"
+			aria-live="polite"
+			hx-get="/outfits/new/gopher"
+			hx-trigger="builder-selection-changed from:body"
+			hx-include="#builder-gopher-items"
+			hx-target="this"
+			hx-sync="this:replace"
+		>
+			@components.BuilderGopher(items, false)
+		</figure>
+		<div class="min-w-0">
+			<h2 class="text-foreground text-lg font-bold">Your outfit</h2>
+			<p class="text-muted-foreground text-sm" x-text="selectedItems.length ? (selectedItems.length === 1 ? '1 piece selected.' : `${selectedItems.length} pieces selected.`) : 'Pick a piece to dress the gopher.'">
+				if len(items) == 0 {
+					Pick a piece to dress the gopher.
+				}
+			</p>
+		</div>
+	</div>
+}

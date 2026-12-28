@@ -294,6 +294,59 @@ func (q *Queries) HasOutfits(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const listBuilderGopherItems = `-- name: ListBuilderGopherItems :many
+SELECT i.id, i.name, i.category, i.color, i.color_swatch, i.pattern, i.outerwear_type, i.accessory_type
+FROM unnest($1::uuid[]) WITH ORDINALITY AS picked(id, position)
+JOIN items i ON i.id = picked.id
+WHERE i.user_id = $2
+ORDER BY picked.position
+`
+
+type ListBuilderGopherItemsParams struct {
+	ItemIds []uuid.UUID `json:"item_ids"`
+	UserID  uuid.UUID   `json:"user_id"`
+}
+
+type ListBuilderGopherItemsRow struct {
+	ID            uuid.UUID `json:"id"`
+	Name          string    `json:"name"`
+	Category      string    `json:"category"`
+	Color         *string   `json:"color"`
+	ColorSwatch   *string   `json:"color_swatch"`
+	Pattern       *string   `json:"pattern"`
+	OuterwearType *string   `json:"outerwear_type"`
+	AccessoryType *string   `json:"accessory_type"`
+}
+
+func (q *Queries) ListBuilderGopherItems(ctx context.Context, arg ListBuilderGopherItemsParams) ([]ListBuilderGopherItemsRow, error) {
+	rows, err := q.db.Query(ctx, listBuilderGopherItems, arg.ItemIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBuilderGopherItemsRow
+	for rows.Next() {
+		var i ListBuilderGopherItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.Color,
+			&i.ColorSwatch,
+			&i.Pattern,
+			&i.OuterwearType,
+			&i.AccessoryType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDraftOutfits = `-- name: ListDraftOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits
 WHERE is_draft

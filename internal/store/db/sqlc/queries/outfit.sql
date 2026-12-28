@@ -124,6 +124,13 @@ JOIN users u ON u.id = i.user_id
 WHERE oi.outfit_id = $1
 ORDER BY oi.position ASC, i.id ASC;
 
+-- name: ListBuilderGopherItems :many
+SELECT i.id, i.name, i.category, i.color, i.color_swatch, i.pattern, i.outerwear_type, i.accessory_type
+FROM unnest(@item_ids::uuid[]) WITH ORDINALITY AS picked(id, position)
+JOIN items i ON i.id = picked.id
+WHERE i.user_id = @user_id
+ORDER BY picked.position;
+
 -- name: ListOutfitItemsByOutfit :many
 SELECT oi.outfit_id, sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,

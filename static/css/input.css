@@ -4,6 +4,7 @@
 @source "../../internal/transport/http/views/components/icon.go";
 @source "../../internal/transport/http/views/components/outfit_card.go";
 @source "../../internal/transport/http/views/components/photo_backdrop.go";
+@source "../../internal/transport/http/views/components/builder_gopher.go";
 @source "../offline.html";
 
 @font-face {
@@ -73,6 +74,10 @@
   --color-foreground: #3A1F3D;
   --color-muted-foreground: #7A6475;
   --color-ink: #3A1F3D;
+  --color-sticker-edge: var(--color-ink);
+  --color-gopher-cream: #FFE9D6;
+  --color-gopher-garment: color-mix(in srgb, currentColor 84%, var(--color-white));
+  --color-gopher-trim: color-mix(in srgb, currentColor 70%, var(--color-ink));
 
   --color-border: #3A1F3D;
   --color-border-strong: #3A1F3D;
@@ -169,6 +174,12 @@
   --animate-curtain-tug: curtain-tug 600ms ease-out both;
   --animate-curtain-tug-again: curtain-tug-again 600ms ease-out both;
   --animate-foil: foil 5s ease-in-out infinite;
+  --animate-gopher-pop: gopher-pop 150ms ease-out;
+
+  @keyframes gopher-pop {
+    from { scale: 0.96; }
+    to { scale: 1; }
+  }
 
   @keyframes step-out {
     from {
@@ -229,6 +240,7 @@
 
 [data-theme="dark"] {
   --color-background: #221726;
+  --color-sticker-edge: #FFF4EC;
   --color-card: #2F2134;
   --color-surface: #3A2A40;
   --color-photo: #EDE6EF;

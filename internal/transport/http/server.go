@@ -475,6 +475,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed.HandleFunc("GET /outfits", s.handlers.Outfit.ShowOutfits)
 	authed.HandleFunc("GET /outfits/new", s.handlers.Outfit.ShowOutfitBuilder)
+	authed.HandleFunc("GET /outfits/new/gopher", s.handlers.Outfit.ShowBuilderGopher)
 	authed.HandleFunc("GET /outfits/new/picker", s.handlers.Outfit.ShowBuilderPicker)
 	authed.HandleFunc("POST /outfits", s.handlers.Outfit.CreateOutfit)
 	authed.HandleFunc("POST /outfits/drafts", s.handlers.Outfit.CreateDraft)

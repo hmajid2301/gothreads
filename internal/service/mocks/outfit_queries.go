@@ -764,6 +764,74 @@ func (_c *MockOutfitQueries_LatestOutfitPhotos_Call) RunAndReturn(run func(conte
 	return _c
 }
 
+// ListBuilderGopherItems provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListBuilderGopherItems(context1 context.Context, listBuilderGopherItemsParams db.ListBuilderGopherItemsParams) ([]db.ListBuilderGopherItemsRow, error) {
+	ret := _mock.Called(context1, listBuilderGopherItemsParams)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListBuilderGopherItems")
+	}
+
+	var r0 []db.ListBuilderGopherItemsRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListBuilderGopherItemsParams) ([]db.ListBuilderGopherItemsRow, error)); ok {
+		return returnFunc(context1, listBuilderGopherItemsParams)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListBuilderGopherItemsParams) []db.ListBuilderGopherItemsRow); ok {
+		r0 = returnFunc(context1, listBuilderGopherItemsParams)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListBuilderGopherItemsRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.ListBuilderGopherItemsParams) error); ok {
+		r1 = returnFunc(context1, listBuilderGopherItemsParams)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListBuilderGopherItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListBuilderGopherItems'
+type MockOutfitQueries_ListBuilderGopherItems_Call struct {
+	*mock.Call
+}
+
+// ListBuilderGopherItems is a helper method to define mock.On call
+//   - context1 context.Context
+//   - listBuilderGopherItemsParams db.ListBuilderGopherItemsParams
+func (_e *MockOutfitQueries_Expecter) ListBuilderGopherItems(context1 any, listBuilderGopherItemsParams any) *MockOutfitQueries_ListBuilderGopherItems_Call {
+	return &MockOutfitQueries_ListBuilderGopherItems_Call{Call: _e.mock.On("ListBuilderGopherItems", context1, listBuilderGopherItemsParams)}
+}
+
+func (_c *MockOutfitQueries_ListBuilderGopherItems_Call) Run(run func(context1 context.Context, listBuilderGopherItemsParams db.ListBuilderGopherItemsParams)) *MockOutfitQueries_ListBuilderGopherItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.ListBuilderGopherItemsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.ListBuilderGopherItemsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListBuilderGopherItems_Call) Return(listBuilderGopherItemsRows []db.ListBuilderGopherItemsRow, err error) *MockOutfitQueries_ListBuilderGopherItems_Call {
+	_c.Call.Return(listBuilderGopherItemsRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListBuilderGopherItems_Call) RunAndReturn(run func(context1 context.Context, listBuilderGopherItemsParams db.ListBuilderGopherItemsParams) ([]db.ListBuilderGopherItemsRow, error)) *MockOutfitQueries_ListBuilderGopherItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListDraftOutfits provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) ListDraftOutfits(context1 context.Context, n int32) ([]db.Outfit, error) {
 	ret := _mock.Called(context1, n)

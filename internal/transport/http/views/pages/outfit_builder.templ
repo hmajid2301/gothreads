@@ -17,6 +17,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 	@layouts.Base(builderTitle(input.mode()), builderActivePage(input)) {
 		<form id="outfit-suggestion-context"></form>
 		<form id="builder-picker-query"></form>
+		if input.Trip == nil {
+			<form id="builder-gopher-query"></form>
+		}
 		if input.Trip != nil {
 			@builderTripPills(*input.Trip)
 		}
@@ -168,6 +171,7 @@ templ builderCanvasLayout(input OutfitBuilderInput) {
 	<div class="grid gap-6 lg:grid-cols-5">
 		<div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
 			<section id="selected-items" aria-label="Your outfit" class="bg-surface rounded-card grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4">
+				@builderGopherPreview(input.selected())
 				for _, slot := range builderSlotDefs {
 					if slot.Wide {
 						@builderWideSlot(slot)

@@ -38,6 +38,7 @@ type OutfitQueries interface {
 	DeleteOutfitPhoto(context.Context, db.DeleteOutfitPhotoParams) (string, error)
 	LatestOutfitPhoto(context.Context, uuid.UUID) (string, error)
 	ListOutfitItemsByOutfit(context.Context, []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error)
+	ListBuilderGopherItems(context.Context, db.ListBuilderGopherItemsParams) ([]db.ListBuilderGopherItemsRow, error)
 	ListItemPhotosByOutfit(context.Context, uuid.UUID) ([]db.ListItemPhotosByOutfitRow, error)
 	LatestOutfitPhotos(context.Context, []uuid.UUID) ([]db.LatestOutfitPhotosRow, error)
 	SearchOutfits(context.Context, db.SearchOutfitsParams) ([]db.Outfit, error)

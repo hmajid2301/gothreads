@@ -554,16 +554,18 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 
 const getItem = `-- name: GetItem :one
 SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1
 `
 
 type GetItemRow struct {
-	Item             Item  `json:"item"`
-	LaundryThreshold int32 `json:"laundry_threshold"`
-	LaundryInherited bool  `json:"laundry_inherited"`
+	Item             Item        `json:"item"`
+	LaundryThreshold int32       `json:"laundry_threshold"`
+	LaundryInherited bool        `json:"laundry_inherited"`
+	LastWornOn       pgtype.Date `json:"last_worn_on"`
 }
 
 func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error) {
@@ -628,6 +630,7 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.Item.ImageLuminanceCheckedAt,
 		&i.LaundryThreshold,
 		&i.LaundryInherited,
+		&i.LastWornOn,
 	)
 	return i, err
 }
@@ -653,7 +656,8 @@ func (q *Queries) GetItemGroupKey(ctx context.Context, id uuid.UUID) (GetItemGro
 
 const listCopies = `-- name: ListCopies :many
 SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.group_id IS NOT NULL AND i.group_id = $1::uuid
@@ -661,9 +665,10 @@ ORDER BY i.created_at ASC, i.id
 `
 
 type ListCopiesRow struct {
-	Item             Item  `json:"item"`
-	LaundryThreshold int32 `json:"laundry_threshold"`
-	LaundryInherited bool  `json:"laundry_inherited"`
+	Item             Item        `json:"item"`
+	LaundryThreshold int32       `json:"laundry_threshold"`
+	LaundryInherited bool        `json:"laundry_inherited"`
+	LastWornOn       pgtype.Date `json:"last_worn_on"`
 }
 
 func (q *Queries) ListCopies(ctx context.Context, groupID uuid.UUID) ([]ListCopiesRow, error) {
@@ -734,6 +739,7 @@ func (q *Queries) ListCopies(ctx context.Context, groupID uuid.UUID) ([]ListCopi
 			&i.Item.ImageLuminanceCheckedAt,
 			&i.LaundryThreshold,
 			&i.LaundryInherited,
+			&i.LastWornOn,
 		); err != nil {
 			return nil, err
 		}
@@ -909,7 +915,8 @@ func (q *Queries) ListItemFilterValues(ctx context.Context) ([]ListItemFilterVal
 
 const listItems = `-- name: ListItems :many
 SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = $1::boolean
@@ -917,9 +924,10 @@ ORDER BY array_position(ARRAY['Tops','Bottoms','Shoes','Outerwear','Accessories'
 `
 
 type ListItemsRow struct {
-	Item             Item  `json:"item"`
-	LaundryThreshold int32 `json:"laundry_threshold"`
-	LaundryInherited bool  `json:"laundry_inherited"`
+	Item             Item        `json:"item"`
+	LaundryThreshold int32       `json:"laundry_threshold"`
+	LaundryInherited bool        `json:"laundry_inherited"`
+	LastWornOn       pgtype.Date `json:"last_worn_on"`
 }
 
 func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow, error) {
@@ -990,6 +998,7 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 			&i.Item.ImageLuminanceCheckedAt,
 			&i.LaundryThreshold,
 			&i.LaundryInherited,
+			&i.LastWornOn,
 		); err != nil {
 			return nil, err
 		}
@@ -1338,7 +1347,8 @@ func (q *Queries) ReviewItemFormality(ctx context.Context, arg ReviewItemFormali
 
 const searchItems = `-- name: SearchItems :many
 SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
@@ -1413,9 +1423,10 @@ type SearchItemsParams struct {
 }
 
 type SearchItemsRow struct {
-	Item             Item  `json:"item"`
-	LaundryThreshold int32 `json:"laundry_threshold"`
-	LaundryInherited bool  `json:"laundry_inherited"`
+	Item             Item        `json:"item"`
+	LaundryThreshold int32       `json:"laundry_threshold"`
+	LaundryInherited bool        `json:"laundry_inherited"`
+	LastWornOn       pgtype.Date `json:"last_worn_on"`
 }
 
 func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]SearchItemsRow, error) {
@@ -1506,6 +1517,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 			&i.Item.ImageLuminanceCheckedAt,
 			&i.LaundryThreshold,
 			&i.LaundryInherited,
+			&i.LastWornOn,
 		); err != nil {
 			return nil, err
 		}

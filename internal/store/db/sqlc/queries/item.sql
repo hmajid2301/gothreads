@@ -15,7 +15,8 @@ RETURNING *;
 
 -- name: ListCopies :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.group_id IS NOT NULL AND i.group_id = sqlc.arg(group_id)::uuid
@@ -72,14 +73,16 @@ RETURNING id;
 
 -- name: GetItem :one
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1;
 
 -- name: ListItems :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
@@ -129,7 +132,8 @@ ORDER BY 1, 2;
 
 -- name: SearchItems :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
-    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited,
+    (SELECT MAX(w.worn_on) FROM wear_history w WHERE w.item_id = i.id)::date AS last_worn_on
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (

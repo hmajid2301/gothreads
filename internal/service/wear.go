@@ -72,6 +72,7 @@ type ItemHistory struct {
 type Laundry struct {
 	WearsSinceWash int
 	Threshold      int
+	LastWorn       time.Time
 }
 
 type CreateWearEventInput struct {

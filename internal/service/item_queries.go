@@ -40,6 +40,7 @@ func (s *ItemService) listItems(ctx context.Context, archived bool) ([]Item, err
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
 		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		items[i].Laundry.LastWorn = row.LastWornOn.Time
 	}
 	return items, nil
 }

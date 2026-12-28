@@ -92,7 +92,43 @@ func TestIntegrationWearStore_CreateWearEventIncrementsCount(t *testing.T) {
 	got, err := env.items.GetItem(ctx, item.ID)
 	require.NoError(t, err)
 	assert.Equal(t, 3, got.WearCount)
-	assert.Equal(t, service.Laundry{WearsSinceWash: 3, Threshold: 5}, got.Laundry)
+	assert.Equal(t, service.Laundry{WearsSinceWash: 3, Threshold: 5, LastWorn: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}, got.Laundry)
+}
+
+func TestIntegrationWearStore_LastWornFollowsWearHistory(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
+	lastWorn := func() time.Time {
+		t.Helper()
+		got, err := env.items.GetItem(ctx, item.ID)
+		require.NoError(t, err)
+		listed, err := env.items.ListItems(ctx)
+		require.NoError(t, err)
+		require.Len(t, listed, 1)
+		assert.Equal(t, got.Laundry.LastWorn, listed[0].Laundry.LastWorn)
+		return got.Laundry.LastWorn
+	}
+
+	assert.True(t, lastWorn().IsZero(), "never worn")
+
+	_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day(1), Source: service.WearSourceManual})
+	require.NoError(t, err)
+	latest, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day(3), Source: service.WearSourceManual})
+	require.NoError(t, err)
+	assert.Equal(t, day(3), lastWorn(), "after wearing")
+
+	_, err = env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: item.ID, WearID: latest.ID})
+	require.NoError(t, err)
+	assert.Equal(t, day(1), lastWorn(), "after dropping the latest wear")
+
+	_, err = env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: day(2)})
+	require.NoError(t, err)
+	assert.Equal(t, day(1), lastWorn(), "washing keeps the last wear date")
 }
 
 func TestIntegrationWearStore_CategoryLaundryThreshold(t *testing.T) {
@@ -295,7 +331,7 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	listed, err := env.items.ListItems(ctx)
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.Equal(t, service.Laundry{WearsSinceWash: 2, Threshold: 2}, listed[0].Laundry)
+	assert.Equal(t, service.Laundry{WearsSinceWash: 2, Threshold: 2, LastWorn: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)}, listed[0].Laundry)
 
 	laundry, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: item.ID, WashedOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)})
 	require.NoError(t, err)

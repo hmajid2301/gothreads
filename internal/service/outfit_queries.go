@@ -102,6 +102,7 @@ func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) 
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
 		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		items[i].Laundry.LastWorn = row.LastWornOn.Time
 	}
 	photos, err := s.queries.ListItemPhotosByOutfit(ctx, outfitID)
 	if err != nil {
@@ -173,6 +174,7 @@ func (s *OutfitService) listItemsByOutfit(ctx context.Context, ids []uuid.UUID) 
 	for _, row := range rows {
 		item := ItemFromRow(row.Item)
 		item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		item.Laundry.LastWorn = row.LastWornOn.Time
 		items[row.OutfitID] = append(items[row.OutfitID], item)
 	}
 	return items, nil

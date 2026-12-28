@@ -366,6 +366,7 @@ func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, erro
 	}
 	item := ItemFromRow(row.Item)
 	item.Laundry.Threshold = item.EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+	item.Laundry.LastWorn = row.LastWornOn.Time
 	item.Photos = make([]ItemPhoto, len(photos))
 	for i, photo := range photos {
 		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt), Luminance: photo.PhotoLuminance}
@@ -418,6 +419,7 @@ func (s *ItemService) SearchItems(ctx context.Context, filter ItemFilter) ([]Ite
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
 		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		items[i].Laundry.LastWorn = row.LastWornOn.Time
 	}
 	return items, nil
 }
@@ -521,6 +523,7 @@ func (s *ItemService) ListCopies(ctx context.Context, groupID *uuid.UUID) ([]Ite
 	for i, row := range rows {
 		items[i] = ItemFromRow(row.Item)
 		items[i].Laundry.Threshold = items[i].EffectiveLaundryThreshold(int(row.LaundryThreshold), row.LaundryInherited)
+		items[i].Laundry.LastWorn = row.LastWornOn.Time
 	}
 	return items, nil
 }

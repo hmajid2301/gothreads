@@ -28,7 +28,7 @@ type ItemQueries interface {
 	ListItems(ctx context.Context, archived bool) ([]db.ListItemsRow, error)
 	ListCopies(ctx context.Context, groupID uuid.UUID) ([]db.ListCopiesRow, error)
 	SetItemGroup(ctx context.Context, input db.SetItemGroupParams) (db.Item, error)
-	PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error)
+	PublishItemWithCopies(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	CountWardrobeFacets(ctx context.Context) ([]db.CountWardrobeFacetsRow, error)
 	ListLastWornDates(ctx context.Context) ([]db.ListLastWornDatesRow, error)
 	CountArchivedByDestination(ctx context.Context) ([]db.CountArchivedByDestinationRow, error)
@@ -623,18 +623,15 @@ func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
 	if item.Category == "" {
 		return ErrInvalidItem
 	}
-	if _, err = s.SetItemDraft(ctx, itemID, false); err != nil {
-		return err
+	published, err := s.queries.PublishItemWithCopies(ctx, itemID)
+	if err != nil {
+		return fmt.Errorf("failed to publish item: %w", err)
 	}
-	s.queueEmbed(ctx, itemID)
-	if item.GroupID != nil {
-		published, err := s.queries.PublishDraftCopies(ctx, *item.GroupID)
-		if err != nil {
-			return fmt.Errorf("failed to publish draft copies: %w", err)
-		}
-		for _, id := range published {
-			s.queueEmbed(ctx, id)
-		}
+	if len(published) == 0 {
+		return ErrItemNotFound
+	}
+	for _, id := range published {
+		s.queueEmbed(ctx, id)
 	}
 	return nil
 }

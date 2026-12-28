@@ -85,7 +85,7 @@ func TestUnitItemService_QueuesEmbedding(t *testing.T) {
 			name: "publishing a draft", embeds: true,
 			act: func(svc *service.ItemService, store itemTestPersistence) error {
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, UserID: owner, Category: "Tops", IsDraft: true}, nil)
-				store.EXPECT().SetItemDraft(mock.Anything, db.SetItemDraftParams{ID: itemID, IsDraft: false}).Return(db.Item{ID: itemID}, nil)
+				store.EXPECT().PublishItemWithCopies(mock.Anything, itemID).Return([]uuid.UUID{itemID}, nil)
 				return svc.PublishItem(identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true}), itemID)
 			},
 		},

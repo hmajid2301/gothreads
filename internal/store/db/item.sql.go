@@ -1269,14 +1269,15 @@ func (q *Queries) MergeItemGroups(ctx context.Context, arg MergeItemGroupsParams
 	return items, nil
 }
 
-const publishDraftCopies = `-- name: PublishDraftCopies :many
+const publishItemWithCopies = `-- name: PublishItemWithCopies :many
 UPDATE items SET is_draft = FALSE, updated_at = NOW()
-WHERE group_id = $1::uuid AND is_draft
+WHERE id = $1::uuid
+   OR (is_draft AND group_id = (SELECT q.group_id FROM items q WHERE q.id = $1::uuid))
 RETURNING id
 `
 
-func (q *Queries) PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, publishDraftCopies, groupID)
+func (q *Queries) PublishItemWithCopies(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, publishItemWithCopies, id)
 	if err != nil {
 		return nil, err
 	}

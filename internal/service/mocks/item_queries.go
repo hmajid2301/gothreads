@@ -813,47 +813,47 @@ func (_c *MockItemQueries_ListRetailers_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// PublishDraftCopies provides a mock function for the type MockItemQueries
-func (_mock *MockItemQueries) PublishDraftCopies(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
-	ret := _mock.Called(ctx, groupID)
+// PublishItemWithCopies provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) PublishItemWithCopies(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
-		panic("no return value specified for PublishDraftCopies")
+		panic("no return value specified for PublishItemWithCopies")
 	}
 
 	var r0 []uuid.UUID
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]uuid.UUID, error)); ok {
-		return returnFunc(ctx, groupID)
+		return returnFunc(ctx, id)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []uuid.UUID); ok {
-		r0 = returnFunc(ctx, groupID)
+		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]uuid.UUID)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, groupID)
+		r1 = returnFunc(ctx, id)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockItemQueries_PublishDraftCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PublishDraftCopies'
-type MockItemQueries_PublishDraftCopies_Call struct {
+// MockItemQueries_PublishItemWithCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PublishItemWithCopies'
+type MockItemQueries_PublishItemWithCopies_Call struct {
 	*mock.Call
 }
 
-// PublishDraftCopies is a helper method to define mock.On call
+// PublishItemWithCopies is a helper method to define mock.On call
 //   - ctx context.Context
-//   - groupID uuid.UUID
-func (_e *MockItemQueries_Expecter) PublishDraftCopies(ctx any, groupID any) *MockItemQueries_PublishDraftCopies_Call {
-	return &MockItemQueries_PublishDraftCopies_Call{Call: _e.mock.On("PublishDraftCopies", ctx, groupID)}
+//   - id uuid.UUID
+func (_e *MockItemQueries_Expecter) PublishItemWithCopies(ctx any, id any) *MockItemQueries_PublishItemWithCopies_Call {
+	return &MockItemQueries_PublishItemWithCopies_Call{Call: _e.mock.On("PublishItemWithCopies", ctx, id)}
 }
 
-func (_c *MockItemQueries_PublishDraftCopies_Call) Run(run func(ctx context.Context, groupID uuid.UUID)) *MockItemQueries_PublishDraftCopies_Call {
+func (_c *MockItemQueries_PublishItemWithCopies_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockItemQueries_PublishItemWithCopies_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -871,12 +871,12 @@ func (_c *MockItemQueries_PublishDraftCopies_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockItemQueries_PublishDraftCopies_Call) Return(uUIDs []uuid.UUID, err error) *MockItemQueries_PublishDraftCopies_Call {
+func (_c *MockItemQueries_PublishItemWithCopies_Call) Return(uUIDs []uuid.UUID, err error) *MockItemQueries_PublishItemWithCopies_Call {
 	_c.Call.Return(uUIDs, err)
 	return _c
 }
 
-func (_c *MockItemQueries_PublishDraftCopies_Call) RunAndReturn(run func(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error)) *MockItemQueries_PublishDraftCopies_Call {
+func (_c *MockItemQueries_PublishItemWithCopies_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)) *MockItemQueries_PublishItemWithCopies_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -64,9 +64,10 @@ RETURNING id, category, (archived_at IS NOT NULL)::bool AS archived;
 UPDATE items SET name = sqlc.arg(name), updated_at = NOW()
 WHERE group_id = sqlc.arg(group_id)::uuid;
 
--- name: PublishDraftCopies :many
+-- name: PublishItemWithCopies :many
 UPDATE items SET is_draft = FALSE, updated_at = NOW()
-WHERE group_id = sqlc.arg(group_id)::uuid AND is_draft
+WHERE id = sqlc.arg(id)::uuid
+   OR (is_draft AND group_id = (SELECT q.group_id FROM items q WHERE q.id = sqlc.arg(id)::uuid))
 RETURNING id;
 
 -- name: GetItem :one

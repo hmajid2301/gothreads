@@ -128,6 +128,28 @@ func TestIntegrationItemCopies_MarkAsCopyKeepsTheCap(t *testing.T) {
 	assert.Len(t, copies, service.MaxCopies)
 }
 
+func TestIntegrationItemCopies_PublishTakesDraftCopiesAlong(t *testing.T) {
+	t.Parallel()
+
+	env := newCopyRaceEnv(t)
+	draft, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Navy socks", Category: "Tops", Quantity: 3, IsDraft: true})
+	require.NoError(t, err)
+	other, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Grey socks", Category: "Tops", IsDraft: true})
+	require.NoError(t, err)
+
+	require.NoError(t, env.items.PublishItem(env.ctx, draft.ID))
+
+	copies, err := env.items.ListCopies(env.ctx, draft.GroupID)
+	require.NoError(t, err)
+	require.Len(t, copies, 3)
+	for _, c := range copies {
+		assert.False(t, c.IsDraft)
+	}
+	untouched, err := env.items.GetItem(env.ctx, other.ID)
+	require.NoError(t, err)
+	assert.True(t, untouched.IsDraft, "drafts outside the group stay drafts")
+}
+
 type copyRaceEnv struct {
 	owner  *pgxpool.Pool
 	items  *service.ItemService

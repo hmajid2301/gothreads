@@ -35,10 +35,11 @@ func TestUnitItemService_PublishItem(t *testing.T) {
 			svc, store, _, _, _, _, _ := newTestItemService(t)
 			expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, Category: tt.category, IsDraft: true, GroupID: tt.group}, nil)
 			if tt.wantErr == nil {
-				store.EXPECT().SetItemDraft(mock.Anything, db.SetItemDraftParams{ID: itemID, IsDraft: false}).Return(db.Item{ID: itemID}, nil)
-			}
-			if tt.group.Valid {
-				store.EXPECT().PublishDraftCopies(mock.Anything, groupID).Return([]uuid.UUID{uuid.Must(uuid.NewV7())}, nil)
+				published := []uuid.UUID{itemID}
+				if tt.group.Valid {
+					published = append(published, uuid.Must(uuid.NewV7()))
+				}
+				store.EXPECT().PublishItemWithCopies(mock.Anything, itemID).Return(published, nil)
 			}
 
 			err := svc.PublishItem(t.Context(), itemID)

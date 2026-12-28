@@ -82,12 +82,13 @@ func (h *ItemHandler) applyCopyCount(w http.ResponseWriter, r *http.Request, ite
 	ctx := r.Context()
 	result, err := h.service.SetCopyCount(ctx, in)
 	if err != nil {
-		if msg, ok := copyErrorMessage(err); ok {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
-			return item, false
+		msg, ok := copyErrorMessage(err)
+		if !ok {
+			h.logger.ErrorContext(ctx, "failed to set copy count", slog.Any("error", err))
+			msg = "Try again"
 		}
-		h.logger.ErrorContext(ctx, "failed to set copy count", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update copies")
+		w.Header().Set("HX-Reswap", "none")
+		response.WarningWithToast(w, r, fmt.Sprintf("Saved your changes, but couldn't change how many you own. %s", msg))
 		return item, false
 	}
 	if !slices.Contains(result.Archived, item.ID) {

@@ -74,6 +74,18 @@ func TestUnitUpdateItem_Quantity(t *testing.T) {
 			wantBody:   "Pick which copies to archive",
 		},
 		{
+			name:     "a refused count change still keeps the saved fields and says so",
+			quantity: []string{"5"},
+			setup: func(svc *mocks.MockItemService) {
+				expectCopies(svc, item, copies)
+				expectUpdate(svc, item)
+				svc.EXPECT().SetCopyCount(mock.Anything, service.SetCopyCountInput{UserID: userID, ItemID: itemID, Count: 5, ArchiveIDs: []uuid.UUID{}}).
+					Return(service.CopyCountResult{}, service.ErrTooManyCopies)
+			},
+			wantStatus: http.StatusOK,
+			wantBody:   "Saved your changes, but couldn&#39;t change how many you own. You can own at most 12 of the same item",
+		},
+		{
 			name:     "archiving the open copy moves to a remaining one",
 			quantity: []string{"2"},
 			archive:  []string{itemID.String()},

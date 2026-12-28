@@ -180,7 +180,10 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
 	}
 	limit := clampLimit(in.Limit)
-	counts := copyCounts(found)
+	counts, err := t.groupCopyCounts(ctx, found)
+	if err != nil {
+		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
+	}
 	listed := found
 	if !in.ExpandCopies {
 		listed = service.GroupCopies(found)

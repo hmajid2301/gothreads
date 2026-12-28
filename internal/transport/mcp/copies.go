@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid/v5"
@@ -60,9 +61,11 @@ func (t *tools) registerCopies(srv *mcp.Server, write func(string, bool) *mcp.To
 			"Returns the item with copy_count and copies. Requires write access.",
 	}, t.addItemCopies)
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "group_items_as_copies", Annotations: write("Group items as copies", true),
+		Name: "group_items_as_copies", Annotations: &mcp.ToolAnnotations{
+			Title: "Group items as copies", IdempotentHint: true, DestructiveHint: new(true), OpenWorldHint: new(false),
+		},
 		Description: copiesHelp + " Merge 2 or more existing items of one category into one copy group, for example items added separately as \"(1 of 2)\" and \"(2 of 2)\". " +
-			"Groups the items are already in merge too. With name, every item in the group is renamed. Wears and washes stay on each item. Requires write access.",
+			"Groups the items are already in merge too. With name, every item in the group is renamed and the old names are not kept, so this can't be undone. Wears and washes stay on each item. Requires write access.",
 	}, t.groupItemsAsCopies)
 }
 
@@ -191,14 +194,21 @@ func (t *tools) attachCopies(ctx context.Context, out *item, it service.Item) er
 	return nil
 }
 
-func copyCounts(items []service.Item) map[uuid.UUID]int {
+func (t *tools) groupCopyCounts(ctx context.Context, found []service.Item) (map[uuid.UUID]int, error) {
 	counts := make(map[uuid.UUID]int)
-	for _, it := range items {
+	if !slices.ContainsFunc(found, func(it service.Item) bool { return it.GroupID != nil }) {
+		return counts, nil
+	}
+	owned, err := t.items.SearchItems(ctx, service.ItemFilter{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to count copies: %w", err)
+	}
+	for _, it := range owned {
 		if it.GroupID != nil {
 			counts[*it.GroupID]++
 		}
 	}
-	return counts
+	return counts, nil
 }
 
 func searchCopyCount(it service.Item, counts map[uuid.UUID]int) int {

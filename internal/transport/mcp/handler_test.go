@@ -1095,7 +1095,7 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "create_item", wantOpenWorld: true},
 		{tool: "update_outfit"},
 		{tool: "add_item_copies"},
-		{tool: "group_items_as_copies"},
+		{tool: "group_items_as_copies", wantDestructive: true},
 	}
 
 	env := newTestEnv(t)

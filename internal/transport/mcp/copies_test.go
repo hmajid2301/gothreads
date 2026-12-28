@@ -79,14 +79,24 @@ func TestUnitMCPCopyTools(t *testing.T) {
 			name: "search_items collapses a copy group", tool: "search_items", args: `{"query":"navy"}`,
 			setup: func(env *testEnv) {
 				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "navy"}).Return([]service.Item{socks, second, tee}, nil)
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{}).Return([]service.Item{socks, second, tee}, nil)
 			},
 			wantJSON: []string{`"total":2`, `"copy_count":2`, `"copy_count":1`},
 			notJSON:  []string{secondID.String()},
 		},
 		{
+			name: "search_items counts the whole group when a filter matches only some copies", tool: "search_items", args: `{"query":"navy"}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "navy"}).Return([]service.Item{second}, nil)
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{}).Return([]service.Item{socks, second, tee}, nil)
+			},
+			wantJSON: []string{`"total":1`, `"copy_count":2`},
+		},
+		{
 			name: "search_items lists every copy with expand_copies", tool: "search_items", args: `{"query":"navy","expand_copies":true}`,
 			setup: func(env *testEnv) {
 				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "navy"}).Return([]service.Item{socks, second, tee}, nil)
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{}).Return([]service.Item{socks, second, tee}, nil)
 			},
 			wantJSON: []string{`"total":3`, secondID.String()},
 		},

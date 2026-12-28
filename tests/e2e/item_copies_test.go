@@ -59,15 +59,22 @@ func TestE2EItemCopies_ItemPagePlusMinusAndArchive(t *testing.T) {
 		require.NoError(t, expect.Locator(heading).ToContainText(want))
 	}
 
-	require.NoError(t, page.Locator("#item-copies").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive a copy"}).Click())
-	chooser := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Which copy goes?"})
-	require.NoError(t, expect.Locator(chooser).ToBeVisible())
-	require.NoError(t, chooser.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Copy 3"}).Click())
-	require.NoError(t, expect.Locator(heading).ToContainText("×2"))
+	list := page.Locator("#item-copies-list")
+	require.NoError(t, expect.Locator(list).ToBeHidden())
+	require.NoError(t, copies.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive a copy"}).Click())
+	require.NoError(t, expect.Locator(list).ToBeVisible())
+	require.NoError(t, expect.Locator(list).ToContainText("Tap Archive on the one that’s gone."))
+	require.NoError(t, expect.Locator(list).ToContainText("· this one"))
 
 	page.OnDialog(func(d playwright.Dialog) { _ = d.Accept() })
-	require.NoError(t, page.Locator("#item-copies").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive copy 2"}).Click())
-	require.NoError(t, expect.Locator(heading).ToContainText("×1"))
+	for _, want := range []string{"×2", "×1"} {
+		require.NoError(t, list.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "More for the copy"}).Last().Click())
+		require.NoError(t, list.GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Archive"}).Click())
+		require.NoError(t, expect.Locator(heading).ToContainText(want))
+		if want == "×2" {
+			require.NoError(t, copies.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive a copy"}).Click())
+		}
+	}
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(wardrobeCard(page, name)).ToHaveCount(1))
@@ -101,6 +108,7 @@ func TestE2EItemCopies_GroupAsCopiesFromWardrobe(t *testing.T) {
 	require.NoError(t, group.Click())
 	nameField := page.Locator("#bulk-copies input[name='copy_name']")
 	require.NoError(t, expect.Locator(nameField).ToHaveValue(name))
+	require.NoError(t, expect.Locator(page.Locator("#bulk-copies [data-copies-outcome]")).ToHaveText("2 tops → one card ×2"))
 	require.NoError(t, page.Locator("#bulk-copies").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Group as copies", Exact: playwright.Bool(true)}).Click())
 
 	tile := wardrobeCard(page, name)

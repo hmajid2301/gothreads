@@ -71,7 +71,7 @@ func TestE2EVisualDuplicateUpload(t *testing.T) {
 
 	banner := page.Locator("#item-duplicates")
 	require.NoError(t, expect.Locator(banner).ToContainText("Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
-	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Same thing, I own more than one"}).Click())
+	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Same item · I own more"}).Click())
 	require.NoError(t, expect.Locator(banner).ToContainText("Now ×2 · grouped with Chambray Shirt"))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Now ×2"))
 
@@ -90,8 +90,9 @@ func TestE2EVisualDuplicateDifferentItemSticks(t *testing.T) {
 	uploadChambrayDraft(t, page, base)
 	banner := page.Locator("#item-duplicates")
 	require.NoError(t, expect.Locator(banner).ToContainText("Chambray Shirt", playwright.LocatorAssertionsToContainTextOptions{Timeout: playwright.Float(40000)}))
-	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Different item"}).Click())
+	require.NoError(t, banner.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Not the same"}).Click())
 	require.NoError(t, expect.Locator(banner).ToBeHidden())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Got it, won't suggest that again"))
 
 	_, err := page.Reload()
 	require.NoError(t, err)

@@ -103,6 +103,18 @@ func TestUnitHourHints(t *testing.T) {
 			want:  []string{"8:bomber on"},
 		},
 		{
+			name:  "untyped outerwear skips a trailing model code",
+			hours: []service.HourWeather{at(8, 9, 0), at(12, 18, 0)},
+			items: []service.Item{{Name: "Barbour Bedale Wax Jacket with hood C40", Category: "Outerwear"}},
+			want:  []string{"8:jacket on", "12:jacket off"},
+		},
+		{
+			name:  "untyped outerwear with no garment word says layer",
+			hours: []service.HourWeather{at(8, 9, 0)},
+			items: []service.Item{{Name: "Barbour Beaufort 2024", Category: "Outerwear"}},
+			want:  []string{"8:layer on"},
+		},
+		{
 			name:  "a suit is not an outdoor layer",
 			hours: []service.HourWeather{at(8, 9, 0)},
 			items: []service.Item{{Name: "Navy Suit", Category: "Outerwear", OuterwearType: "Suit"}},

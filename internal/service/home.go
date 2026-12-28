@@ -282,11 +282,20 @@ func layerWord(item Item) string {
 	case item.AccessoryType != "":
 		return strings.ToLower(item.AccessoryType)
 	}
-	words := strings.Fields(item.Name)
-	if len(words) == 0 {
-		return "layer"
+	words := strings.Fields(strings.ToLower(item.Name))
+	for i := len(words) - 1; i >= 0; i-- {
+		word := strings.Trim(words[i], ".,;:()[]*-–")
+		if slices.Contains(layerNouns, word) {
+			return word
+		}
 	}
-	return strings.ToLower(words[len(words)-1])
+	return "layer"
+}
+
+var layerNouns = []string{
+	"anorak", "blazer", "bomber", "cagoule", "cardigan", "coat", "fleece", "gilet", "hoodie", "jacket",
+	"jumper", "mac", "overcoat", "overshirt", "parka", "peacoat", "poncho", "puffer", "raincoat",
+	"shacket", "sweater", "sweatshirt", "trench", "windbreaker",
 }
 
 const (

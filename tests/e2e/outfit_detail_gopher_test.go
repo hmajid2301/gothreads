@@ -33,4 +33,5 @@ func TestE2EOutfitDetail_GopherStandsInUntilPhoto(t *testing.T) {
 
 	require.NoError(t, photos.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove photo"}).Click())
 	require.NoError(t, expect.Locator(gopher).ToBeVisible())
+	require.NoError(t, expect.Locator(photos).ToContainText("No photo yet"))
 }

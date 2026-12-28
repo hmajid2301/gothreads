@@ -18,9 +18,11 @@ func TestUnitHomeHeadline(t *testing.T) {
 
 	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
 	london := &service.Location{Name: "London, England, United Kingdom", Latitude: 51.5}
+	planned := &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitName: "Market Run", Status: service.OutfitDayPlanned}
 
 	tests := []struct {
 		name    string
+		day     *service.OutfitDay
 		weather service.WeatherReport
 		want    []string
 		missing []string
@@ -45,16 +47,24 @@ func TestUnitHomeHeadline(t *testing.T) {
 			missing: []string{"°C", "7–10°"},
 		},
 		{
-			name:    "no location",
+			name:    "no location asks for one",
+			day:     planned,
 			weather: service.WeatherReport{},
-			want:    []string{"Friday 11 December"},
+			want:    []string{"Friday 11 December", "Set your location", `href="/settings"`},
+			missing: []string{"°C", "Dress me?"},
+		},
+		{
+			name:    "no location with nothing planned asks to be dressed first",
+			weather: service.WeatherReport{},
+			want:    []string{"Friday 11 December", "Dress me?"},
 			missing: []string{"°C", "Set your location"},
 		},
 		{
 			name:    "location without forecast",
+			day:     planned,
 			weather: service.WeatherReport{Location: london},
 			want:    []string{"Friday 11 December", "London"},
-			missing: []string{"°C", "No forecast"},
+			missing: []string{"°C", "No forecast", "Set your location"},
 		},
 	}
 
@@ -62,8 +72,8 @@ func TestUnitHomeHeadline(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			sentence := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: tt.weather, HasOutfits: true})
-			html := render(t, pages.Home(pages.HomeView{Today: today, Weather: tt.weather, HasOutfits: true, Sentence: sentence}))
+			sentence := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: tt.weather, Day: tt.day, HasOutfits: true})
+			html := render(t, pages.Home(pages.HomeView{Today: today, Weather: tt.weather, Day: tt.day, HasOutfits: true, Sentence: sentence}))
 			for _, s := range append([]string{
 				`id="today-card"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`, `hx-get="/"`, `hx-select="#today-card"`,
 				`hx-swap="outerHTML"`, `hx-trigger="calendar-day-changed from:body"`, `hx-disinherit="*"`, `id="day-editor"`,
@@ -92,6 +102,8 @@ func TestUnitHomeAvatar(t *testing.T) {
 			{Time: today.Add(12 * time.Hour), Code: 61, Temp: 9, PrecipChance: 80},
 		},
 	}
+	nothingPlanned := service.HomeSentence{Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}}
+	noOutfits := service.HomeSentence{Outfit: service.SentenceOutfit{State: service.SentenceNoOutfits}}
 
 	tests := []struct {
 		name    string
@@ -101,31 +113,49 @@ func TestUnitHomeAvatar(t *testing.T) {
 	}{
 		{
 			name: "dressed in today's outfit",
-			view: pages.HomeView{Today: today, Day: planned},
+			view: pages.HomeView{Today: today, Day: planned, Weather: service.WeatherReport{Location: rain.Location}},
 			want: []string{
 				`aria-label="Your gopher wearing today&#39;s outfit: White Crew Tee and Dark Straight Jeans."`,
 				"text-swatch-white",
 			},
-			missing: []string{"Dress me?", "Rain from", "-hanger-tag"},
+			missing: []string{"Dress me?", "Rain from", "-hanger-tag", "Set your location"},
+		},
+		{
+			name: "dressed without a location links to settings",
+			view: pages.HomeView{Today: today, Day: planned},
+			want: []string{
+				`aria-label="Your gopher wearing today&#39;s outfit: White Crew Tee and Dark Straight Jeans."`,
+				`<a id="home-avatar-location" href="/settings" class="bg-highlight`, "Set your location",
+			},
+			missing: []string{"Dress me?", "Rain from"},
 		},
 		{
 			name: "rain turn later today",
 			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Day: planned, Weather: rain},
 			want: []string{
 				`aria-label="Your gopher under an umbrella, wearing today&#39;s outfit: White Crew Tee and Dark Straight Jeans. Rain, up to 10°. Rain from 12pm."`,
-				"-umbrella", "☂️ Rain from 12pm", "☂️ 12pm",
+				`<span aria-hidden="true" class="bg-highlight`, "-umbrella", "☂️ Rain from 12pm", "☂️ 12pm",
 			},
-			missing: []string{"Dress me?"},
+			missing: []string{"Dress me?", "Set your location"},
 		},
 		{
 			name: "nothing planned asks to be dressed",
-			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Weather: rain},
+			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Weather: rain, Sentence: nothingPlanned},
 			want: []string{
 				`aria-label="Your gopher holding an empty hanger: nothing planned for today yet. Rain, up to 10°."`,
 				"-hanger-tag", `id="home-avatar-dress"`, `hx-get="/calendar/days/2026-12-28/edit"`, `hx-target="#day-editor"`,
 				`hx-sync="#day-editor:replace"`, `data-day-editor-fallback="today-card"`, "Dress me?",
 			},
-			missing: []string{"Rain from", "-umbrella"},
+			missing: []string{"Rain from", "-umbrella", "Make an outfit?"},
+		},
+		{
+			name: "no outfits asks for one",
+			view: pages.HomeView{Today: today, Now: today.Add(9 * time.Hour), Sentence: noOutfits},
+			want: []string{
+				`aria-label="Your gopher holding an empty hanger: nothing planned for today yet."`,
+				`<a id="home-avatar-make-outfit" href="/outfits/new" class="bg-primary`, "Make an outfit?",
+			},
+			missing: []string{"Dress me?", "Set your location", `id="home-avatar-dress"`},
 		},
 	}
 

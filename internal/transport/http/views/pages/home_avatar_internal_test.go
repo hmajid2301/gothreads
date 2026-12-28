@@ -50,58 +50,93 @@ func TestUnitHomeGopherBubble(t *testing.T) {
 	}
 	rainAtNoon := []service.HourWeather{hour(8, 10), hour(12, 70), hour(15, 80), hour(18, 20), hour(21, 10)}
 	planned := &service.OutfitDay{OutfitName: "Market Run"}
-	weather := &service.Weather{Code: 61, PrecipChance: 80}
+	london := &service.Location{Name: "London", Latitude: 51.5}
+	forecast := func(hours []service.HourWeather) service.WeatherReport {
+		return service.WeatherReport{Location: london, Weather: &service.Weather{Code: 61, PrecipChance: 80}, Hours: hours}
+	}
+	hasOutfits := service.HomeSentence{Outfit: service.SentenceOutfit{State: service.SentenceNothingPlanned}}
+	noOutfits := service.HomeSentence{Outfit: service.SentenceOutfit{State: service.SentenceNoOutfits}}
+	dressMe := homeBubble{kind: homeBubbleDressMe, text: "Dress me?", short: "Dress me?"}
+	location := homeBubble{kind: homeBubbleLocation, text: "Set your location", short: "Set your location", href: "/settings"}
 
 	tests := []struct {
-		name  string
-		day   *service.OutfitDay
-		hours []service.HourWeather
-		now   time.Time
-		want  homeBubble
+		name     string
+		day      *service.OutfitDay
+		sentence service.HomeSentence
+		weather  service.WeatherReport
+		now      time.Time
+		want     homeBubble
 	}{
 		{
-			name:  "nothing planned asks to be dressed before any weather turn",
-			hours: rainAtNoon,
-			now:   at(7),
-			want:  homeBubble{kind: homeBubbleDressMe, text: "Dress me?", short: "Dress me?"},
+			name:     "nothing planned asks to be dressed before any weather turn",
+			sentence: hasOutfits,
+			weather:  forecast(rainAtNoon),
+			now:      at(7),
+			want:     dressMe,
 		},
 		{
-			name:  "rain starting later today",
-			day:   planned,
-			hours: rainAtNoon,
-			now:   at(9),
-			want:  homeBubble{kind: homeBubbleWeather, text: "☂️ Rain from 12pm", short: "☂️ 12pm", said: "Rain from 12pm"},
+			name:     "nothing planned asks to be dressed before setting a location",
+			sentence: hasOutfits,
+			now:      at(7),
+			want:     dressMe,
 		},
 		{
-			name:  "before the first hint a rainy morning still counts as a turn",
-			day:   planned,
-			hours: []service.HourWeather{hour(8, 70), hour(12, 70)},
-			now:   at(6),
-			want:  homeBubble{kind: homeBubbleWeather, text: "☂️ Rain from 8am", short: "☂️ 8am", said: "Rain from 8am"},
+			name:     "no outfits asks for one instead of a dress-up",
+			sentence: noOutfits,
+			weather:  forecast(rainAtNoon),
+			now:      at(7),
+			want:     homeBubble{kind: homeBubbleMakeOutfit, text: "Make an outfit?", short: "Make an outfit?", href: "/outfits/new"},
 		},
 		{
-			name:  "rain clearing later today",
-			day:   planned,
-			hours: rainAtNoon,
-			now:   at(13),
-			want:  homeBubble{kind: homeBubbleWeather, text: "🌂 Dry from 6pm", short: "🌂 6pm", said: "Dry from 6pm"},
+			name:    "rain starting later today",
+			day:     planned,
+			weather: forecast(rainAtNoon),
+			now:     at(9),
+			want:    homeBubble{kind: homeBubbleWeather, text: "☂️ Rain from 12pm", short: "☂️ 12pm", said: "Rain from 12pm"},
 		},
 		{
-			name:  "no turn left today",
-			day:   planned,
-			hours: rainAtNoon,
-			now:   at(19),
+			name:    "before the first hint a rainy morning still counts as a turn",
+			day:     planned,
+			weather: forecast([]service.HourWeather{hour(8, 70), hour(12, 70)}),
+			now:     at(6),
+			want:    homeBubble{kind: homeBubbleWeather, text: "☂️ Rain from 8am", short: "☂️ 8am", said: "Rain from 8am"},
 		},
 		{
-			name:  "dry all day",
-			day:   planned,
-			hours: []service.HourWeather{hour(8, 0), hour(12, 10), hour(15, 0)},
-			now:   at(7),
+			name:    "rain clearing later today",
+			day:     planned,
+			weather: forecast(rainAtNoon),
+			now:     at(13),
+			want:    homeBubble{kind: homeBubbleWeather, text: "🌂 Dry from 6pm", short: "🌂 6pm", said: "Dry from 6pm"},
 		},
 		{
-			name: "no hourly forecast",
+			name:    "no turn left today",
+			day:     planned,
+			weather: forecast(rainAtNoon),
+			now:     at(19),
+		},
+		{
+			name:    "dry all day",
+			day:     planned,
+			weather: forecast([]service.HourWeather{hour(8, 0), hour(12, 10), hour(15, 0)}),
+			now:     at(7),
+		},
+		{
+			name:    "no hourly forecast",
+			day:     planned,
+			weather: forecast(nil),
+			now:     at(9),
+		},
+		{
+			name: "planned without a location asks for one",
 			day:  planned,
 			now:  at(9),
+			want: location,
+		},
+		{
+			name:    "location set but the forecast failed",
+			day:     planned,
+			weather: service.WeatherReport{Location: london},
+			now:     at(9),
 		},
 	}
 
@@ -109,7 +144,7 @@ func TestUnitHomeGopherBubble(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			view := HomeView{Today: today, Now: tt.now, Day: tt.day, Weather: service.WeatherReport{Weather: weather, Hours: tt.hours}}
+			view := HomeView{Today: today, Now: tt.now, Day: tt.day, Sentence: tt.sentence, Weather: tt.weather}
 
 			assert.Equal(t, tt.want, homeGopherFor(view).bubble)
 		})

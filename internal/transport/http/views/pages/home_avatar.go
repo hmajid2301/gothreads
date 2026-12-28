@@ -13,7 +13,9 @@ type homeBubbleKind int
 const (
 	homeBubbleNone homeBubbleKind = iota
 	homeBubbleDressMe
+	homeBubbleMakeOutfit
 	homeBubbleWeather
+	homeBubbleLocation
 )
 
 type homeBubble struct {
@@ -21,6 +23,7 @@ type homeBubble struct {
 	text  string
 	short string
 	said  string
+	href  string
 }
 
 type homeGopher struct {
@@ -32,10 +35,14 @@ type homeGopher struct {
 func homeGopherFor(v HomeView) homeGopher {
 	g := homeGopher{variant: homeGopherVariant(v)}
 	switch {
+	case v.Day == nil && v.Sentence.Outfit.State == service.SentenceNoOutfits:
+		g.bubble = homeBubble{kind: homeBubbleMakeOutfit, text: "Make an outfit?", short: "Make an outfit?", href: "/outfits/new"}
 	case v.Day == nil:
 		g.bubble = homeBubble{kind: homeBubbleDressMe, text: "Dress me?", short: "Dress me?"}
 	case v.Weather.Weather != nil:
 		g.bubble = homeWeatherTurn(v)
+	case v.Weather.Location == nil:
+		g.bubble = homeBubble{kind: homeBubbleLocation, text: "Set your location", short: "Set your location", href: "/settings"}
 	}
 	g.label = homeGopherLabel(v, g)
 	return g
@@ -57,8 +64,6 @@ func homeGopherVariant(v HomeView) components.DressedGopherVariant {
 	}
 }
 
-// The first hint after now whose rain differs from the last hint already
-// passed; before the first hint the day counts as dry.
 func homeWeatherTurn(v HomeView) homeBubble {
 	raining := false
 	for _, h := range service.HourHints(v.Weather.Hours, nil) {
@@ -114,15 +119,19 @@ func homeGopherLabel(v HomeView, g homeGopher) string {
 
 func homeBubbleClass(kind homeBubbleKind) string {
 	base := "text-ink border-border absolute flex items-center rounded-full border-2 px-3 py-1 text-sm font-semibold whitespace-nowrap shadow-sm -top-4 right-0 -rotate-3 sm:top-10 sm:right-full sm:-mr-2 sm:text-base"
-	if kind == homeBubbleDressMe {
+	if homeBubbleActsAsButton(kind) {
 		return fmt.Sprintf("bg-primary hover:bg-primary-hover group cursor-pointer %s", base)
 	}
 	return fmt.Sprintf("bg-highlight %s", base)
 }
 
+func homeBubbleActsAsButton(kind homeBubbleKind) bool {
+	return kind == homeBubbleDressMe || kind == homeBubbleMakeOutfit
+}
+
 func homeBubbleTailClass(kind homeBubbleKind) string {
 	base := "border-border absolute top-1/2 -right-1.5 size-3 -translate-y-1/2 rotate-45 border-t-2 border-r-2 max-sm:hidden"
-	if kind == homeBubbleDressMe {
+	if homeBubbleActsAsButton(kind) {
 		return fmt.Sprintf("bg-primary group-hover:bg-primary-hover %s", base)
 	}
 	return fmt.Sprintf("bg-highlight %s", base)

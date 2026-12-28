@@ -104,10 +104,19 @@ templ HomeAvatar(view HomeView) {
 				>
 					@homeBubbleText(g.bubble)
 				</button>
+			case homeBubbleMakeOutfit:
+				<a id="home-avatar-make-outfit" href={ templ.SafeURL(g.bubble.href) } class={ homeBubbleClass(g.bubble.kind) }>
+					@homeBubbleText(g.bubble)
+				</a>
 			case homeBubbleWeather:
-				<span class={ homeBubbleClass(g.bubble.kind) }>
+				<span aria-hidden="true" class={ homeBubbleClass(g.bubble.kind) }>
 					@homeBubbleText(g.bubble)
 				</span>
+			case homeBubbleLocation:
+				<a id="home-avatar-location" href={ templ.SafeURL(g.bubble.href) } class={ homeBubbleClass(g.bubble.kind) }>
+					<span aria-hidden="true" class="mr-1">📍</span>
+					@homeBubbleText(g.bubble)
+				</a>
 		}
 	</figure>
 }

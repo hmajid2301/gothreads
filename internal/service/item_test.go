@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image/color"
 	"log/slog"
 	"os"
 	"strings"
@@ -904,6 +905,38 @@ func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Equal(t, tt.permanent, errors.Is(err, service.ErrJobPermanent))
+		})
+	}
+}
+
+func TestUnitAnalyzeUploadCoverSwatch(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, swatch, colour, want string }{
+		{name: "photo fills missing swatch", want: "Navy"},
+		{name: "valid analysis swatch wins", swatch: "Pink", want: "Pink"},
+		{name: "existing colour text still maps to swatch", colour: "olive", want: "Green"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			userID, jobID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			svc, store, uploads, photos, rembg, analyzer, _ := newTestItemService(t)
+			cutout := lightnessPNG(t, color.NRGBA{R: 31, G: 42, B: 68, A: 255})
+			uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
+			uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
+			analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", ColorSwatch: tt.swatch, Color: tt.colour}, nil)
+			rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(cutout, nil)
+			store.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).Return(nil)
+			photos.EXPECT().UploadImage(mock.Anything, userID, cutout, mock.Anything, "image/png").Return(nil)
+			store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).Run(func(_ context.Context, in service.CompleteItemJobInput) {
+				assert.Equal(t, tt.want, in.Item.ColorSwatch)
+			}).Return(service.CompleteItemJobResult{Item: service.Item{ID: uuid.Must(uuid.NewV7())}}, nil)
+
+			_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{JobID: jobID, SourceImageKey: "items/source.png"})
+
+			require.NoError(t, err)
 		})
 	}
 }

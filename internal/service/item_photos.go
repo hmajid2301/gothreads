@@ -83,6 +83,7 @@ type CompleteItemPhotoJobInput struct {
 	MakeCover             bool
 	BackgroundKept        bool
 	PhotoLuminance        *float32
+	PhotoSwatch           string
 	MaxPhotos             int
 }
 
@@ -213,7 +214,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 
 	result, err := s.transactions.CompleteItemPhotoJob(ctx, CompleteItemPhotoJobInput{
 		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: final.key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
-		BackgroundKept: final.backgroundKept, PhotoLuminance: final.luminance,
+		BackgroundKept: final.backgroundKept, PhotoLuminance: final.luminance, PhotoSwatch: final.swatch,
 	})
 	switch {
 	case errors.Is(err, ErrItemPhotoLimit):

@@ -51,6 +51,31 @@ func TestUnitWardrobeSingleGrid(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeSwatchBackdrop(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		swatch    string
+		luminance *float32
+		wantTint  bool
+	}{
+		{name: "cut-out with a swatch", swatch: "Navy", luminance: new(float32(0.08)), wantTint: true},
+		{name: "photo with a background", swatch: "Navy"},
+		{name: "cut-out without a swatch", luminance: new(float32(0.08))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", ImageURL: "/images/shirt.png", ColorSwatch: tt.swatch, ImageLuminance: tt.luminance}
+
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{item}}))
+
+			assert.Equal(t, tt.wantTint, strings.Contains(html, "bg-swatch-soft-navy"))
+			assert.NotContains(t, html, "object-contain p-3", "tint does not change the wardrobe photo crop")
+		})
+	}
+}
+
 func TestUnitWardrobeCleanoutLink(t *testing.T) {
 	t.Parallel()
 

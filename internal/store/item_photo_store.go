@@ -113,6 +113,11 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: row.ID}); err != nil {
 				return fmt.Errorf("failed to make item photo the cover: %w", err)
 			}
+			if input.PhotoSwatch != "" {
+				if _, err := q.SetCoverPhotoSwatch(ctx, db.SetCoverPhotoSwatchParams{ItemID: input.ItemID, ImageUrl: row.ImageUrl, Swatch: input.PhotoSwatch}); err != nil {
+					return fmt.Errorf("failed to save cover photo swatch: %w", err)
+				}
+			}
 			// The swap deletes the photo row or rewrites it to hold the old cover, so its ID no longer names this photo.
 			result.Photo.ID = uuid.Nil
 			result.BecameCover = true

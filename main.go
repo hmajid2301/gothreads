@@ -45,8 +45,9 @@ import (
 var staticFiles embed.FS
 
 const (
-	photoLightInterval = 10 * time.Minute
-	lowestJobPriority  = 4
+	photoLightInterval  = 10 * time.Minute
+	photoColourInterval = 10 * time.Minute
+	lowestJobPriority   = 4
 )
 
 var (
@@ -451,6 +452,7 @@ func mainLogic() error {
 	}
 
 	photoLight := service.NewPhotoLightBackfill(service.NewPhotoLightBackfillInput{Logger: logger, Store: store.NewPhotoLightStore(pool), Photos: s3Client})
+	photoColour := service.NewPhotoColourBackfill(service.NewPhotoColourBackfillInput{Logger: logger, Store: store.NewPhotoColourStore(pool), Photos: s3Client})
 	workerConfig := jobs.WorkerConfig{
 		Plugins:     []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
 		Timeouts:    map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
@@ -482,6 +484,12 @@ func mainLogic() error {
 				Name:      jobprocessors.PhotoLightBackfillKind,
 				Schedule:  jobs.Every(photoLightInterval),
 				Processor: &jobprocessors.PhotoLightBackfill{Svc: photoLight, Logger: logger},
+				Priority:  lowestJobPriority,
+			},
+			{
+				Name:      jobprocessors.PhotoColourBackfillKind,
+				Schedule:  jobs.Every(photoColourInterval),
+				Processor: &jobprocessors.PhotoColourBackfill{Svc: photoColour, Logger: logger},
 				Priority:  lowestJobPriority,
 			},
 		},
@@ -734,6 +742,12 @@ func mainLogic() error {
 		Options: queue.EnqueueOptions{UniquePeriod: photoLightInterval, Priority: lowestJobPriority},
 	}); err != nil {
 		logger.Warn("failed to queue the photo lightness backfill", "error", err)
+	}
+	if _, err := queueStore.Enqueue(ctx, queue.EnqueueInput{
+		Kind: jobprocessors.PhotoColourBackfillKind, DedupKey: jobprocessors.PhotoColourBackfillKind,
+		Options: queue.EnqueueOptions{UniquePeriod: photoColourInterval, Priority: lowestJobPriority},
+	}); err != nil {
+		logger.Warn("failed to queue the cover photo colour backfill", "error", err)
 	}
 
 	var reconcilers sync.WaitGroup

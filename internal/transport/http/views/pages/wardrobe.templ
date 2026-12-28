@@ -502,8 +502,14 @@ templ wardrobeEmptyState(view WardrobeView) {
 }
 
 templ wardrobeCard(view WardrobeView, item service.Item, i int) {
+	{{
+		thumb := components.ThumbFromItem(item, view.Today)
+		if item.ImageLuminance != nil && components.ItemSwatch(item) != "" {
+			thumb.PhotoTint = components.ItemBackdrop(item)
+		}
+	}}
 	<div class="relative">
-		@components.ItemThumb(components.ThumbFromItem(item, view.Today), i)
+		@components.ItemThumb(thumb, i)
 		if view.Filter.Due {
 			<button
 				type="button"

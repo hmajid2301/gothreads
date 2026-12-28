@@ -30,6 +30,7 @@ type ItemThumbData struct {
 	Archive        service.ArchiveDetails
 	Fit            service.FitLevel
 	Backdrop       string
+	PhotoTint      string
 	PhotoLuminance *float32
 }
 
@@ -62,6 +63,8 @@ func (d ItemThumbData) frameClass() string {
 		return d.Backdrop
 	case d.ImageURL == "":
 		return "bg-surface"
+	case d.PhotoTint != "":
+		return d.PhotoTint
 	default:
 		return PhotoBackdrop(PhotoBackdropInput{Luminance: d.PhotoLuminance, Frame: PhotoFrameSurface})
 	}

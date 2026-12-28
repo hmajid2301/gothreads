@@ -1,6 +1,12 @@
 package processors_test
 
 import (
+	"bytes"
+	"context"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"log/slog"
 	"testing"
@@ -28,7 +34,7 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),
 		Uploads:      appstore.NewItemUploadStore(queries),
-		Images:       service.ItemImagePipeline{Storage: photoStorage, BackgroundRemover: integrationBgRemover{}},
+		Images:       service.ItemImagePipeline{Storage: photoStorage, BackgroundRemover: photoCutout(t)},
 	})
 	processor := &jobprocessors.ItemPhoto{Svc: itemService}
 	userID := createProcessorUser(t, pool)
@@ -40,16 +46,19 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 		makeCover      bool
 		keepBackground bool
 		wantCover      bool
+		swatch         string
+		wantSwatch     string
 	}{
-		{name: "make cover moves the old cover into the photos", cover: "/images/cover.png", makeCover: true, wantCover: true},
-		{name: "an item without a cover gets the photo as its cover", cover: "", wantCover: true},
+		{name: "make cover moves the old cover into the photos", cover: "/images/cover.png", makeCover: true, wantCover: true, wantSwatch: "Navy"},
+		{name: "an item without a cover gets the photo as its cover", wantCover: true, wantSwatch: "Navy"},
+		{name: "making cover preserves a chosen swatch", cover: "/images/cover.png", makeCover: true, wantCover: true, swatch: "Pink", wantSwatch: "Pink"},
 		{name: "a photo added to an item with a cover stays a photo", cover: "/images/cover.png"},
-		{name: "keep background is recorded on the result", cover: "/images/cover.png", keepBackground: true},
+		{name: "keep background is recorded on the result", cover: "/images/cover.png", keepBackground: true, makeCover: true, wantCover: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Grey Flannel Trousers", Category: "Bottoms", ImageURL: tt.cover})
+			item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Grey Flannel Trousers", Category: "Bottoms", ImageURL: tt.cover, ColorSwatch: tt.swatch})
 			require.NoError(t, err)
 			jobID := createProcessorJob(t, ctx, queries, userID, service.ItemPhotoJobKind, "back.png")
 			require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), "items/source.png", "image/png"))
@@ -65,6 +74,7 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 			require.NotNil(t, upload.Photo)
 			require.Equal(t, tt.wantCover, upload.Photo.Cover)
 			require.Equal(t, tt.keepBackground, upload.Photo.BackgroundKept)
+			require.Equal(t, tt.wantSwatch, saved.ColorSwatch)
 			switch {
 			case !tt.wantCover:
 				require.Equal(t, tt.cover, saved.ImageURL)
@@ -80,4 +90,19 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 			}
 		})
 	}
+}
+
+type cutoutBgRemover []byte
+
+func (r cutoutBgRemover) RemoveBackground(context.Context, []byte) ([]byte, error) {
+	return r, nil
+}
+
+func photoCutout(t *testing.T) cutoutBgRemover {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 20, 20))
+	draw.Draw(img, image.Rect(4, 4, 16, 16), image.NewUniform(color.NRGBA{R: 31, G: 42, B: 68, A: 255}), image.Point{}, draw.Src)
+	var data bytes.Buffer
+	require.NoError(t, png.Encode(&data, img))
+	return data.Bytes()
 }

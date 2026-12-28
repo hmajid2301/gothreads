@@ -140,7 +140,7 @@ func (q *Queries) ListCleanoutDecisions(ctx context.Context, sessionID uuid.UUID
 }
 
 const listCleanoutFollowUps = `-- name: ListCleanoutFollowUps :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, d.decision,
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, i.archived_note, i.archive_destination, i.archive_why, i.archive_amount_minor, i.archive_currency, i.left_on, i.formality, i.formality_reviewed_at, i.at_repair, i.repair_due_on, i.repair_next_due_on, i.pattern, i.in_wash_since, i.retailer, i.image_luminance, i.image_luminance_checked_at, i.cover_colour_checked_url, d.decision,
     EXISTS (SELECT 1 FROM item_repairs r WHERE r.item_id = d.item_id AND r.created_at >= s.applied_at)::boolean AS repair_logged
 FROM cleanout_decisions d
 JOIN cleanout_sessions s ON s.id = d.session_id
@@ -221,6 +221,7 @@ func (q *Queries) ListCleanoutFollowUps(ctx context.Context, sessionID uuid.UUID
 			&i.Item.Retailer,
 			&i.Item.ImageLuminance,
 			&i.Item.ImageLuminanceCheckedAt,
+			&i.Item.CoverColourCheckedUrl,
 			&i.Decision,
 			&i.RepairLogged,
 		); err != nil {

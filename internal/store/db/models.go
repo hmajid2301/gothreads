@@ -337,6 +337,7 @@ type Item struct {
 	Retailer                *string            `json:"retailer"`
 	ImageLuminance          *float32           `json:"image_luminance"`
 	ImageLuminanceCheckedAt pgtype.Timestamptz `json:"image_luminance_checked_at"`
+	CoverColourCheckedUrl   *string            `json:"cover_colour_checked_url"`
 }
 
 type ItemDuplicateDismissal struct {

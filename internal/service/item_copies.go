@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -217,11 +218,18 @@ func (s *ItemService) copyCovers(ctx context.Context, userID uuid.UUID, imageURL
 		}
 		return images, nil
 	}
+	if n == 0 {
+		return images, nil
+	}
+	data, contentType, err := s.photos.GetImage(ctx, srcKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read image %s: %w", srcKey, err)
+	}
 	for i := range images {
-		key, err := s.copyImage(ctx, userID, srcKey)
-		if err != nil {
+		key := ItemImageKey(userID, path.Ext(srcKey))
+		if err := s.photos.UploadImage(ctx, userID, data, key, contentType); err != nil {
 			s.dropCopiedCovers(ctx, imageURL, images[:i])
-			return nil, err
+			return nil, fmt.Errorf("failed to copy image: %w", err)
 		}
 		images[i] = imageProxyURL(key)
 	}
@@ -229,6 +237,7 @@ func (s *ItemService) copyCovers(ctx context.Context, userID uuid.UUID, imageURL
 }
 
 func (s *ItemService) dropCopiedCovers(ctx context.Context, original string, images []string) {
+	ctx = context.WithoutCancel(ctx)
 	for _, url := range images {
 		if key, ok := strings.CutPrefix(url, imageProxyURL("")); ok && key != "" && url != original {
 			_ = s.photos.DeleteImage(ctx, key)

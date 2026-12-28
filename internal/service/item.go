@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"path"
 	"slices"
 	"time"
 
@@ -701,18 +700,6 @@ func (s *ItemService) checkAcquiredBeforeLeft(ctx context.Context, itemID uuid.U
 		return ErrAcquiredAfterLeftOn
 	}
 	return nil
-}
-
-func (s *ItemService) copyImage(ctx context.Context, userID uuid.UUID, srcKey string) (string, error) {
-	data, contentType, err := s.photos.GetImage(ctx, srcKey)
-	if err != nil {
-		return "", fmt.Errorf("failed to read image %s: %w", srcKey, err)
-	}
-	key := ItemImageKey(userID, path.Ext(srcKey))
-	if err := s.photos.UploadImage(ctx, userID, data, key, contentType); err != nil {
-		return "", fmt.Errorf("failed to copy image: %w", err)
-	}
-	return key, nil
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {

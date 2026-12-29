@@ -84,7 +84,7 @@ services:
         echo "Garage initialized."
 
   rembg:
-    image: danielgatis/rembg:latest
+    image: danielgatis/rembg:2.0.98@sha256:213dc3c3e5eff5118307d0a23d44cb2edc9b1db107fb74fb0060517f64f559f1
     command: s -p 5001
     ports:
       - "5001:5001"

@@ -324,6 +324,17 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{fmt.Sprintf(`"id":%q`, outfitID)},
 		},
 		{
+			name:   "create outfit reports reuse of the saved outfit",
+			scopes: writeScope,
+			tool:   "create_outfit", args: fmt.Sprintf(`{"name":"Copy","item_ids":[%q]}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
+				env.outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).
+					Return(service.Outfit{ID: outfitID, Name: "Office", Reused: true}, nil)
+			},
+			wantJSON: []string{fmt.Sprintf(`"id":%q`, outfitID), `"name":"Office"`, `"reused":true`, `"message":`},
+		},
+		{
 			name:   "set calendar day passes today",
 			scopes: writeScope,
 			tool:   "set_calendar_day", args: fmt.Sprintf(`{"date":"2026-12-20","outfit_id":%q}`, outfitID),

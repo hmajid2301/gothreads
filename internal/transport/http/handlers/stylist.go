@@ -471,8 +471,11 @@ func (h *StylistHandler) Wear(w http.ResponseWriter, r *http.Request) {
 		label = fmt.Sprintf("Worn %s", day.Format("Mon 2 Jan"))
 	}
 
-	templ.Handler(templ.Join(
-		pages.AskWearDone(label),
-		components.Toast(label, components.ToastSuccess),
-	)).ServeHTTP(w, r)
+	toast := components.Toast(label, components.ToastSuccess)
+	if outfit.Reused {
+		toast = components.ToastWithAction(fmt.Sprintf("Used your existing outfit %q", outfit.Name), components.ToastSuccess, components.ToastAction{
+			Label: "Open outfit", Href: fmt.Sprintf("/outfits/%s", outfit.ID),
+		})
+	}
+	templ.Handler(templ.Join(pages.AskWearDone(label), toast)).ServeHTTP(w, r)
 }

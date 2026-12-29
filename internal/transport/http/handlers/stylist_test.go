@@ -257,10 +257,10 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 	kiritimati := clock.Resolve("Pacific/Kiritimati")
 
 	tests := []struct {
-		name       string
-		path       string
-		zone       *time.Location
-		handle     func(h *handlers.StylistHandler) http.HandlerFunc
+		name        string
+		path        string
+		zone        *time.Location
+		handle      func(h *handlers.StylistHandler) http.HandlerFunc
 		setup       func(svc *mocks.MockStylistService, items *mocks.MockStylistItems)
 		wantCode    int
 		wantOutfits int
@@ -278,7 +278,7 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			wantCode:    http.StatusOK,
 			wantOutfits: 1,
 			contains:    []string{"What for Thursday?", "Try the shirt", "Blue shirt", `value="` + conversationID.String() + `"`},
-			notContain: []string{"What are we dressing for?"},
+			notContain:  []string{"What are we dressing for?"},
 		},
 		{
 			name:   "ask with no conversations shows the start screen without a sidebar",
@@ -330,9 +330,9 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			notContain: []string{fmt.Sprintf(`href="/ask/%s" aria-current="page"`, conversationID)},
 		},
 		{
-			name:     "conversation by id",
-			path:     "/ask/" + conversationID.String(),
-			handle:   func(h *handlers.StylistHandler) http.HandlerFunc { return h.ShowConversation },
+			name:        "conversation by id",
+			path:        "/ask/" + conversationID.String(),
+			handle:      func(h *handlers.StylistHandler) http.HandlerFunc { return h.ShowConversation },
 			setup:       withConversation,
 			wantCode:    http.StatusOK,
 			wantOutfits: 1,
@@ -630,6 +630,22 @@ func TestUnitStylistHandlerWear(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		assert.Contains(t, rec.Body.String(), "Planned for")
+	})
+
+	t.Run("reused outfit links to the original", func(t *testing.T) {
+		outfits := mocks.NewMockStylistOutfits(t)
+		calendar := mocks.NewMockStylistCalendar(t)
+		outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).
+			Return(service.Outfit{ID: outfitID, Name: "Navy Knit Shop Run", Reused: true}, nil)
+		calendar.EXPECT().SetOutfitDay(mock.Anything, mock.Anything, mock.Anything, outfitID).Return(service.OutfitDay{}, nil)
+
+		rec := do(newHandler(outfits, calendar), fmt.Sprintf("item_ids=%s", itemID))
+
+		require.Equal(t, http.StatusOK, rec.Code)
+		html := rec.Body.String()
+		assert.Contains(t, html, "Used your existing outfit")
+		assert.Contains(t, html, "Navy Knit Shop Run")
+		assert.Contains(t, html, fmt.Sprintf(`href="/outfits/%s"`, outfitID))
 	})
 
 	t.Run("create outfit error", func(t *testing.T) {

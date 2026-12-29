@@ -104,6 +104,8 @@ type outfit struct {
 	WornCount   int      `json:"worn_count"`
 	LastWorn    string   `json:"last_worn,omitempty"`
 	Items       []item   `json:"items"`
+	Reused      bool     `json:"reused,omitempty"`
+	Message     string   `json:"message,omitempty"`
 }
 
 type calendarDay struct {
@@ -488,7 +490,12 @@ func (t *tools) createOutfit(ctx context.Context, _ *mcp.CallToolRequest, in cre
 	if err != nil {
 		return nil, outfit{}, t.toolError(ctx, "create_outfit", err)
 	}
-	return nil, toOutfit(created), nil
+	result := toOutfit(created)
+	if created.Reused {
+		result.Reused = true
+		result.Message = fmt.Sprintf("Used your existing outfit %q", created.Name)
+	}
+	return nil, result, nil
 }
 
 type setCalendarDayInput struct {

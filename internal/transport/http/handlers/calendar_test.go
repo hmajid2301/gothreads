@@ -61,6 +61,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)).Return([]service.OutfitDay{
 					{Day: time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC), OutfitName: "New Year Fit"},
 				}, nil)
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
@@ -69,7 +70,19 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
 				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "lg:min-h-64", `id="calendar-grid"`,
 				`hx-get="/calendar/summary?view=week&amp;date=2026-12-31"`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-31"`, "Fill 6 empty days",
+				">December at a glance</h2>",
 			},
+		},
+		{
+			name:  "the week still shows when the glance fails to load",
+			query: "?view=week&date=2026-11-20",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, assert.AnError)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{">16 – 22 November</h1>", `id="calendar-grid"`},
+			wantNotInBody: []string{"at a glance"},
 		},
 		{
 			name:  "fill button and subtitle count the same empty days ahead",
@@ -821,7 +834,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week keeps column cells", query: "?view=week", want: []string{"/edit?view=week", "lg:flex-col lg:gap-2"}, missing: []string{"md:min-h-24"}},
+		{name: "week keeps column cells", query: "?view=week", want: []string{"/edit?view=week", "lg:min-h-64 lg:p-2"}, missing: []string{"md:min-h-24"}},
 		{name: "month keeps small cells", query: "", want: []string{"md:min-h-24"}, missing: []string{"view=week"}},
 	}
 

@@ -243,6 +243,40 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))).ToContainText(outfitName))
 }
 
+func TestE2ECalendar_WeekDayPickerOnPhones(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-week-picker@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Picker Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	logOutfitsToday(t, page, "Picker Market Run")
+	require.NoError(t, page.SetViewportSize(390, 844))
+	today := time.Now().UTC()
+	other := today.AddDate(0, 0, 1)
+	if today.Weekday() == time.Sunday {
+		other = today.AddDate(0, 0, -1)
+	}
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, today.Format(time.DateOnly)))
+	waitForAlpine(t, page)
+	todayCell := page.Locator("#day-" + today.Format(time.DateOnly))
+	otherCell := page.Locator("#day-" + other.Format(time.DateOnly))
+	require.NoError(t, expect.Locator(todayCell).ToBeVisible())
+	require.NoError(t, expect.Locator(todayCell.Locator("[data-slot='top']")).ToBeVisible())
+	require.NoError(t, expect.Locator(otherCell).ToBeHidden())
+
+	picker := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Pick a day"})
+	pick := picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: other.Format("Monday 2 January")})
+	require.NoError(t, pick.Click())
+	require.NoError(t, expect.Locator(pick).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(otherCell).ToBeVisible())
+	require.NoError(t, expect.Locator(todayCell).ToBeHidden())
+
+	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
+	require.NoError(t, err)
+	assert.Equal(t, true, fits, "the week should fit a phone")
+}
+
 func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	t.Parallel()
 
@@ -264,7 +298,7 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 		await document.fonts.ready;
 		const { scrollWidth, clientWidth } = document.documentElement;
 		const right = cell.getBoundingClientRect().right;
-		const chips = [...cell.querySelectorAll('[data-outfit-collage], [data-colour-bar], [title]')].map(a => Math.round(a.getBoundingClientRect().right));
+		const chips = [...cell.querySelectorAll('[data-week-slots], [title]')].map(a => Math.round(a.getBoundingClientRect().right));
 		return { fitsViewport: scrollWidth <= clientWidth, cellRight: Math.round(right), chips, chipsInside: chips.every(r => r <= right) };
 	}`, nil)
 	require.NoError(t, err)

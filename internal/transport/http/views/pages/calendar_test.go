@@ -77,6 +77,36 @@ func TestUnitCalendarPage(t *testing.T) {
 			want: []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-17"`, "Fill 7 empty days"},
 			missing: []string{">This week</span>"},
 		},
+		{
+			name: "week view has a day picker for phones with the open day pressed",
+			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today), Days: []service.OutfitDay{
+				{Day: today.AddDate(0, 0, -1), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 1), Status: service.OutfitDayPlanned},
+			}},
+			want: []string{
+				`aria-label="Pick a day"`, `data-day-pick="2026-12-10" @click="selected = &#34;2026-12-10&#34;" aria-pressed="true"`,
+				`data-day-pick="2026-12-09" @click="selected = &#34;2026-12-09&#34;" aria-pressed="false"`, ">Today</span>",
+				"bg-secondary border-border size-3 rounded-full border-2", "border-border size-3 rounded-full border-2 border-dashed",
+				`min-w-0 max-lg:hidden" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-09&#34; }"`, `min-w-0" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-10&#34; }"`,
+			},
+			missing: []string{"at a glance"},
+		},
+		{
+			name: "week view shows the month at a glance with the open week marked",
+			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today), ShowGlance: true, Glance: []service.OutfitDay{
+				{Day: today.AddDate(0, 0, -8), Status: service.OutfitDayWorn, Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber", ImageURL: "/images/bomber.png"}}},
+				{Day: today.AddDate(0, 0, 1), Status: service.OutfitDayPlanned, Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee", ImageURL: "/images/tee.png"}}},
+			}},
+			want: []string{
+				`>December at a glance</h2>`, `href="/calendar?view=week&amp;date=2026-12-01" aria-label="Open the week of 30 November"`,
+				`href="/calendar?view=week&amp;date=2026-12-07" aria-label="Open the week of 7 December" aria-current="true"`,
+				`title="Wed 2 · Rust Bomber"`, `title="Fri 11 · Grey Tee"`, "rounded-md border-2 border-dashed", ">This week</span>", ">14 Dec – 20 Dec</span>",
+			},
+		},
+		{
+			name:    "month view has no day picker or glance",
+			view:    pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), ShowGlance: true},
+			missing: []string{`aria-label="Pick a day"`, "at a glance", "max-lg:hidden"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -276,7 +306,7 @@ func TestUnitDayCell(t *testing.T) {
 	full := entry("Full fit", service.OutfitDayWorn)
 	full.Items = []service.Item{
 		{Name: "Watch", Category: "Accessories", ImageURL: "/images/watch.png"},
-		{Name: "Rain Mac", Category: "Outerwear", ImageURL: "/images/mac.png", ColorSwatch: "Beige"},
+		{Name: "Rain Mac", Category: "Outerwear", ImageURL: "/images/mac.png", ColorSwatch: "Beige", ImageLuminance: new(float32(0.8))},
 		{Name: "Oat Knit", Category: "Tops", ImageURL: "/images/knit.png"},
 		{Name: "Dark Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png", ColorSwatch: "Navy"},
 		{Name: "Runners", Category: "Shoes", ImageURL: "/images/runners.png"},
@@ -368,8 +398,33 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name: "week day shows the main outfit and a more chip",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
-			want: []string{"lg:flex-col", "data-outfit-collage", ">Going out</span>", "+2 more", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
-			missing: []string{"Lounging", "bg-secondary text-ink shadow-sm"},
+			want: []string{"data-week-slots", ">Going out</span>", "+2 more", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			missing: []string{"Lounging", "bg-secondary text-ink shadow-sm", "data-outfit-collage"},
+		},
+		{
+			name: "week day lays the pieces out by slot with accessories in a row underneath",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: []service.OutfitDay{full}},
+			want: []string{
+				`data-slot="outer layer" title="Rain Mac"`, `data-slot="top" title="Oat Knit"`, `data-slot="bottom" title="Dark Jeans"`, `data-slot="shoes" title="Runners"`,
+				"bg-photo-deep", "photo-cutout", ">Layer</span>", ">Shoes</span>", "data-extras", "/images/watch.png", "/images/belt.png",
+			},
+			missing: []string{"data-empty-slot", "no layer"},
+		},
+		{
+			name:    "a missing slot gets a quiet placeholder",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three[:1]},
+			want:    []string{`data-empty-slot="outer layer"`, ">no layer</span>", `data-slot="top"`, "mix-blend-multiply", `alt="Oat Knit"`},
+			missing: []string{"data-extras", "no top"},
+		},
+		{
+			name:    "a week day hides on phones until it's picked",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, PhoneHidden: true},
+			want:    []string{`min-w-0 max-lg:hidden" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
+		},
+		{
+			name:    "the picked week day shows on phones",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
+			want:    []string{`min-w-0" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
 		},
 		{
 			name:    "today in the week gets the date disc",
@@ -392,7 +447,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name: "an unconfirmed past week day keeps its pill on one line",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: []service.OutfitDay{{Day: day, OutfitName: "Going out", Status: service.OutfitDayPlanned}}},
-			want: []string{"data-not-confirmed", "lg:flex-wrap", "whitespace-nowrap", `<span class="sr-only xl:not-sr-only">Not confirmed</span>`, `<span aria-hidden="true" class="xl:hidden">?</span>`},
+			want: []string{"data-not-confirmed", "ml-auto", "whitespace-nowrap", `<span class="sr-only xl:not-sr-only">Not confirmed</span>`, `<span aria-hidden="true" class="xl:hidden">?</span>`},
 		},
 		{
 			name:    "week day with outfits has no add prompt",

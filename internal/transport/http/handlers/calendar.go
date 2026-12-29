@@ -138,7 +138,20 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Trips = h.tripSpans(r.Context(), view.Grid[0], view.Grid[len(view.Grid)-1])
+	if view.Week {
+		view.Glance, view.ShowGlance = h.glanceDays(r.Context(), view.Anchor)
+	}
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) glanceDays(ctx context.Context, anchor time.Time) ([]service.OutfitDay, bool) {
+	grid := pages.MonthGrid(firstOfMonth(anchor))
+	days, err := h.calendar.ListRange(ctx, grid[0], grid[len(grid)-1])
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days for the month glance", slog.Any("error", err))
+		return nil, false
+	}
+	return days, true
 }
 
 func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {

@@ -432,11 +432,11 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	season := h.currentSeason(ctx)
+	home := h.homeLocation(ctx)
 	used := map[uuid.UUID]bool{}
 	filled := 0
 	for _, d := range dates {
-		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: view.Today.AddDate(0, 0, -service.NotWornDays), Season: season, Day: d})
+		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: view.Today.AddDate(0, 0, -service.NotWornDays), Season: service.SeasonAt(d, home), Day: d})
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to list outfits to fill days", slog.Any("error", err))
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
@@ -462,12 +462,12 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", filled), components.ToastSuccess)).ServeHTTP(w, r)
 }
 
-func (h *CalendarHandler) currentSeason(ctx context.Context) string {
+func (h *CalendarHandler) homeLocation(ctx context.Context) *service.Location {
 	report, err := h.weather.Today(ctx)
-	if err != nil || report.Location == nil {
-		return ""
+	if err != nil {
+		return nil
 	}
-	return service.CurrentSeason(clock.Today(ctx), report.Location.Latitude)
+	return report.Location
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {

@@ -1361,6 +1361,54 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_FillEmptyDaysUsesEachDaysSeason(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 2, 25, 0, 0, 0, 0, time.UTC)
+	date := func(month time.Month, d int) time.Time { return time.Date(2026, month, d, 0, 0, 0, 0, time.UTC) }
+	lateFeb := []time.Time{date(time.February, 26), date(time.February, 27), date(time.February, 28)}
+	earlyMar := date(time.March, 1)
+
+	tests := []struct {
+		name    string
+		home    *service.Location
+		wantFeb string
+		wantMar string
+	}{
+		{name: "northern home goes from winter to spring", home: &service.Location{Name: "London", Latitude: 51.5}, wantFeb: service.SeasonWinter, wantMar: service.SeasonSpring},
+		{name: "southern home goes from summer to autumn", home: &service.Location{Name: "Sydney", Latitude: -33.9}, wantFeb: service.SeasonSummer, wantMar: service.SeasonAutumn},
+		{name: "no home location filters no season", wantFeb: "", wantMar: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			cal.EXPECT().ListRange(mock.Anything, date(time.February, 23), earlyMar).Return(nil, nil)
+			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Location: tt.home}, nil)
+			for _, d := range lateFeb {
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool {
+					return in.Day.Equal(d) && in.Season == tt.wantFeb
+				})).Return(nil, nil).Once()
+			}
+			marOutfit := uuid.Must(uuid.NewV7())
+			outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool {
+				return in.Day.Equal(earlyMar) && in.Season == tt.wantMar
+			})).Return([]service.Outfit{{ID: marOutfit}}, nil).Once()
+			cal.EXPECT().SetOutfitDay(mock.Anything, earlyMar, today, marOutfit).Return(service.OutfitDay{}, nil)
+			req := authedRequest(t, http.MethodPost, "/calendar/fill?view=week&date=2026-02-23", nil, uuid.Must(uuid.NewV7()))
+			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
+
+			w := httptest.NewRecorder()
+			handler.FillEmptyDays(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, w.Body.String(), "Planned 1 empty days")
+		})
+	}
+}
+
 func allowWeekTries(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
 	cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()

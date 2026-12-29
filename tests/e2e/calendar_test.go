@@ -243,6 +243,45 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))).ToContainText(outfitName))
 }
 
+func TestE2ECalendar_OpensOnWeekWithMonthGlance(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-week-default@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Glance Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers", "cap")
+	logOutfitsToday(t, page, "Glance Market Run")
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	today := time.Now().UTC()
+
+	gotoAndWait(t, page, webappURL+"/calendar")
+	require.NoError(t, expect.Locator(page.Locator("#calendar-grid > div[id^='day-']")).ToHaveCount(7))
+	require.NoError(t, expect.Locator(page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Week", Exact: playwright.Bool(true)})).ToHaveAttribute("aria-current", "page"))
+	cell := page.Locator("#day-" + today.Format(time.DateOnly))
+	require.NoError(t, expect.Locator(cell).ToContainText("Glance Market Run"))
+	for _, slot := range []string{"outer layer", "top", "bottom", "shoes"} {
+		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("[data-slot='%s']", slot))).ToBeVisible())
+	}
+	require.NoError(t, expect.Locator(cell.Locator("[data-extras] img")).ToHaveCount(1))
+
+	glance := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("%s at a glance", today.Format("January"))})
+	require.NoError(t, expect.Locator(glance).ToBeVisible())
+	open := glance.Locator("a[aria-current='true']")
+	require.NoError(t, expect.Locator(open).ToContainText("This week"))
+	require.NoError(t, expect.Locator(open.Locator(fmt.Sprintf("[data-glance-piece][title^='%s · ']", today.Format("Mon 2")))).ToHaveCount(1))
+
+	first := glance.Locator("a[data-glance-week]").First()
+	href, err := first.GetAttribute("href")
+	require.NoError(t, err)
+	require.NoError(t, first.Click())
+	require.NoError(t, page.WaitForURL("**"+href))
+	require.NoError(t, expect.Locator(glance.Locator("a[data-glance-week]").First()).ToHaveAttribute("aria-current", "true"))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL("**/calendar?month=*"))
+	require.NoError(t, expect.Locator(dayPanel(page)).ToBeVisible())
+	require.NoError(t, expect.Locator(glance).ToHaveCount(0))
+}
+
 func TestE2ECalendar_WeekDayPickerOnPhones(t *testing.T) {
 	t.Parallel()
 
@@ -368,7 +407,7 @@ func TestE2ECalendar_PanelBesideGridOnDesktop(t *testing.T) {
 		other = today.AddDate(0, 0, -1)
 	}
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar", webappURL))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=month", webappURL))
 	panel := dayPanel(page)
 	require.NoError(t, expect.Locator(panel).ToContainText(today.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Panel Market Run"))

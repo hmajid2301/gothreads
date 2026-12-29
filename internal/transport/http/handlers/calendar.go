@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -166,7 +167,7 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 	ctx := r.Context()
 	today := clock.Today(ctx)
 
-	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week"}
+	view := pages.CalendarView{Today: today, Week: weekRequested(r.URL.Query())}
 	focus := today
 	if view.Week {
 		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
@@ -303,6 +304,16 @@ func (h *CalendarHandler) repairShops(ctx context.Context) map[uuid.UUID]string 
 
 func firstOfMonth(day time.Time) time.Time {
 	return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+func weekRequested(q url.Values) bool {
+	switch q.Get("view") {
+	case "week":
+		return true
+	case "month":
+		return false
+	}
+	return q.Get("month") == "" && q.Get("day") == ""
 }
 
 func selectedDay(view pages.CalendarView, today time.Time) time.Time {

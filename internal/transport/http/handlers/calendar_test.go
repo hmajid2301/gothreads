@@ -74,6 +74,42 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			},
 		},
 		{
+			name:  "opens on this week by default with the month at a glance",
+			query: "",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return([]service.OutfitDay{
+					{Day: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayWorn, Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber"}}},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				">16 – 22 November</h1>", ">This week</span>", `href="/calendar?view=week&amp;date=2026-11-20" aria-current="page"`, `href="/calendar?month=2026-11"`,
+				">November at a glance</h2>", `title="Tue 3 · Rust Bomber"`, `aria-label="Pick a day"`, `aria-labelledby="day-editor-title"`,
+			},
+			wantNotInBody: []string{`id="day-panel"`},
+		},
+		{
+			name:  "a date on its own opens that week",
+			query: "?date=2026-12-02",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"30 Nov – 6 Dec", ">December at a glance</h2>"},
+		},
+		{
+			name:  "view=month opens this month",
+			query: "?view=month",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{">November 2026</h1>", `id="day-panel"`, `href="/calendar?month=2026-11" aria-current="page"`},
+			wantNotInBody: []string{"at a glance", `aria-label="Pick a day"`},
+		},
+		{
 			name:  "the week still shows when the glance fails to load",
 			query: "?view=week&date=2026-11-20",
 			setupMock: func(cal *mocks.MockCalendarService) {

@@ -23,7 +23,7 @@ func TestE2EPageFrameSharesOneLeftEdge(t *testing.T) {
 			await document.fonts.ready;
 			const h1 = document.querySelector('main [data-page-header] h1');
 			if (!h1) return null;
-			const prev = document.querySelector('main [data-page-header] [aria-label="Previous month"]');
+			const prev = document.querySelector('main [data-page-header] [aria-label^="Previous"]');
 			const card = document.getElementById('calendar-grid')?.parentElement;
 			return {
 				left: h1.getBoundingClientRect().left, size: getComputedStyle(h1).fontSize,
@@ -35,7 +35,7 @@ func TestE2EPageFrameSharesOneLeftEdge(t *testing.T) {
 		require.True(t, ok, "%s has no page header h1", path)
 
 		if path == "/calendar" {
-			// The calendar title sits between its month arrows, so the left arrow lines up with the grid card instead.
+			// The calendar title sits between its arrows, so the left arrow lines up with the grid card instead.
 			assert.InDelta(t, toFloat(frame["cardLeft"]), toFloat(frame["prevLeft"]), 0.5, "calendar arrow left edge")
 		} else {
 			assert.InDelta(t, 160, toFloat(frame["left"]), 0.5, "%s title left edge", path)

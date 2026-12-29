@@ -112,7 +112,7 @@ func (v CalendarView) nav() calendarNav {
 	return calendarNav{
 		prevHref: v.monthLink(v.Anchor.AddDate(0, -1, 0)), prevLabel: "Previous month",
 		nextHref: v.monthLink(v.Anchor.AddDate(0, 1, 0)), nextLabel: "Next month",
-		todayHref: "/calendar",
+		todayHref: "/calendar?view=month",
 	}
 }
 

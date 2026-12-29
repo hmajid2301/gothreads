@@ -175,7 +175,7 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok && h.planner != nil {
 		_, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{
 			Ref:      service.EntryRef{Day: day},
-			Today:    clock.Today(ctx).AddDate(0, 0, 1),
+			Today:    clock.Today(ctx),
 			OutfitID: outfit.ID,
 			Append:   true,
 		})

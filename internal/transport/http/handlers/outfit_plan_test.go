@@ -141,7 +141,7 @@ func TestUnitCreateOutfitPlansDay(t *testing.T) {
 			svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(outfit, nil)
 			if tt.plannedOn != "" {
 				planner.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
-					return in.Ref.Day.Equal(day) && in.OutfitID == outfit.ID && in.Append && in.Today.Equal(todayUTC().AddDate(0, 0, 1))
+					return in.Ref.Day.Equal(day) && in.OutfitID == outfit.ID && in.Append && in.Today.Equal(todayUTC())
 				})).Return(service.OutfitDay{}, tt.planErr)
 			}
 			body := url.Values{"name": {"Saturday"}, "item_ids": {itemID.String()}, "planned_on": {tt.plannedOn}}.Encode()
@@ -154,6 +154,48 @@ func TestUnitCreateOutfitPlansDay(t *testing.T) {
 			assert.Equal(t, http.StatusOK, w.Code)
 			assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
 			assert.Contains(t, w.Body.String(), tt.wantToast)
+		})
+	}
+}
+
+func TestUnitCreateOutfitPlanStatus(t *testing.T) {
+	t.Parallel()
+
+	today := todayUTC()
+
+	tests := []struct {
+		name string
+		day  time.Time
+		want service.OutfitDayStatus
+	}{
+		{name: "a past day is logged as worn", day: today.AddDate(0, 0, -2), want: service.OutfitDayWorn},
+		{name: "today is logged as worn", day: today, want: service.OutfitDayWorn},
+		{name: "tomorrow is planned", day: today.AddDate(0, 0, 1), want: service.OutfitDayPlanned},
+		{name: "a later day is planned", day: today.AddDate(0, 0, 6), want: service.OutfitDayPlanned},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Errand"}
+			handler, svc, _, planner := setupOutfitPlanTest(t)
+			svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(outfit, nil)
+			var got service.OutfitDayStatus
+			planner.EXPECT().SetEntry(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error) {
+				got = service.OutfitDayStatusForDate(in.Ref.Day, in.Today)
+				return service.OutfitDay{Day: in.Ref.Day, OutfitID: outfit.ID, Status: got}, nil
+			})
+			body := url.Values{"name": {"Errand"}, "item_ids": {uuid.Must(uuid.NewV7()).String()}, "planned_on": {tt.day.Format(time.DateOnly)}}.Encode()
+			req := authedRequest(t, http.MethodPost, "/outfits", strings.NewReader(body), userID)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.CreateOutfit(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

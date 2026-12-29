@@ -26,9 +26,23 @@ type OutfitFacetCounts struct {
 }
 
 type OutfitBrowse struct {
-	Outfits []Outfit
-	Counts  OutfitFacetCounts
-	Pieces  []Item
+	Outfits     []Outfit
+	Counts      OutfitFacetCounts
+	Pieces      []Item
+	Memberships map[uuid.UUID][]uuid.UUID
+}
+
+var tagAliases = map[string]string{
+	"pj":       "pyjamas",
+	"pjs":      "pyjamas",
+	"jammies":  "pyjamas",
+	"office":   "work",
+	"workout":  "gym",
+	"training": "gym",
+}
+
+func TagAlias(word string) string {
+	return tagAliases[strings.ToLower(word)]
 }
 
 type outfitGroup int
@@ -90,7 +104,10 @@ func (s *OutfitService) BrowseOutfits(ctx context.Context, filter OutfitFilter) 
 				m.count(&counts, tagCounts, g, o)
 			}
 		case 1:
-			m.count(&counts, tagCounts, outfitGroup(failed), o)
+			// With stacked tags an outfit missing one tag can't be reached by adding another.
+			if failed != int(groupTags) || !filter.AllTags {
+				m.count(&counts, tagCounts, outfitGroup(failed), o)
+			}
 		}
 	}
 	counts.Tags = sortedTagCounts(tagCounts)
@@ -102,7 +119,7 @@ func (s *OutfitService) BrowseOutfits(ctx context.Context, filter OutfitFilter) 
 	}
 	sortOutfitsFor(result, filter)
 
-	browse := OutfitBrowse{Outfits: result, Counts: counts}
+	browse := OutfitBrowse{Outfits: result, Counts: counts, Memberships: collections}
 	if m.q != "" {
 		items, err := s.itemLister.ListItems(ctx)
 		if err != nil {
@@ -159,8 +176,31 @@ func (m outfitMatcher) base(o Outfit) bool {
 	if m.q == "" {
 		return true
 	}
+	if m.filter.SearchTags {
+		return m.searchHit(o)
+	}
 	nameHit, matched := m.query(o)
 	return nameHit || len(matched) > 0
+}
+
+func (m outfitMatcher) searchHit(o Outfit) bool {
+	tagsOnly := strings.HasPrefix(m.q, "#")
+	for word := range strings.FieldsSeq(strings.TrimPrefix(m.q, "#")) {
+		if !m.wordHit(o, word, tagsOnly) && !slices.Contains(o.Tags, TagAlias(word)) {
+			return false
+		}
+	}
+	return true
+}
+
+func (m outfitMatcher) wordHit(o Outfit, word string, tagsOnly bool) bool {
+	if slices.ContainsFunc(o.Tags, func(t string) bool { return strings.Contains(strings.ToLower(t), word) }) {
+		return true
+	}
+	if tagsOnly {
+		return false
+	}
+	return strings.Contains(strings.ToLower(o.Name), word) || slices.ContainsFunc(o.Items, func(item Item) bool { return itemMatchesQuery(item, word) })
 }
 
 func (m outfitMatcher) query(o Outfit) (bool, []uuid.UUID) {
@@ -188,11 +228,19 @@ func (m outfitMatcher) groups(o Outfit) [groupCount]bool {
 		groupNotWornLately: !f.NotWornLately || m.notWornLately(o),
 		groupNeverWorn:     !f.NeverWorn || o.WornCount == 0,
 		groupHasPhoto:      !f.HasPhoto || o.Cover != "",
-		groupTags:          len(f.Tags) == 0 || slices.ContainsFunc(f.Tags, func(t string) bool { return slices.Contains(o.Tags, t) }),
+		groupTags:          m.tagsHit(o),
 		groupSwatch:        f.Swatch == "" || slices.Contains(outfitSwatches(o.Items), f.Swatch),
 		groupFormality:     f.Formality == "" || OutfitFormality(o.Items) == f.Formality,
 		groupCollection:    f.Collection == nil || slices.Contains(m.collections[o.ID], *f.Collection),
 	}
+}
+
+func (m outfitMatcher) tagsHit(o Outfit) bool {
+	has := func(t string) bool { return slices.Contains(o.Tags, t) }
+	if m.filter.AllTags {
+		return !slices.ContainsFunc(m.filter.Tags, func(t string) bool { return !has(t) })
+	}
+	return len(m.filter.Tags) == 0 || slices.ContainsFunc(m.filter.Tags, has)
 }
 
 func (m outfitMatcher) notWornLately(o Outfit) bool {

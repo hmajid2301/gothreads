@@ -75,6 +75,8 @@ type OutfitFilter struct {
 	Ratings       bool
 	Archived      *bool
 	Collection    *uuid.UUID
+	SearchTags    bool
+	AllTags       bool
 }
 
 func (f OutfitFilter) Active() bool {

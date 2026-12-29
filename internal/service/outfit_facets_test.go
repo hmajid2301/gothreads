@@ -148,6 +148,103 @@ func TestUnitBrowseOutfits(t *testing.T) {
 	})
 }
 
+func TestUnitBrowseOutfitsPickerSearch(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		filter    service.OutfitFilter
+		wantNames []string
+		wantTags  []service.TagCount
+	}{
+		{
+			name:      "search also matches tags",
+			filter:    service.OutfitFilter{Q: "date", SearchTags: true},
+			wantNames: []string{"Weekend", "Navy night"},
+			wantTags:  []service.TagCount{{Tag: "date", N: 2}, {Tag: "weekend", N: 1}},
+		},
+		{
+			name:      "every word has to match somewhere",
+			filter:    service.OutfitFilter{Q: "navy date", SearchTags: true},
+			wantNames: []string{"Weekend", "Navy night"},
+			wantTags:  []service.TagCount{{Tag: "date", N: 2}, {Tag: "weekend", N: 1}},
+		},
+		{
+			name:      "a hash searches tags only",
+			filter:    service.OutfitFilter{Q: "#navy", SearchTags: true},
+			wantNames: []string{},
+		},
+		{
+			name:      "common words stand in for tags",
+			filter:    service.OutfitFilter{Q: "#office", SearchTags: true},
+			wantNames: []string{"Office"},
+			wantTags:  []service.TagCount{{Tag: "work", N: 1}},
+		},
+		{
+			name:      "a stand-in word finds its tag and names, not pieces named like the tag",
+			filter:    service.OutfitFilter{Q: "office", SearchTags: true},
+			wantNames: []string{"Office"},
+		},
+		{
+			name:      "tags match any by default",
+			filter:    service.OutfitFilter{Tags: []string{"weekend", "work"}},
+			wantNames: []string{"Weekend", "Office"},
+			wantTags:  []service.TagCount{{Tag: "date", N: 2}, {Tag: "weekend", N: 1}, {Tag: "work", N: 1}},
+		},
+		{
+			name:      "all tags stack and count within the result",
+			filter:    service.OutfitFilter{Tags: []string{"date", "weekend"}, AllTags: true},
+			wantNames: []string{"Weekend"},
+			wantTags:  []service.TagCount{{Tag: "date", N: 1}, {Tag: "weekend", N: 1}},
+		},
+		{
+			name:      "one stacked tag counts the tags it would leave",
+			filter:    service.OutfitFilter{Tags: []string{"date"}, AllTags: true},
+			wantNames: []string{"Weekend", "Navy night"},
+			wantTags:  []service.TagCount{{Tag: "date", N: 2}, {Tag: "weekend", N: 1}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, items, _, _ := newTestOutfitService(t)
+			svc.WithClock(func() time.Time { return facetToday })
+			f := newFacetFixture()
+			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+			f.expectHydrate(store)
+			store.EXPECT().ListOutfitCollections(mock.Anything).Return(nil, nil)
+			items.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
+
+			got, err := svc.BrowseOutfits(t.Context(), tt.filter)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.wantNames, outfitNames(got.Outfits))
+			if tt.wantTags != nil {
+				assert.Equal(t, tt.wantTags, got.Counts.Tags)
+			}
+		})
+	}
+}
+
+func TestUnitBrowseOutfitsCollections(t *testing.T) {
+	t.Parallel()
+
+	svc, store, _, _, _ := newTestOutfitService(t)
+	svc.WithClock(func() time.Time { return facetToday })
+	f := newFacetFixture()
+	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+	f.expectHydrate(store)
+	store.EXPECT().ListOutfitCollections(mock.Anything).Return([]db.ListOutfitCollectionsRow{
+		{OutfitID: f.office.ID, CollectionID: f.capsule},
+	}, nil)
+
+	got, err := svc.BrowseOutfits(t.Context(), service.OutfitFilter{})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[uuid.UUID][]uuid.UUID{f.office.ID: {f.capsule}}, got.Memberships)
+}
+
 var facetToday = time.Date(2026, time.December, 26, 12, 0, 0, 0, time.UTC)
 
 type facetFixture struct {
@@ -160,7 +257,7 @@ type facetFixture struct {
 
 // Office: work, ★, autumn, photo, worn 10 days ago; Navy blazer (navy, smart) + Grey trousers by Navyline (grey, smart casual).
 // Weekend: weekend+date, never worn; Grey tee by Navyline (grey, casual).
-// Navy night: date, never worn, no items.
+// Navy night: date, never worn; Work boots.
 func newFacetFixture() facetFixture {
 	f := facetFixture{
 		office:       db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true, Seasons: []string{"autumn"}},
@@ -186,6 +283,7 @@ func (f facetFixture) expectHydrate(store *mocks.MockOutfitQueries) {
 		{OutfitID: f.office.ID, Item: db.Item{ID: f.navyBlazer, Name: "Navy blazer", ColorSwatch: ptr("navy"), Formality: ptr("smart")}},
 		{OutfitID: f.office.ID, Item: db.Item{ID: f.navyTrousers, Name: "Grey trousers", Brand: ptr("Navyline"), ColorSwatch: ptr("grey"), Formality: ptr("smart_casual")}},
 		{OutfitID: f.weekend.ID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey tee", Brand: ptr("Navyline"), ColorSwatch: ptr("grey"), Formality: ptr("casual")}},
+		{OutfitID: f.night.ID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Work boots"}},
 	}, nil)
 	store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return([]db.LatestOutfitPhotosRow{{OutfitID: f.office.ID, ImageUrl: "/photos/office.jpg"}}, nil)
 	store.EXPECT().ListOutfitWearStats(mock.Anything).Return([]db.ListOutfitWearStatsRow{

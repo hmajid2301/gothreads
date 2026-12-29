@@ -30,6 +30,11 @@ func PanelSwapItemsURL(entryID uuid.UUID, week bool) string {
 	return fmt.Sprintf("%s%s", SwapItemsURL(entryID), paneQuery(week, true))
 }
 
+// The pane query keeps panel=1 because an undo re-renders the drawer, even when the change came from the board.
+func UndoEntryURL(day time.Time, week bool, id uuid.UUID, suffix string) string {
+	return fmt.Sprintf("/calendar/days/%s/entries/%s%s%s&undo=1", day.Format(time.DateOnly), id, suffix, paneQuery(week, true))
+}
+
 func CalendarDayLink(day time.Time, week bool) string {
 	if week {
 		return fmt.Sprintf("/calendar?view=week&day=%s", day.Format(time.DateOnly))

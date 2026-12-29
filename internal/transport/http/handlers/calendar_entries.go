@@ -38,6 +38,11 @@ type entryChange struct {
 	day    time.Time
 	cutoff time.Time
 	toast  string
+	undo   *components.ToastAction
+}
+
+func isUndo(r *http.Request) bool {
+	return r.URL.Query().Get("undo") == "1"
 }
 
 func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Request, change entryChange) {
@@ -54,8 +59,21 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	cell := pages.DayCellInput{Day: change.day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
+	// An undo comes from the toast, which swaps nothing itself, so the drawer is refreshed out of band.
+	paneView := pages.DayPane(pane)
+	if isUndo(r) {
+		paneView = pages.DayEditorOOB(pane)
+	}
+	toast := components.Toast(change.toast, components.ToastSuccess)
+	if change.undo != nil {
+		toast = components.ToastWithAction(change.toast, components.ToastSuccess, *change.undo)
+	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
-	templ.Handler(templ.Join(pages.DayPane(pane), pages.DayCell(cell), components.Toast(change.toast, components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(paneView, pages.DayCell(cell), toast)).ServeHTTP(w, r)
+}
+
+func undoAction(url string) *components.ToastAction {
+	return &components.ToastAction{Label: "Undo", DeleteURL: url}
 }
 
 type addEntriesRequest struct {
@@ -127,7 +145,11 @@ func (h *CalendarHandler) AddEntries(w http.ResponseWriter, r *http.Request) {
 		response.WarningWithToast(w, r, "Already on this day")
 		return
 	}
-	h.renderEntryChange(w, r, entryChange{day: day, cutoff: cutoff, toast: addEntriesToast(added, skipped)})
+	change := entryChange{day: day, cutoff: cutoff, toast: addEntriesToast(added, skipped)}
+	if len(added) == 1 {
+		change.undo = undoAction(pages.UndoEntryURL(day, isWeekView(r), added[0].ID, ""))
+	}
+	h.renderEntryChange(w, r, change)
 }
 
 func addEntriesToast(added []service.OutfitDay, skipped int) string {

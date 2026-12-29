@@ -574,13 +574,17 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ref.ID != uuid.Nil {
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: cutoff, toast: setDayToast(od)})
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: cutoff, toast: setDayToast(od), undo: undoAction(pages.UndoEntryURL(day, isWeekView(r), od.ID, "/worn"))})
 		return
+	}
+	toast := components.Toast(setDayToast(od), components.ToastSuccess)
+	if od.ID != uuid.Nil {
+		toast = components.ToastWithAction(setDayToast(od), components.ToastSuccess, *undoAction(fmt.Sprintf("/calendar/days/%s/entries/%s/worn", day.Format(time.DateOnly), od.ID)))
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
-		components.Toast(setDayToast(od), components.ToastSuccess),
+		toast,
 	)).ServeHTTP(w, r)
 }
 
@@ -750,12 +754,16 @@ func (h *CalendarHandler) UnlogDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Trigger", calendarDayChanged)
+	toast := "Log removed"
 	if outcome == service.UnlogBackToPlanned {
-		response.SuccessWithToast(w, r, "Back to planned")
+		toast = "Back to planned"
+	}
+	if isUndo(r) {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(ctx, ""), toast: toast})
 		return
 	}
-	response.SuccessWithToast(w, r, "Log removed")
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	response.SuccessWithToast(w, r, toast)
 }
 
 func setDayToast(od service.OutfitDay) string {

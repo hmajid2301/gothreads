@@ -118,7 +118,7 @@ func decodeSearchImage(raw string) ([]byte, error) {
 func (t *tools) looksLike(ctx context.Context, in searchItemsInput, found []service.Item, room int) []item {
 	query := strings.TrimSpace(in.Query)
 	if t.visual == nil || room <= 0 || len([]rune(query)) < looksLikeMinQuery || in.Archived ||
-		in.Brand != "" || in.Color != "" || in.Swatch != "" || in.Season != "" || in.Formality != "" || in.Favourite {
+		in.Brand != "" || in.Color != "" || in.Swatch != "" || in.Season != "" || in.Formality != "" || in.Favourite || len(in.Missing) > 0 {
 		return nil
 	}
 	exclude := make(map[uuid.UUID]bool, len(found))

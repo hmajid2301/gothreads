@@ -1276,15 +1276,31 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 	t.Parallel()
 
 	filter := service.ItemFilter{Query: "nike", Category: "Tops"}
+	params := db.SearchItemsParams{Terms: []string{"nike"}, Category: itemPtr("Tops")}
 	itemID := uuid.Must(uuid.NewV7())
+	rows := []db.SearchItemsRow{{Item: db.Item{ID: itemID, Name: "Tee"}, LaundryThreshold: 5}}
 
 	tests := []struct {
 		name     string
+		filter   service.ItemFilter
+		params   db.SearchItemsParams
 		storeErr error
 		rows     []db.SearchItemsRow
 	}{
-		{name: "returns store results", rows: []db.SearchItemsRow{{Item: db.Item{ID: itemID, Name: "Tee"}, LaundryThreshold: 5}}},
-		{name: "wraps store error", storeErr: assert.AnError},
+		{name: "returns store results", filter: filter, params: params, rows: rows},
+		{
+			name:   "passes every missing field",
+			filter: service.ItemFilter{Missing: []service.MissingField{service.MissingSize, service.MissingPhoto, service.MissingMaterials}},
+			params: db.SearchItemsParams{Terms: []string{}, MissingSize: true, MissingPhoto: true, MissingMaterials: true},
+			rows:   rows,
+		},
+		{
+			name:   "passes only the listed missing fields",
+			filter: service.ItemFilter{Missing: []service.MissingField{service.MissingPhoto}},
+			params: db.SearchItemsParams{Terms: []string{}, MissingPhoto: true},
+			rows:   rows,
+		},
+		{name: "wraps store error", filter: filter, params: params, storeErr: assert.AnError},
 	}
 
 	for _, tt := range tests {
@@ -1292,17 +1308,46 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().SearchItems(mock.Anything, db.SearchItemsParams{
-				Terms: []string{"nike"}, Category: itemPtr("Tops"),
-			}).Return(tt.rows, tt.storeErr)
+			store.EXPECT().SearchItems(mock.Anything, tt.params).Return(tt.rows, tt.storeErr)
 
-			got, err := svc.SearchItems(t.Context(), filter)
+			got, err := svc.SearchItems(t.Context(), tt.filter)
 			if tt.storeErr != nil {
 				require.ErrorIs(t, err, tt.storeErr)
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, []service.Item{{ID: itemID, Name: "Tee", Laundry: service.Laundry{Threshold: 5}, Seasons: []string{}}}, got)
+		})
+	}
+}
+
+func TestUnitParseMissingFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		values  []string
+		want    []service.MissingField
+		wantErr error
+	}{
+		{name: "none", values: nil, want: nil},
+		{name: "every field", values: []string{"size", "photo", "materials"}, want: []service.MissingField{service.MissingSize, service.MissingPhoto, service.MissingMaterials}},
+		{name: "trims, lowercases and drops repeats", values: []string{" Photo ", "photo"}, want: []service.MissingField{service.MissingPhoto}},
+		{name: "unknown field", values: []string{"size", "price"}, wantErr: service.ErrUnknownMissingField},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := service.ParseMissingFields(tt.values)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

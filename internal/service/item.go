@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -245,11 +246,38 @@ type ItemFilter struct {
 	Formality   string
 	Pattern     string
 	Collection  *uuid.UUID
+	Missing     []MissingField
 	Sort        ItemSort
 }
 
+type MissingField string
+
+const (
+	MissingSize      MissingField = "size"
+	MissingPhoto     MissingField = "photo"
+	MissingMaterials MissingField = "materials"
+)
+
+var MissingFields = []MissingField{MissingSize, MissingPhoto, MissingMaterials}
+
+var ErrUnknownMissingField = errors.New("unknown missing field")
+
+func ParseMissingFields(values []string) ([]MissingField, error) {
+	var out []MissingField
+	for _, v := range values {
+		field := MissingField(strings.ToLower(strings.TrimSpace(v)))
+		if !slices.Contains(MissingFields, field) {
+			return nil, fmt.Errorf("%w: %q", ErrUnknownMissingField, v)
+		}
+		if !slices.Contains(out, field) {
+			out = append(out, field)
+		}
+	}
+	return out, nil
+}
+
 func (f ItemFilter) Active() bool {
-	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.NotWorn || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != "" || f.Pattern != ""
+	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.NotWorn || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != "" || f.Pattern != "" || len(f.Missing) > 0
 }
 
 type ItemFilterValues struct {

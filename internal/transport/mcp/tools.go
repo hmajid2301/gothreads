@@ -135,19 +135,20 @@ type want struct {
 }
 
 type searchItemsInput struct {
-	Query        string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
-	Category     string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
-	Brand        string `json:"brand,omitempty"`
-	Color        string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
-	Swatch       string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
-	Pattern      string `json:"pattern,omitempty" jsonschema:"fabric pattern: none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; none for items without a pattern"`
-	Season       string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
-	Formality    string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
-	Favourite    bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
-	Archived     bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
-	Destination  string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
-	ExpandCopies bool   `json:"expand_copies,omitempty" jsonschema:"list every copy of a copy group instead of one result per group"`
-	Limit        int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+	Query        string   `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
+	Category     string   `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
+	Brand        string   `json:"brand,omitempty"`
+	Color        string   `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
+	Swatch       string   `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
+	Pattern      string   `json:"pattern,omitempty" jsonschema:"fabric pattern: none, stripes, pinstripe, check, gingham, houndstooth, herringbone, polka_dot, floral, camo, leopard, paisley, knit or other; none for items without a pattern"`
+	Season       string   `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
+	Formality    string   `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
+	Favourite    bool     `json:"favourite,omitempty" jsonschema:"only favourites"`
+	Archived     bool     `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
+	Destination  string   `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
+	ExpandCopies bool     `json:"expand_copies,omitempty" jsonschema:"list every copy of a copy group instead of one result per group"`
+	Missing      []string `json:"missing,omitempty" jsonschema:"only items lacking ALL of these: size (no size set), photo (no photos at all; one still processing doesn't count), materials (no material composition)"`
+	Limit        int      `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
 }
 
 type itemsOutput struct {
@@ -175,9 +176,14 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if err != nil {
 		return nil, itemsOutput{}, err
 	}
+	missing, err := service.ParseMissingFields(in.Missing)
+	if err != nil {
+		return nil, itemsOutput{}, fmt.Errorf("%w: %w; missing takes %s", errInvalidInput, err, missingValues())
+	}
 	found, err := t.items.SearchItems(ctx, service.ItemFilter{
 		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color, Swatch: swatch,
 		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination, Formality: formality, Pattern: pattern,
+		Missing: missing,
 	})
 	if err != nil {
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
@@ -689,6 +695,14 @@ func archiveValues(options []service.ArchiveOption) string {
 	values := make([]string, len(options))
 	for i, o := range options {
 		values[i] = o.Value
+	}
+	return strings.Join(values, ", ")
+}
+
+func missingValues() string {
+	values := make([]string, len(service.MissingFields))
+	for i, f := range service.MissingFields {
+		values[i] = string(f)
 	}
 	return strings.Join(values, ", ")
 }

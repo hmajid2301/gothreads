@@ -174,6 +174,9 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
   AND (NOT sqlc.arg(in_wash)::boolean OR i.in_wash)
   AND (NOT sqlc.arg(at_repair)::boolean OR i.at_repair)
+  AND (NOT sqlc.arg(missing_size)::boolean OR (i.size_value IS NULL AND jsonb_array_length(i.size_extra) = 0))
+  AND (NOT sqlc.arg(missing_photo)::boolean OR (NULLIF(i.image_url, '') IS NULL AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = i.id)))
+  AND (NOT sqlc.arg(missing_materials)::boolean OR jsonb_array_length(i.materials) = 0)
   AND (sqlc.narg(collection_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = sqlc.narg(collection_id)::uuid AND ci.item_id = i.id))
   AND (sqlc.narg(destination)::text IS NULL OR (sqlc.narg(destination) = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = sqlc.narg(destination))
   AND (

@@ -249,7 +249,9 @@ func (t *tools) register(srv *mcp.Server) {
 		Description: "Search wardrobe items by free text and filters, or archived items by where they went. Returns up to `limit` items (default 50). " +
 			"Copies of the same thing come back as one result with copy_count (how many you own); set expand_copies to list each copy. " +
 			"With visual search on, a plain text query of 3+ characters also appends items that look like it (match looks_like, with score) after the keyword hits (match keyword); " +
-			"look-alikes never include copies of a keyword hit.",
+			"look-alikes never include copies of a keyword hit. " +
+			"Set missing to any of size, photo or materials to find items that need filling in: an item must lack ALL the listed fields (AND, not OR). " +
+			"photo means no photos at all, and a photo still processing doesn't count yet; materials means no material composition. Look-alikes are skipped with missing.",
 	}, t.searchItems)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_item", Annotations: readOnly,

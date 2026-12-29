@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -184,6 +185,10 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Destination:  archiveDestinationFilter(filter),
 		Formality:    optionalStringParam(formalityFilterParam(filter.Formality)),
 		Pattern:      optionalStringParam(patternFilterParam(filter.Pattern)),
+
+		MissingSize:      slices.Contains(filter.Missing, MissingSize),
+		MissingPhoto:     slices.Contains(filter.Missing, MissingPhoto),
+		MissingMaterials: slices.Contains(filter.Missing, MissingMaterials),
 	}
 }
 

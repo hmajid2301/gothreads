@@ -1395,37 +1395,43 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND (NOT $14::boolean OR i.is_draft)
   AND (NOT $15::boolean OR i.in_wash)
   AND (NOT $16::boolean OR i.at_repair)
-  AND ($17::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $17::uuid AND ci.item_id = i.id))
-  AND ($18::text IS NULL OR ($18 = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = $18)
+  AND (NOT $17::boolean OR (i.size_value IS NULL AND jsonb_array_length(i.size_extra) = 0))
+  AND (NOT $18::boolean OR (NULLIF(i.image_url, '') IS NULL AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = i.id)))
+  AND (NOT $19::boolean OR jsonb_array_length(i.materials) = 0)
+  AND ($20::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $20::uuid AND ci.item_id = i.id))
+  AND ($21::text IS NULL OR ($21 = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = $21)
   AND (
-    $19::text IS NULL
-    OR ($19::text = 'good' AND i.fit_level >= 4)
-    OR ($19::text = 'poor' AND i.fit_level <= 2)
-    OR ($19::text = 'unset' AND i.fit_level IS NULL)
+    $22::text IS NULL
+    OR ($22::text = 'good' AND i.fit_level >= 4)
+    OR ($22::text = 'poor' AND i.fit_level <= 2)
+    OR ($22::text = 'unset' AND i.fit_level IS NULL)
   )
 ORDER BY hit.score DESC, i.created_at DESC
 `
 
 type SearchItemsParams struct {
-	Terms        []string      `json:"terms"`
-	Archived     bool          `json:"archived"`
-	Category     *string       `json:"category"`
-	Brand        *string       `json:"brand"`
-	Color        *string       `json:"color"`
-	ColorSwatch  *string       `json:"color_swatch"`
-	Formality    *string       `json:"formality"`
-	Pattern      *string       `json:"pattern"`
-	Material     *string       `json:"material"`
-	SizeSystem   *string       `json:"size_system"`
-	SizeValue    *string       `json:"size_value"`
-	Favourite    bool          `json:"favourite"`
-	Season       *string       `json:"season"`
-	DraftsOnly   bool          `json:"drafts_only"`
-	InWash       bool          `json:"in_wash"`
-	AtRepair     bool          `json:"at_repair"`
-	CollectionID uuid.NullUUID `json:"collection_id"`
-	Destination  *string       `json:"destination"`
-	Fit          *string       `json:"fit"`
+	Terms            []string      `json:"terms"`
+	Archived         bool          `json:"archived"`
+	Category         *string       `json:"category"`
+	Brand            *string       `json:"brand"`
+	Color            *string       `json:"color"`
+	ColorSwatch      *string       `json:"color_swatch"`
+	Formality        *string       `json:"formality"`
+	Pattern          *string       `json:"pattern"`
+	Material         *string       `json:"material"`
+	SizeSystem       *string       `json:"size_system"`
+	SizeValue        *string       `json:"size_value"`
+	Favourite        bool          `json:"favourite"`
+	Season           *string       `json:"season"`
+	DraftsOnly       bool          `json:"drafts_only"`
+	InWash           bool          `json:"in_wash"`
+	AtRepair         bool          `json:"at_repair"`
+	MissingSize      bool          `json:"missing_size"`
+	MissingPhoto     bool          `json:"missing_photo"`
+	MissingMaterials bool          `json:"missing_materials"`
+	CollectionID     uuid.NullUUID `json:"collection_id"`
+	Destination      *string       `json:"destination"`
+	Fit              *string       `json:"fit"`
 }
 
 type SearchItemsRow struct {
@@ -1453,6 +1459,9 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.DraftsOnly,
 		arg.InWash,
 		arg.AtRepair,
+		arg.MissingSize,
+		arg.MissingPhoto,
+		arg.MissingMaterials,
 		arg.CollectionID,
 		arg.Destination,
 		arg.Fit,

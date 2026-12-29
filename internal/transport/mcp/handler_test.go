@@ -716,6 +716,20 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"total":1`, `"archive":{}`},
 		},
 		{
+			name: "search items finds items missing every listed field",
+			tool: "search_items", args: `{"missing":["size","Photo","materials"]}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Missing: []service.MissingField{service.MissingSize, service.MissingPhoto, service.MissingMaterials}}).
+					Return([]service.Item{{ID: itemID, Name: "Grey Tee"}}, nil)
+			},
+			wantJSON: []string{`"total":1`, `"name":"Grey Tee"`},
+		},
+		{
+			name: "search items rejects an unknown missing field",
+			tool: "search_items", args: `{"missing":["size","price"]}`,
+			wantError: `unknown missing field: "price"; missing takes size, photo, materials`,
+		},
+		{
 			name: "search items rejects an unknown destination",
 			tool: "search_items", args: `{"archived":true,"destination":"eaten"}`,
 			wantError: "destination must be one of",

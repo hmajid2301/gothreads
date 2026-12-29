@@ -77,6 +77,7 @@ func setupMockTest(t *testing.T) (*handlers.ItemHandler, *mocks.MockItemService)
 		return []service.Item{item}, nil
 	}).Maybe()
 	svc.EXPECT().ListRetailers(mock.Anything).Return(nil, nil).Maybe()
+	svc.EXPECT().PendingPhotoBackground(mock.Anything, mock.Anything).Return(service.QueuedPhotoBackground{}, nil).Maybe()
 	handler := handlers.NewItemHandler(logger, svc)
 	return handler, svc
 }

@@ -110,12 +110,13 @@ templ ItemGallery(input ItemGalleryInput) {
 		</div>
 		if editable && len(images) > 0 {
 			<div class="flex flex-wrap justify-center gap-2">
-				if input.Removal.SourceURL == "" && len(item.Photos) < service.MaxItemPhotos {
+				if input.Removal.SourceURL == "" {
 					for i, img := range images {
 						if service.CanRemovePhotoBackground(img.URL, img.Luminance) {
 							<button
 								type="button"
 								hx-post={ fmt.Sprintf("/items/%s/photos/%s/background", item.ID, galleryPhotoTarget(img)) }
+								hx-vals={ templ.JSONString(map[string]string{"image_url": img.URL}) }
 								hx-target="#item-gallery"
 								hx-swap="outerHTML"
 								hx-disabled-elt="this"

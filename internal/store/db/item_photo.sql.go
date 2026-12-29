@@ -98,6 +98,29 @@ func (q *Queries) HasActivePhotoBackgroundJob(ctx context.Context, arg HasActive
 	return exists, err
 }
 
+const hasPhotoBackgroundSource = `-- name: HasPhotoBackgroundSource :one
+SELECT EXISTS (
+    SELECT 1 FROM items
+    WHERE id = $1::uuid AND user_id = $2::uuid
+      AND (image_url = $3::text AND image_luminance IS NULL OR EXISTS (
+          SELECT 1 FROM item_photos WHERE item_id = items.id AND image_url = $3::text AND photo_luminance IS NULL
+      ))
+)
+`
+
+type HasPhotoBackgroundSourceParams struct {
+	ItemID    uuid.UUID `json:"item_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	SourceUrl string    `json:"source_url"`
+}
+
+func (q *Queries) HasPhotoBackgroundSource(ctx context.Context, arg HasPhotoBackgroundSourceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPhotoBackgroundSource, arg.ItemID, arg.UserID, arg.SourceUrl)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listItemPhotos = `-- name: ListItemPhotos :many
 SELECT id, image_url, created_at, photo_luminance
 FROM item_photos

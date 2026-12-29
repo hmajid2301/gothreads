@@ -21,6 +21,7 @@ const itemPhotoProxyPrefix = "/images/"
 
 type QueuePhotoBackgroundInput struct {
 	ItemID, PhotoID uuid.UUID
+	ExpectedURL     string
 }
 
 type QueuedPhotoBackground struct {
@@ -61,7 +62,7 @@ func (s *ItemService) QueuePhotoBackground(ctx context.Context, in QueuePhotoBac
 			}
 		}
 	}
-	if url == "" {
+	if url == "" || (in.ExpectedURL != "" && in.ExpectedURL != url) {
 		return QueuedPhotoBackground{}, ErrItemNotFound
 	}
 	if !CanRemovePhotoBackground(url, luminance) {
@@ -89,6 +90,24 @@ func (s *ItemService) QueuePhotoBackground(ctx context.Context, in QueuePhotoBac
 		return QueuedPhotoBackground{}, fmt.Errorf("failed to queue photo background removal: %w", err)
 	}
 	return QueuedPhotoBackground{JobID: job.ID, SourceURL: url}, nil
+}
+
+func (s *ItemService) PendingPhotoBackground(ctx context.Context, itemID uuid.UUID) (QueuedPhotoBackground, error) {
+	user := identity.GetFromContext(ctx)
+	rows, err := s.uploads.ListRecentJobsByKinds(ctx, user.UserID, []string{ItemPhotoJobKind}, pendingItemPhotoScan)
+	if err != nil {
+		return QueuedPhotoBackground{}, fmt.Errorf("failed to list pending background removals: %w", err)
+	}
+	for _, row := range rows {
+		if !ItemUploadStatus(row.Status).Active() || row.NeedsOperator {
+			continue
+		}
+		state, err := jobpayloads.UnmarshalItemPhotoState(row.Payload)
+		if err == nil && state.ItemID == itemID.String() && state.ExistingPhotoURL != "" {
+			return QueuedPhotoBackground{JobID: row.ID, SourceURL: state.ExistingPhotoURL}, nil
+		}
+	}
+	return QueuedPhotoBackground{}, nil
 }
 
 func (s *ItemService) GetPhotoBackgroundJob(ctx context.Context, in PhotoBackgroundJobInput) (ItemUpload, error) {

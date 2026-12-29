@@ -66,6 +66,7 @@ type ItemService interface {
 	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
 	QueuePhotoBackground(ctx context.Context, in service.QueuePhotoBackgroundInput) (service.QueuedPhotoBackground, error)
 	GetPhotoBackgroundJob(ctx context.Context, in service.PhotoBackgroundJobInput) (service.ItemUpload, error)
+	PendingPhotoBackground(ctx context.Context, itemID uuid.UUID) (service.QueuedPhotoBackground, error)
 	UndoPhotoBackground(ctx context.Context, in service.PhotoBackgroundJobInput) error
 }
 

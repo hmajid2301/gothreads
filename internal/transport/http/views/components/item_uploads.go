@@ -322,14 +322,14 @@ func photoItemURL(u service.ItemUpload) string {
 	if u.Photo == nil || u.Photo.ItemID == uuid.Nil {
 		return ""
 	}
-	if u.Status != service.ItemUploadStatusCompleted && u.FailReason != service.ItemPhotoFailLimit {
+	if u.Status != service.ItemUploadStatusCompleted && u.FailReason != service.ItemPhotoFailLimit && u.Photo.ExistingPhotoURL == "" {
 		return ""
 	}
 	return fmt.Sprintf("/items/%s", u.Photo.ItemID)
 }
 
 func canRetryPhoto(u service.ItemUpload) bool {
-	if u.FailReason == service.ItemPhotoFailLimit || u.FailReason == service.ItemPhotoFailItemDeleted {
+	if u.FailReason == service.ItemPhotoFailLimit || u.FailReason == service.ItemPhotoFailItemDeleted || (u.Photo != nil && u.Photo.ExistingPhotoURL != "") {
 		return false
 	}
 	return (u.Kind == service.ItemAnalyzeUploadJobKind || u.Kind == service.ItemPhotoJobKind) && !u.RetriedAs && !u.NeedsOperator &&

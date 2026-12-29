@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -29,7 +32,23 @@ func (h *ItemHandler) QueuePhotoBackground(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	queued, err := h.service.QueuePhotoBackground(ctx, service.QueuePhotoBackgroundInput{ItemID: itemID, PhotoID: photoID})
+	var req struct {
+		ImageURL string `json:"image_url" validate:"required,max=2048"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: http.StatusBadRequest, Message: "Invalid photo", View: components.FormErrors(invalid)})
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo")
+		return
+	}
+	queued, err := h.service.QueuePhotoBackground(ctx, service.QueuePhotoBackgroundInput{ItemID: itemID, PhotoID: photoID, ExpectedURL: req.ImageURL})
 	if err != nil {
 		h.photoBackgroundError(w, r, err)
 		return
@@ -117,6 +136,14 @@ func (h *ItemHandler) UndoPhotoBackground(w http.ResponseWriter, r *http.Request
 		parts = append(parts, pages.AddPhotosOOB(item))
 	}
 	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) pendingPhotoBackground(ctx context.Context, itemID uuid.UUID) service.QueuedPhotoBackground {
+	pending, err := h.service.PendingPhotoBackground(ctx, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to find pending photo background removal", "error", err)
+	}
+	return pending
 }
 
 func (h *ItemHandler) photoBackgroundError(w http.ResponseWriter, r *http.Request, err error) {

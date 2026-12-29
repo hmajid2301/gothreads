@@ -67,7 +67,11 @@ func (h *ItemHandler) AddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	parts := []templ.Component{pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: true})}
+	gallery := pages.ItemGalleryInput{Item: item, Editable: true, Pending: true}
+	if pending > 0 {
+		gallery.Removal = h.pendingPhotoBackground(ctx, itemID)
+	}
+	parts := []templ.Component{pages.ItemGallery(gallery)}
 	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list uploads after queueing item photos", slog.Any("error", err))
@@ -147,14 +151,18 @@ func (h *ItemHandler) Photos(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to count pending item photos", slog.Any("error", err))
 	}
-	have, _ := strconv.Atoi(r.URL.Query().Get("have"))
-	if pending > 0 && have == pages.GalleryCount(item) {
-		w.WriteHeader(http.StatusNoContent)
-		return
+	gallery := pages.ItemGalleryInput{Item: item, Editable: true, Pending: pending > 0}
+	if pending > 0 {
+		gallery.Removal = h.pendingPhotoBackground(ctx, itemID)
+		have, _ := strconv.Atoi(r.URL.Query().Get("have"))
+		if gallery.Removal.JobID == uuid.Nil && have == pages.GalleryCount(item) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	parts := []templ.Component{
-		pages.ItemGallery(pages.ItemGalleryInput{Item: item, Editable: true, Pending: pending > 0}),
+		pages.ItemGallery(gallery),
 		pages.CarePhotoOptionsUpdate(item),
 	}
 	if atPhotoLimit(item) {

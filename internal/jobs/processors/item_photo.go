@@ -45,6 +45,15 @@ func (d *JobEnqueuer) EnqueueItemPhoto(ctx context.Context, input service.Enqueu
 			if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
 				return fmt.Errorf("failed to lock existing photo item: %w", err)
 			}
+			source, err := q.HasPhotoBackgroundSource(ctx, db.HasPhotoBackgroundSourceParams{
+				UserID: input.Job.UserID, ItemID: input.ItemID, SourceUrl: input.ExistingPhotoURL,
+			})
+			if err != nil {
+				return fmt.Errorf("failed to check photo background source: %w", err)
+			}
+			if !source {
+				return service.ErrItemNotFound
+			}
 			active, err := q.HasActivePhotoBackgroundJob(ctx, db.HasActivePhotoBackgroundJobParams{
 				UserID: input.Job.UserID, NewJobID: jobID, ItemID: input.ItemID.String(), SourceUrl: input.ExistingPhotoURL,
 			})

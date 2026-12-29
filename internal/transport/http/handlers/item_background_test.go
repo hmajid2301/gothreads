@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -30,12 +31,12 @@ func TestUnitQueuePhotoBackground(t *testing.T) {
 			t.Parallel()
 			h, svc := setupMockTest(t)
 			if tc.target == "cover" {
-				svc.EXPECT().QueuePhotoBackground(mock.Anything, service.QueuePhotoBackgroundInput{ItemID: item}).Return(service.QueuedPhotoBackground{JobID: job, SourceURL: "/images/items/owner/tee.jpg"}, tc.err).Once()
+				svc.EXPECT().QueuePhotoBackground(mock.Anything, service.QueuePhotoBackgroundInput{ItemID: item, ExpectedURL: "/images/items/owner/tee.jpg"}).Return(service.QueuedPhotoBackground{JobID: job, SourceURL: "/images/items/owner/tee.jpg"}, tc.err).Once()
 			}
 			if tc.err == nil && tc.status == http.StatusOK {
 				svc.EXPECT().GetItem(mock.Anything, item).Return(service.Item{ID: item, ImageURL: "/images/items/owner/tee.jpg"}, nil).Once()
 			}
-			req := authedRequest(t, http.MethodPost, "/", nil, user)
+			req := authedRequest(t, http.MethodPost, "/", strings.NewReader(`{"image_url":"/images/items/owner/tee.jpg"}`), user)
 			req.SetPathValue("id", item.String())
 			req.SetPathValue("photoID", tc.target)
 			w := httptest.NewRecorder()

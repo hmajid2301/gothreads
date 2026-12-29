@@ -25,6 +25,7 @@ func TestUnitQueuePhotoBackground(t *testing.T) {
 		photo     uuid.UUID
 		luminance *float32
 		source    string
+		expected  string
 		wantErr   error
 	}{
 		{name: "cover", owner: owner, source: cover},
@@ -32,6 +33,7 @@ func TestUnitQueuePhotoBackground(t *testing.T) {
 		{name: "already a cutout", owner: owner, luminance: new(float32), wantErr: service.ErrPhotoBackgroundUnavailable},
 		{name: "not the owner", owner: uuid.Must(uuid.NewV7()), wantErr: service.ErrItemNotFound},
 		{name: "missing photo", owner: owner, photo: uuid.Must(uuid.NewV7()), wantErr: service.ErrItemNotFound},
+		{name: "stale gallery must not queue a different image", owner: owner, expected: detail, wantErr: service.ErrItemNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -47,7 +49,7 @@ func TestUnitQueuePhotoBackground(t *testing.T) {
 				})).Return(service.JobSnapshot{ID: jobID}, nil).Once()
 			}
 
-			got, err := svc.QueuePhotoBackground(ctx, service.QueuePhotoBackgroundInput{ItemID: itemID, PhotoID: tc.photo})
+			got, err := svc.QueuePhotoBackground(ctx, service.QueuePhotoBackgroundInput{ItemID: itemID, PhotoID: tc.photo, ExpectedURL: tc.expected})
 
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)

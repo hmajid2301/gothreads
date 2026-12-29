@@ -1,6 +1,15 @@
 -- name: LockItemForPhoto :one
 SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE;
 
+-- name: HasPhotoBackgroundSource :one
+SELECT EXISTS (
+    SELECT 1 FROM items
+    WHERE id = sqlc.arg(item_id)::uuid AND user_id = sqlc.arg(user_id)::uuid
+      AND (image_url = sqlc.arg(source_url)::text AND image_luminance IS NULL OR EXISTS (
+          SELECT 1 FROM item_photos WHERE item_id = items.id AND image_url = sqlc.arg(source_url)::text AND photo_luminance IS NULL
+      ))
+);
+
 -- name: HasActivePhotoBackgroundJob :one
 SELECT EXISTS (
     SELECT 1 FROM jobs

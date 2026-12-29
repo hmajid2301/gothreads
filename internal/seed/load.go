@@ -81,6 +81,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := insertCollections(ctx, store.NewCollectionStore(pool), userID, itemIDs); err != nil {
 		return err
 	}
+	if err := store.NewSizesStore(pool).SetMeasurements(ctx, userID, Measurements); err != nil {
+		return fmt.Errorf("failed to seed measurements: %w", err)
+	}
 	return logCalendar(ctx, logCalendarInput{
 		WearStore:   store.NewWearStore(pool),
 		OutfitIDs:   outfitIDs,
@@ -406,6 +409,10 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 		if seasons == nil {
 			seasons = []string{}
 		}
+		var sizeSystem, sizeValue *string
+		if seedItem.Size != nil {
+			sizeSystem, sizeValue = stringPtr(string(seedItem.Size.System)), stringPtr(seedItem.Size.Value)
+		}
 
 		item, err := input.Queries.CreateItem(ctx, db.CreateItemParams{
 			UserID:                input.UserID,
@@ -416,6 +423,8 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			PriceMinor:            &priceMinor,
 			Currency:              &currency,
 			Materials:             materials,
+			SizeSystem:            sizeSystem,
+			SizeValue:             sizeValue,
 			SizeExtra:             []byte("[]"),
 			LaundryThreshold:      threshold,
 			Seasons:               seasons,

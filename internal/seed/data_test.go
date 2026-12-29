@@ -20,6 +20,31 @@ func TestUnitSeedLoadRejectsNilPhotoStore(t *testing.T) {
 }
 
 func TestUnitSeedData(t *testing.T) {
+	t.Run("sizes are valid and leave some measurements to estimate", func(t *testing.T) {
+		var owned []service.OwnedSize
+		for _, item := range Items {
+			if item.Size == nil {
+				continue
+			}
+			got, err := service.NormalizeSize(item.Category, *item.Size)
+			require.NoErrorf(t, err, "item %s", item.Key)
+			assert.Equalf(t, *item.Size, got, "item %s", item.Key)
+			owned = append(owned, service.OwnedSize{Category: item.Category, Size: got, Count: 1})
+		}
+		var measured []service.Measurement
+		for kind, value := range Measurements {
+			_, err := service.ParseMeasurement(kind, service.MeasurementInput(kind, value, service.UnitsMetric), service.UnitsMetric)
+			require.NoError(t, err)
+			measured = append(measured, service.Measurement{Kind: kind, Value: value})
+		}
+
+		estimates := service.EstimateMeasurements(owned, measured)
+
+		for _, kind := range []service.MeasurementKind{service.MeasureChest, service.MeasureNeck, service.MeasureWaist, service.MeasureInsideLeg, service.MeasureFootLength} {
+			assert.Containsf(t, estimates, kind, "estimate for %s", kind)
+		}
+	})
+
 	t.Run("dataset shape", func(t *testing.T) {
 		assert.Len(t, Items, 16)
 		assert.Len(t, Outfits, 9)

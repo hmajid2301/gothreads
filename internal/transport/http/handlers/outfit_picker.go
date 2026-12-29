@@ -68,6 +68,7 @@ func (h *OutfitHandler) ShowBuilderPicker(w http.ResponseWriter, r *http.Request
 	if view.NotWornOn {
 		view.Items = stalestFirst(view.Items, view.NotWorn)
 	}
+	view.Items = service.FoldPickerCopies(view.Items, view.Selected)
 
 	templ.Handler(pages.BuilderPicker(view)).ServeHTTP(w, r)
 }

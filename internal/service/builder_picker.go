@@ -1,8 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/formality"
@@ -119,4 +122,50 @@ func PickerFormalities(items []Item, slot string) []string {
 		}
 	}
 	return out
+}
+
+func FoldPickerCopies(items []Item, selected []uuid.UUID) []Item {
+	groups := map[uuid.UUID][]Item{}
+	for _, item := range items {
+		if item.GroupID != nil {
+			groups[*item.GroupID] = append(groups[*item.GroupID], item)
+		}
+	}
+	out := make([]Item, 0, len(items))
+	emitted := map[uuid.UUID]bool{}
+	for _, item := range items {
+		if item.GroupID == nil {
+			out = append(out, item)
+			continue
+		}
+		gid := *item.GroupID
+		if emitted[gid] {
+			continue
+		}
+		emitted[gid] = true
+		copies := groups[gid]
+		var picked []Item
+		for _, c := range copies {
+			if slices.Contains(selected, c.ID) {
+				picked = append(picked, c)
+			}
+		}
+		if len(picked) == 0 {
+			picked = []Item{slices.MinFunc(copies, func(a, b Item) int { return compareCopies(a, b, gid) })}
+		}
+		picked[0].CopyCount = len(copies)
+		out = append(out, picked...)
+	}
+	return out
+}
+
+func compareCopies(a, b Item, gid uuid.UUID) int {
+	unavailable := func(i Item) bool { return i.InWash || i.AtRepair }
+	leader := func(i Item) bool { return i.ID == gid }
+	return cmp.Or(
+		compareBool(unavailable(a), unavailable(b)),
+		compareBool(a.Laundry.AtLimit(), b.Laundry.AtLimit()),
+		cmp.Compare(a.Laundry.WearsSinceWash, b.Laundry.WearsSinceWash),
+		compareBool(!leader(a), !leader(b)),
+	)
 }

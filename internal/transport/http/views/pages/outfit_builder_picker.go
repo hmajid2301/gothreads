@@ -77,10 +77,14 @@ func (v BuilderPickerView) pressed(id uuid.UUID) string {
 }
 
 func (v BuilderPickerView) cardLabel(item service.Item) string {
-	if v.selected(item.ID) {
-		return fmt.Sprintf("%s (in this outfit)", item.Name)
+	label := item.Name
+	if item.CopyCount > 1 {
+		label = fmt.Sprintf("%s, %d copies", label, item.CopyCount)
 	}
-	return item.Name
+	if v.selected(item.ID) {
+		return fmt.Sprintf("%s (in this outfit)", label)
+	}
+	return label
 }
 
 func (v BuilderPickerView) searchPlaceholder() string {

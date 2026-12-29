@@ -120,6 +120,9 @@ templ builderPickerCard(v BuilderPickerView, item service.Item) {
 			} else {
 				<div class={ "flex h-full w-full items-center justify-center text-2xl group-aria-pressed:opacity-40", templ.KV("opacity-50", item.InWash || item.AtRepair) } aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 			}
+			if item.CopyCount > 1 {
+				<span data-builder-copies class="text-ink bg-highlight border-border text-3xs absolute top-1 left-1 rounded-full border-2 px-1.5 font-bold">{ fmt.Sprintf("×%d", item.CopyCount) }</span>
+			}
 			if v.selected(item.ID) {
 				<span class="text-ink bg-primary border-border text-3xs absolute top-1 right-1 rounded-full border-2 px-1.5 font-bold">In outfit</span>
 			}

@@ -171,3 +171,97 @@ func TestUnitPickerFormalities(t *testing.T) {
 
 	assert.Equal(t, []string{"casual", "smart"}, service.PickerFormalities(items, "Tops"))
 }
+
+func TestUnitFoldPickerCopies(t *testing.T) {
+	t.Parallel()
+
+	group := uuid.Must(uuid.NewV7())
+	founders := func(id uuid.UUID, laundry service.Laundry) service.Item {
+		return service.Item{ID: id, Name: "The Founders Tee", Category: "Tops", GroupID: &group, Laundry: laundry}
+	}
+	clean := service.Laundry{Threshold: 3}
+	leader := founders(group, service.Laundry{WearsSinceWash: 1, Threshold: 3})
+	fresh := founders(uuid.Must(uuid.NewV7()), clean)
+	washing := founders(uuid.Must(uuid.NewV7()), clean)
+	washing.InWash = true
+	mending := founders(uuid.Must(uuid.NewV7()), clean)
+	mending.AtRepair = true
+	due := founders(uuid.Must(uuid.NewV7()), service.Laundry{WearsSinceWash: 3, Threshold: 3})
+	worn := founders(uuid.Must(uuid.NewV7()), service.Laundry{WearsSinceWash: 2, Threshold: 3})
+	single := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops"}
+
+	tests := []struct {
+		name      string
+		items     []service.Item
+		selected  []uuid.UUID
+		wantIDs   []uuid.UUID
+		wantCount []int
+	}{
+		{
+			name:      "items without copies are left alone",
+			items:     []service.Item{single},
+			wantIDs:   []uuid.UUID{single.ID},
+			wantCount: []int{0},
+		},
+		{
+			name:      "copies fold into one tile where the first copy was",
+			items:     []service.Item{leader, single, fresh},
+			wantIDs:   []uuid.UUID{fresh.ID, single.ID},
+			wantCount: []int{2, 0},
+		},
+		{
+			name:      "a copy in the wash or at repair is not picked",
+			items:     []service.Item{washing, mending, worn},
+			wantIDs:   []uuid.UUID{worn.ID},
+			wantCount: []int{3},
+		},
+		{
+			name:      "a copy due a wash loses to one with wears left",
+			items:     []service.Item{due, worn},
+			wantIDs:   []uuid.UUID{worn.ID},
+			wantCount: []int{2},
+		},
+		{
+			name:      "equally clean copies fall back to the group's first copy",
+			items:     []service.Item{fresh, founders(group, clean)},
+			wantIDs:   []uuid.UUID{group},
+			wantCount: []int{2},
+		},
+		{
+			name:      "every copy unavailable still shows one tile",
+			items:     []service.Item{washing, mending},
+			wantIDs:   []uuid.UUID{washing.ID},
+			wantCount: []int{2},
+		},
+		{
+			name:      "the copy already in the outfit stays the tile",
+			items:     []service.Item{fresh, washing},
+			selected:  []uuid.UUID{washing.ID},
+			wantIDs:   []uuid.UUID{washing.ID},
+			wantCount: []int{2},
+		},
+		{
+			name:      "two copies in the outfit each keep a tile",
+			items:     []service.Item{fresh, washing, worn},
+			selected:  []uuid.UUID{worn.ID, washing.ID},
+			wantIDs:   []uuid.UUID{washing.ID, worn.ID},
+			wantCount: []int{3, 0},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.FoldPickerCopies(tt.items, tt.selected)
+
+			ids := make([]uuid.UUID, len(got))
+			counts := make([]int, len(got))
+			for i, item := range got {
+				ids[i], counts[i] = item.ID, item.CopyCount
+			}
+			assert.Equal(t, tt.wantIDs, ids)
+			assert.Equal(t, tt.wantCount, counts)
+		})
+	}
+}

@@ -27,7 +27,10 @@ func TestUnitShowBuilderPicker(t *testing.T) {
 	redTee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Red Tee", Category: "Tops", ColorSwatch: "Red", Formality: "casual"}
 	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Pink Chinos", Category: "Bottoms", ColorSwatch: "Pink"}
 	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes"}
-	items := []service.Item{tee, oxford, redTee, chinos, boots}
+	foundersGroup := uuid.Must(uuid.NewV7())
+	foundersWashing := service.Item{ID: foundersGroup, GroupID: &foundersGroup, Name: "The Founders Tee", Category: "Tops", InWash: true}
+	foundersClean := service.Item{ID: uuid.Must(uuid.NewV7()), GroupID: &foundersGroup, Name: "The Founders Tee", Category: "Tops"}
+	items := []service.Item{tee, oxford, redTee, chinos, boots, foundersWashing, foundersClean}
 	today := time.Date(2026, time.March, 10, 0, 0, 0, 0, time.UTC)
 	lastWorn := map[uuid.UUID]time.Time{tee.ID: today.AddDate(0, 0, -2)}
 	collectionID := uuid.Must(uuid.NewV7())
@@ -101,6 +104,20 @@ func TestUnitShowBuilderPicker(t *testing.T) {
 			wantStatus: http.StatusOK,
 			want:       []string{`aria-pressed="false" aria-label="Pink Chinos"`},
 			notWant:    []string{"In outfit", "Goes with"},
+		},
+		{
+			name:       "copies fold into one tile on a clean copy",
+			query:      url.Values{"slot": {"Tops"}},
+			wantStatus: http.StatusOK,
+			want:       []string{fmt.Sprintf(`id="builder-picker-item-%s"`, foundersClean.ID), `aria-pressed="false" aria-label="The Founders Tee, 2 copies"`, "×2", "4 tops"},
+			notWant:    []string{fmt.Sprintf(`id="builder-picker-item-%s"`, foundersWashing.ID)},
+		},
+		{
+			name:       "the copy already in the outfit stays selected",
+			query:      url.Values{"slot": {"Tops"}, "selected": {foundersWashing.ID.String()}},
+			wantStatus: http.StatusOK,
+			want:       []string{fmt.Sprintf(`id="builder-picker-item-%s"`, foundersWashing.ID), `aria-pressed="true" aria-label="The Founders Tee, 2 copies (in this outfit)"`},
+			notWant:    []string{fmt.Sprintf(`id="builder-picker-item-%s"`, foundersClean.ID)},
 		},
 		{
 			name:       "unknown slot is rejected",

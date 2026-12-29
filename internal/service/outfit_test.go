@@ -637,51 +637,36 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 func TestOutfitService_DeleteOutfit(t *testing.T) {
 	t.Parallel()
 
-	t.Run("should delete outfit successfully", func(t *testing.T) {
-		t.Parallel()
+	outfitID := uuid.Must(uuid.NewV7())
+	dbErr := errors.New("db error")
 
-		ctx := t.Context()
-		svc, store, _, _, _ := newTestOutfitService(t)
+	tests := []struct {
+		name     string
+		deleted  int64
+		queryErr error
+		wantErr  error
+	}{
+		{name: "deletes the outfit", deleted: 1},
+		{name: "a missing or another user's outfit is not found", deleted: 0, wantErr: service.ErrOutfitNotFound},
+		{name: "store failure is wrapped", queryErr: dbErr, wantErr: dbErr},
+	}
 
-		outfitID := uuid.Must(uuid.NewV7())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(nil)
+			svc, store, _, _, _ := newTestOutfitService(t)
+			store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(tt.deleted, tt.queryErr).Once()
 
-		err := svc.DeleteOutfit(ctx, outfitID)
+			err := svc.DeleteOutfit(t.Context(), outfitID)
 
-		require.NoError(t, err)
-	})
-
-	t.Run("should return not found", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, store, _, _, _ := newTestOutfitService(t)
-
-		outfitID := uuid.Must(uuid.NewV7())
-
-		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(service.ErrNotFound)
-
-		err := svc.DeleteOutfit(ctx, outfitID)
-
-		assert.ErrorIs(t, err, service.ErrOutfitNotFound)
-	})
-
-	t.Run("should return error when store fails", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, store, _, _, _ := newTestOutfitService(t)
-
-		outfitID := uuid.Must(uuid.NewV7())
-
-		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(errors.New("db error"))
-
-		err := svc.DeleteOutfit(ctx, outfitID)
-
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "delete outfit")
-	})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestOutfitService_ListItemsForBuilder(t *testing.T) {

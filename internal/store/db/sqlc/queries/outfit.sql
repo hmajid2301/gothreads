@@ -107,7 +107,7 @@ WHERE id = sqlc.arg(outfit_id)::uuid AND user_id = sqlc.arg(owner)::uuid AND NOT
 -- name: GetOutfit :one
 SELECT * FROM outfits WHERE id = $1;
 
--- name: DeleteOutfit :exec
+-- name: DeleteOutfit :execrows
 DELETE FROM outfits WHERE id = $1;
 
 -- name: AddItemToOutfit :exec

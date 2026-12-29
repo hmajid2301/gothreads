@@ -25,7 +25,7 @@ type OutfitQueries interface {
 	ListOutfitTags(context.Context, []uuid.UUID) ([]db.ListOutfitTagsRow, error)
 	GetOutfit(context.Context, uuid.UUID) (db.Outfit, error)
 	SetOutfitManualRating(context.Context, db.SetOutfitManualRatingParams) (int64, error)
-	DeleteOutfit(context.Context, uuid.UUID) error
+	DeleteOutfit(context.Context, uuid.UUID) (int64, error)
 	ListDraftOutfits(context.Context, int32) ([]db.Outfit, error)
 	DeleteOutfitDraft(context.Context, uuid.UUID) (int64, error)
 	UpdateOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)

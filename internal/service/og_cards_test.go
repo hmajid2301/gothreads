@@ -69,7 +69,7 @@ func TestUnitOGCardsPurgedWhenPhotosGo(t *testing.T) {
 func deleteOutfit(outfitID uuid.UUID) func(*testing.T, context.Context, service.OGCardPurger, error) error {
 	return func(t *testing.T, ctx context.Context, purger service.OGCardPurger, deleteErr error) error {
 		svc, store, _, _, _ := newTestOutfitService(t)
-		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(deleteErr)
+		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(1, deleteErr)
 		return svc.WithOGCards(purger).DeleteOutfit(ctx, outfitID)
 	}
 }

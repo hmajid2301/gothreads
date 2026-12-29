@@ -208,15 +208,14 @@ func TestUnitMCPDeleteOutfit(t *testing.T) {
 		{
 			name: "deletes the outfit", scopes: writeScope, tool: "delete_outfit", args: args,
 			setup: func(env *testEnv) {
-				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
 				env.outfits.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(nil)
 			},
 			wantJSON: []string{`{"ok":true}`},
 		},
 		{
-			name: "another user's outfit is not found and not deleted", scopes: writeScope, tool: "delete_outfit", args: args,
+			name: "another user's outfit is not found", scopes: writeScope, tool: "delete_outfit", args: args,
 			setup: func(env *testEnv) {
-				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
+				env.outfits.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(service.ErrOutfitNotFound)
 			},
 			wantError: "outfit not found",
 		},
@@ -224,7 +223,6 @@ func TestUnitMCPDeleteOutfit(t *testing.T) {
 		{
 			name: "hides internal errors", scopes: writeScope, tool: "delete_outfit", args: args,
 			setup: func(env *testEnv) {
-				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID}, nil)
 				env.outfits.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(assert.AnError)
 			},
 			wantError: "failed to run delete_outfit",

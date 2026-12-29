@@ -124,13 +124,16 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 	return i, err
 }
 
-const deleteOutfit = `-- name: DeleteOutfit :exec
+const deleteOutfit = `-- name: DeleteOutfit :execrows
 DELETE FROM outfits WHERE id = $1
 `
 
-func (q *Queries) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteOutfit, id)
-	return err
+func (q *Queries) DeleteOutfit(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOutfit, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteOutfitDraft = `-- name: DeleteOutfitDraft :execrows

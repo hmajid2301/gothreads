@@ -165,10 +165,6 @@ func (t *tools) deleteOutfit(ctx context.Context, _ *mcp.CallToolRequest, in del
 	if err != nil {
 		return nil, okOutput{}, err
 	}
-	// DeleteOutfit reports success for ids it can't see, so look the outfit up first to report another user's id as not found.
-	if _, err := t.outfits.GetOutfit(ctx, id); err != nil {
-		return nil, okOutput{}, t.toolError(ctx, "delete_outfit", err)
-	}
 	if err := t.outfits.DeleteOutfit(ctx, id); err != nil {
 		return nil, okOutput{}, t.toolError(ctx, "delete_outfit", err)
 	}

@@ -263,7 +263,7 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 		return fmt.Errorf("failed to list draft outfits: %w", err)
 	}
 	for _, outfit := range append(outfits, drafts...) {
-		if err := queries.DeleteOutfit(ctx, outfit.ID); err != nil {
+		if _, err := queries.DeleteOutfit(ctx, outfit.ID); err != nil {
 			return fmt.Errorf("failed to delete outfit %s: %w", outfit.ID, err)
 		}
 	}

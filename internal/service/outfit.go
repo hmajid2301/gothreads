@@ -943,12 +943,12 @@ func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID
 }
 
 func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
-	err := s.queries.DeleteOutfit(ctx, outfitID)
+	n, err := s.queries.DeleteOutfit(ctx, outfitID)
 	if err != nil {
-		if isRowNotFound(err) {
-			return ErrOutfitNotFound
-		}
-		return fmt.Errorf("delete outfit: %w", err)
+		return fmt.Errorf("failed to delete outfit: %w", err)
+	}
+	if n == 0 {
+		return ErrOutfitNotFound
 	}
 	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 	return nil

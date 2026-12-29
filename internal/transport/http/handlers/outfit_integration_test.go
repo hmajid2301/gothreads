@@ -277,47 +277,53 @@ func TestIntegrationOutfitHandler_DeleteOutfit(t *testing.T) {
 
 	handler := handlers.NewOutfitHandler(logger, outfitSvc)
 
-	userID := createUser(t, pool)
-	ctx := authContext(t.Context(), userID)
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
 
-	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+	item, err := itemSvc.CreateItem(ownerCtx, ownerID, service.CreateItemInput{
 		Name:     "Sneakers",
 		Category: "Shoes",
 	})
 	require.NoError(t, err)
 
-	outfit, err := outfitSvc.CreateOutfit(ctx, userID, service.CreateOutfitInput{
+	outfit, err := outfitSvc.CreateOutfit(ownerCtx, ownerID, service.CreateOutfitInput{
 		Name:    "Gym Look",
 		ItemIDs: []uuid.UUID{item.ID},
 	})
 	require.NoError(t, err)
 
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
+	steps := []struct {
+		name         string
+		ctx          context.Context
+		id           uuid.UUID
+		wantStatus   int
+		wantRedirect bool
+	}{
+		{name: "another user's outfit is not found", ctx: otherCtx, id: outfit.ID, wantStatus: http.StatusNotFound},
+		{name: "a missing id is not found", ctx: ownerCtx, id: uuid.Must(uuid.NewV7()), wantStatus: http.StatusNotFound},
+		{name: "the owner deletes it", ctx: ownerCtx, id: outfit.ID, wantStatus: http.StatusOK, wantRedirect: true},
+		{name: "deleting it again is not found", ctx: ownerCtx, id: outfit.ID, wantStatus: http.StatusNotFound},
+	}
 
-		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
-		req.SetPathValue("id", outfit.ID.String())
-		req = req.WithContext(ctx)
+	for _, step := range steps {
+		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/outfits/%s", step.id), nil)
+		req.SetPathValue("id", step.id.String())
+		req = req.WithContext(step.ctx)
 		w := httptest.NewRecorder()
 
 		handler.DeleteOutfit(w, req)
 
-		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits")
-	})
+		assert.Equal(t, step.wantStatus, w.Code, step.name)
+		if step.wantRedirect {
+			assert.Equal(t, "/outfits", w.Header().Get("HX-Redirect"), step.name)
+		} else {
+			assert.Empty(t, w.Header().Get("HX-Redirect"), step.name)
+		}
+	}
 
-	t.Run("already_deleted_is_idempotent", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
-		req.SetPathValue("id", outfit.ID.String())
-		req = req.WithContext(ctx)
-		w := httptest.NewRecorder()
-
-		handler.DeleteOutfit(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
+	_, err = outfitSvc.GetOutfit(ownerCtx, outfit.ID)
+	require.ErrorIs(t, err, service.ErrOutfitNotFound)
 }
 
 func TestIntegrationOutfitHandler_ShowOutfitBuilder(t *testing.T) {

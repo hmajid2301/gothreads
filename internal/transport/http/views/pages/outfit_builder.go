@@ -32,9 +32,25 @@ type OutfitBuilderInput struct {
 	Draft       bool
 	Trip        *BuilderTrip
 	Preselected []service.Item
+	Reuse       BuilderReuse
 	Plan        *BuilderPlan
 	Collection  *BuilderCollection
 	OutdoorOpen bool
+}
+
+type BuilderReuse struct {
+	Match   service.Outfit
+	ItemIDs []uuid.UUID
+	Editing bool
+}
+
+func (in BuilderReuse) itemsKey() string {
+	ids := make([]string, len(in.ItemIDs))
+	for i, id := range in.ItemIDs {
+		ids[i] = id.String()
+	}
+	slices.Sort(ids)
+	return strings.Join(ids, ",")
 }
 
 func builderItemData(item service.Item) templ.Attributes {
@@ -192,7 +208,7 @@ func builderSubmitAttrs(mode builderMode, outfitID string, oob bool) templ.Attri
 	switch mode {
 	case builderModeNew:
 		attrs["hx-post"] = "/outfits"
-		attrs["@click"] = "$refs.autosave?.remove()"
+		attrs["@htmx:before-request"] = "$refs.autosave?.remove()"
 	case builderModeDraft:
 		attrs["hx-post"] = fmt.Sprintf("/outfits/%s/publish", outfitID)
 	case builderModeEdit:

@@ -1,11 +1,14 @@
 package pages
 
 import (
-	"gothreads/internal/service"
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
 	"gothreads/internal/transport/http/views/components"
 )
 
-templ builderGopherPreview(items []service.Item) {
+templ builderGopherPreview(input OutfitBuilderInput) {
+	{{ items := input.selected() }}
 	<div
 		class="col-span-2 flex items-center gap-3 sm:gap-4"
 		x-init="$watch('gopherIds()', () => $nextTick(() => $dispatch('builder-selection-changed')))"
@@ -18,6 +21,9 @@ templ builderGopherPreview(items []service.Item) {
 			hx-get="/outfits/new/gopher"
 			hx-trigger="builder-selection-changed from:body"
 			hx-include="#builder-gopher-items"
+			if input.mode() == builderModeEdit {
+				hx-vals={ templ.JSONString(map[string]string{"exclude_id": input.outfitID()}) }
+			}
 			hx-target="this"
 			hx-sync="this:replace"
 		>
@@ -31,5 +37,30 @@ templ builderGopherPreview(items []service.Item) {
 				}
 			</p>
 		</div>
+	</div>
+}
+
+templ BuilderReuseNotice(input BuilderReuse, oob bool) {
+	<div
+		id="builder-reuse-notice"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="basis-full empty:hidden"
+	>
+		if input.Match.ID != uuid.Nil {
+			<div
+				data-items={ input.itemsKey() }
+				x-show="itemsKey() === $el.dataset.items"
+				x-cloak
+				class="border-border bg-surface text-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border-2 px-3 py-2 text-sm"
+			>
+				<p role="status">You already have this outfit: <strong>{ input.Match.Name }</strong></p>
+				<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", input.Match.ID)) } class="font-semibold underline">Open it</a>
+				if !input.Editing {
+					<button type="button" @click="htmx.trigger('#builder-submit', 'builder-save-copy')" class="cursor-pointer font-semibold underline">Save as a new outfit anyway</button>
+				}
+			</div>
+		}
 	</div>
 }

@@ -121,6 +121,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							@BuilderSubmit(input.mode(), input.outfitID(), false, false)
 						}
 					</div>
+					if input.Trip == nil {
+						@BuilderReuseNotice(input.Reuse, false)
+					}
 				</div>
 				if input.Trip != nil {
 					@builderRowsLayout(input)
@@ -171,7 +174,7 @@ templ builderCanvasLayout(input OutfitBuilderInput) {
 	<div class="grid gap-6 lg:grid-cols-5">
 		<div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
 			<section id="selected-items" aria-labelledby="builder-outfit-heading" class="bg-surface rounded-card grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4">
-				@builderGopherPreview(input.selected())
+				@builderGopherPreview(input)
 				for _, slot := range builderSlotDefs {
 					if slot.Wide {
 						@builderWideSlot(slot)

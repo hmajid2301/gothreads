@@ -16,21 +16,24 @@ import (
 type Kind string
 
 const (
-	ItemArchived       Kind = "item_archived"
-	ItemRestored       Kind = "item_restored"
-	ItemUnarchived     Kind = "item_unarchived"
-	ItemArchiveSaved   Kind = "item_archive_saved"
-	FormalitySaved     Kind = "formality_saved"
-	RepairCollected    Kind = "repair_collected"
-	RepairLogged       Kind = "repair_logged"
-	RepairUpdated      Kind = "repair_updated"
-	RepairDeleted      Kind = "repair_deleted"
-	CollectionCreated  Kind = "collection_created"
-	CollectionDeleted  Kind = "collection_deleted"
-	ImportDone         Kind = "import_done"
-	StylistChatDeleted Kind = "stylist_chat_deleted"
-	PhotosShared       Kind = "photos_shared"
-	PhotosSharedNoLink Kind = "photos_shared_no_link"
+	ItemArchived           Kind = "item_archived"
+	ItemRestored           Kind = "item_restored"
+	ItemUnarchived         Kind = "item_unarchived"
+	ItemArchiveSaved       Kind = "item_archive_saved"
+	FormalitySaved         Kind = "formality_saved"
+	RepairCollected        Kind = "repair_collected"
+	RepairLogged           Kind = "repair_logged"
+	RepairUpdated          Kind = "repair_updated"
+	RepairDeleted          Kind = "repair_deleted"
+	CollectionCreated      Kind = "collection_created"
+	CollectionDeleted      Kind = "collection_deleted"
+	ImportDone             Kind = "import_done"
+	StylistChatDeleted     Kind = "stylist_chat_deleted"
+	PhotosShared           Kind = "photos_shared"
+	PhotosSharedNoLink     Kind = "photos_shared_no_link"
+	OutfitReused           Kind = "outfit_reused"
+	OutfitReusedPlanned    Kind = "outfit_reused_planned"
+	OutfitReusedPlanFailed Kind = "outfit_reused_plan_failed"
 )
 
 const maxN = 400
@@ -44,21 +47,24 @@ const (
 var ErrInvalid = errors.New("invalid flash")
 
 var idCounts = map[Kind]int{
-	ItemArchived:       1,
-	ItemRestored:       1,
-	ItemUnarchived:     1,
-	ItemArchiveSaved:   1,
-	FormalitySaved:     0,
-	RepairCollected:    1,
-	RepairLogged:       0,
-	RepairUpdated:      0,
-	RepairDeleted:      0,
-	CollectionCreated:  1,
-	CollectionDeleted:  0,
-	ImportDone:         1,
-	StylistChatDeleted: 0,
-	PhotosShared:       0,
-	PhotosSharedNoLink: 0,
+	ItemArchived:           1,
+	ItemRestored:           1,
+	ItemUnarchived:         1,
+	ItemArchiveSaved:       1,
+	FormalitySaved:         0,
+	RepairCollected:        1,
+	RepairLogged:           0,
+	RepairUpdated:          0,
+	RepairDeleted:          0,
+	CollectionCreated:      1,
+	CollectionDeleted:      0,
+	ImportDone:             1,
+	StylistChatDeleted:     0,
+	PhotosShared:           0,
+	PhotosSharedNoLink:     0,
+	OutfitReused:           0,
+	OutfitReusedPlanned:    1,
+	OutfitReusedPlanFailed: 0,
 }
 
 type Message struct {

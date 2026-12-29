@@ -21,6 +21,13 @@ func TestE2EOutfitBuilderDetailsAndFinishWithAI(t *testing.T) {
 	createItemViaAPI(t, page, bootsName, "Shoes")
 	teeID := strings.TrimPrefix(itemHref(t, page, teeName), "/items/")
 	bootsID := strings.TrimPrefix(itemHref(t, page, bootsName), "/items/")
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new?items=%s,%s", webappURL, teeID, bootsID))
+	waitForAlpine(t, page)
+	require.NoError(t, page.Locator("#outfit-name").Fill("Original Dinner Look"))
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+	originalURL := page.URL()
+
 	require.NoError(t, page.SetViewportSize(390, 844))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
@@ -51,14 +58,15 @@ func TestE2EOutfitBuilderDetailsAndFinishWithAI(t *testing.T) {
 	require.NotEqual(t, "hidden", rootOverflow(t, page))
 
 	openBuilderDetails(t, page)
-	require.NoError(t, brief.Fill("Dinner after work"))
+	occasion := fmt.Sprintf("Dinner after work %s", suffix)
+	require.NoError(t, brief.Fill(occasion))
 	registerSmockerMocks(t, fmt.Sprintf(`
 - request:
     method: POST
     path: /v1/chat/completions
     body:
       matcher: ShouldContainSubstring
-      value: Dinner after work
+      value: %s
   response:
     status: 200
     delay: 1s
@@ -66,7 +74,7 @@ func TestE2EOutfitBuilderDetailsAndFinishWithAI(t *testing.T) {
       Content-Type: application/json
     body: >
       {"id":"chatcmpl-finish","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"name\":\"After Hours\",\"description\":\"\",\"reasoning\":\"\",\"items\":[{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"Tops\",\"reason\":\"\"},{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"Shoes\",\"reason\":\"Smart enough for dinner\"}]}"},"finish_reason":"stop"}]}
-`, teeID, teeName, bootsID, bootsName))
+`, occasion, teeID, teeName, bootsID, bootsName))
 
 	finish := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Finish with AI", Exact: playwright.Bool(true)})
 	require.NoError(t, finish.Click())
@@ -77,8 +85,9 @@ func TestE2EOutfitBuilderDetailsAndFinishWithAI(t *testing.T) {
 	require.NoError(t, expect.Locator(finish).ToBeVisible())
 	require.NoError(t, expect.Locator(name).ToHaveValue("After Hours"))
 
+	require.NoError(t, expect.Locator(page.Locator("#builder-reuse-notice")).ToContainText("Original Dinner Look"))
 	require.NoError(t, page.Locator("#builder-submit-mobile").Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+	require.NoError(t, page.WaitForURL(originalURL))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(bootsName))
 }
 

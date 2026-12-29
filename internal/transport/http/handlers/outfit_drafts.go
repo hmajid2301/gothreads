@@ -109,6 +109,7 @@ func (h *OutfitHandler) PublishDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	input.AllowDuplicate = r.PostFormValue("allow_duplicate") == "true"
 	outfit, err := h.service.PublishDraft(ctx, outfitID, input)
 	if err != nil {
 		h.draftError(w, r, err, "failed to publish outfit draft")

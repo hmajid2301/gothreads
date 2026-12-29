@@ -49,11 +49,21 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	if m.Kind == flash.RepairDeleted {
 		return flashToast{message: "Repair deleted", kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.OutfitReused {
+		return flashToast{message: "You already had this outfit, so we opened it instead of making a copy", kind: ToastSuccess}, true
+	}
+	if m.Kind == flash.OutfitReusedPlanFailed {
+		return flashToast{message: "We opened your existing outfit, but couldn't add it to the calendar", kind: ToastWarning}, true
+	}
 	if len(m.IDs) == 0 {
 		return flashToast{}, false
 	}
 	id := m.IDs[0]
 	switch m.Kind {
+	case flash.OutfitReusedPlanned:
+		return flashToast{message: "Added your existing outfit to the calendar", kind: ToastSuccess, action: &ToastAction{
+			Label: "Open outfit", Href: fmt.Sprintf("/outfits/%s", id),
+		}}, true
 	case flash.ItemArchived:
 		return flashToast{message: "Item archived", kind: ToastSuccess, action: &ToastAction{
 			Label: "Undo", PostURL: fmt.Sprintf("/items/%s/unarchive", id), Vals: map[string]any{"from": "toast"},

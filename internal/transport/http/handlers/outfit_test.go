@@ -295,9 +295,12 @@ func TestShowOutfitBuilder(t *testing.T) {
 		svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
 		weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 
+		owner := uuid.Must(uuid.NewV7())
+		svc.EXPECT().FindOutfitWithItems(mock.Anything, service.FindOutfitWithItemsInput{UserID: owner, ItemIDs: []uuid.UUID{shirt.ID}}).
+			Return(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Existing Oxford"}, nil).Once()
 		url := fmt.Sprintf("/outfits/new?items=%s,not-a-uuid,%s", shirt.ID, uuid.Must(uuid.NewV7()))
 		w := httptest.NewRecorder()
-		handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, url, nil, uuid.Must(uuid.NewV7())))
+		handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, url, nil, owner))
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		body := w.Body.String()
@@ -305,6 +308,8 @@ func TestShowOutfitBuilder(t *testing.T) {
 		assert.Contains(t, body, fmt.Sprintf("&#34;id&#34;:&#34;%s&#34;", shirt.ID))
 		assert.Contains(t, body, "setSelectedItems(JSON.parse($el.dataset.selected))")
 		assert.Equal(t, 1, strings.Count(body, "&#34;name&#34;:&#34;"))
+		assert.Contains(t, body, "Existing Oxford")
+		assert.Contains(t, body, "Save as a new outfit anyway")
 	})
 
 	t.Run("cold or wet days open the outdoor slots", func(t *testing.T) {
@@ -625,6 +630,9 @@ func TestUnitShowEditOutfit(t *testing.T) {
 				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
 				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(outfit.Items, nil)
 				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, assert.AnError)
+				svc.EXPECT().FindOutfitWithItems(mock.Anything, mock.MatchedBy(func(in service.FindOutfitWithItemsInput) bool {
+					return in.UserID != uuid.Nil && in.ExcludeID == outfitID && len(in.ItemIDs) == 1 && in.ItemIDs[0] == itemID
+				})).Return(service.Outfit{}, service.ErrNotFound).Once()
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{

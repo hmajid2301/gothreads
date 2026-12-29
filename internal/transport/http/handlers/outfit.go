@@ -33,6 +33,7 @@ type OutfitService interface {
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 	ListTagCounts(ctx context.Context) ([]service.TagCount, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+	FindOutfitWithItems(ctx context.Context, input service.FindOutfitWithItemsInput) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
@@ -267,9 +268,11 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 	}
 
 	plan := h.builderPlan(ctx, r.URL.Query().Get("date"))
+	selected := preselectedItems(items, r.URL.Query().Get("items"))
 	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
-		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
-		Plan: plan, Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
+		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: selected,
+		Reuse: h.builderReuse(ctx, service.FindOutfitWithItemsInput{ItemIDs: itemIDs(selected)}),
+		Plan:  plan, Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
 		OutdoorOpen: h.builderOutdoorOpen(ctx, plan),
 	})).ServeHTTP(w, r)
 }
@@ -367,9 +370,13 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 	in := pages.OutfitBuilderInput{
 		Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx),
 	}
+	lookup := service.FindOutfitWithItemsInput{ItemIDs: itemIDs(outfit.Items)}
 	if outfit.IsDraft {
 		in.Plan = h.builderPlan(ctx, r.URL.Query().Get("date"))
+	} else {
+		lookup.ExcludeID = outfitID
 	}
+	in.Reuse = h.builderReuse(ctx, lookup)
 	in.OutdoorOpen = h.builderOutdoorOpen(ctx, in.Plan)
 	templ.Handler(pages.OutfitBuilder(in)).ServeHTTP(w, r)
 }
@@ -426,6 +433,7 @@ func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	input.AllowDuplicate = r.PostFormValue("allow_duplicate") == "true"
 	outfit, err := h.service.CreateOutfit(ctx, user.UserID, input)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidOutfit) {

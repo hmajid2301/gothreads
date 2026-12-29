@@ -75,6 +75,10 @@ templ BuilderSubmit(mode builderMode, outfitID string, mobile bool, oob bool) {
 			type="submit"
 			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 lg:inline-flex"
 			id="builder-submit"
+			if mode != builderModeEdit {
+				hx-trigger="click, builder-save-copy"
+				@htmx:config-request.camel="if ($event.detail.triggeringEvent?.type === 'builder-save-copy') $event.detail.parameters.allow_duplicate = 'true'"
+			}
 			{ builderSubmitAttrs(mode, outfitID, oob)... }
 		>
 			{ builderSubmitInline(mode) }

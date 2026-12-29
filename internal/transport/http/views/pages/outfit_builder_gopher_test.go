@@ -34,11 +34,13 @@ func TestUnitBuilderGopherInitialPreview(t *testing.T) {
 
 			if tt.label == "" {
 				assert.NotContains(t, body, `id="builder-gopher"`)
+				assert.NotContains(t, body, `id="builder-reuse-notice"`)
 				return
 			}
 			for _, want := range []string{`id="builder-gopher"`, fmt.Sprintf(`aria-label="%s"`, tt.label), `viewBox="16 20 262 236"`, `hx-get="/outfits/new/gopher"`, `hx-sync="this:replace"`, `hx-target="this"`, `hx-include="#builder-gopher-items"`, `hx-trigger="builder-selection-changed from:body"`, `form="builder-gopher-query"`, `:value="gopherIds()"`, `$watch('gopherIds()'`} {
 				assert.Contains(t, body, want)
 			}
+			assert.Contains(t, body, `id="builder-reuse-notice"`)
 			assert.NotContains(t, body, `motion-safe:animate-gopher-pop`)
 		})
 	}

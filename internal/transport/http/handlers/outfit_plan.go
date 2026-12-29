@@ -16,6 +16,7 @@ import (
 
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
@@ -170,6 +171,7 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 	ctx := r.Context()
 	redirect := fmt.Sprintf("/outfits/%s", outfit.ID.String())
 	toast := fmt.Sprintf("%s outfit created!", outfit.Name)
+	message := flash.Message{Kind: flash.OutfitReused}
 	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok && h.planner != nil {
 		_, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{
 			Ref:      service.EntryRef{Day: day},
@@ -178,15 +180,27 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 			Append:   true,
 		})
 		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to add new outfit to calendar", slog.Any("error", err), slog.String("outfit_id", outfit.ID.String()))
-			w.Header().Set("HX-Redirect", redirect)
-			response.WarningWithToast(w, r, fmt.Sprintf("%s outfit created, but it couldn't be added to %s", outfit.Name, day.Format("Mon 2 Jan")))
-			return
+			h.logger.ErrorContext(ctx, "failed to add outfit to calendar", slog.Any("error", err), slog.String("outfit_id", outfit.ID.String()))
+			if !outfit.Reused {
+				w.Header().Set("HX-Redirect", redirect)
+				response.WarningWithToast(w, r, fmt.Sprintf("%s outfit created, but it couldn't be added to %s", outfit.Name, day.Format("Mon 2 Jan")))
+				return
+			}
+			message.Kind = flash.OutfitReusedPlanFailed
+		} else {
+			redirect = fmt.Sprintf("/calendar?month=%s", day.Format("2006-01"))
+			toast = fmt.Sprintf("%s outfit created and added to %s!", outfit.Name, day.Format("Mon 2 Jan"))
+			message = flash.Message{Kind: flash.OutfitReusedPlanned, IDs: []uuid.UUID{outfit.ID}}
 		}
-		redirect = fmt.Sprintf("/calendar?month=%s", day.Format("2006-01"))
-		toast = fmt.Sprintf("%s outfit created and added to %s!", outfit.Name, day.Format("Mon 2 Jan"))
 	}
 	w.Header().Set("HX-Redirect", redirect)
+	if outfit.Reused {
+		if err := flash.Set(w, r, message); err != nil {
+			h.logger.WarnContext(ctx, "failed to set outfit reuse flash", slog.Any("error", err))
+		}
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	response.SuccessWithToast(w, r, toast)
 }
 

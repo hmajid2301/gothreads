@@ -62,6 +62,7 @@ func TestUnitDayWarnings(t *testing.T) {
 		{name: "suede in the rain", entries: []service.OutfitDay{plan(tomorrow, suede)}, forecast: rainy, want: []warnWant{{service.WarnRain, "Tan Loafers", 0, false}}},
 		{name: "boots in the rain", entries: []service.OutfitDay{plan(tomorrow, tee, boots)}, forecast: rainy},
 		{name: "trainers on a dry day", entries: []service.OutfitDay{plan(tomorrow, tee, trainers)}, forecast: mild},
+		{name: "a low chance of rain matches the swap list", entries: []service.OutfitDay{plan(tomorrow, tee, trainers)}, forecast: &service.Weather{Code: 61, TempMax: 10, PrecipChance: 39}},
 		{
 			name: "same top and bottoms three days running", entries: []service.OutfitDay{plan(tomorrow, tee, jeans, boots)},
 			earlier: []service.OutfitDay{wore(2, tee, jeans, boots), wore(1, tee, jeans, boots)},

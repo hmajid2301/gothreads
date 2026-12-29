@@ -134,7 +134,7 @@ func itemWarnings(iw itemWarningsInput) []DayWarning {
 }
 
 func rainyDay(w *Weather) bool {
-	return w != nil && (w.PrecipChance >= rainPrecipThreshold || w.Wet())
+	return w != nil && w.PrecipChance >= rainPrecipThreshold
 }
 
 func RainShy(item Item) bool {

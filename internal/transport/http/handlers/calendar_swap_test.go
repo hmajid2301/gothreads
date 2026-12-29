@@ -149,10 +149,10 @@ func TestUnitCalendarHandler_ShowSwap(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				"Add an outer layer", "Navy overcoat", "Add →",
+				"Add an outer layer", "Adding an outer layer", "Navy overcoat", "Add →",
 				fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;]`, tee.ID, jeans.ID, sneakers.ID, overcoat.ID),
 			},
-			notInBody: []string{"data-current-piece", "Grey tee"},
+			notInBody: []string{"data-current-piece", "Grey tee", "Swapping the"},
 		},
 		{name: "unknown add slot", entry: entryID.String(), query: fmt.Sprintf("date=%s&add=hat", date), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "invalid entry id", entry: "nope", query: fmt.Sprintf("date=%s&item=%s", date, tee.ID), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid calendar outfit"}},

@@ -77,6 +77,13 @@ func (in SwapPickerInput) putURL() string {
 	return SwapItemsURL(in.Entry.ID)
 }
 
+func (in SwapPickerInput) slotLine() string {
+	if in.Adding {
+		return "Adding an outer layer"
+	}
+	return fmt.Sprintf("Swapping the %s", in.slotName())
+}
+
 func (in SwapPickerInput) emptyLine() string {
 	if in.Adding {
 		return "No outer layers are free to wear right now."
@@ -158,7 +165,7 @@ templ SwapPicker(in SwapPickerInput) {
 				@components.OutfitCollage(components.OutfitCollageInput{Items: in.Entry.Items, Highlight: in.slot()})
 			</span>
 			<div class="min-w-0">
-				<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ fmt.Sprintf("Swapping the %s", in.slotName()) }</p>
+				<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ in.slotLine() }</p>
 				<p class="text-foreground mt-1 text-sm">{ in.countLine() }</p>
 			</div>
 		</div>

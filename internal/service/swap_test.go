@@ -112,9 +112,12 @@ func TestUnitSwapCandidatesWashAndWeather(t *testing.T) {
 	boots := item("Brown boots", "Shoes")
 	derbies := item("Derbies", "Shoes")
 	coat := item("Overcoat", "Outerwear")
+	coat.OuterwearType = "Coat"
 	jacket := item("Denim jacket", "Outerwear")
 	jacket.OuterwearType = "Jacket"
-	wardrobe := []service.Item{tee, greyTee, dueTee, loafers, trainers, boots, derbies, coat, jacket}
+	cardigan := item("Cardigan", "Outerwear")
+	cardigan.OutdoorLayer = new(false)
+	wardrobe := []service.Item{tee, greyTee, dueTee, loafers, trainers, boots, derbies, coat, cardigan, jacket}
 	lastWorn := map[uuid.UUID]time.Time{
 		greyTee.ID: today.AddDate(0, 0, -3),
 		boots.ID:   today.AddDate(0, 0, -2),
@@ -126,21 +129,23 @@ func TestUnitSwapCandidatesWashAndWeather(t *testing.T) {
 		name    string
 		piece   service.Item
 		outfit  []service.Item
-		precip  int
-		want    []string
-		washDue []string
+		precip       int
+		outdoorFirst bool
+		want         []string
+		washDue      []string
 	}{
 		{name: "pieces due a wash go last", piece: tee, outfit: []service.Item{tee}, want: []string{"Grey tee", "Due tee"}, washDue: []string{"Due tee"}},
 		{name: "dry days keep wear order", piece: loafers, outfit: []service.Item{loafers}, want: []string{"White trainers", "Derbies", "Brown boots"}},
 		{name: "rain puts boots first and rain-shy shoes last", piece: loafers, outfit: []service.Item{loafers}, precip: 80, want: []string{"Brown boots", "Derbies", "White trainers"}},
-		{name: "adding a layer offers every free layer", piece: service.Item{Category: "Outerwear"}, outfit: []service.Item{tee}, want: []string{"Overcoat", "Denim jacket"}},
+		{name: "adding a layer offers every free layer", piece: service.Item{Category: "Outerwear"}, outfit: []service.Item{tee}, want: []string{"Overcoat", "Cardigan", "Denim jacket"}},
+		{name: "outdoor layers first when it's cold", piece: service.Item{Category: "Outerwear"}, outfit: []service.Item{tee}, outdoorFirst: true, want: []string{"Overcoat", "Denim jacket", "Cardigan"}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := service.SwapCandidates(service.SwapCandidatesInput{Piece: tt.piece, Items: wardrobe, Outfit: tt.outfit, LastWorn: lastWorn, PrecipChance: tt.precip})
+			got := service.SwapCandidates(service.SwapCandidatesInput{Piece: tt.piece, Items: wardrobe, Outfit: tt.outfit, LastWorn: lastWorn, PrecipChance: tt.precip, OutdoorFirst: tt.outdoorFirst})
 
 			var names, due []string
 			for _, c := range got {

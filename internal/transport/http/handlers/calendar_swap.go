@@ -85,7 +85,7 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 	}
 
 	candidates := service.SwapCandidates(service.SwapCandidatesInput{
-		Piece: piece, Items: items, Outfit: entry.Items, LastWorn: lastWorn, PrecipChance: precip,
+		Piece: piece, Items: items, Outfit: entry.Items, LastWorn: lastWorn, PrecipChance: precip, OutdoorFirst: adding,
 	})
 	templ.Handler(pages.SwapPicker(pages.SwapPickerInput{
 		Entry: *entry, Piece: piece, Candidates: candidates, Today: clock.Today(ctx), Adding: adding, Panel: isPanel(r), Week: isWeekView(r),

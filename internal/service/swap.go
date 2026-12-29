@@ -14,6 +14,7 @@ type SwapCandidate struct {
 	Rain     bool
 	WashDue  bool
 	rainShy  bool
+	indoor   bool
 }
 
 type SwapCandidatesInput struct {
@@ -22,6 +23,7 @@ type SwapCandidatesInput struct {
 	Outfit       []Item
 	LastWorn     map[uuid.UUID]time.Time
 	PrecipChance int
+	OutdoorFirst bool
 }
 
 func SwapCandidates(in SwapCandidatesInput) []SwapCandidate {
@@ -39,12 +41,15 @@ func SwapCandidates(in SwapCandidatesInput) []SwapCandidate {
 		}
 		out = append(out, SwapCandidate{
 			Item: item, LastWorn: in.LastWorn[item.ID], Rain: rainy && goodForRain(item),
-			WashDue: item.Laundry.AtLimit(), rainShy: rainy && RainShy(item),
+			WashDue: item.Laundry.AtLimit(), rainShy: rainy && RainShy(item), indoor: in.OutdoorFirst && !IsOutdoorLayer(item),
 		})
 	}
 	slices.SortStableFunc(out, func(a, b SwapCandidate) int {
 		if c := cmp.Compare(a.penalty(), b.penalty()); c != 0 {
 			return c
+		}
+		if a.indoor != b.indoor {
+			return cmp.Compare(boolRank(a.indoor), boolRank(b.indoor))
 		}
 		switch {
 		case a.Rain && !b.Rain:

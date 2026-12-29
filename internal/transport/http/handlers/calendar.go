@@ -302,7 +302,9 @@ func (h *CalendarHandler) dayConflicts(ctx context.Context, in pages.DayPaneInpu
 		} else if full, ok := findItem(items, piece.ID); ok {
 			piece = full
 		}
-		swaps := service.SwapCandidates(service.SwapCandidatesInput{Piece: piece, Items: items, Outfit: c.Entry.Items, LastWorn: lastWorn, PrecipChance: precip})
+		swaps := service.SwapCandidates(service.SwapCandidatesInput{
+			Piece: piece, Items: items, Outfit: c.Entry.Items, LastWorn: lastWorn, PrecipChance: precip, OutdoorFirst: c.Kind == service.WarnCold,
+		})
 		if len(swaps) > 0 {
 			conflicts[i].Swap = &swaps[0].Item
 		}

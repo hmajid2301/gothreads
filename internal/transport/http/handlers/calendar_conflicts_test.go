@@ -32,7 +32,8 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Chinos", Category: "Bottoms"}
 	chelsea := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes"}
 	greyTee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}}
-	overcoat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Overcoat", Category: "Outerwear"}
+	overcoat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Overcoat", Category: "Outerwear", OuterwearType: "Coat"}
+	cardigan := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Shawl Cardigan", Category: "Outerwear"}
 	entry := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Items: []service.Item{boots, jeans}}
 	tee := entry
 	tee.Items = []service.Item{greyTee, jeans}
@@ -107,7 +108,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 			name:       "a cold day without a layer offers to add one",
 			entries:    []service.OutfitDay{{ID: entry.ID, Day: day, Status: service.OutfitDayPlanned, Items: []service.Item{jeans}}},
 			forecast:   map[string]service.Weather{"2099-01-03": {TempMin: -2, TempMax: 3, PrecipChance: 10}},
-			setupMock:  itemsFor(jeans, overcoat),
+			setupMock:  itemsFor(jeans, cardigan, overcoat),
 			wantInBody: []string{`data-warning="cold"`, "3°C and no outer layer", "Add Navy Overcoat", "Other layers", "&amp;add=outer&amp;panel=1", "bg-accent-light text-ink"},
 		},
 		{

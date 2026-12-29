@@ -147,6 +147,16 @@
             "automerge": true
         },
         {
+            "description": "CI never starts rembg, so a broken image would pass: review rembg bumps by hand",
+            "matchManagers": [
+                "docker-compose"
+            ],
+            "matchPackageNames": [
+                "danielgatis/rembg"
+            ],
+            "automerge": false
+        },
+        {
             "description": "Postgres stays on the major version prod runs",
             "matchManagers": [
                 "docker-compose"

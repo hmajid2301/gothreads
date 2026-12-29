@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	"image/png"
 	"log/slog"
@@ -88,18 +89,29 @@ func removeLightBackground(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b := photo.Bounds()
+	// Only light product shots get cut out; other photos fail like an unavailable rembg, so uploads keep them as taken.
+	for _, p := range []image.Point{b.Min, {b.Max.X - 1, b.Min.Y}, {b.Min.X, b.Max.Y - 1}, {b.Max.X - 1, b.Max.Y - 1}} {
+		if !lightPixel(photo.At(p.X, p.Y)) {
+			http.Error(w, "no light background", http.StatusUnprocessableEntity)
+			return
+		}
+	}
 	cutout := image.NewNRGBA(b)
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			px := photo.At(x, y)
-			r, g, b, _ := px.RGBA()
-			if min(r, g, b) < 0xf600 {
+			if !lightPixel(px) {
 				cutout.Set(x, y, px)
 			}
 		}
 	}
 	w.Header().Set("Content-Type", "image/png")
 	_ = png.Encode(w, cutout)
+}
+
+func lightPixel(c color.Color) bool {
+	r, g, b, _ := c.RGBA()
+	return min(r, g, b) >= 0xf600
 }
 
 func (s stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {

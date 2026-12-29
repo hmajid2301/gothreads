@@ -40,6 +40,7 @@ type item struct {
 	Favourite   bool            `json:"favourite,omitempty"`
 	Archived    bool            `json:"archived,omitempty"`
 	AtRepair    bool            `json:"at_repair,omitempty"`
+	InWash      bool            `json:"in_wash,omitempty"`
 	WearCount   int             `json:"wear_count"`
 	CopyCount   int             `json:"copy_count,omitempty" jsonschema:"how many of this you own: the active items in its copy group"`
 	Copies      []itemCopy      `json:"copies,omitempty" jsonschema:"the other items in its copy group, each with its own wears and wash state"`
@@ -878,7 +879,7 @@ func toItem(it service.Item, detailed bool) item {
 	out := item{
 		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
 		Outerwear: it.OuterwearType, Formality: it.Formality, Pattern: it.Pattern,
-		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived, AtRepair: it.AtRepair,
+		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived, AtRepair: it.AtRepair, InWash: it.InWash,
 		WearCount: it.WearCount, CopyCount: it.CopyCount, ImageURL: it.ImageURL,
 	}
 	if it.Archived {

@@ -1115,6 +1115,8 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "retry_import", wantOpenWorld: true},
 		{tool: "set_item_cover"},
 		{tool: "delete_item_photo", wantDestructive: true},
+		{tool: "mark_washed"},
+		{tool: "set_in_wash"},
 	}
 
 	env := newTestEnv(t)

@@ -33,6 +33,7 @@ type ItemService interface {
 	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
 	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
 	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
+	SetItemInWash(ctx context.Context, itemID uuid.UUID, inWash bool) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -53,6 +54,7 @@ type CalendarService interface {
 
 type WearService interface {
 	LogWear(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error)
+	MarkWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)
 }
 
 type WishlistReader interface {
@@ -324,6 +326,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerImports(srv, readOnly)
 	t.registerPhotoUploads(srv, readOnly)
 	t.registerPhotoEdits(srv, write)
+	t.registerLaundry(srv, write)
 	t.registerItems(srv, write)
 	t.registerCopies(srv, write)
 	t.registerRepairs(srv, readOnly, write)

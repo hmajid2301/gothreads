@@ -268,6 +268,7 @@ templ Wardrobe(view WardrobeView) {
 			hx-history="false"
 			x-data="{ selecting: false, selected: [], panel: null, refreshPending: false }"
 			@item-upload-completed.window="refreshPending = true; $dispatch('refresh-wardrobe')"
+			@photo-backgrounds-done.window="refreshPending = true; $dispatch('refresh-wardrobe')"
 			@htmx:after-swap="
 				if ($event.target.id === 'wardrobe-content') {
 					selecting = false;
@@ -304,6 +305,7 @@ templ Wardrobe(view WardrobeView) {
 			@bulk-items-done.window="if ($el.hasAttribute('data-laundry')) selecting = false; selected = []; panel = null; refreshPending = true; $dispatch('refresh-wardrobe')"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
+			@WardrobePhotoBackgroundStatus(PhotoBackgroundStatusInput{Load: true})
 			<div
 				id="wardrobe-content"
 				x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 64rem)').matches, closeSheet() { if (!this.sheetOpen) return; this.sheetOpen = false; this.$nextTick(() => this.$refs.openFilters?.focus()) } }"
@@ -624,6 +626,7 @@ templ bulkBar(view WardrobeView) {
 					@bulkAction("unfavourite", "Unfavourite")
 					@bulkAction("washed", "Mark washed")
 					@bulkAction("in_wash", "Put in wash")
+					@bulkAction("remove_backgrounds", "Remove backgrounds")
 					if view.ShowArchived {
 						@bulkAction("unarchive", "Unarchive")
 					} else {

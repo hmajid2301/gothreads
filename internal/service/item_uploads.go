@@ -82,6 +82,7 @@ type ItemUploadStore interface {
 	GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error
 	ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]JobSnapshot, error)
+	ListOrdinaryItemUploads(ctx context.Context, input ListOrdinaryItemUploadsInput) ([]JobSnapshot, error)
 }
 
 type UploadFileInput struct {
@@ -136,12 +137,18 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 
 var itemUploadKinds = []string{ItemAnalyzeUploadJobKind, ItemImportLinkJobKind, ItemPhotoJobKind}
 
+type ListOrdinaryItemUploadsInput struct {
+	UserID uuid.UUID
+	Kinds  []string
+	Limit  int32
+}
+
 func (s *ItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]ItemUpload, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 
-	rows, err := s.uploads.ListRecentJobsByKinds(ctx, userID, itemUploadKinds, limit)
+	rows, err := s.uploads.ListOrdinaryItemUploads(ctx, ListOrdinaryItemUploadsInput{UserID: userID, Kinds: itemUploadKinds, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list item uploads: %w", err)
 	}
@@ -238,6 +245,7 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 			state = jobpayloads.ItemPhotoState{}
 		}
 		upload.SourceFilename = firstNonEmpty(state.SourceFilename, row.Label)
+		upload.BatchID = parseUUIDOrNil(state.BackgroundBatchID)
 		upload.RetriedAs = state.RetriedAs != ""
 		upload.PhotoRetryable = row.PhotoRetryable
 		upload.FailReason = ImportFailReason(state.FailReason)

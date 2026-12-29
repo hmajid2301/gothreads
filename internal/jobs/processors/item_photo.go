@@ -3,9 +3,11 @@ package processors
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
@@ -40,13 +42,31 @@ func (p *ItemPhoto) Process(ctx context.Context, raw json.RawMessage) error {
 
 func (d *JobEnqueuer) EnqueueItemPhoto(ctx context.Context, input service.EnqueueItemPhotoInput) (service.JobSnapshot, error) {
 	input.Job.Kind = service.ItemPhotoJobKind
+	priority := 0
+	if input.LowPriority {
+		priority = 4
+	}
 	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, notRetryable: service.ErrUploadNotRetryable, inTx: func(q *db.Queries, jobID uuid.UUID) error {
-		if input.ExistingPhotoURL != "" {
-			if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
-				return fmt.Errorf("failed to lock existing photo item: %w", err)
+		if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return service.ErrItemNotFound
 			}
+			return fmt.Errorf("failed to lock item for photo enqueue: %w", err)
+		}
+		stored, err := q.CountItemPhotos(ctx, input.ItemID)
+		if err != nil {
+			return fmt.Errorf("failed to count saved item photos: %w", err)
+		}
+		pending, err := q.CountPendingItemPhotoJobs(ctx, db.CountPendingItemPhotoJobsParams{UserID: input.Job.UserID, ItemID: input.ItemID.String()})
+		if err != nil {
+			return fmt.Errorf("failed to count pending item photo reservations: %w", err)
+		}
+		if stored+pending > service.MaxItemPhotos {
+			return service.ErrItemPhotoLimit
+		}
+		if input.ExistingPhotoURL != "" {
 			source, err := q.HasPhotoBackgroundSource(ctx, db.HasPhotoBackgroundSourceParams{
-				UserID: input.Job.UserID, ItemID: input.ItemID, SourceUrl: input.ExistingPhotoURL,
+				UserID: input.Job.UserID, ItemID: input.ItemID, SourceUrl: input.ExistingPhotoURL, CoverOnly: input.LowPriority,
 			})
 			if err != nil {
 				return fmt.Errorf("failed to check photo background source: %w", err)
@@ -83,6 +103,7 @@ func (d *JobEnqueuer) EnqueueItemPhoto(ctx context.Context, input service.Enqueu
 			DedupKey: fmt.Sprintf("%s:%s", jobID, input.SourceImageKey),
 			Options: storequeue.EnqueueOptions{
 				Queue:         "ai",
+				Priority:      priority,
 				MaxAttempts:   5,
 				UniqueByQueue: true,
 			},

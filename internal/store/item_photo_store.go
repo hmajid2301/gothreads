@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
@@ -161,6 +162,17 @@ func (s *ItemTransactions) UndoPhotoBackground(ctx context.Context, input servic
 	var changedCover bool
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		if input.ReviewJobID != uuid.Nil {
+			n, err := q.MarkPhotoBackgroundReviewed(ctx, db.MarkPhotoBackgroundReviewedParams{
+				JobID: input.ReviewJobID, UserID: identity.GetFromContext(ctx).UserID,
+			})
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return service.ErrItemNotFound
+			}
+		}
 		if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
 			return mapItemNotFound(err)
 		}

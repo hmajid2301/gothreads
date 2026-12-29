@@ -9,7 +9,10 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
+
+	"github.com/gofrs/uuid/v5"
 
 	"github.com/stretchr/testify/require"
 
@@ -20,6 +23,7 @@ import (
 	"gothreads/internal/service"
 	appstore "gothreads/internal/store"
 	"gothreads/internal/store/db"
+	storequeue "gothreads/internal/store/queue"
 )
 
 func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
@@ -150,6 +154,97 @@ func TestIntegrationItemPhoto_ExistingBackground(t *testing.T) {
 				require.Equal(t, original, saved.Photos[0].ImageURL)
 			}
 		})
+	}
+}
+
+func TestIntegrationItemPhoto_BulkBackgroundReview(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	q := db.New(pool)
+	storage := newIntegrationMemoryPhotoStorage()
+	queue, err := storequeue.New(pool)
+	require.NoError(t, err)
+	svc := service.NewItemService(service.NewItemServiceInput{
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: q,
+		Transactions: appstore.NewItemTransactions(pool), Uploads: appstore.NewItemUploadStore(q),
+		Images: service.ItemImagePipeline{Storage: storage, BackgroundRemover: photoCutout(t)},
+		Jobs:   jobprocessors.NewJobEnqueuer(pool, queue),
+	})
+	user := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user, IsAuthenticated: true})
+	covers := map[uuid.UUID]string{}
+	var ids []uuid.UUID
+	const broken = "Broken.png"
+	for _, name := range []string{"Oxford shirt", "Chore jacket", "Cardigan", "Broken"} {
+		key := name + ".png"
+		data := mustCreateProcessorTestPNG(t)
+		if key == broken {
+			data = []byte("not an image")
+		}
+		require.NoError(t, storage.UploadImage(ctx, user, data, key, "image/png"))
+		item, err := svc.CreateItem(ctx, user, service.CreateItemInput{Name: name, Category: "Tops", ImageURL: "/images/" + key})
+		require.NoError(t, err)
+		ids = append(ids, item.ID)
+		covers[item.ID] = item.ImageURL
+	}
+
+	queued, err := svc.QueueBulkPhotoBackgrounds(ctx, ids)
+	require.NoError(t, err)
+	require.Equal(t, 4, queued.Queued)
+	var jobs, lowPriority int
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE priority = 4) FROM river_job WHERE queue = 'ai'`).Scan(&jobs, &lowPriority))
+	require.Equal(t, 4, jobs)
+	require.Equal(t, jobs, lowPriority)
+	_, err = svc.UndoBulkPhotoBackgrounds(ctx, queued.BatchID)
+	require.ErrorIs(t, err, service.ErrPhotoBackgroundQueued)
+	rows, err := q.ListPhotoBackgroundReview(ctx, user)
+	require.NoError(t, err)
+	require.Len(t, rows, 4)
+	for _, row := range rows {
+		key := strings.TrimPrefix(row.OriginalUrl, "/images/")
+		_, err := svc.ProcessItemPhoto(ctx, service.ProcessItemPhotoInput{JobID: row.JobID, ItemID: row.ItemID, SourceImageKey: key})
+		if key == broken {
+			require.ErrorIs(t, err, service.ErrJobPermanent)
+		} else {
+			require.NoError(t, err)
+		}
+	}
+	ready, err := svc.PhotoBackgroundBatches(ctx)
+	require.NoError(t, err)
+	require.Len(t, ready, 1)
+	require.Len(t, ready[0].Photos, 3)
+	require.Equal(t, 1, ready[0].Failed)
+	require.True(t, ready[0].HasNotice)
+	notified, err := svc.TakePhotoBackgroundNotice(ctx, queued.BatchID)
+	require.NoError(t, err)
+	require.True(t, notified)
+	notified, err = svc.TakePhotoBackgroundNotice(ctx, queued.BatchID)
+	require.NoError(t, err)
+	require.False(t, notified)
+	keep, undo := ready[0].Photos[0], ready[0].Photos[1]
+	foreign := identity.SetInContext(t.Context(), identity.User{UserID: createProcessorUser(t, pool), IsAuthenticated: true})
+	_, err = svc.UndoBulkPhotoBackgrounds(foreign, queued.BatchID)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
+
+	require.NoError(t, svc.KeepPhotoBackground(ctx, keep.JobID))
+	require.NoError(t, svc.UndoPhotoBackground(ctx, service.PhotoBackgroundJobInput{ItemID: undo.ItemID, JobID: undo.JobID}))
+	n, err := svc.UndoBulkPhotoBackgrounds(ctx, queued.BatchID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	ready, err = svc.PhotoBackgroundBatches(ctx)
+	require.NoError(t, err)
+	require.Empty(t, ready)
+	for _, id := range ids {
+		item, err := svc.GetItem(ctx, id)
+		require.NoError(t, err)
+		if id == keep.ItemID {
+			require.Equal(t, keep.CutoutURL, item.ImageURL)
+			require.Len(t, item.Photos, 1)
+			require.Equal(t, covers[id], item.Photos[0].ImageURL)
+		} else {
+			require.Equal(t, covers[id], item.ImageURL)
+			require.Empty(t, item.Photos)
+		}
 	}
 }
 

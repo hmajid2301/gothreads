@@ -23,6 +23,24 @@ func (q *Queries) CountItemPhotos(ctx context.Context, itemID uuid.UUID) (int32,
 	return column_1, err
 }
 
+const countPendingItemPhotoJobs = `-- name: CountPendingItemPhotoJobs :one
+SELECT count(*)::int FROM jobs
+WHERE user_id = $1::uuid AND kind = 'item.photo' AND payload->>'item_id' = $2::text
+  AND status IN ('pending', 'queued', 'processing', 'retrying') AND needs_operator_at IS NULL
+`
+
+type CountPendingItemPhotoJobsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	ItemID string    `json:"item_id"`
+}
+
+func (q *Queries) CountPendingItemPhotoJobs(ctx context.Context, arg CountPendingItemPhotoJobsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countPendingItemPhotoJobs, arg.UserID, arg.ItemID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createItemPhoto = `-- name: CreateItemPhoto :one
 INSERT INTO item_photos (user_id, item_id, image_url)
 SELECT i.user_id, i.id, $1
@@ -102,9 +120,9 @@ const hasPhotoBackgroundSource = `-- name: HasPhotoBackgroundSource :one
 SELECT EXISTS (
     SELECT 1 FROM items
     WHERE id = $1::uuid AND user_id = $2::uuid
-      AND (image_url = $3::text AND image_luminance IS NULL OR EXISTS (
+      AND (image_url = $3::text AND image_luminance IS NULL OR (NOT $4::boolean AND EXISTS (
           SELECT 1 FROM item_photos WHERE item_id = items.id AND image_url = $3::text AND photo_luminance IS NULL
-      ))
+      )))
 )
 `
 
@@ -112,10 +130,16 @@ type HasPhotoBackgroundSourceParams struct {
 	ItemID    uuid.UUID `json:"item_id"`
 	UserID    uuid.UUID `json:"user_id"`
 	SourceUrl string    `json:"source_url"`
+	CoverOnly bool      `json:"cover_only"`
 }
 
 func (q *Queries) HasPhotoBackgroundSource(ctx context.Context, arg HasPhotoBackgroundSourceParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasPhotoBackgroundSource, arg.ItemID, arg.UserID, arg.SourceUrl)
+	row := q.db.QueryRow(ctx, hasPhotoBackgroundSource,
+		arg.ItemID,
+		arg.UserID,
+		arg.SourceUrl,
+		arg.CoverOnly,
+	)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -194,6 +218,76 @@ func (q *Queries) ListItemPhotosByOutfit(ctx context.Context, outfitID uuid.UUID
 	return items, nil
 }
 
+const listPhotoBackgroundReview = `-- name: ListPhotoBackgroundReview :many
+WITH candidates AS (
+    SELECT j.id AS job_id, coalesce(i.id, (j.payload->>'item_id')::uuid)::uuid AS item_id,
+        coalesce(i.name, j.payload->>'item_name', '')::text AS item_name, j.created_at,
+        coalesce(j.payload->>'background_batch_id', '')::text AS batch_id,
+        coalesce(j.payload->>'existing_photo_url', '')::text AS original_url,
+        coalesce(j.result->>'photo_url', '')::text AS cutout_url,
+        (j.needs_operator_at IS NULL AND j.status IN ('pending', 'queued', 'processing', 'retrying'))::boolean AS pending,
+        (j.status = 'completed' AND j.result->>'background_reviewed' IS DISTINCT FROM 'true')::boolean AS ready,
+        (j.needs_operator_at IS NOT NULL OR j.status IN ('failed', 'needs_help', 'cancelled'))::boolean AS failed,
+        (j.payload ? 'background_batch_sealed' AND NOT (j.payload ? 'background_batch_notified'))::boolean AS has_notice,
+        i.image_url AS cover_url
+    FROM jobs j
+    LEFT JOIN items i ON i.id = CASE WHEN j.kind = 'item.photo' AND j.payload ? 'background_batch_id' THEN (j.payload->>'item_id')::uuid END
+    WHERE j.user_id = $1::uuid AND (i.user_id = j.user_id OR i.id IS NULL) AND j.kind = 'item.photo'
+        AND j.payload ? 'background_batch_id'
+)
+SELECT job_id, item_id, item_name, batch_id, original_url, cutout_url, pending, failed, has_notice,
+    coalesce(ready AND original_url <> '' AND cutout_url <> ''
+    AND (cover_url = original_url OR EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = c.item_id AND p.image_url = c.original_url))
+    AND (cover_url = cutout_url OR EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = c.item_id AND p.image_url = c.cutout_url)), false)::boolean AS reviewable
+FROM candidates c
+WHERE pending OR ready OR failed OR has_notice
+ORDER BY created_at DESC, job_id
+`
+
+type ListPhotoBackgroundReviewRow struct {
+	JobID       uuid.UUID `json:"job_id"`
+	ItemID      uuid.UUID `json:"item_id"`
+	ItemName    string    `json:"item_name"`
+	BatchID     string    `json:"batch_id"`
+	OriginalUrl string    `json:"original_url"`
+	CutoutUrl   string    `json:"cutout_url"`
+	Pending     bool      `json:"pending"`
+	Failed      bool      `json:"failed"`
+	HasNotice   bool      `json:"has_notice"`
+	Reviewable  bool      `json:"reviewable"`
+}
+
+func (q *Queries) ListPhotoBackgroundReview(ctx context.Context, userID uuid.UUID) ([]ListPhotoBackgroundReviewRow, error) {
+	rows, err := q.db.Query(ctx, listPhotoBackgroundReview, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPhotoBackgroundReviewRow
+	for rows.Next() {
+		var i ListPhotoBackgroundReviewRow
+		if err := rows.Scan(
+			&i.JobID,
+			&i.ItemID,
+			&i.ItemName,
+			&i.BatchID,
+			&i.OriginalUrl,
+			&i.CutoutUrl,
+			&i.Pending,
+			&i.Failed,
+			&i.HasNotice,
+			&i.Reviewable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockItemForPhoto = `-- name: LockItemForPhoto :one
 SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE
 `
@@ -203,6 +297,41 @@ func (q *Queries) LockItemForPhoto(ctx context.Context, id uuid.UUID) (uuid.UUID
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const markPhotoBackgroundReviewed = `-- name: MarkPhotoBackgroundReviewed :execrows
+UPDATE jobs SET result = jsonb_set(result, '{background_reviewed}', 'true'::jsonb), updated_at = now()
+WHERE id = $1::uuid AND user_id = $2::uuid AND kind = 'item.photo'
+    AND status = 'completed' AND payload ? 'background_batch_id' AND result ? 'photo_url'
+    AND result->>'background_reviewed' IS DISTINCT FROM 'true'
+`
+
+type MarkPhotoBackgroundReviewedParams struct {
+	JobID  uuid.UUID `json:"job_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) MarkPhotoBackgroundReviewed(ctx context.Context, arg MarkPhotoBackgroundReviewedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markPhotoBackgroundReviewed, arg.JobID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const sealPhotoBackgroundBatch = `-- name: SealPhotoBackgroundBatch :exec
+UPDATE jobs SET payload = payload || '{"background_batch_sealed":true}'::jsonb
+WHERE user_id = $1::uuid AND kind = 'item.photo' AND payload->>'background_batch_id' = $2::text
+`
+
+type SealPhotoBackgroundBatchParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	BatchID string    `json:"batch_id"`
+}
+
+func (q *Queries) SealPhotoBackgroundBatch(ctx context.Context, arg SealPhotoBackgroundBatchParams) error {
+	_, err := q.db.Exec(ctx, sealPhotoBackgroundBatch, arg.UserID, arg.BatchID)
+	return err
 }
 
 const setItemPhotoLuminance = `-- name: SetItemPhotoLuminance :execrows
@@ -268,4 +397,28 @@ func (q *Queries) SwapItemPhotoWithCover(ctx context.Context, arg SwapItemPhotoW
 	var new_cover_url string
 	err := row.Scan(&new_cover_url)
 	return new_cover_url, err
+}
+
+const takePhotoBackgroundNotice = `-- name: TakePhotoBackgroundNotice :execrows
+UPDATE jobs j SET payload = payload || '{"background_batch_notified":true}'::jsonb
+WHERE j.user_id = $1::uuid AND j.kind = 'item.photo' AND j.payload->>'background_batch_id' = $2::text
+  AND j.payload ? 'background_batch_sealed' AND NOT (j.payload ? 'background_batch_notified')
+  AND NOT EXISTS (
+      SELECT 1 FROM jobs active
+      WHERE active.user_id = j.user_id AND active.kind = j.kind AND active.payload->>'background_batch_id' = j.payload->>'background_batch_id'
+        AND active.status IN ('pending', 'queued', 'processing', 'retrying') AND active.needs_operator_at IS NULL
+  )
+`
+
+type TakePhotoBackgroundNoticeParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	BatchID string    `json:"batch_id"`
+}
+
+func (q *Queries) TakePhotoBackgroundNotice(ctx context.Context, arg TakePhotoBackgroundNoticeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takePhotoBackgroundNotice, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

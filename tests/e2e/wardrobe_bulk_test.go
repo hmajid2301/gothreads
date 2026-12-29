@@ -7,6 +7,41 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestE2EWardrobeBulkPhotoBackgroundReview(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("bulk-photo-backgrounds@example.com")
+	page := setupTestWithLogin(t, email)
+	seedItemIDs(t, email, "cardigan")
+	createItemViaAPI(t, page, "Merino Crewneck", "Tops")
+	btn := func(name string) playwright.Locator {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+	}
+
+	gotoAndWait(t, page, webappURL+"/wardrobe")
+	require.NoError(t, btn("Select").Click())
+	require.NoError(t, page.GetByLabel("Select White Shawl-Collar Cardigan").Check())
+	require.NoError(t, page.GetByLabel("Select Merino Crewneck").Check())
+	require.NoError(t, btn("Remove backgrounds").Click())
+	toast := page.Locator("#toast-container")
+	require.NoError(t, expect.Locator(toast).ToContainText("1 skipped"))
+	require.NoError(t, toast.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review cut-outs"}).Click())
+	review := page.Locator("#photo-background-review")
+	require.NoError(t, expect.Locator(review.GetByRole("img")).ToHaveCount(2))
+	require.NoError(t, expect.Locator(review).ToContainText("White Shawl-Collar Cardigan"))
+	require.NoError(t, expect.Locator(review).Not().ToContainText("Merino Crewneck"))
+
+	gotoAndWait(t, page, webappURL+"/wardrobe")
+	reviewLink := page.Locator("#background-review-link").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review cut-outs"})
+	require.NoError(t, reviewLink.Click())
+	require.NoError(t, expect.Locator(review.GetByRole("img")).ToHaveCount(2))
+	page.OnDialog(func(d playwright.Dialog) { _ = d.Accept() })
+	require.NoError(t, btn("Undo all").Click())
+	require.NoError(t, expect.Locator(review.GetByRole("img")).ToHaveCount(0))
+
+	gotoAndWait(t, page, webappURL+"/wardrobe")
+	require.NoError(t, expect.Locator(page.Locator("#background-review-link").GetByRole("link")).ToHaveCount(0))
+}
+
 func TestE2EWardrobeBulkEdit(t *testing.T) {
 	t.Parallel()
 

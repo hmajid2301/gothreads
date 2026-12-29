@@ -258,6 +258,74 @@ func (_c *MockItemUploadStore_GetJob_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ListOrdinaryItemUploads provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) ListOrdinaryItemUploads(ctx context.Context, input service.ListOrdinaryItemUploadsInput) ([]service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOrdinaryItemUploads")
+	}
+
+	var r0 []service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ListOrdinaryItemUploadsInput) ([]service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ListOrdinaryItemUploadsInput) []service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.JobSnapshot)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ListOrdinaryItemUploadsInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemUploadStore_ListOrdinaryItemUploads_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOrdinaryItemUploads'
+type MockItemUploadStore_ListOrdinaryItemUploads_Call struct {
+	*mock.Call
+}
+
+// ListOrdinaryItemUploads is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.ListOrdinaryItemUploadsInput
+func (_e *MockItemUploadStore_Expecter) ListOrdinaryItemUploads(ctx any, input any) *MockItemUploadStore_ListOrdinaryItemUploads_Call {
+	return &MockItemUploadStore_ListOrdinaryItemUploads_Call{Call: _e.mock.On("ListOrdinaryItemUploads", ctx, input)}
+}
+
+func (_c *MockItemUploadStore_ListOrdinaryItemUploads_Call) Run(run func(ctx context.Context, input service.ListOrdinaryItemUploadsInput)) *MockItemUploadStore_ListOrdinaryItemUploads_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ListOrdinaryItemUploadsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ListOrdinaryItemUploadsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_ListOrdinaryItemUploads_Call) Return(jobSnapshots []service.JobSnapshot, err error) *MockItemUploadStore_ListOrdinaryItemUploads_Call {
+	_c.Call.Return(jobSnapshots, err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_ListOrdinaryItemUploads_Call) RunAndReturn(run func(ctx context.Context, input service.ListOrdinaryItemUploadsInput) ([]service.JobSnapshot, error)) *MockItemUploadStore_ListOrdinaryItemUploads_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRecentJobsByKind provides a mock function for the type MockItemUploadStore
 func (_mock *MockItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, userID, kind, limit)

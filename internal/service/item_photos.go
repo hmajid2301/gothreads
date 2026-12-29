@@ -68,6 +68,7 @@ type EnqueueItemPhotoInput struct {
 	Replaces         uuid.UUID
 	AdoptSource      bool
 	ExistingPhotoURL string
+	LowPriority      bool
 }
 
 type ProcessItemPhotoInput struct {
@@ -162,7 +163,7 @@ func (s *ItemService) queueItemPhoto(ctx context.Context, input queueItemPhotoIn
 			return ItemUpload{}, err
 		}
 		_ = s.photos.DeleteImage(ctx, state.SourceImageKey)
-		if input.replaces != uuid.Nil {
+		if input.replaces != uuid.Nil || errors.Is(err, ErrItemPhotoLimit) || errors.Is(err, ErrItemNotFound) {
 			return ItemUpload{}, err
 		}
 		s.logger.ErrorContext(ctx, "failed to enqueue item photo job", "source_image_key", state.SourceImageKey, "error", err)

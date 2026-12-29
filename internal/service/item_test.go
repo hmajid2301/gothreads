@@ -744,7 +744,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 		now := time.Now().UTC()
 
-		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, int32(20)).Return([]service.JobSnapshot{{
+		uploads.EXPECT().ListOrdinaryItemUploads(mock.Anything, service.ListOrdinaryItemUploadsInput{UserID: userID, Kinds: []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, Limit: 20}).Return([]service.JobSnapshot{{
 			ID:           uuid.Must(uuid.NewV7()),
 			UserID:       userID,
 			Kind:         service.ItemAnalyzeUploadJobKind,
@@ -780,7 +780,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		outfitID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, int32(20)).Return([]service.JobSnapshot{{
+		uploads.EXPECT().ListOrdinaryItemUploads(mock.Anything, service.ListOrdinaryItemUploadsInput{UserID: userID, Kinds: []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, Limit: 20}).Return([]service.JobSnapshot{{
 			ID:      uuid.Must(uuid.NewV7()),
 			Kind:    service.ItemImportLinkJobKind,
 			Label:   "https://shop.example/p/1",
@@ -806,7 +806,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, int32(20)).Return([]service.JobSnapshot{{
+		uploads.EXPECT().ListOrdinaryItemUploads(mock.Anything, service.ListOrdinaryItemUploadsInput{UserID: userID, Kinds: []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, Limit: 20}).Return([]service.JobSnapshot{{
 			ID:      uuid.Must(uuid.NewV7()),
 			Kind:    service.ItemPhotoJobKind,
 			Label:   "back.png",
@@ -830,7 +830,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		svc, _, uploads, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, mock.Anything, int32(20)).Return([]service.JobSnapshot{{
+		uploads.EXPECT().ListOrdinaryItemUploads(mock.Anything, mock.Anything).Return([]service.JobSnapshot{{
 			ID: uuid.Must(uuid.NewV7()), Kind: service.ItemPhotoJobKind, Status: service.JobStatusFailed,
 			Payload: []byte(`{"item_id":"x","fail_reason":"limit"}`),
 		}}, nil)
@@ -849,7 +849,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		svc, _, uploads, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, int32(5)).Return(nil, errors.New("db error"))
+		uploads.EXPECT().ListOrdinaryItemUploads(mock.Anything, service.ListOrdinaryItemUploadsInput{UserID: userID, Kinds: []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind, service.ItemPhotoJobKind}, Limit: 5}).Return(nil, errors.New("db error"))
 
 		_, err := svc.ListRecentItemUploads(ctx, userID, 5)
 

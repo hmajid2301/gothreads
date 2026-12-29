@@ -46,6 +46,10 @@ type ItemQueries interface {
 	SetItemPattern(ctx context.Context, input db.SetItemPatternParams) (db.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
+	ListPhotoBackgroundReview(ctx context.Context, userID uuid.UUID) ([]db.ListPhotoBackgroundReviewRow, error)
+	MarkPhotoBackgroundReviewed(ctx context.Context, input db.MarkPhotoBackgroundReviewedParams) (int64, error)
+	SealPhotoBackgroundBatch(ctx context.Context, input db.SealPhotoBackgroundBatchParams) error
+	TakePhotoBackgroundNotice(ctx context.Context, input db.TakePhotoBackgroundNoticeParams) (int64, error)
 	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
 	SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) ([]db.SumRepairCostsByItemRow, error)
 }

@@ -250,6 +250,63 @@ func (_c *MockItemBulkService_GroupItemsAsCopies_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// KeepPhotoBackground provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) KeepPhotoBackground(ctx context.Context, jobID uuid.UUID) error {
+	ret := _mock.Called(ctx, jobID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for KeepPhotoBackground")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, jobID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemBulkService_KeepPhotoBackground_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'KeepPhotoBackground'
+type MockItemBulkService_KeepPhotoBackground_Call struct {
+	*mock.Call
+}
+
+// KeepPhotoBackground is a helper method to define mock.On call
+//   - ctx context.Context
+//   - jobID uuid.UUID
+func (_e *MockItemBulkService_Expecter) KeepPhotoBackground(ctx any, jobID any) *MockItemBulkService_KeepPhotoBackground_Call {
+	return &MockItemBulkService_KeepPhotoBackground_Call{Call: _e.mock.On("KeepPhotoBackground", ctx, jobID)}
+}
+
+func (_c *MockItemBulkService_KeepPhotoBackground_Call) Run(run func(ctx context.Context, jobID uuid.UUID)) *MockItemBulkService_KeepPhotoBackground_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_KeepPhotoBackground_Call) Return(err error) *MockItemBulkService_KeepPhotoBackground_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemBulkService_KeepPhotoBackground_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID) error) *MockItemBulkService_KeepPhotoBackground_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItemsByID provides a mock function for the type MockItemBulkService
 func (_mock *MockItemBulkService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error) {
 	ret := _mock.Called(ctx, itemIDs)
@@ -314,6 +371,323 @@ func (_c *MockItemBulkService_ListItemsByID_Call) Return(items []service.Item, e
 }
 
 func (_c *MockItemBulkService_ListItemsByID_Call) RunAndReturn(run func(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)) *MockItemBulkService_ListItemsByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PhotoBackgroundBatches provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) PhotoBackgroundBatches(ctx context.Context) ([]service.PhotoBackgroundBatch, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PhotoBackgroundBatches")
+	}
+
+	var r0 []service.PhotoBackgroundBatch
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.PhotoBackgroundBatch, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.PhotoBackgroundBatch); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.PhotoBackgroundBatch)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemBulkService_PhotoBackgroundBatches_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PhotoBackgroundBatches'
+type MockItemBulkService_PhotoBackgroundBatches_Call struct {
+	*mock.Call
+}
+
+// PhotoBackgroundBatches is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemBulkService_Expecter) PhotoBackgroundBatches(ctx any) *MockItemBulkService_PhotoBackgroundBatches_Call {
+	return &MockItemBulkService_PhotoBackgroundBatches_Call{Call: _e.mock.On("PhotoBackgroundBatches", ctx)}
+}
+
+func (_c *MockItemBulkService_PhotoBackgroundBatches_Call) Run(run func(ctx context.Context)) *MockItemBulkService_PhotoBackgroundBatches_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_PhotoBackgroundBatches_Call) Return(photoBackgroundBatchs []service.PhotoBackgroundBatch, err error) *MockItemBulkService_PhotoBackgroundBatches_Call {
+	_c.Call.Return(photoBackgroundBatchs, err)
+	return _c
+}
+
+func (_c *MockItemBulkService_PhotoBackgroundBatches_Call) RunAndReturn(run func(ctx context.Context) ([]service.PhotoBackgroundBatch, error)) *MockItemBulkService_PhotoBackgroundBatches_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// QueueBulkPhotoBackgrounds provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) QueueBulkPhotoBackgrounds(ctx context.Context, ids []uuid.UUID) (service.BulkPhotoBackgroundResult, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for QueueBulkPhotoBackgrounds")
+	}
+
+	var r0 service.BulkPhotoBackgroundResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (service.BulkPhotoBackgroundResult, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) service.BulkPhotoBackgroundResult); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		r0 = ret.Get(0).(service.BulkPhotoBackgroundResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemBulkService_QueueBulkPhotoBackgrounds_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'QueueBulkPhotoBackgrounds'
+type MockItemBulkService_QueueBulkPhotoBackgrounds_Call struct {
+	*mock.Call
+}
+
+// QueueBulkPhotoBackgrounds is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []uuid.UUID
+func (_e *MockItemBulkService_Expecter) QueueBulkPhotoBackgrounds(ctx any, ids any) *MockItemBulkService_QueueBulkPhotoBackgrounds_Call {
+	return &MockItemBulkService_QueueBulkPhotoBackgrounds_Call{Call: _e.mock.On("QueueBulkPhotoBackgrounds", ctx, ids)}
+}
+
+func (_c *MockItemBulkService_QueueBulkPhotoBackgrounds_Call) Run(run func(ctx context.Context, ids []uuid.UUID)) *MockItemBulkService_QueueBulkPhotoBackgrounds_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_QueueBulkPhotoBackgrounds_Call) Return(bulkPhotoBackgroundResult service.BulkPhotoBackgroundResult, err error) *MockItemBulkService_QueueBulkPhotoBackgrounds_Call {
+	_c.Call.Return(bulkPhotoBackgroundResult, err)
+	return _c
+}
+
+func (_c *MockItemBulkService_QueueBulkPhotoBackgrounds_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID) (service.BulkPhotoBackgroundResult, error)) *MockItemBulkService_QueueBulkPhotoBackgrounds_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TakePhotoBackgroundNotice provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) TakePhotoBackgroundNotice(ctx context.Context, batchID uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, batchID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TakePhotoBackgroundNotice")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, batchID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, batchID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, batchID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemBulkService_TakePhotoBackgroundNotice_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TakePhotoBackgroundNotice'
+type MockItemBulkService_TakePhotoBackgroundNotice_Call struct {
+	*mock.Call
+}
+
+// TakePhotoBackgroundNotice is a helper method to define mock.On call
+//   - ctx context.Context
+//   - batchID uuid.UUID
+func (_e *MockItemBulkService_Expecter) TakePhotoBackgroundNotice(ctx any, batchID any) *MockItemBulkService_TakePhotoBackgroundNotice_Call {
+	return &MockItemBulkService_TakePhotoBackgroundNotice_Call{Call: _e.mock.On("TakePhotoBackgroundNotice", ctx, batchID)}
+}
+
+func (_c *MockItemBulkService_TakePhotoBackgroundNotice_Call) Run(run func(ctx context.Context, batchID uuid.UUID)) *MockItemBulkService_TakePhotoBackgroundNotice_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_TakePhotoBackgroundNotice_Call) Return(b bool, err error) *MockItemBulkService_TakePhotoBackgroundNotice_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockItemBulkService_TakePhotoBackgroundNotice_Call) RunAndReturn(run func(ctx context.Context, batchID uuid.UUID) (bool, error)) *MockItemBulkService_TakePhotoBackgroundNotice_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UndoBulkPhotoBackgrounds provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) UndoBulkPhotoBackgrounds(ctx context.Context, batchID uuid.UUID) (int, error) {
+	ret := _mock.Called(ctx, batchID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UndoBulkPhotoBackgrounds")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (int, error)); ok {
+		return returnFunc(ctx, batchID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) int); ok {
+		r0 = returnFunc(ctx, batchID)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, batchID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemBulkService_UndoBulkPhotoBackgrounds_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UndoBulkPhotoBackgrounds'
+type MockItemBulkService_UndoBulkPhotoBackgrounds_Call struct {
+	*mock.Call
+}
+
+// UndoBulkPhotoBackgrounds is a helper method to define mock.On call
+//   - ctx context.Context
+//   - batchID uuid.UUID
+func (_e *MockItemBulkService_Expecter) UndoBulkPhotoBackgrounds(ctx any, batchID any) *MockItemBulkService_UndoBulkPhotoBackgrounds_Call {
+	return &MockItemBulkService_UndoBulkPhotoBackgrounds_Call{Call: _e.mock.On("UndoBulkPhotoBackgrounds", ctx, batchID)}
+}
+
+func (_c *MockItemBulkService_UndoBulkPhotoBackgrounds_Call) Run(run func(ctx context.Context, batchID uuid.UUID)) *MockItemBulkService_UndoBulkPhotoBackgrounds_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_UndoBulkPhotoBackgrounds_Call) Return(n int, err error) *MockItemBulkService_UndoBulkPhotoBackgrounds_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockItemBulkService_UndoBulkPhotoBackgrounds_Call) RunAndReturn(run func(ctx context.Context, batchID uuid.UUID) (int, error)) *MockItemBulkService_UndoBulkPhotoBackgrounds_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UndoPhotoBackground provides a mock function for the type MockItemBulkService
+func (_mock *MockItemBulkService) UndoPhotoBackground(ctx context.Context, input service.PhotoBackgroundJobInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UndoPhotoBackground")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PhotoBackgroundJobInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemBulkService_UndoPhotoBackground_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UndoPhotoBackground'
+type MockItemBulkService_UndoPhotoBackground_Call struct {
+	*mock.Call
+}
+
+// UndoPhotoBackground is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.PhotoBackgroundJobInput
+func (_e *MockItemBulkService_Expecter) UndoPhotoBackground(ctx any, input any) *MockItemBulkService_UndoPhotoBackground_Call {
+	return &MockItemBulkService_UndoPhotoBackground_Call{Call: _e.mock.On("UndoPhotoBackground", ctx, input)}
+}
+
+func (_c *MockItemBulkService_UndoPhotoBackground_Call) Run(run func(ctx context.Context, input service.PhotoBackgroundJobInput)) *MockItemBulkService_UndoPhotoBackground_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.PhotoBackgroundJobInput
+		if args[1] != nil {
+			arg1 = args[1].(service.PhotoBackgroundJobInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemBulkService_UndoPhotoBackground_Call) Return(err error) *MockItemBulkService_UndoPhotoBackground_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemBulkService_UndoPhotoBackground_Call) RunAndReturn(run func(ctx context.Context, input service.PhotoBackgroundJobInput) error) *MockItemBulkService_UndoPhotoBackground_Call {
 	_c.Call.Return(run)
 	return _c
 }

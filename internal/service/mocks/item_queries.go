@@ -751,6 +751,74 @@ func (_c *MockItemQueries_ListMaterialNames_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// ListPhotoBackgroundReview provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) ListPhotoBackgroundReview(ctx context.Context, userID uuid.UUID) ([]db.ListPhotoBackgroundReviewRow, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPhotoBackgroundReview")
+	}
+
+	var r0 []db.ListPhotoBackgroundReviewRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.ListPhotoBackgroundReviewRow, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.ListPhotoBackgroundReviewRow); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListPhotoBackgroundReviewRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_ListPhotoBackgroundReview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPhotoBackgroundReview'
+type MockItemQueries_ListPhotoBackgroundReview_Call struct {
+	*mock.Call
+}
+
+// ListPhotoBackgroundReview is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockItemQueries_Expecter) ListPhotoBackgroundReview(ctx any, userID any) *MockItemQueries_ListPhotoBackgroundReview_Call {
+	return &MockItemQueries_ListPhotoBackgroundReview_Call{Call: _e.mock.On("ListPhotoBackgroundReview", ctx, userID)}
+}
+
+func (_c *MockItemQueries_ListPhotoBackgroundReview_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockItemQueries_ListPhotoBackgroundReview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_ListPhotoBackgroundReview_Call) Return(listPhotoBackgroundReviewRows []db.ListPhotoBackgroundReviewRow, err error) *MockItemQueries_ListPhotoBackgroundReview_Call {
+	_c.Call.Return(listPhotoBackgroundReviewRows, err)
+	return _c
+}
+
+func (_c *MockItemQueries_ListPhotoBackgroundReview_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]db.ListPhotoBackgroundReviewRow, error)) *MockItemQueries_ListPhotoBackgroundReview_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRetailers provides a mock function for the type MockItemQueries
 func (_mock *MockItemQueries) ListRetailers(ctx context.Context) ([]string, error) {
 	ret := _mock.Called(ctx)
@@ -809,6 +877,72 @@ func (_c *MockItemQueries_ListRetailers_Call) Return(strings []string, err error
 }
 
 func (_c *MockItemQueries_ListRetailers_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockItemQueries_ListRetailers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkPhotoBackgroundReviewed provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) MarkPhotoBackgroundReviewed(ctx context.Context, input db.MarkPhotoBackgroundReviewedParams) (int64, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkPhotoBackgroundReviewed")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkPhotoBackgroundReviewedParams) (int64, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkPhotoBackgroundReviewedParams) int64); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.MarkPhotoBackgroundReviewedParams) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_MarkPhotoBackgroundReviewed_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkPhotoBackgroundReviewed'
+type MockItemQueries_MarkPhotoBackgroundReviewed_Call struct {
+	*mock.Call
+}
+
+// MarkPhotoBackgroundReviewed is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input db.MarkPhotoBackgroundReviewedParams
+func (_e *MockItemQueries_Expecter) MarkPhotoBackgroundReviewed(ctx any, input any) *MockItemQueries_MarkPhotoBackgroundReviewed_Call {
+	return &MockItemQueries_MarkPhotoBackgroundReviewed_Call{Call: _e.mock.On("MarkPhotoBackgroundReviewed", ctx, input)}
+}
+
+func (_c *MockItemQueries_MarkPhotoBackgroundReviewed_Call) Run(run func(ctx context.Context, input db.MarkPhotoBackgroundReviewedParams)) *MockItemQueries_MarkPhotoBackgroundReviewed_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.MarkPhotoBackgroundReviewedParams
+		if args[1] != nil {
+			arg1 = args[1].(db.MarkPhotoBackgroundReviewedParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_MarkPhotoBackgroundReviewed_Call) Return(n int64, err error) *MockItemQueries_MarkPhotoBackgroundReviewed_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockItemQueries_MarkPhotoBackgroundReviewed_Call) RunAndReturn(run func(ctx context.Context, input db.MarkPhotoBackgroundReviewedParams) (int64, error)) *MockItemQueries_MarkPhotoBackgroundReviewed_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -877,6 +1011,63 @@ func (_c *MockItemQueries_PublishItemWithCopies_Call) Return(uUIDs []uuid.UUID, 
 }
 
 func (_c *MockItemQueries_PublishItemWithCopies_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)) *MockItemQueries_PublishItemWithCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SealPhotoBackgroundBatch provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) SealPhotoBackgroundBatch(ctx context.Context, input db.SealPhotoBackgroundBatchParams) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SealPhotoBackgroundBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SealPhotoBackgroundBatchParams) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemQueries_SealPhotoBackgroundBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SealPhotoBackgroundBatch'
+type MockItemQueries_SealPhotoBackgroundBatch_Call struct {
+	*mock.Call
+}
+
+// SealPhotoBackgroundBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input db.SealPhotoBackgroundBatchParams
+func (_e *MockItemQueries_Expecter) SealPhotoBackgroundBatch(ctx any, input any) *MockItemQueries_SealPhotoBackgroundBatch_Call {
+	return &MockItemQueries_SealPhotoBackgroundBatch_Call{Call: _e.mock.On("SealPhotoBackgroundBatch", ctx, input)}
+}
+
+func (_c *MockItemQueries_SealPhotoBackgroundBatch_Call) Run(run func(ctx context.Context, input db.SealPhotoBackgroundBatchParams)) *MockItemQueries_SealPhotoBackgroundBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.SealPhotoBackgroundBatchParams
+		if args[1] != nil {
+			arg1 = args[1].(db.SealPhotoBackgroundBatchParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_SealPhotoBackgroundBatch_Call) Return(err error) *MockItemQueries_SealPhotoBackgroundBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemQueries_SealPhotoBackgroundBatch_Call) RunAndReturn(run func(ctx context.Context, input db.SealPhotoBackgroundBatchParams) error) *MockItemQueries_SealPhotoBackgroundBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1607,6 +1798,72 @@ func (_c *MockItemQueries_SwapItemPhotoWithCover_Call) Return(s string, err erro
 }
 
 func (_c *MockItemQueries_SwapItemPhotoWithCover_Call) RunAndReturn(run func(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)) *MockItemQueries_SwapItemPhotoWithCover_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TakePhotoBackgroundNotice provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) TakePhotoBackgroundNotice(ctx context.Context, input db.TakePhotoBackgroundNoticeParams) (int64, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TakePhotoBackgroundNotice")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.TakePhotoBackgroundNoticeParams) (int64, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.TakePhotoBackgroundNoticeParams) int64); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.TakePhotoBackgroundNoticeParams) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_TakePhotoBackgroundNotice_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TakePhotoBackgroundNotice'
+type MockItemQueries_TakePhotoBackgroundNotice_Call struct {
+	*mock.Call
+}
+
+// TakePhotoBackgroundNotice is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input db.TakePhotoBackgroundNoticeParams
+func (_e *MockItemQueries_Expecter) TakePhotoBackgroundNotice(ctx any, input any) *MockItemQueries_TakePhotoBackgroundNotice_Call {
+	return &MockItemQueries_TakePhotoBackgroundNotice_Call{Call: _e.mock.On("TakePhotoBackgroundNotice", ctx, input)}
+}
+
+func (_c *MockItemQueries_TakePhotoBackgroundNotice_Call) Run(run func(ctx context.Context, input db.TakePhotoBackgroundNoticeParams)) *MockItemQueries_TakePhotoBackgroundNotice_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.TakePhotoBackgroundNoticeParams
+		if args[1] != nil {
+			arg1 = args[1].(db.TakePhotoBackgroundNoticeParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_TakePhotoBackgroundNotice_Call) Return(n int64, err error) *MockItemQueries_TakePhotoBackgroundNotice_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockItemQueries_TakePhotoBackgroundNotice_Call) RunAndReturn(run func(ctx context.Context, input db.TakePhotoBackgroundNoticeParams) (int64, error)) *MockItemQueries_TakePhotoBackgroundNotice_Call {
 	_c.Call.Return(run)
 	return _c
 }

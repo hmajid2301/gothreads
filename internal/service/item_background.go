@@ -20,8 +20,8 @@ var (
 const itemPhotoProxyPrefix = "/images/"
 
 type QueuePhotoBackgroundInput struct {
-	ItemID, PhotoID uuid.UUID
-	ExpectedURL     string
+	ItemID, PhotoID, BatchID uuid.UUID
+	ExpectedURL              string
 }
 
 type QueuedPhotoBackground struct {
@@ -34,7 +34,7 @@ type PhotoBackgroundJobInput struct {
 }
 
 type UndoPhotoBackgroundInput struct {
-	ItemID                 uuid.UUID
+	ItemID, ReviewJobID    uuid.UUID
 	OriginalURL, CutoutURL string
 }
 
@@ -76,15 +76,19 @@ func (s *ItemService) QueuePhotoBackground(ctx context.Context, in QueuePhotoBac
 		return QueuedPhotoBackground{}, ErrItemPhotoLimit
 	}
 	key := strings.TrimPrefix(url, itemPhotoProxyPrefix)
+	var batch string
+	if in.BatchID != uuid.Nil {
+		batch = in.BatchID.String()
+	}
 	payload, err := jobpayloads.MarshalItemPhotoState(jobpayloads.ItemPhotoState{
-		ItemID: item.ID.String(), ItemName: item.Name, SourceImageKey: key, ExistingPhotoURL: url,
+		ItemID: item.ID.String(), ItemName: item.Name, SourceImageKey: key, ExistingPhotoURL: url, BackgroundBatchID: batch,
 	})
 	if err != nil {
 		return QueuedPhotoBackground{}, err
 	}
 	job, err := s.jobs.EnqueueItemPhoto(ctx, EnqueueItemPhotoInput{
 		Job:    CreateJobInput{UserID: user.UserID, Kind: ItemPhotoJobKind, Label: "Remove background", Payload: payload},
-		ItemID: item.ID, SourceImageKey: key, ExistingPhotoURL: url,
+		ItemID: item.ID, SourceImageKey: key, ExistingPhotoURL: url, LowPriority: batch != "",
 	})
 	if err != nil {
 		return QueuedPhotoBackground{}, fmt.Errorf("failed to queue photo background removal: %w", err)
@@ -103,7 +107,7 @@ func (s *ItemService) PendingPhotoBackground(ctx context.Context, itemID uuid.UU
 			continue
 		}
 		state, err := jobpayloads.UnmarshalItemPhotoState(row.Payload)
-		if err == nil && state.ItemID == itemID.String() && state.ExistingPhotoURL != "" {
+		if err == nil && state.ItemID == itemID.String() && state.ExistingPhotoURL != "" && state.BackgroundBatchID == "" {
 			return QueuedPhotoBackground{JobID: row.ID, SourceURL: state.ExistingPhotoURL}, nil
 		}
 	}
@@ -136,9 +140,11 @@ func (s *ItemService) UndoPhotoBackground(ctx context.Context, in PhotoBackgroun
 	if job.Status != ItemUploadStatusCompleted || job.Photo.BackgroundKept || job.Photo.PhotoURL == "" {
 		return ErrItemNotFound
 	}
-	changedCover, err := s.transactions.UndoPhotoBackground(ctx, UndoPhotoBackgroundInput{
-		ItemID: in.ItemID, OriginalURL: job.Photo.ExistingPhotoURL, CutoutURL: job.Photo.PhotoURL,
-	})
+	undo := UndoPhotoBackgroundInput{ItemID: in.ItemID, OriginalURL: job.Photo.ExistingPhotoURL, CutoutURL: job.Photo.PhotoURL}
+	if job.BatchID != uuid.Nil {
+		undo.ReviewJobID = in.JobID
+	}
+	changedCover, err := s.transactions.UndoPhotoBackground(ctx, undo)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,144 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type PhotoBackgroundStatusInput struct {
+	Ready           int
+	Load, Poll, OOB bool
+	Processing      bool
+}
+
+templ WardrobePhotoBackgroundStatus(in PhotoBackgroundStatusInput) {
+	<div
+		id="background-review-link"
+		if in.OOB {
+			hx-swap-oob="true"
+		}
+		if in.Poll {
+			hx-post="/wardrobe/backgrounds/status"
+			hx-trigger="every 3s"
+			hx-swap="outerHTML"
+		}
+		else
+		if in.Load {
+			hx-post="/wardrobe/backgrounds/status"
+			hx-trigger="load"
+			hx-swap="outerHTML"
+		}
+		class="flex flex-wrap items-center gap-3 empty:hidden"
+	>
+		if in.Processing {
+			<span role="status" class="text-muted-foreground text-sm font-medium">Removing backgrounds…</span>
+		}
+		if in.Ready > 0 {
+			<a href="/wardrobe/backgrounds" class="border-border bg-secondary text-ink rounded-btn inline-flex items-center gap-2 border-2 px-4 py-1.5 text-sm font-semibold shadow-sm">
+				Review cut-outs <span>{ fmt.Sprint(in.Ready) }</span>
+			</a>
+		}
+	</div>
+}
+
+templ PhotoBackgroundReviewPage(batches []service.PhotoBackgroundBatch) {
+	@layouts.Base("Review cut-outs", "wardrobe") {
+		<main class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 md:px-6">
+			<a href="/wardrobe" class="text-foreground self-start text-sm font-semibold underline">← Wardrobe</a>
+			<div>
+				<h1 class="text-foreground text-3xl font-bold">Review cut-outs</h1>
+				<p class="text-muted-foreground mt-1 text-sm">Compare each original with its cut-out. Cut-outs are kept unless you undo them.</p>
+			</div>
+			@PhotoBackgroundReviewPanel(batches)
+		</main>
+	}
+}
+
+func backgroundReviewsVisible(batches []service.PhotoBackgroundBatch) bool {
+	for _, batch := range batches {
+		if batch.Pending > 0 || len(batch.Photos) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func backgroundReviewsPending(batches []service.PhotoBackgroundBatch) bool {
+	for _, batch := range batches {
+		if batch.Pending > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+templ PhotoBackgroundReviewPanel(batches []service.PhotoBackgroundBatch) {
+	<div
+		id="photo-background-review"
+		if backgroundReviewsPending(batches) {
+			hx-get="/wardrobe/backgrounds"
+			hx-trigger="every 3s"
+		}
+		hx-target="this"
+		hx-swap="outerHTML"
+		hx-sync="this:drop"
+		class="flex flex-col gap-6"
+	>
+		if !backgroundReviewsVisible(batches) {
+			<p role="status" class="border-border bg-card text-foreground rounded-card border-2 p-4">No cut-outs waiting for review.</p>
+		}
+		for _, batch := range batches {
+			if batch.Pending > 0 || len(batch.Photos) > 0 {
+				<section class="border-border bg-surface rounded-card flex flex-col gap-4 border-2 p-3 md:p-4">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<h2 class="text-foreground text-lg font-bold">{ fmt.Sprintf("Batch · %d to review", len(batch.Photos)) }</h2>
+						if batch.Failed > 0 {
+							<span class="text-muted-foreground text-sm">{ fmt.Sprintf("%d couldn't be processed", batch.Failed) }</span>
+						}
+						if batch.Pending > 0 {
+							<span role="status" class="text-muted-foreground text-sm">{ fmt.Sprintf("%d still processing…", batch.Pending) }</span>
+						} else if len(batch.Photos) > 0 {
+							<button
+								type="button"
+								hx-post={ fmt.Sprintf("/wardrobe/backgrounds/batches/%s/undo", batch.ID) }
+								hx-confirm="Undo all unreviewed cut-outs in this batch?"
+								hx-disabled-elt="this"
+								class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold"
+							>Undo all</button>
+						}
+					</div>
+					<div class="grid gap-4 lg:grid-cols-2">
+						for _, photo := range batch.Photos {
+							@photoBackgroundReviewCard(photo)
+						}
+					</div>
+				</section>
+			}
+		}
+	</div>
+}
+
+templ photoBackgroundReviewCard(photo service.PhotoBackgroundReview) {
+	<article class="border-border bg-card rounded-card flex min-w-0 flex-col gap-3 border-2 p-3">
+		<h3 class="text-foreground text-base font-bold">
+			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", photo.ItemID)) } class="hover:underline">{ photo.ItemName }</a>
+		</h3>
+		<div class="grid grid-cols-2 gap-2 sm:gap-3">
+			<figure class="min-w-0">
+				<img src={ components.Thumb(photo.OriginalURL) } loading="lazy" alt={ fmt.Sprintf("Original photo of %s", photo.ItemName) } class="border-border bg-card aspect-square w-full rounded-xl border-2 object-contain"/>
+				<figcaption class="text-muted-foreground mt-1 text-sm font-medium">Original</figcaption>
+			</figure>
+			<figure class="min-w-0">
+				<img src={ components.Thumb(photo.CutoutURL) } loading="lazy" alt={ fmt.Sprintf("Cut-out of %s", photo.ItemName) } class="border-border bg-photo-deep photo-cutout-soft aspect-square w-full rounded-xl border-2 object-contain"/>
+				<figcaption class="text-muted-foreground mt-1 text-sm font-medium">Cut-out</figcaption>
+			</figure>
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button type="button" hx-post={ fmt.Sprintf("/wardrobe/backgrounds/jobs/%s/keep", photo.JobID) } hx-disabled-elt="this" class="border-border bg-primary text-ink hover:bg-primary-hover rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-bold">Keep</button>
+			<button type="button" hx-post={ fmt.Sprintf("/wardrobe/backgrounds/items/%s/jobs/%s/undo", photo.ItemID, photo.JobID) } hx-disabled-elt="this" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold">Undo</button>
+		</div>
+	</article>
+}

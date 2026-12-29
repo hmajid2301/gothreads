@@ -25,6 +25,12 @@ type ItemBulkService interface {
 	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
 	ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)
 	ActiveCopies(ctx context.Context, item service.Item) ([]service.Item, error)
+	QueueBulkPhotoBackgrounds(ctx context.Context, ids []uuid.UUID) (service.BulkPhotoBackgroundResult, error)
+	PhotoBackgroundBatches(ctx context.Context) ([]service.PhotoBackgroundBatch, error)
+	TakePhotoBackgroundNotice(ctx context.Context, batchID uuid.UUID) (bool, error)
+	KeepPhotoBackground(ctx context.Context, jobID uuid.UUID) error
+	UndoPhotoBackground(ctx context.Context, input service.PhotoBackgroundJobInput) error
+	UndoBulkPhotoBackgrounds(ctx context.Context, batchID uuid.UUID) (int, error)
 }
 
 const groupCopiesAction = "group_copies"
@@ -68,7 +74,7 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 }
 
 type bulkItemsRequest struct {
-	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality set_pattern add_to_collection group_copies"`
+	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality set_pattern add_to_collection group_copies remove_backgrounds"`
 	IDs          stringList `json:"ids" validate:"required,min=1,max=500"`
 	Seasons      stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
 	Category     string     `json:"category" validate:"required_if=Action set_category"`
@@ -93,6 +99,10 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if err := h.validate.Struct(req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) {
+			if req.Action == "remove_backgrounds" {
+				response.ErrorFragmentWithToast(w, r, response.ErrorFragment{Status: http.StatusBadRequest, Message: response.ValidationErrors(errs), View: components.FormErrors(errs)})
+				return
+			}
 			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
 		}
@@ -115,6 +125,10 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, id)
 	}
 
+	if req.Action == "remove_backgrounds" {
+		h.queuePhotoBackgrounds(w, r, ids)
+		return
+	}
 	if req.Action == groupCopiesAction {
 		h.groupCopies(w, r, ids, req.CopyName)
 		return

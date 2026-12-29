@@ -255,6 +255,7 @@ type ItemPhotoState struct {
 	RetriedAs         string `json:"retried_as,omitempty"`
 	FailReason        string `json:"fail_reason,omitempty"`
 	ExistingPhotoURL  string `json:"existing_photo_url,omitempty"`
+	BackgroundBatchID string `json:"background_batch_id,omitempty"`
 }
 
 type ItemPhotoResult struct {

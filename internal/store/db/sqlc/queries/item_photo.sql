@@ -5,10 +5,15 @@ SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE;
 SELECT EXISTS (
     SELECT 1 FROM items
     WHERE id = sqlc.arg(item_id)::uuid AND user_id = sqlc.arg(user_id)::uuid
-      AND (image_url = sqlc.arg(source_url)::text AND image_luminance IS NULL OR EXISTS (
+      AND (image_url = sqlc.arg(source_url)::text AND image_luminance IS NULL OR (NOT sqlc.arg(cover_only)::boolean AND EXISTS (
           SELECT 1 FROM item_photos WHERE item_id = items.id AND image_url = sqlc.arg(source_url)::text AND photo_luminance IS NULL
-      ))
+      )))
 );
+
+-- name: CountPendingItemPhotoJobs :one
+SELECT count(*)::int FROM jobs
+WHERE user_id = sqlc.arg(user_id)::uuid AND kind = 'item.photo' AND payload->>'item_id' = sqlc.arg(item_id)::text
+  AND status IN ('pending', 'queued', 'processing', 'retrying') AND needs_operator_at IS NULL;
 
 -- name: HasActivePhotoBackgroundJob :one
 SELECT EXISTS (
@@ -18,6 +23,51 @@ SELECT EXISTS (
       AND payload->>'existing_photo_url' = sqlc.arg(source_url)::text
       AND status IN ('pending', 'queued', 'processing', 'retrying') AND needs_operator_at IS NULL
 );
+
+-- name: ListPhotoBackgroundReview :many
+WITH candidates AS (
+    SELECT j.id AS job_id, coalesce(i.id, (j.payload->>'item_id')::uuid)::uuid AS item_id,
+        coalesce(i.name, j.payload->>'item_name', '')::text AS item_name, j.created_at,
+        coalesce(j.payload->>'background_batch_id', '')::text AS batch_id,
+        coalesce(j.payload->>'existing_photo_url', '')::text AS original_url,
+        coalesce(j.result->>'photo_url', '')::text AS cutout_url,
+        (j.needs_operator_at IS NULL AND j.status IN ('pending', 'queued', 'processing', 'retrying'))::boolean AS pending,
+        (j.status = 'completed' AND j.result->>'background_reviewed' IS DISTINCT FROM 'true')::boolean AS ready,
+        (j.needs_operator_at IS NOT NULL OR j.status IN ('failed', 'needs_help', 'cancelled'))::boolean AS failed,
+        (j.payload ? 'background_batch_sealed' AND NOT (j.payload ? 'background_batch_notified'))::boolean AS has_notice,
+        i.image_url AS cover_url
+    FROM jobs j
+    LEFT JOIN items i ON i.id = CASE WHEN j.kind = 'item.photo' AND j.payload ? 'background_batch_id' THEN (j.payload->>'item_id')::uuid END
+    WHERE j.user_id = sqlc.arg(user_id)::uuid AND (i.user_id = j.user_id OR i.id IS NULL) AND j.kind = 'item.photo'
+        AND j.payload ? 'background_batch_id'
+)
+SELECT job_id, item_id, item_name, batch_id, original_url, cutout_url, pending, failed, has_notice,
+    coalesce(ready AND original_url <> '' AND cutout_url <> ''
+    AND (cover_url = original_url OR EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = c.item_id AND p.image_url = c.original_url))
+    AND (cover_url = cutout_url OR EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = c.item_id AND p.image_url = c.cutout_url)), false)::boolean AS reviewable
+FROM candidates c
+WHERE pending OR ready OR failed OR has_notice
+ORDER BY created_at DESC, job_id;
+
+-- name: SealPhotoBackgroundBatch :exec
+UPDATE jobs SET payload = payload || '{"background_batch_sealed":true}'::jsonb
+WHERE user_id = sqlc.arg(user_id)::uuid AND kind = 'item.photo' AND payload->>'background_batch_id' = sqlc.arg(batch_id)::text;
+
+-- name: TakePhotoBackgroundNotice :execrows
+UPDATE jobs j SET payload = payload || '{"background_batch_notified":true}'::jsonb
+WHERE j.user_id = sqlc.arg(user_id)::uuid AND j.kind = 'item.photo' AND j.payload->>'background_batch_id' = sqlc.arg(batch_id)::text
+  AND j.payload ? 'background_batch_sealed' AND NOT (j.payload ? 'background_batch_notified')
+  AND NOT EXISTS (
+      SELECT 1 FROM jobs active
+      WHERE active.user_id = j.user_id AND active.kind = j.kind AND active.payload->>'background_batch_id' = j.payload->>'background_batch_id'
+        AND active.status IN ('pending', 'queued', 'processing', 'retrying') AND active.needs_operator_at IS NULL
+  );
+
+-- name: MarkPhotoBackgroundReviewed :execrows
+UPDATE jobs SET result = jsonb_set(result, '{background_reviewed}', 'true'::jsonb), updated_at = now()
+WHERE id = sqlc.arg(job_id)::uuid AND user_id = sqlc.arg(user_id)::uuid AND kind = 'item.photo'
+    AND status = 'completed' AND payload ? 'background_batch_id' AND result ? 'photo_url'
+    AND result->>'background_reviewed' IS DISTINCT FROM 'true';
 
 -- name: CreateItemPhoto :one
 INSERT INTO item_photos (user_id, item_id, image_url)

@@ -129,6 +129,7 @@ SELECT
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = ANY(sqlc.arg(kinds)::text[])
+  AND (NOT sqlc.arg(exclude_background_removal)::boolean OR NOT (j.payload ? 'existing_photo_url'))
 ORDER BY j.created_at DESC
 LIMIT sqlc.arg(row_limit)::int;
 

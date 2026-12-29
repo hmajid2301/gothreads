@@ -622,14 +622,16 @@ SELECT
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = ANY($2::text[])
+  AND (NOT $3::boolean OR NOT (j.payload ? 'existing_photo_url'))
 ORDER BY j.created_at DESC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListRecentJobsByKindsParams struct {
-	UserID   uuid.UUID `json:"user_id"`
-	Kinds    []string  `json:"kinds"`
-	RowLimit int32     `json:"row_limit"`
+	UserID                   uuid.UUID `json:"user_id"`
+	Kinds                    []string  `json:"kinds"`
+	ExcludeBackgroundRemoval bool      `json:"exclude_background_removal"`
+	RowLimit                 int32     `json:"row_limit"`
 }
 
 type ListRecentJobsByKindsRow struct {
@@ -655,7 +657,12 @@ type ListRecentJobsByKindsRow struct {
 }
 
 func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsByKindsParams) ([]ListRecentJobsByKindsRow, error) {
-	rows, err := q.db.Query(ctx, listRecentJobsByKinds, arg.UserID, arg.Kinds, arg.RowLimit)
+	rows, err := q.db.Query(ctx, listRecentJobsByKinds,
+		arg.UserID,
+		arg.Kinds,
+		arg.ExcludeBackgroundRemoval,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -131,7 +131,17 @@ func (s *ItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.
 }
 
 func (s *ItemUploadStore) ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]service.JobSnapshot, error) {
-	rows, err := s.queries.ListRecentJobsByKinds(ctx, db.ListRecentJobsByKindsParams{UserID: userID, Kinds: kinds, RowLimit: limit})
+	return s.listRecentJobsByKinds(ctx, db.ListRecentJobsByKindsParams{UserID: userID, Kinds: kinds, RowLimit: limit})
+}
+
+func (s *ItemUploadStore) ListOrdinaryItemUploads(ctx context.Context, input service.ListOrdinaryItemUploadsInput) ([]service.JobSnapshot, error) {
+	return s.listRecentJobsByKinds(ctx, db.ListRecentJobsByKindsParams{
+		UserID: input.UserID, Kinds: input.Kinds, RowLimit: input.Limit, ExcludeBackgroundRemoval: true,
+	})
+}
+
+func (s *ItemUploadStore) listRecentJobsByKinds(ctx context.Context, input db.ListRecentJobsByKindsParams) ([]service.JobSnapshot, error) {
+	rows, err := s.queries.ListRecentJobsByKinds(ctx, input)
 	if err != nil {
 		return nil, err
 	}

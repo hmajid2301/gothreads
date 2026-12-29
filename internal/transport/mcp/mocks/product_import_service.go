@@ -121,3 +121,75 @@ func (_c *MockProductImportService_QueueImports_Call) RunAndReturn(run func(ctx 
 	_c.Call.Return(run)
 	return _c
 }
+
+// RetryImport provides a mock function for the type MockProductImportService
+func (_mock *MockProductImportService) RetryImport(ctx context.Context, userID uuid.UUID, input service.RetryImportInput) (service.ItemUpload, error) {
+	ret := _mock.Called(ctx, userID, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RetryImport")
+	}
+
+	var r0 service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.RetryImportInput) (service.ItemUpload, error)); ok {
+		return returnFunc(ctx, userID, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.RetryImportInput) service.ItemUpload); ok {
+		r0 = returnFunc(ctx, userID, input)
+	} else {
+		r0 = ret.Get(0).(service.ItemUpload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.RetryImportInput) error); ok {
+		r1 = returnFunc(ctx, userID, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockProductImportService_RetryImport_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RetryImport'
+type MockProductImportService_RetryImport_Call struct {
+	*mock.Call
+}
+
+// RetryImport is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - input service.RetryImportInput
+func (_e *MockProductImportService_Expecter) RetryImport(ctx any, userID any, input any) *MockProductImportService_RetryImport_Call {
+	return &MockProductImportService_RetryImport_Call{Call: _e.mock.On("RetryImport", ctx, userID, input)}
+}
+
+func (_c *MockProductImportService_RetryImport_Call) Run(run func(ctx context.Context, userID uuid.UUID, input service.RetryImportInput)) *MockProductImportService_RetryImport_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.RetryImportInput
+		if args[2] != nil {
+			arg2 = args[2].(service.RetryImportInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockProductImportService_RetryImport_Call) Return(itemUpload service.ItemUpload, err error) *MockProductImportService_RetryImport_Call {
+	_c.Call.Return(itemUpload, err)
+	return _c
+}
+
+func (_c *MockProductImportService_RetryImport_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, input service.RetryImportInput) (service.ItemUpload, error)) *MockProductImportService_RetryImport_Call {
+	_c.Call.Return(run)
+	return _c
+}

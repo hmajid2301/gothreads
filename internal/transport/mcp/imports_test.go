@@ -129,6 +129,62 @@ func TestUnitMCPImports(t *testing.T) {
 			name: "get import with a bad id", tool: "get_import", args: `{"id":"nope"}`,
 			wantError: "is not a valid id",
 		},
+		{
+			name: "retry needs write", tool: "retry_import", args: fmt.Sprintf(`{"id":%q,"page_html":"<html></html>"}`, jobID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name: "retry requeues the import with the pasted page", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q,"page_html":"<html><h1>Oxford shirt</h1></html>"}`, jobID),
+			setup: func(env *testEnv) {
+				env.productImports.EXPECT().RetryImport(mock.Anything, userID, service.RetryImportInput{JobID: jobID, PageHTML: "<html><h1>Oxford shirt</h1></html>"}).
+					Return(service.ItemUpload{ID: itemID, SourceURL: link, Stage: service.ImportStageQueued, Status: service.ItemUploadStatusQueued}, nil)
+			},
+			wantJSON: []string{fmt.Sprintf(`"id":%q`, itemID), `"stage":"queued"`, `"status":"queued"`, fmt.Sprintf(`"source_url":%q`, link)},
+		},
+		{
+			name: "retry without a page fetches it again", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q}`, jobID),
+			setup: func(env *testEnv) {
+				env.productImports.EXPECT().RetryImport(mock.Anything, userID, service.RetryImportInput{JobID: jobID}).
+					Return(service.ItemUpload{ID: itemID, Status: service.ItemUploadStatusQueued}, nil)
+			},
+			wantJSON: []string{`"status":"queued"`},
+		},
+		{
+			name: "retry rejects a page over 2 MiB", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q,"page_html":%q}`, jobID, strings.Repeat("a", 2<<20+1)),
+			wantError: "page_html must be at most 2 MiB",
+		},
+		{
+			name: "retry of an import that isn't blocked or failed", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q,"page_html":"<html></html>"}`, jobID),
+			setup: func(env *testEnv) {
+				env.productImports.EXPECT().RetryImport(mock.Anything, userID, mock.Anything).Return(service.ItemUpload{}, service.ErrImportNotRetryable)
+			},
+			wantError: "import cannot be retried",
+		},
+		{
+			name: "retry of another user's import", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q,"page_html":"<html></html>"}`, jobID),
+			setup: func(env *testEnv) {
+				env.productImports.EXPECT().RetryImport(mock.Anything, userID, mock.Anything).
+					Return(service.ItemUpload{}, fmt.Errorf("failed to get import job %s: %w", jobID, service.ErrNotFound))
+			},
+			wantError: "not found",
+		},
+		{
+			name: "retry with a bad id", scopes: writeScope, tool: "retry_import", args: `{"id":"nope"}`,
+			wantError: "is not a valid id",
+		},
+		{
+			name: "retry hides internal errors", scopes: writeScope,
+			tool: "retry_import", args: fmt.Sprintf(`{"id":%q}`, jobID),
+			setup: func(env *testEnv) {
+				env.productImports.EXPECT().RetryImport(mock.Anything, userID, mock.Anything).Return(service.ItemUpload{}, assert.AnError)
+			},
+			wantError: "failed to run retry_import",
+		},
 	}
 
 	for _, tt := range tests {

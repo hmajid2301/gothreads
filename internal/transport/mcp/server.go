@@ -381,6 +381,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidPattern),
 		errors.Is(err, service.ErrInvalidCollection),
+		errors.Is(err, service.ErrImportNotRetryable),
 		errors.Is(err, service.ErrCollectionNameTaken),
 		errors.Is(err, errTooManyPhotos),
 		errors.Is(err, errPhotoTooLarge),

@@ -70,3 +70,14 @@ func CoreSlotOf(items []Item, id uuid.UUID) (CoreSlot, bool) {
 	}
 	return 0, false
 }
+
+func ExtraPieces(items []Item) []Item {
+	core := CorePieces(items)
+	var extras []Item
+	for i := range items {
+		if !slices.Contains(core[:], &items[i]) {
+			extras = append(extras, items[i])
+		}
+	}
+	return extras
+}

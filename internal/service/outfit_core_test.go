@@ -86,3 +86,41 @@ func TestUnitCorePieces(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitExtraPieces(t *testing.T) {
+	t.Parallel()
+
+	coat := service.Item{Name: "Coat", Category: "Outerwear", OuterwearType: "Coat"}
+	jumper := service.Item{Name: "Jumper", Category: "Outerwear", OuterwearType: "Jumper"}
+	tee := service.Item{Name: "Tee", Category: "Tops"}
+	shirt := service.Item{Name: "Shirt", Category: "Tops"}
+	jeans := service.Item{Name: "Jeans", Category: "Bottoms"}
+	boots := service.Item{Name: "Boots", Category: "Shoes"}
+	watch := service.Item{Name: "Watch", Category: "Accessories"}
+	cap := service.Item{Name: "Cap", Category: "Accessories"}
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []string
+	}{
+		{name: "no items", items: nil, want: nil},
+		{name: "a full core leaves nothing over", items: []service.Item{coat, tee, jeans, boots}, want: nil},
+		{name: "accessories keep their order", items: []service.Item{cap, tee, watch, jeans}, want: []string{"Cap", "Watch"}},
+		{name: "a second top and a mid-layer under the coat", items: []service.Item{tee, coat, shirt, jumper, jeans}, want: []string{"Shirt", "Jumper"}},
+		{name: "duplicates of a core piece still count once", items: []service.Item{tee, tee}, want: []string{"Tee"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got []string
+			for _, item := range service.ExtraPieces(tt.items) {
+				got = append(got, item.Name)
+			}
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

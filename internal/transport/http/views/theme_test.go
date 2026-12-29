@@ -182,7 +182,7 @@ var (
 		"ellipsis": true, "clip": true, "wrap": true, "nowrap": true, "balance": true, "pretty": true,
 		"cover": true, "contain": true, "offset": true,
 	}
-	svgStrokeAttributes = map[string]bool{"width": true, "linecap": true, "linejoin": true, "dasharray": true, "dashoffset": true}
+	svgAttributes       = map[string]bool{"width": true, "linecap": true, "linejoin": true, "dasharray": true, "dashoffset": true, "anchor": true}
 	builtinPatterns     = regexp.MustCompile(
 		`^(?:\d+|\d*xs|sm|md|lg|\d*xl|base|gradient-to-[a-z]+|opacity-\d+|offset-\d+|inset)$`,
 	)
@@ -339,7 +339,7 @@ func isCustomUtility(css, prefix, name string) bool {
 }
 
 func isBuiltinUtility(_ string, name string) bool {
-	return builtinNames[name] || svgStrokeAttributes[name] || builtinPatterns.MatchString(name)
+	return builtinNames[name] || svgAttributes[name] || builtinPatterns.MatchString(name)
 }
 
 func TestUnitDarkModeIsQuiet(t *testing.T) {

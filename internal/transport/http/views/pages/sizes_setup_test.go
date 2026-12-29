@@ -81,7 +81,7 @@ func TestUnitSizesSetup(t *testing.T) {
 				"6 of 6 · Sizes", `id="measurement-chest"`, `id="measurement-waist"`, `id="measurement-inside_leg"`, `id="measurement-height"`,
 				"🔒 never sent to AI", "Finish →", `href="/sizes?step=5"`,
 			},
-			wantNot: []string{`hx-post="/sizes/mine"`, "＋ measurements (optional, last)"},
+			wantNot: []string{`hx-post="/sizes/mine"`, "＋ measurements (optional, last)", "@focusin", `x-ref="measure_`, `id="measure-figure"`},
 		},
 	}
 

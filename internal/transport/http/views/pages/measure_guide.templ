@@ -1,0 +1,385 @@
+package pages
+
+import (
+	"fmt"
+	"slices"
+	"unicode/utf8"
+
+	"gothreads/internal/service"
+)
+
+const measureState = "{ measureTab: 'numbers', hover: '', focus: '', get lit() { return this.focus || this.hover }, go(kind, group) { this.measureTab = 'numbers'; this.$refs['group_' + group].open = true; this.$nextTick(() => requestAnimationFrame(() => { const field = this.$refs['measure_' + kind]; field.focus({ preventScroll: true }); field.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) })) } }"
+
+type measureHowTo struct {
+	how string
+	tip string
+}
+
+var measureHowTos = map[service.MeasurementKind]measureHowTo{
+	service.MeasureChest:      {how: "Under the arms, round the fullest part of the chest and across the shoulder blades. Tape level all the way round.", tip: "Arms down, breathe out normally. Don't puff up."},
+	service.MeasureNeck:       {how: "Round the base of the neck where a shirt collar sits, just below the Adam's apple, with one finger under the tape.", tip: "Your shirt collar size is this plus about 1 cm (½ in)."},
+	service.MeasureShoulder:   {how: "Across the back, from the bony tip of one shoulder to the other, following the curve.", tip: "The helper does this one."},
+	service.MeasureSleeve:     {how: "From the shoulder tip, down over a slightly bent elbow, to the wrist bone.", tip: "Some shirt brands measure from the centre back of the neck: check their chart."},
+	service.MeasureWaist:      {how: "Where you actually wear your trousers, usually just above the hip bones. Not sucked in.", tip: "Trouser labels often read an inch or two smaller than the real number."},
+	service.MeasureHips:       {how: "Round the fullest part of your seat, feet together."},
+	service.MeasureInsideLeg:  {how: "From the crotch straight down to the floor, no shoes, standing straight.", tip: "Easier: lay a pair of trousers that fit well flat and measure the inseam."},
+	service.MeasureFootLength: {how: "Paper on the floor, heel against a wall, stand with your weight on it. Mark the tip of your longest toe, then measure wall to mark.", tip: "Do it in the evening, in the socks you wear, and use the longer foot."},
+	service.MeasureFootWidth:  {how: "On the same tracing, across the widest part (the ball of the foot)."},
+	service.MeasureHeight:     {how: "No shoes, heels and back against a wall. Slide a book flat down onto your head, mark under it, measure floor to mark."},
+	service.MeasureWeight:     {how: "Morning, before breakfast, light clothes.", tip: "Weight doesn't set a size by itself; chest and waist do."},
+}
+
+var measureKit = []string{"Soft tape measure", "Thin T-shirt, no belt, no shoes", "Paper and a pen (feet)", "A book (height)", "A helper"}
+
+type sizeSource struct {
+	label string
+	from  string
+}
+
+var sizeSources = []sizeSource{
+	{label: "Shirt collar (15¾ in)", from: "Neck plus about 1 cm"},
+	{label: "Tee or jumper (S M L)", from: "Chest, on each brand's chart"},
+	{label: "Jacket or blazer (40R)", from: "Chest in inches; S, R or L from height"},
+	{label: "Trousers (32/32)", from: "Waist and inside leg, in inches"},
+	{label: "Shoes (UK 9)", from: "Foot length, on each brand's chart"},
+}
+
+type figureTag struct {
+	x, y   int
+	anchor string
+}
+
+var figureTags = map[service.MeasurementKind]figureTag{
+	service.MeasureHeight:     {x: 64, y: 624, anchor: "middle"},
+	service.MeasureChest:      {x: 296, y: 180, anchor: "start"},
+	service.MeasureNeck:       {x: 100, y: 88, anchor: "middle"},
+	service.MeasureWaist:      {x: 276, y: 288, anchor: "start"},
+	service.MeasureInsideLeg:  {x: 231, y: 490, anchor: "start"},
+	service.MeasureShoulder:   {x: 430, y: 124, anchor: "end"},
+	service.MeasureSleeve:     {x: 648, y: 270, anchor: "middle"},
+	service.MeasureHips:       {x: 640, y: 392, anchor: "middle"},
+	service.MeasureFootLength: {x: 472, y: 644, anchor: "start"},
+	service.MeasureFootWidth:  {x: 472, y: 672, anchor: "start"},
+	service.MeasureWeight:     {x: 46, y: 676, anchor: "start"},
+}
+
+templ MeasureFigure(page service.SizesPage, oob bool) {
+	<figure
+		id="measure-figure"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="m-0"
+	>
+		<svg viewBox="0 0 700 720" class="h-auto w-full" role="img" aria-labelledby="measure-figure-title">
+			<title id="measure-figure-title">Front and back body outlines with numbered tape positions</title>
+			<defs>
+				<marker id="measure-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+					<path d="M0,0 L10,5 L0,10 z" class="fill-foreground"></path>
+				</marker>
+			</defs>
+			<text x="170" y="32" text-anchor="middle" font-size="20" font-weight="600" class="fill-foreground">Front</text>
+			<text x="510" y="32" text-anchor="middle" font-size="20" font-weight="600" class="fill-foreground">Back</text>
+			@figureBody(170)
+			@figureBody(510)
+			@figureTape(service.MeasureHeight) {
+				<line x1="30" y1="66" x2="150" y2="66" stroke-width="2" stroke-dasharray="5 4" class="stroke-tape-body"></line>
+				<line x1="40" y1="68" x2="40" y2="598" stroke-width="3" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-body group-data-lit/tape:stroke-6"></line>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureHeight, X: 40, Y: 330})
+			}
+			@figureTape(service.MeasureNeck) {
+				<ellipse cx="170" cy="140" rx="17" ry="5" fill="none" stroke-width="4" class="stroke-tape-upper group-data-lit/tape:stroke-7"></ellipse>
+				<line x1="116" y1="128" x2="152" y2="139" stroke-width="1.5" class="stroke-foreground"></line>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureNeck, X: 100, Y: 122})
+			}
+			@figureTape(service.MeasureChest) {
+				<ellipse cx="170" cy="180" rx="80" ry="10" fill="none" stroke-width="4" class="stroke-tape-upper group-data-lit/tape:stroke-7"></ellipse>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureChest, X: 275, Y: 180})
+			}
+			@figureTape(service.MeasureWaist) {
+				<ellipse cx="170" cy="288" rx="58" ry="8" fill="none" stroke-width="4" class="stroke-tape-lower group-data-lit/tape:stroke-7"></ellipse>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureWaist, X: 255, Y: 288})
+			}
+			@figureTape(service.MeasureInsideLeg) {
+				<line x1="177" y1="386" x2="177" y2="596" stroke-width="4" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-lower group-data-lit/tape:stroke-7"></line>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureInsideLeg, X: 210, Y: 490})
+			}
+			@figureTape(service.MeasureShoulder) {
+				<path d="M436,156 Q510,142 584,156" fill="none" stroke-width="4" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-upper group-data-lit/tape:stroke-7"></path>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureShoulder, X: 452, Y: 124})
+			}
+			@figureTape(service.MeasureSleeve) {
+				<path d="M584,160 L600,226 L616,296" fill="none" stroke-width="4" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-upper group-data-lit/tape:stroke-7"></path>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureSleeve, X: 644, Y: 228})
+			}
+			@figureTape(service.MeasureHips) {
+				<ellipse cx="510" cy="355" rx="64" ry="9" fill="none" stroke-width="4" class="stroke-tape-lower group-data-lit/tape:stroke-7"></ellipse>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureHips, X: 600, Y: 355})
+			}
+			<g transform="translate(190,644)">
+				<rect x="0" y="-10" width="270" height="54" rx="10" stroke-width="2" stroke-dasharray="6 5" class="fill-card stroke-border"></rect>
+				<path d="M20,18 C20,4 40,0 90,2 C150,4 176,8 196,14 C206,18 206,28 196,32 C176,38 150,40 90,40 C40,40 20,34 20,18 Z" stroke-width="2.5" class="fill-surface stroke-foreground"></path>
+			</g>
+			@figureTape(service.MeasureFootLength) {
+				<line x1="210" y1="642" x2="210" y2="682" stroke-width="2" class="stroke-tape-feet"></line>
+				<line x1="393" y1="642" x2="393" y2="682" stroke-width="2" class="stroke-tape-feet"></line>
+				<line x1="212" y1="644" x2="391" y2="644" stroke-width="3" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-feet group-data-lit/tape:stroke-6"></line>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureFootLength, X: 420, Y: 644})
+			}
+			@figureTape(service.MeasureFootWidth) {
+				<line x1="340" y1="650" x2="340" y2="682" stroke-width="3" marker-start="url(#measure-arrow)" marker-end="url(#measure-arrow)" class="stroke-tape-feet group-data-lit/tape:stroke-6"></line>
+				<line x1="428" y1="672" x2="346" y2="668" stroke-width="1.5" class="stroke-foreground"></line>
+				@figureBadge(figureBadgeInput{Kind: service.MeasureFootWidth, X: 446, Y: 672})
+			}
+			@figureTape(service.MeasureWeight) {
+				@figureBadge(figureBadgeInput{Kind: service.MeasureWeight, X: 24, Y: 676})
+			}
+			for _, kind := range service.MeasurementKinds {
+				@figureValueTag(page, kind)
+			}
+			<text x="350" y="714" text-anchor="middle" font-size="15" class="fill-muted-foreground">Foot traced on paper: 9 heel to longest toe, 10 across the ball</text>
+		</svg>
+		<figcaption class="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+			<span class="border-border bg-primary text-ink rounded-full border-2 px-2 py-0.5 font-semibold">Measured</span>
+			<span class="border-border bg-card text-foreground rounded-full border-2 border-dashed px-2 py-0.5 font-semibold">~ from your clothes</span>
+			<span>Focus a field or tap a step to see where the tape goes.</span>
+		</figcaption>
+	</figure>
+}
+
+templ figureBody(x int) {
+	<g transform={ fmt.Sprintf("translate(%d,40)", x) } stroke-width="3" stroke-linejoin="round">
+		<circle cx="0" cy="60" r="34" class="fill-surface stroke-foreground"></circle>
+		<path d="M-14,92 L-14,108 L14,108 L14,92" class="fill-surface stroke-foreground"></path>
+		<path d="M-78,118 Q-80,110 -60,106 L-14,104 L14,104 L60,106 Q80,110 78,118 L96,250 Q98,262 86,264 L74,264 Q66,262 64,252 L56,176 L54,290 L-54,290 L-56,176 L-64,252 Q-66,262 -74,264 L-86,264 Q-98,262 -96,250 Z" class="fill-card stroke-foreground"></path>
+		<path d="M-54,290 L-58,330 L-52,540 L-14,540 L-6,340 L6,340 L14,540 L52,540 L58,330 L54,290 Z" class="fill-card stroke-foreground"></path>
+		<path d="M-52,540 L-58,560 L-12,560 L-14,540 M52,540 L58,560 L12,560 L14,540" class="fill-surface stroke-foreground"></path>
+	</g>
+}
+
+templ figureTape(kind service.MeasurementKind) {
+	<g
+		data-tape={ string(kind) }
+		:data-lit={ fmt.Sprintf("lit === '%s'", kind) }
+		:class={ fmt.Sprintf("{ 'opacity-30': lit && lit !== '%s' }", kind) }
+		class="group/tape transition-opacity duration-200 motion-reduce:transition-none"
+	>
+		{ children... }
+	</g>
+}
+
+type figureBadgeInput struct {
+	Kind service.MeasurementKind
+	X    int
+	Y    int
+}
+
+templ figureBadge(in figureBadgeInput) {
+	<g class="group-data-lit/tape:motion-safe:animate-pulse">
+		<circle cx={ fmt.Sprint(in.X) } cy={ fmt.Sprint(in.Y) } r="18" stroke-width="2.5" class={ figureBadgeClass(measureGroupFor(in.Kind).key) }></circle>
+		<text x={ fmt.Sprint(in.X) } y={ fmt.Sprint(in.Y) } text-anchor="middle" dominant-baseline="central" font-size="17" font-weight="700" class="fill-ink">{ fmt.Sprint(measureNumber(in.Kind)) }</text>
+	</g>
+}
+
+templ figureValueTag(page service.SizesPage, kind service.MeasurementKind) {
+	{{ label, measured := measureValueLabel(page, kind) }}
+	{{ pos := figureTags[kind] }}
+	if label != "" {
+		{{ w := figureTagWidth(label) }}
+		<g data-value-tag={ string(kind) } class={ figureTagGroupClass(measured) }>
+			<rect
+				x={ fmt.Sprint(figureTagLeft(pos, w)) }
+				y={ fmt.Sprint(pos.y - 15) }
+				width={ fmt.Sprint(w) }
+				height="30"
+				rx="15"
+				stroke-width="2"
+				if !measured {
+					stroke-dasharray="5 4"
+				}
+				class={ figureTagRectClass(measured) }
+			></rect>
+			<text x={ fmt.Sprint(figureTagLeft(pos, w) + w/2) } y={ fmt.Sprint(pos.y) } text-anchor="middle" dominant-baseline="central" font-size="17" font-weight="600" class={ figureTagTextClass(measured) }>{ label }</text>
+		</g>
+	}
+}
+
+templ measureBadge(kind service.MeasurementKind) {
+	<span aria-hidden="true" class={ measureBadgeClass(measureGroupFor(kind).key) }>{ fmt.Sprint(measureNumber(kind)) }</span>
+}
+
+templ measureValueChip(page service.SizesPage, kind service.MeasurementKind, oob bool) {
+	{{ label, measured := measureValueLabel(page, kind) }}
+	<span
+		id={ fmt.Sprintf("measure-step-tag-%s", kind) }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="inline-flex flex-wrap items-center gap-x-1.5"
+	>
+		if label != "" {
+			<span class={ measureChipClass(measured) }>{ label }</span>
+		}
+		if e, ok := page.Estimates[kind]; ok && !measured {
+			<span class="text-muted-foreground text-xs">{ e.Basis }</span>
+		}
+	</span>
+}
+
+templ measureEstimateLine(page service.SizesPage, kind service.MeasurementKind, oob bool) {
+	<div
+		id={ fmt.Sprintf("measure-estimate-%s", kind) }
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if e, ok := page.Estimates[kind]; ok && measurementByKind(page, kind) == nil {
+			<p class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
+				<span class={ measureChipClass(false) }>{ fmt.Sprintf("~%s", e.Format(page.Units)) }</span>
+				{ e.Basis }
+			</p>
+		}
+	</div>
+}
+
+templ measureGuide(page service.SizesPage) {
+	<div class="flex flex-col gap-4">
+		<p class="text-foreground text-sm">Ten minutes, a soft tape and someone to help with the back and sleeve. Tap a step to fill in its number.</p>
+		<ul class="flex flex-wrap gap-1.5" aria-label="You need">
+			for _, item := range measureKit {
+				<li class="border-border bg-card text-foreground rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">{ item }</li>
+			}
+		</ul>
+		<p class="text-muted-foreground text-xs">Keep the tape level and snug, never tight: one finger should fit under it.</p>
+		for _, g := range measureGroups {
+			<div>
+				<h3 class="text-muted-foreground mb-2 text-xs font-bold tracking-widest uppercase">{ g.label }</h3>
+				<ol class="flex flex-col gap-2">
+					for _, kind := range g.kinds {
+						<li>
+							@measureStep(page, kind)
+						</li>
+					}
+				</ol>
+			</div>
+		}
+		<div class="border-border-soft border-t-2 pt-3">
+			<h3 class="text-foreground text-sm font-semibold">From numbers to sizes</h3>
+			<dl class="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+				for _, s := range sizeSources {
+					<div class="border-border-soft flex flex-col border-b-2 border-dashed py-1 sm:col-span-2 sm:flex-row sm:gap-3">
+						<dt class="text-foreground font-semibold sm:w-44 sm:shrink-0">{ s.label }</dt>
+						<dd class="text-muted-foreground">{ s.from }</dd>
+					</div>
+				}
+			</dl>
+			<p class="border-border bg-highlight text-ink mt-3 rounded-xl border-2 px-3 py-2 text-xs font-medium">Measure twice. If the two readings differ, use the bigger one.</p>
+		</div>
+	</div>
+}
+
+templ measureStep(page service.SizesPage, kind service.MeasurementKind) {
+	{{ how := measureHowTos[kind] }}
+	<button
+		type="button"
+		id={ fmt.Sprintf("measure-step-%s", kind) }
+		@click={ fmt.Sprintf("go('%s', '%s')", kind, measureGroupFor(kind).key) }
+		@mouseenter={ fmt.Sprintf("hover = '%s'", kind) }
+		@mouseleave="hover = ''"
+		@focus={ fmt.Sprintf("focus = '%s'", kind) }
+		@blur="focus = ''"
+		class="border-border bg-card text-foreground hover:bg-surface focus-visible:ring-primary-strong flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 px-3 py-2.5 text-left focus-visible:ring-3 focus-visible:outline-none"
+	>
+		@measureBadge(kind)
+		<span class="flex min-w-0 flex-col gap-0.5">
+			<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<span class="font-semibold">{ kind.Label() }</span>
+				@measureValueChip(page, kind, false)
+			</span>
+			<span class="text-sm">{ how.how }</span>
+			if how.tip != "" {
+				<span class="text-muted-foreground text-xs">{ how.tip }</span>
+			}
+		</span>
+	</button>
+}
+
+func measureNumber(kind service.MeasurementKind) int {
+	return slices.Index(service.MeasurementKinds, kind) + 1
+}
+
+func measureValueLabel(page service.SizesPage, kind service.MeasurementKind) (string, bool) {
+	if m := measurementByKind(page, kind); m != nil {
+		return service.FormatMeasurement(kind, m.Value, page.Units), true
+	}
+	if e, ok := page.Estimates[kind]; ok {
+		return fmt.Sprintf("~%s", e.Format(page.Units)), false
+	}
+	return "", false
+}
+
+func figureTagWidth(label string) int {
+	return utf8.RuneCountInString(label)*10 + 20
+}
+
+func figureTagLeft(pos figureTag, width int) int {
+	switch pos.anchor {
+	case "middle":
+		return pos.x - width/2
+	case "end":
+		return pos.x - width
+	}
+	return pos.x
+}
+
+func figureTagGroupClass(measured bool) string {
+	if measured {
+		return "inline"
+	}
+	return "max-md:hidden"
+}
+
+func figureTagRectClass(measured bool) string {
+	if measured {
+		return "fill-primary stroke-border"
+	}
+	return "fill-card stroke-foreground"
+}
+
+func figureTagTextClass(measured bool) string {
+	if measured {
+		return "fill-ink"
+	}
+	return "fill-foreground"
+}
+
+func figureBadgeClass(group string) string {
+	switch group {
+	case "upper":
+		return "fill-accent stroke-border group-data-lit/tape:stroke-primary-strong group-data-lit/tape:stroke-4"
+	case "lower":
+		return "fill-info stroke-border group-data-lit/tape:stroke-primary-strong group-data-lit/tape:stroke-4"
+	case "feet":
+		return "fill-secondary stroke-border group-data-lit/tape:stroke-primary-strong group-data-lit/tape:stroke-4"
+	}
+	return "fill-highlight stroke-border group-data-lit/tape:stroke-primary-strong group-data-lit/tape:stroke-4"
+}
+
+func measureBadgeClass(group string) string {
+	switch group {
+	case "upper":
+		return "border-border bg-accent text-ink inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold"
+	case "lower":
+		return "border-border bg-info text-ink inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold"
+	case "feet":
+		return "border-border bg-secondary text-ink inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold"
+	}
+	return "border-border bg-highlight text-ink inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold"
+}
+
+func measureChipClass(measured bool) string {
+	if measured {
+		return "border-border bg-primary text-ink rounded-full border-2 px-2 text-xs font-semibold whitespace-nowrap"
+	}
+	return "border-border bg-card text-foreground rounded-full border-2 border-dashed px-2 text-xs font-semibold whitespace-nowrap"
+}

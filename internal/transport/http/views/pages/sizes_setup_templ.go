@@ -457,7 +457,7 @@ func setupMeasurementsStep(page service.SizesPage) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, kind := range setupMeasurements {
-			templ_7745c5c3_Err = measurementField(page, kind).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = measurementField(page, measurementFieldInput{Kind: kind}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

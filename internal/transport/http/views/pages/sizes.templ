@@ -42,12 +42,16 @@ var measureGroups = []measureGroup{
 
 templ Sizes(page service.SizesPage) {
 	@layouts.Base("Sizes", "sizes") {
-		<div id="sizes-page" class="max-w-3xl">
-			@components.PageHeader(components.PageHeaderInput{Eyebrow: "You", Title: "Sizes", Subtitle: "What you usually buy, and the body numbers behind it."}) {
-				@SizesUnits(page.Units, false)
-			}
-			@SizesMine(page, service.SizeRowQuery{})
-			@SizesMeasurements(page)
+		<div id="sizes-page" class="max-w-5xl">
+			<div class="max-w-3xl">
+				@components.PageHeader(components.PageHeaderInput{Eyebrow: "You", Title: "Sizes", Subtitle: "What you usually buy, and the body numbers behind it."}) {
+					@SizesUnits(page.Units, false)
+				}
+				@SizesMine(page, service.SizeRowQuery{})
+			</div>
+			<div x-data={ measureState }>
+				@SizesMeasurements(page)
+			</div>
 		</div>
 	}
 }
@@ -573,33 +577,74 @@ templ SizesMeasurements(page service.SizesPage) {
 		aria-labelledby="measurements-heading"
 		class="rounded-card border-border bg-card shadow-card mt-6 border-3 px-5 pt-4 pb-4"
 	>
-		<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3">
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
 			<h2 id="measurements-heading" class="text-muted-foreground text-xs font-bold tracking-widest uppercase">Body measurements</h2>
-			<span class="text-muted-foreground ml-auto text-xs">🔒 never sent to AI</span>
+			<span class="text-muted-foreground text-xs sm:order-last">🔒 never sent to AI</span>
+			<div class="w-full sm:ml-auto sm:w-auto">
+				@components.SegmentedTabs(components.SegmentedTabsInput{
+					Label:   "Body measurements view",
+					Variant: components.TabsPill,
+					ID:      "measure-tabs",
+					Model:   "measureTab",
+					Tabs: []components.Tab{
+						{Label: "Your numbers", Key: "numbers", Active: true},
+						{Label: "How to measure", Key: "guide"},
+					},
+				})
+			</div>
 		</div>
-		for i, g := range measureGroups {
-			<details class="group border-border-soft border-t-2" open?={ i == 0 }>
-				<summary class="flex cursor-pointer list-none items-center gap-3 py-3.5">
-					<span class="text-foreground font-semibold">{ g.label }</span>
-					<span id={ fmt.Sprintf("measure-progress-%s", g.key) } class="text-muted-foreground ml-auto text-xs font-medium">{ measureProgress(page, g) }</span>
-					@chevron()
-				</summary>
-				<div class="grid grid-cols-1 gap-3 pb-4 sm:grid-cols-2">
-					for _, kind := range g.kinds {
-						@measurementField(page, kind)
-					}
-					<p class="text-muted-foreground text-xs sm:col-span-2">{ g.howTo }</p>
-				</div>
-			</details>
-		}
-		<p class="text-muted-foreground border-border-soft border-t-2 pt-3 text-xs">Saves as you type.</p>
+		<div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
+			<div :class="measureTab === 'numbers' && 'max-md:hidden'" class="md:sticky md:top-24 md:order-first">
+				@MeasureFigure(page, false)
+			</div>
+			<div id="measure-tabs-panel-numbers" role="tabpanel" aria-labelledby="measure-tabs-tab-numbers" x-show="measureTab === 'numbers'" class="max-md:order-first">
+				for i, g := range measureGroups {
+					<details class="group border-border-soft border-t-2 first:border-t-0" open?={ i == 0 } x-ref={ fmt.Sprintf("group_%s", g.key) }>
+						<summary class="flex cursor-pointer list-none items-center gap-3 py-3.5">
+							<span class="text-foreground font-semibold">{ g.label }</span>
+							<span id={ fmt.Sprintf("measure-progress-%s", g.key) } class="text-muted-foreground ml-auto text-xs font-medium">{ measureProgress(page, g) }</span>
+							@chevron()
+						</summary>
+						<div class="grid grid-cols-1 gap-3 pb-4 sm:grid-cols-2">
+							for _, kind := range g.kinds {
+								@measurementField(page, measurementFieldInput{Kind: kind, Guide: true})
+							}
+							<p class="text-muted-foreground text-xs sm:col-span-2">{ g.howTo }</p>
+						</div>
+					</details>
+				}
+			</div>
+			<div id="measure-tabs-panel-guide" role="tabpanel" aria-labelledby="measure-tabs-tab-guide" x-show="measureTab === 'guide'" x-cloak>
+				@measureGuide(page)
+			</div>
+		</div>
+		<p class="text-muted-foreground border-border-soft mt-2 border-t-2 pt-3 text-xs">Saves as you type.</p>
 	</section>
 }
 
-templ measurementField(page service.SizesPage, kind service.MeasurementKind) {
+type measurementFieldInput struct {
+	Kind  service.MeasurementKind
+	Guide bool
+}
+
+templ measurementField(page service.SizesPage, in measurementFieldInput) {
+	{{ kind := in.Kind }}
 	{{ m := measurementByKind(page, kind) }}
-	<div data-measure-field>
-		<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-foreground mb-1 block text-xs font-semibold">{ kind.Label() }</label>
+	<div
+		data-measure-field
+		if in.Guide {
+			@mouseenter={ fmt.Sprintf("hover = '%s'", kind) }
+			@mouseleave="hover = ''"
+			@focusin={ fmt.Sprintf("focus = '%s'", kind) }
+			@focusout="focus = ''"
+		}
+	>
+		<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-foreground mb-1 flex items-center gap-1.5 text-xs font-semibold">
+			if in.Guide {
+				@measureBadge(kind)
+			}
+			{ kind.Label() }
+		</label>
 		<div class="flex items-center gap-2">
 			<input
 				type="text"
@@ -616,6 +661,9 @@ templ measurementField(page service.SizesPage, kind service.MeasurementKind) {
 				hx-swap="innerHTML"
 				hx-sync={ measureSync }
 				aria-describedby={ fmt.Sprintf("measurement-%s-status", kind) }
+				if in.Guide {
+					x-ref={ fmt.Sprintf("measure_%s", kind) }
+				}
 				class={ sizesInputClass }
 			/>
 			<span class="text-muted-foreground w-6 text-sm">{ measurementSuffix(kind, page.Units) }</span>
@@ -625,6 +673,9 @@ templ measurementField(page service.SizesPage, kind service.MeasurementKind) {
 				updated { m.UpdatedAt.Format("2 Jan 2006") }
 			}
 		</p>
+		if in.Guide {
+			@measureEstimateLine(page, kind, false)
+		}
 	</div>
 }
 
@@ -634,4 +685,7 @@ templ MeasurementSaved(page service.SizesPage, kind service.MeasurementKind) {
 	if g.key != "" {
 		<span id={ fmt.Sprintf("measure-progress-%s", g.key) } hx-swap-oob="true" class="text-muted-foreground ml-auto text-xs font-medium">{ measureProgress(page, g) }</span>
 	}
+	@MeasureFigure(page, true)
+	@measureValueChip(page, kind, true)
+	@measureEstimateLine(page, kind, true)
 }

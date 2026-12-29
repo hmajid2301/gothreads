@@ -149,3 +149,50 @@ func TestE2ESizesFirstRun(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#sizes-setup")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#sizes-mine")).ToBeVisible())
 }
+
+func TestE2ESizesMeasureGuide(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("sizes-measure-guide@example.com"))
+	require.NoError(t, page.SetViewportSize(1440, 1000))
+	gotoAndWait(t, page, webappURL+"/sizes?step=done")
+	chestTape := page.Locator(`[data-tape="chest"]`)
+	waistTape := page.Locator(`[data-tape="waist"]`)
+
+	require.NoError(t, page.Locator("#measurement-chest").Focus())
+	require.NoError(t, expect.Locator(chestTape).ToHaveAttribute("data-lit", "true"))
+	require.NoError(t, expect.Locator(waistTape).Not().ToHaveAttribute("data-lit", "true"))
+	require.NoError(t, expect.Locator(waistTape).ToHaveClass(regexp.MustCompile(`\bopacity-30\b`)))
+
+	require.NoError(t, page.Locator("#measure-progress-lower").Click())
+	require.NoError(t, page.Locator("#measurement-waist").Focus())
+	require.NoError(t, page.Locator("#measurement-inside_leg").Hover())
+	require.NoError(t, expect.Locator(waistTape).ToHaveAttribute("data-lit", "true"))
+	require.NoError(t, expect.Locator(page.Locator(`[data-tape="inside_leg"]`)).Not().ToHaveAttribute("data-lit", "true"))
+	require.NoError(t, expect.Locator(page.Locator(`[data-tape="inside_leg"]`)).ToHaveClass(regexp.MustCompile(`\bopacity-30\b`)))
+
+	require.NoError(t, page.Locator("#measurement-chest").Fill("100"))
+	require.NoError(t, expect.Locator(page.Locator("#measurement-chest-status")).ToContainText("Saved"))
+	require.NoError(t, expect.Locator(page.Locator(`[data-value-tag="chest"]`)).ToContainText("100 cm"))
+
+	require.NoError(t, page.Locator("#measure-tabs-tab-guide").Click())
+	require.NoError(t, expect.Locator(page.Locator("#measure-tabs-panel-guide")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#measure-step-tag-chest")).ToContainText("100 cm"))
+	require.NoError(t, page.Locator("#measure-step-hips").Hover())
+	require.NoError(t, expect.Locator(page.Locator(`[data-tape="hips"]`)).ToHaveAttribute("data-lit", "true"))
+
+	require.NoError(t, page.Locator("#measure-step-inside_leg").Click())
+	field := page.Locator("#measurement-inside_leg")
+	require.NoError(t, expect.Locator(page.Locator("#measure-tabs-tab-numbers")).ToHaveAttribute("aria-selected", "true"))
+	require.NoError(t, expect.Locator(field).ToBeFocused())
+	require.NoError(t, expect.Locator(field).ToBeInViewport())
+	require.NoError(t, expect.Locator(page.Locator(`[data-tape="inside_leg"]`)).ToHaveAttribute("data-lit", "true"))
+
+	require.NoError(t, page.SetViewportSize(390, 844))
+	require.NoError(t, page.Locator("#measure-tabs-tab-guide").Click())
+	require.NoError(t, expect.Locator(page.Locator("#measure-figure")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator(`[data-value-tag="chest"]`)).ToBeVisible())
+	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
+	require.NoError(t, err)
+	require.Equal(t, true, fits)
+}

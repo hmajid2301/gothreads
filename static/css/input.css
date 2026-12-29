@@ -104,6 +104,11 @@
   --color-wear-due: #8A4B0C;
   --color-wear-overdue: #B8323F;
 
+  --color-tape-upper: #D6408A;
+  --color-tape-lower: #4F73D9;
+  --color-tape-feet: #2E8F55;
+  --color-tape-body: #B08600;
+
   --color-cat-tops: #FFA3CF;
   --color-cat-bottoms: #A9C1FF;
   --color-cat-shoes: #FF9A4D;
@@ -271,6 +276,11 @@
   --color-wear-overdue: #FF8FA3;
 
   --color-mark: #8A6A1E;
+
+  --color-tape-upper: #FF8FC4;
+  --color-tape-lower: #9DB4FF;
+  --color-tape-feet: #8FDCA8;
+  --color-tape-body: #FFD54A;
 
   --color-shadow: #6E5876;
   --color-foil: rgb(255 255 255 / 0.35);

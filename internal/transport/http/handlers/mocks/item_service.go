@@ -838,6 +838,72 @@ func (_c *MockItemService_GetItem_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// GetPhotoBackgroundJob provides a mock function for the type MockItemService
+func (_mock *MockItemService) GetPhotoBackgroundJob(ctx context.Context, in service.PhotoBackgroundJobInput) (service.ItemUpload, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPhotoBackgroundJob")
+	}
+
+	var r0 service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PhotoBackgroundJobInput) (service.ItemUpload, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PhotoBackgroundJobInput) service.ItemUpload); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.ItemUpload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.PhotoBackgroundJobInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_GetPhotoBackgroundJob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPhotoBackgroundJob'
+type MockItemService_GetPhotoBackgroundJob_Call struct {
+	*mock.Call
+}
+
+// GetPhotoBackgroundJob is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.PhotoBackgroundJobInput
+func (_e *MockItemService_Expecter) GetPhotoBackgroundJob(ctx any, in any) *MockItemService_GetPhotoBackgroundJob_Call {
+	return &MockItemService_GetPhotoBackgroundJob_Call{Call: _e.mock.On("GetPhotoBackgroundJob", ctx, in)}
+}
+
+func (_c *MockItemService_GetPhotoBackgroundJob_Call) Run(run func(ctx context.Context, in service.PhotoBackgroundJobInput)) *MockItemService_GetPhotoBackgroundJob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.PhotoBackgroundJobInput
+		if args[1] != nil {
+			arg1 = args[1].(service.PhotoBackgroundJobInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_GetPhotoBackgroundJob_Call) Return(itemUpload service.ItemUpload, err error) *MockItemService_GetPhotoBackgroundJob_Call {
+	_c.Call.Return(itemUpload, err)
+	return _c
+}
+
+func (_c *MockItemService_GetPhotoBackgroundJob_Call) RunAndReturn(run func(ctx context.Context, in service.PhotoBackgroundJobInput) (service.ItemUpload, error)) *MockItemService_GetPhotoBackgroundJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListArchivedItems provides a mock function for the type MockItemService
 func (_mock *MockItemService) ListArchivedItems(ctx context.Context) ([]service.Item, error) {
 	ret := _mock.Called(ctx)
@@ -1341,6 +1407,72 @@ func (_c *MockItemService_PublishItem_Call) Return(err error) *MockItemService_P
 }
 
 func (_c *MockItemService_PublishItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) error) *MockItemService_PublishItem_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// QueuePhotoBackground provides a mock function for the type MockItemService
+func (_mock *MockItemService) QueuePhotoBackground(ctx context.Context, in service.QueuePhotoBackgroundInput) (service.QueuedPhotoBackground, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for QueuePhotoBackground")
+	}
+
+	var r0 service.QueuedPhotoBackground
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.QueuePhotoBackgroundInput) (service.QueuedPhotoBackground, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.QueuePhotoBackgroundInput) service.QueuedPhotoBackground); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.QueuedPhotoBackground)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.QueuePhotoBackgroundInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_QueuePhotoBackground_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'QueuePhotoBackground'
+type MockItemService_QueuePhotoBackground_Call struct {
+	*mock.Call
+}
+
+// QueuePhotoBackground is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.QueuePhotoBackgroundInput
+func (_e *MockItemService_Expecter) QueuePhotoBackground(ctx any, in any) *MockItemService_QueuePhotoBackground_Call {
+	return &MockItemService_QueuePhotoBackground_Call{Call: _e.mock.On("QueuePhotoBackground", ctx, in)}
+}
+
+func (_c *MockItemService_QueuePhotoBackground_Call) Run(run func(ctx context.Context, in service.QueuePhotoBackgroundInput)) *MockItemService_QueuePhotoBackground_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.QueuePhotoBackgroundInput
+		if args[1] != nil {
+			arg1 = args[1].(service.QueuePhotoBackgroundInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_QueuePhotoBackground_Call) Return(queuedPhotoBackground service.QueuedPhotoBackground, err error) *MockItemService_QueuePhotoBackground_Call {
+	_c.Call.Return(queuedPhotoBackground, err)
+	return _c
+}
+
+func (_c *MockItemService_QueuePhotoBackground_Call) RunAndReturn(run func(ctx context.Context, in service.QueuePhotoBackgroundInput) (service.QueuedPhotoBackground, error)) *MockItemService_QueuePhotoBackground_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2352,6 +2484,63 @@ func (_c *MockItemService_SuggestSwatch_Call) Return(s string, err error) *MockI
 }
 
 func (_c *MockItemService_SuggestSwatch_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) (string, error)) *MockItemService_SuggestSwatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UndoPhotoBackground provides a mock function for the type MockItemService
+func (_mock *MockItemService) UndoPhotoBackground(ctx context.Context, in service.PhotoBackgroundJobInput) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UndoPhotoBackground")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PhotoBackgroundJobInput) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemService_UndoPhotoBackground_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UndoPhotoBackground'
+type MockItemService_UndoPhotoBackground_Call struct {
+	*mock.Call
+}
+
+// UndoPhotoBackground is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.PhotoBackgroundJobInput
+func (_e *MockItemService_Expecter) UndoPhotoBackground(ctx any, in any) *MockItemService_UndoPhotoBackground_Call {
+	return &MockItemService_UndoPhotoBackground_Call{Call: _e.mock.On("UndoPhotoBackground", ctx, in)}
+}
+
+func (_c *MockItemService_UndoPhotoBackground_Call) Run(run func(ctx context.Context, in service.PhotoBackgroundJobInput)) *MockItemService_UndoPhotoBackground_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.PhotoBackgroundJobInput
+		if args[1] != nil {
+			arg1 = args[1].(service.PhotoBackgroundJobInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_UndoPhotoBackground_Call) Return(err error) *MockItemService_UndoPhotoBackground_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemService_UndoPhotoBackground_Call) RunAndReturn(run func(ctx context.Context, in service.PhotoBackgroundJobInput) error) *MockItemService_UndoPhotoBackground_Call {
 	_c.Call.Return(run)
 	return _c
 }

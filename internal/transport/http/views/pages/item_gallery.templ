@@ -29,6 +29,24 @@ type ItemGalleryInput struct {
 	Item     service.Item
 	Editable bool
 	Pending  bool
+	OOB      bool
+	Removal  service.QueuedPhotoBackground
+}
+
+func galleryActive(images []galleryImage, pendingURL string) int {
+	for i, img := range images {
+		if img.URL == pendingURL {
+			return i
+		}
+	}
+	return 0
+}
+
+func galleryPhotoTarget(img galleryImage) string {
+	if img.PhotoID == "" {
+		return "cover"
+	}
+	return img.PhotoID
 }
 
 func GalleryCount(item service.Item) int {
@@ -41,12 +59,21 @@ templ ItemGallery(input ItemGalleryInput) {
 	<div
 		id="item-gallery"
 		data-images={ templ.JSONString(images) }
+		if input.OOB {
+			hx-swap-oob="true"
+		}
+		if input.Removal.SourceURL != "" {
+			hx-get={ fmt.Sprintf("/items/%s/photos/background/%s", item.ID, input.Removal.JobID) }
+			hx-trigger="every 2s"
+			hx-swap="outerHTML"
+		}
+		else
 		if input.Pending {
 			hx-get={ fmt.Sprintf("/items/%s/photos?have=%d", item.ID.String(), len(images)) }
 			hx-trigger="every 2s"
 			hx-swap="outerHTML"
 		}
-		x-data="{ images: JSON.parse($el.dataset.images), active: 0, zoom: false, prev() { this.active = (this.active - 1 + this.images.length) % this.images.length }, next() { this.active = (this.active + 1) % this.images.length } }"
+		x-data={ fmt.Sprintf("{ images: JSON.parse($el.dataset.images), active: %d, zoom: false, prev() { this.active = (this.active - 1 + this.images.length) %% this.images.length }, next() { this.active = (this.active + 1) %% this.images.length } }", galleryActive(images, input.Removal.SourceURL)) }
 		@keydown.escape.window="zoom = false"
 		class="flex flex-col gap-3"
 	>
@@ -81,10 +108,26 @@ templ ItemGallery(input ItemGalleryInput) {
 				}
 			}
 		</div>
-		if editable && len(item.Photos) > 0 {
-			<div class="flex justify-center">
+		if editable && len(images) > 0 {
+			<div class="flex flex-wrap justify-center gap-2">
+				if input.Removal.SourceURL == "" && len(item.Photos) < service.MaxItemPhotos {
+					for i, img := range images {
+						if service.CanRemovePhotoBackground(img.URL, img.Luminance) {
+							<button
+								type="button"
+								hx-post={ fmt.Sprintf("/items/%s/photos/%s/background", item.ID, galleryPhotoTarget(img)) }
+								hx-target="#item-gallery"
+								hx-swap="outerHTML"
+								hx-disabled-elt="this"
+								x-show={ fmt.Sprintf("active === %d", i) }
+								x-cloak
+								class="border-border bg-card text-foreground hover:bg-surface focus-visible:ring-primary-strong inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold focus-visible:ring-3 focus-visible:outline-none disabled:opacity-60"
+							>Remove background</button>
+						}
+					}
+				}
 				for i, img := range images {
-					if img.PhotoID == "" {
+					if img.PhotoID == "" && len(item.Photos) > 0 {
 						<button
 							type="button"
 							aria-disabled="true"
@@ -92,7 +135,7 @@ templ ItemGallery(input ItemGalleryInput) {
 							x-cloak
 							class="border-border-soft bg-surface text-muted-foreground inline-flex cursor-default items-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-sm font-semibold"
 						><span aria-hidden="true">★</span> Cover photo</button>
-					} else {
+					} else if img.PhotoID != "" && input.Removal.SourceURL == "" {
 						<button
 							type="button"
 							hx-post={ fmt.Sprintf("/items/%s/photos/%s/cover", item.ID.String(), img.PhotoID) }
@@ -124,7 +167,10 @@ templ ItemGallery(input ItemGalleryInput) {
 						if i == 0 && img.PhotoID == "" {
 							<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>
 						}
-						if editable && img.PhotoID != "" {
+						if img.URL == input.Removal.SourceURL {
+							<span role="status" class="border-border bg-highlight text-ink absolute inset-x-0 bottom-0 rounded-b-xl border-2 px-1 py-0.5 text-center text-xs leading-tight font-semibold">Removing background</span>
+						}
+						if editable && img.PhotoID != "" && input.Removal.SourceURL == "" {
 							<button
 								type="button"
 								hx-delete={ fmt.Sprintf("/items/%s/photos/%s", item.ID.String(), img.PhotoID) }

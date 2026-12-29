@@ -60,13 +60,14 @@ type AddItemPhotoInput struct {
 }
 
 type EnqueueItemPhotoInput struct {
-	Job            CreateJobInput
-	ItemID         uuid.UUID
-	SourceImageKey string
-	KeepBackground bool
-	MakeCover      bool
-	Replaces       uuid.UUID
-	AdoptSource    bool
+	Job              CreateJobInput
+	ItemID           uuid.UUID
+	SourceImageKey   string
+	KeepBackground   bool
+	MakeCover        bool
+	Replaces         uuid.UUID
+	AdoptSource      bool
+	ExistingPhotoURL string
 }
 
 type ProcessItemPhotoInput struct {
@@ -84,6 +85,7 @@ type CompleteItemPhotoJobInput struct {
 	BackgroundKept        bool
 	PhotoLuminance        *float32
 	PhotoSwatch           string
+	ExistingPhotoURL      string
 	MaxPhotos             int
 }
 
@@ -181,6 +183,10 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 	if job.Status == JobStatusCompleted {
 		return ItemPhoto{}, nil
 	}
+	state, err := jobpayloads.UnmarshalItemPhotoState(job.Payload)
+	if err != nil {
+		return ItemPhoto{}, fmt.Errorf("failed to read item photo job: %w: %w", ErrJobPermanent, err)
+	}
 	if err := newJobWorkflow(s.uploads).markProcessing(ctx, input.JobID); err != nil {
 		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrJobAlreadyCompleted) {
 			return ItemPhoto{}, nil
@@ -207,6 +213,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 
 	final, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
 		userID: user.UserID, photoItemID: input.ItemID, image: oriented, keepBackground: input.KeepBackground, itemEdit: true,
+		requireCutout: state.ExistingPhotoURL != "",
 	})
 	if err != nil {
 		return ItemPhoto{}, err
@@ -214,7 +221,7 @@ func (s *ItemService) ProcessItemPhoto(ctx context.Context, input ProcessItemPho
 
 	result, err := s.transactions.CompleteItemPhotoJob(ctx, CompleteItemPhotoJobInput{
 		JobID: input.JobID, UserID: user.UserID, ItemID: input.ItemID, UploadKey: final.key, MakeCover: input.MakeCover, MaxPhotos: MaxItemPhotos,
-		BackgroundKept: final.backgroundKept, PhotoLuminance: final.luminance, PhotoSwatch: final.swatch,
+		BackgroundKept: final.backgroundKept, PhotoLuminance: final.luminance, PhotoSwatch: final.swatch, ExistingPhotoURL: state.ExistingPhotoURL,
 	})
 	switch {
 	case errors.Is(err, ErrItemPhotoLimit):

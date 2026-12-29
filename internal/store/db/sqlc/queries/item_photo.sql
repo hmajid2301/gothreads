@@ -1,6 +1,15 @@
 -- name: LockItemForPhoto :one
 SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE;
 
+-- name: HasActivePhotoBackgroundJob :one
+SELECT EXISTS (
+    SELECT 1 FROM jobs
+    WHERE user_id = sqlc.arg(user_id)::uuid AND id <> sqlc.arg(new_job_id)::uuid
+      AND kind = 'item.photo' AND payload->>'item_id' = sqlc.arg(item_id)::text
+      AND payload->>'existing_photo_url' = sqlc.arg(source_url)::text
+      AND status IN ('pending', 'queued', 'processing', 'retrying') AND needs_operator_at IS NULL
+);
+
 -- name: CreateItemPhoto :one
 INSERT INTO item_photos (user_id, item_id, image_url)
 SELECT i.user_id, i.id, @image_url

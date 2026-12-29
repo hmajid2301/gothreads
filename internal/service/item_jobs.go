@@ -187,6 +187,7 @@ type finalImageInput struct {
 	image          []byte
 	keepBackground bool
 	itemEdit       bool
+	requireCutout  bool
 }
 
 func (in finalImageInput) key(ext string) string {
@@ -218,6 +219,10 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 	if !in.keepBackground {
 		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
 		if err == nil {
+			luminance := s.measureLuminance(ctx, cleanBytes)
+			if in.requireCutout && luminance == nil {
+				return finalImage{}, fmt.Errorf("failed to remove background: no cut-out returned: %w", ErrJobPermanent)
+			}
 			key := in.key(".png")
 			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", itemEdit: in.itemEdit}); err != nil {
 				return finalImage{}, fmt.Errorf("failed to upload cleaned image: %w", err)
@@ -226,7 +231,10 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 			if err != nil {
 				s.logger.WarnContext(ctx, "failed to measure cover photo colour", "error", err)
 			}
-			return finalImage{key: key, luminance: s.measureLuminance(ctx, cleanBytes), swatch: swatch}, nil
+			return finalImage{key: key, luminance: luminance, swatch: swatch}, nil
+		}
+		if in.requireCutout {
+			return finalImage{}, fmt.Errorf("failed to remove existing photo background: %w", err)
 		}
 	}
 

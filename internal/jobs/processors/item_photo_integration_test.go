@@ -92,6 +92,67 @@ func TestIntegrationItemPhoto_ProcessCover(t *testing.T) {
 	}
 }
 
+func TestIntegrationItemPhoto_ExistingBackground(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	q := db.New(pool)
+	storage := newIntegrationMemoryPhotoStorage()
+	svc := service.NewItemService(service.NewItemServiceInput{
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: q,
+		Transactions: appstore.NewItemTransactions(pool), Uploads: appstore.NewItemUploadStore(q),
+		Images: service.ItemImagePipeline{Storage: storage, BackgroundRemover: photoCutout(t)},
+	})
+	user := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user, IsAuthenticated: true})
+	const key, original = "items/source.png", "/images/items/source.png"
+	require.NoError(t, storage.UploadImage(ctx, user, mustCreateProcessorTestPNG(t), key, "image/png"))
+	for _, tc := range []struct{ name, cover, swatch, wantSwatch string }{
+		{name: "cover", cover: original, wantSwatch: "Navy"},
+		{name: "chosen swatch", cover: original, swatch: "Pink", wantSwatch: "Pink"},
+		{name: "detail", cover: "/images/other.png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item, err := svc.CreateItem(ctx, user, service.CreateItemInput{Name: "Oxford shirt", Category: "Tops", ImageURL: tc.cover, ColorSwatch: tc.swatch})
+			require.NoError(t, err)
+			if tc.cover != original {
+				_, err = q.CreateItemPhoto(ctx, db.CreateItemPhotoParams{ItemID: item.ID, ImageUrl: original, MaxPhotos: 8})
+				require.NoError(t, err)
+			}
+			job, err := q.CreateJob(ctx, db.CreateJobParams{
+				UserID: user, Kind: service.ItemPhotoJobKind, Status: db.JobStatusPending,
+				Payload: mustJSON(t, jobpayloads.ItemPhotoState{ItemID: item.ID.String(), ExistingPhotoURL: original}),
+			})
+			require.NoError(t, err)
+
+			cutout, err := svc.ProcessItemPhoto(ctx, service.ProcessItemPhotoInput{JobID: job.ID, ItemID: item.ID, SourceImageKey: key})
+			require.NoError(t, err)
+			saved, err := svc.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantSwatch, saved.ColorSwatch)
+			require.Equal(t, original, saved.Photos[0].ImageURL)
+			if tc.cover == original {
+				require.Equal(t, cutout.ImageURL, saved.ImageURL)
+				require.NotNil(t, saved.ImageLuminance)
+			} else {
+				require.Equal(t, tc.cover, saved.ImageURL)
+				require.Equal(t, cutout.ImageURL, saved.Photos[1].ImageURL)
+				require.NotNil(t, saved.Photos[1].Luminance)
+			}
+
+			require.NoError(t, svc.UndoPhotoBackground(ctx, service.PhotoBackgroundJobInput{ItemID: item.ID, JobID: job.ID}))
+			saved, err = svc.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			require.Equal(t, tc.cover, saved.ImageURL)
+			if tc.cover == original {
+				require.Empty(t, saved.Photos)
+			} else {
+				require.Len(t, saved.Photos, 1)
+				require.Equal(t, original, saved.Photos[0].ImageURL)
+			}
+		})
+	}
+}
+
 type cutoutBgRemover []byte
 
 func (r cutoutBgRemover) RemoveBackground(context.Context, []byte) ([]byte, error) {

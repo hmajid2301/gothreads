@@ -69,6 +69,35 @@ func (q *Queries) DeleteItemPhoto(ctx context.Context, arg DeleteItemPhotoParams
 	return image_url, err
 }
 
+const hasActivePhotoBackgroundJob = `-- name: HasActivePhotoBackgroundJob :one
+SELECT EXISTS (
+    SELECT 1 FROM jobs
+    WHERE user_id = $1::uuid AND id <> $2::uuid
+      AND kind = 'item.photo' AND payload->>'item_id' = $3::text
+      AND payload->>'existing_photo_url' = $4::text
+      AND status IN ('pending', 'queued', 'processing', 'retrying') AND needs_operator_at IS NULL
+)
+`
+
+type HasActivePhotoBackgroundJobParams struct {
+	UserID    uuid.UUID `json:"user_id"`
+	NewJobID  uuid.UUID `json:"new_job_id"`
+	ItemID    string    `json:"item_id"`
+	SourceUrl string    `json:"source_url"`
+}
+
+func (q *Queries) HasActivePhotoBackgroundJob(ctx context.Context, arg HasActivePhotoBackgroundJobParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActivePhotoBackgroundJob,
+		arg.UserID,
+		arg.NewJobID,
+		arg.ItemID,
+		arg.SourceUrl,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listItemPhotos = `-- name: ListItemPhotos :many
 SELECT id, image_url, created_at, photo_luminance
 FROM item_photos

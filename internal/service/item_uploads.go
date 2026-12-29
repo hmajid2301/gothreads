@@ -44,12 +44,13 @@ type ItemUploadCreatedItem struct {
 }
 
 type ItemUploadPhoto struct {
-	ItemID         uuid.UUID
-	ItemName       string
-	KeepBackground bool
-	PhotoURL       string
-	Cover          bool
-	BackgroundKept bool
+	ItemID           uuid.UUID
+	ItemName         string
+	KeepBackground   bool
+	PhotoURL         string
+	Cover            bool
+	BackgroundKept   bool
+	ExistingPhotoURL string
 }
 
 type ItemUpload struct {
@@ -243,7 +244,7 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		result := itemPhotoResult(row.Result)
 		upload.Photo = &ItemUploadPhoto{
 			ItemID: parseUUIDOrNil(state.ItemID), ItemName: state.ItemName, KeepBackground: state.KeepBackground,
-			PhotoURL: result.PhotoURL, Cover: result.Cover, BackgroundKept: result.BackgroundKept,
+			PhotoURL: result.PhotoURL, Cover: result.Cover, BackgroundKept: result.BackgroundKept, ExistingPhotoURL: state.ExistingPhotoURL,
 		}
 		return upload
 	case ItemImportLinkJobKind:
@@ -438,14 +439,15 @@ func (s *ItemService) retryableJob(ctx context.Context, userID, jobID uuid.UUID)
 		return JobSnapshot{}, fmt.Errorf("failed to find upload job %s: %w", jobID, ErrNotFound)
 	}
 	var retry struct {
-		RetriedAs string `json:"retried_as"`
+		RetriedAs        string `json:"retried_as"`
+		ExistingPhotoURL string `json:"existing_photo_url"`
 	}
 	if len(job.Payload) > 0 {
 		if err := json.Unmarshal(job.Payload, &retry); err != nil {
 			return JobSnapshot{}, fmt.Errorf("failed to read upload job %s payload: %w", jobID, err)
 		}
 	}
-	if job.NeedsOperator || (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || retry.RetriedAs != "" {
+	if job.NeedsOperator || (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || retry.RetriedAs != "" || retry.ExistingPhotoURL != "" {
 		return JobSnapshot{}, ErrUploadNotRetryable
 	}
 	if job.UserID == uuid.Nil {

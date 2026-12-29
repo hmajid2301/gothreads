@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"image"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"log/slog"
 	"math"
 	"net/http"
@@ -63,6 +63,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("POST /api/embed", stub{images: *images})
+	mux.HandleFunc("POST /api/remove", removeLightBackground)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("embed stub listening", "addr", *addr)
@@ -70,6 +71,35 @@ func main() {
 		slog.Error("failed to serve embed stub", "error", err)
 		os.Exit(1)
 	}
+}
+
+func removeLightBackground(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		http.Error(w, "missing image", http.StatusBadRequest)
+		return
+	}
+	defer func() { _ = file.Close() }()
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
+	photo, _, err := image.Decode(file)
+	if err != nil {
+		http.Error(w, "bad image", http.StatusBadRequest)
+		return
+	}
+	b := photo.Bounds()
+	cutout := image.NewNRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			px := photo.At(x, y)
+			r, g, b, _ := px.RGBA()
+			if min(r, g, b) < 0xf600 {
+				cutout.Set(x, y, px)
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_ = png.Encode(w, cutout)
 }
 
 func (s stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {

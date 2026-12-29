@@ -64,6 +64,9 @@ type ItemService interface {
 	CountPendingItemPhotos(ctx context.Context, userID, itemID uuid.UUID) (int, error)
 	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
 	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
+	QueuePhotoBackground(ctx context.Context, in service.QueuePhotoBackgroundInput) (service.QueuedPhotoBackground, error)
+	GetPhotoBackgroundJob(ctx context.Context, in service.PhotoBackgroundJobInput) (service.ItemUpload, error)
+	UndoPhotoBackground(ctx context.Context, in service.PhotoBackgroundJobInput) error
 }
 
 type OutfitGetter interface {

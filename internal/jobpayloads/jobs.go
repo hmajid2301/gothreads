@@ -254,6 +254,7 @@ type ItemPhotoState struct {
 	MakeCover         bool   `json:"make_cover,omitempty"`
 	RetriedAs         string `json:"retried_as,omitempty"`
 	FailReason        string `json:"fail_reason,omitempty"`
+	ExistingPhotoURL  string `json:"existing_photo_url,omitempty"`
 }
 
 type ItemPhotoResult struct {

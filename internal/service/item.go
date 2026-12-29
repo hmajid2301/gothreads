@@ -59,6 +59,7 @@ type ItemTransactions interface {
 	ItemJobCompleter
 	CompleteItemPhotoJob(ctx context.Context, input CompleteItemPhotoJobInput) (CompleteItemPhotoJobResult, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
+	UndoPhotoBackground(ctx context.Context, input UndoPhotoBackgroundInput) (bool, error)
 	CreateCopies(ctx context.Context, input CreateCopiesInput) ([]Item, error)
 	ArchiveCopies(ctx context.Context, input ArchiveCopiesInput) error
 	GroupCopies(ctx context.Context, input GroupCopiesInput) (uuid.UUID, error)

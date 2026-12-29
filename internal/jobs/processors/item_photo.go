@@ -41,6 +41,21 @@ func (p *ItemPhoto) Process(ctx context.Context, raw json.RawMessage) error {
 func (d *JobEnqueuer) EnqueueItemPhoto(ctx context.Context, input service.EnqueueItemPhotoInput) (service.JobSnapshot, error) {
 	input.Job.Kind = service.ItemPhotoJobKind
 	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, notRetryable: service.ErrUploadNotRetryable, inTx: func(q *db.Queries, jobID uuid.UUID) error {
+		if input.ExistingPhotoURL != "" {
+			if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
+				return fmt.Errorf("failed to lock existing photo item: %w", err)
+			}
+			active, err := q.HasActivePhotoBackgroundJob(ctx, db.HasActivePhotoBackgroundJobParams{
+				UserID: input.Job.UserID, NewJobID: jobID, ItemID: input.ItemID.String(), SourceUrl: input.ExistingPhotoURL,
+			})
+			if err != nil {
+				return fmt.Errorf("failed to check active removal jobs: %w", err)
+			}
+			if active {
+				return service.ErrPhotoBackgroundQueued
+			}
+			return nil
+		}
 		if input.AdoptSource {
 			return appstore.AdoptUploadOriginalForRetry(ctx, q, appstore.AdoptUploadOriginalInput{
 				Key: input.SourceImageKey, OldJobID: input.Replaces, NewJobID: jobID,

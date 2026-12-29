@@ -159,6 +159,33 @@ func TestE2EItem_EditPhotoAfterBoostedNavigation(t *testing.T) {
 	require.NoError(t, expect.Locator(img).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))
 }
 
+func TestE2EItem_RemoveExistingPhotoBackground(t *testing.T) {
+	t.Parallel()
+	const name = "Remove background"
+	email := uniqueEmail("photo-background@example.com")
+	page := setupTestWithLogin(t, email)
+	item := seedItemIDs(t, email, "cardigan")["cardigan"]
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/%s", webappURL, item))
+	waitForAlpine(t, page)
+	gallery := page.Locator("#item-gallery")
+	cover := gallery.Locator("img").First()
+	original, err := cover.GetAttribute("src")
+	require.NoError(t, err)
+	require.NotEmpty(t, original)
+
+	require.NoError(t, gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: name, Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(gallery.GetByText("Removing background")).ToBeVisible())
+	toast := page.Locator("#toast-container")
+	require.NoError(t, expect.Locator(toast).ToContainText("Background removed"))
+	require.NoError(t, expect.Locator(cover).Not().ToHaveAttribute("src", original))
+	require.NoError(t, expect.Locator(gallery.Locator("img[data-cutout]").First()).ToBeVisible())
+	require.NoError(t, expect.Locator(gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Show photo 2"})).ToBeVisible())
+
+	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
+	require.NoError(t, expect.Locator(cover).ToHaveAttribute("src", original))
+	require.NoError(t, expect.Locator(gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Show photo 2"})).ToHaveCount(0))
+}
+
 func openItemEdit(t *testing.T, page playwright.Page, name string) string {
 	t.Helper()
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

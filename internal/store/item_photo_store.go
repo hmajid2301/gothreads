@@ -91,6 +91,19 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 		if err != nil {
 			return fmt.Errorf("failed to get item for photo: %w", mapItemNotFound(err))
 		}
+		makeCover := input.MakeCover || item.Item.ImageUrl == nil || *item.Item.ImageUrl == ""
+		if input.ExistingPhotoURL != "" {
+			makeCover = item.Item.ImageUrl != nil && *item.Item.ImageUrl == input.ExistingPhotoURL
+			if !makeCover {
+				photos, err := q.ListItemPhotos(ctx, input.ItemID)
+				if err != nil {
+					return fmt.Errorf("failed to list photos for the original: %w", err)
+				}
+				if itemPhotoID(photos, input.ExistingPhotoURL) == uuid.Nil {
+					return service.ErrItemNotFound
+				}
+			}
+		}
 		if err := adoptItemImage(ctx, q, input.UploadKey); err != nil {
 			return err
 		}
@@ -109,7 +122,7 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 			return fmt.Errorf("failed to record item photo luminance: %w", err)
 		}
 		result.Photo = service.ItemPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: timeFromTimestamptz(row.CreatedAt), Luminance: input.PhotoLuminance}
-		if input.MakeCover || item.Item.ImageUrl == nil || *item.Item.ImageUrl == "" {
+		if makeCover {
 			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: row.ID}); err != nil {
 				return fmt.Errorf("failed to make item photo the cover: %w", err)
 			}
@@ -122,8 +135,10 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 			result.Photo.ID = uuid.Nil
 			result.BecameCover = true
 		}
-		if _, err := q.ClaimJobUploadOriginals(ctx, uuid.NullUUID{UUID: input.JobID, Valid: true}); err != nil {
-			return fmt.Errorf("failed to claim item photo original: %w", err)
+		if input.ExistingPhotoURL == "" {
+			if _, err := q.ClaimJobUploadOriginals(ctx, uuid.NullUUID{UUID: input.JobID, Valid: true}); err != nil {
+				return fmt.Errorf("failed to claim item photo original: %w", err)
+			}
 		}
 		jobResult, err := json.Marshal(jobpayloads.ItemPhotoResult{
 			PhotoURL: row.ImageUrl, Cover: result.BecameCover, BackgroundKept: input.BackgroundKept,
@@ -140,6 +155,60 @@ func (s *ItemTransactions) CompleteItemPhotoJob(ctx context.Context, input servi
 		return service.CompleteItemPhotoJobResult{}, fmt.Errorf("failed to save item photo job result: %w", err)
 	}
 	return result, nil
+}
+
+func (s *ItemTransactions) UndoPhotoBackground(ctx context.Context, input service.UndoPhotoBackgroundInput) (bool, error) {
+	var changedCover bool
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if _, err := q.LockItemForPhoto(ctx, input.ItemID); err != nil {
+			return mapItemNotFound(err)
+		}
+		item, err := q.GetItem(ctx, input.ItemID)
+		if err != nil {
+			return mapItemNotFound(err)
+		}
+		photos, err := q.ListItemPhotos(ctx, input.ItemID)
+		if err != nil {
+			return err
+		}
+		var cover string
+		if item.Item.ImageUrl != nil {
+			cover = *item.Item.ImageUrl
+		}
+		originalID := itemPhotoID(photos, input.OriginalURL)
+		if input.OriginalURL != cover && originalID == uuid.Nil {
+			return service.ErrItemNotFound
+		}
+		cutoutID := itemPhotoID(photos, input.CutoutURL)
+		if cover == input.CutoutURL {
+			if _, err := q.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: input.ItemID, ID: originalID}); err != nil {
+				return mapItemNotFound(err)
+			}
+			cutoutID, changedCover = originalID, true
+		}
+		if cutoutID == uuid.Nil {
+			return service.ErrItemNotFound
+		}
+		url, err := q.DeleteItemPhoto(ctx, db.DeleteItemPhotoParams{ItemID: input.ItemID, ID: cutoutID})
+		if err != nil {
+			return mapItemNotFound(err)
+		}
+		return retireItemImage(ctx, q, url)
+	})
+	if err != nil {
+		return false, fmt.Errorf("failed to undo photo background removal: %w", err)
+	}
+	return changedCover, nil
+}
+
+func itemPhotoID(photos []db.ListItemPhotosRow, url string) uuid.UUID {
+	for _, photo := range photos {
+		if photo.ImageUrl == url {
+			return photo.ID
+		}
+	}
+	return uuid.Nil
 }
 
 func mapItemNotFound(err error) error {

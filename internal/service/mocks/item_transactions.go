@@ -486,3 +486,69 @@ func (_c *MockItemTransactions_RecordReplacementImage_Call) RunAndReturn(run fun
 	_c.Call.Return(run)
 	return _c
 }
+
+// UndoPhotoBackground provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) UndoPhotoBackground(ctx context.Context, input service.UndoPhotoBackgroundInput) (bool, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UndoPhotoBackground")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UndoPhotoBackgroundInput) (bool, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UndoPhotoBackgroundInput) bool); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.UndoPhotoBackgroundInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemTransactions_UndoPhotoBackground_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UndoPhotoBackground'
+type MockItemTransactions_UndoPhotoBackground_Call struct {
+	*mock.Call
+}
+
+// UndoPhotoBackground is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.UndoPhotoBackgroundInput
+func (_e *MockItemTransactions_Expecter) UndoPhotoBackground(ctx any, input any) *MockItemTransactions_UndoPhotoBackground_Call {
+	return &MockItemTransactions_UndoPhotoBackground_Call{Call: _e.mock.On("UndoPhotoBackground", ctx, input)}
+}
+
+func (_c *MockItemTransactions_UndoPhotoBackground_Call) Run(run func(ctx context.Context, input service.UndoPhotoBackgroundInput)) *MockItemTransactions_UndoPhotoBackground_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.UndoPhotoBackgroundInput
+		if args[1] != nil {
+			arg1 = args[1].(service.UndoPhotoBackgroundInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_UndoPhotoBackground_Call) Return(b bool, err error) *MockItemTransactions_UndoPhotoBackground_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockItemTransactions_UndoPhotoBackground_Call) RunAndReturn(run func(ctx context.Context, input service.UndoPhotoBackgroundInput) (bool, error)) *MockItemTransactions_UndoPhotoBackground_Call {
+	_c.Call.Return(run)
+	return _c
+}

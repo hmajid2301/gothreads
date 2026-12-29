@@ -29,20 +29,21 @@ func TestUnitCalendarPage(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "month view opens days in the panel beside the grid instead of a drawer",
+			name: "month view opens days in the same drawer as the week",
 			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: []service.OutfitDay{
 				{Day: today.AddDate(0, 0, -2), Status: service.OutfitDayWorn}, {Day: today.AddDate(0, 0, 2), Status: service.OutfitDayPlanned},
 			}},
 			want: []string{
-				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-panel"`,
-				`hx-push-url="/calendar?day=2026-12-10"`, `hx-sync="#day-panel:replace"`,
-				`aria-label="Selected day"`, `id="day-panel"`, "data-day-pane", `hx-disinherit="*"`, `hx-trigger="load"`,
+				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-editor"`,
+				`aria-labelledby="day-editor-title"`, `id="day-editor"`, "data-day-pane", "data-day-spotlight", "shadow-spotlight",
+				`@day-editor-toggle="drawerOpen = $event.detail.open"`, `:class="drawerOpen && 'lg:pr-116'"`,
+				`hx-get="/calendar?month=2026-12" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body"`,
 				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", `<span class="hidden htmx-request:inline">Filling 20 days…</span>`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
 				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
 				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
 				`data-this-week aria-label="This week"`,
 			},
-			missing: []string{`aria-labelledby="day-editor-title"`, `id="day-editor"`, `hx-target="#day-editor"`, ">Today</a>", ">This week</span>"},
+			missing: []string{`id="day-panel"`, "hx-push-url", "Empty days ahead", ">Today</a>", ">This week</span>", `hx-trigger="load" :hx-vals`},
 		},
 		{
 			name:    "nothing to fill says why",
@@ -57,24 +58,25 @@ func TestUnitCalendarPage(t *testing.T) {
 			missing: []string{"Every day ahead has an outfit."},
 		},
 		{
-			name: "a month away from today links back to it",
-			view: pages.CalendarView{Anchor: month.AddDate(0, 1, 0), Today: today, Selected: month.AddDate(0, 1, 0), Grid: pages.MonthGrid(month.AddDate(0, 1, 0))},
-			want: []string{`>January 2027</h1>`, `>Today</a>`, `<b class="text-foreground font-semibold">31</b> empty days to plan`},
+			name:    "a month away from today links back to it",
+			view:    pages.CalendarView{Anchor: month.AddDate(0, 1, 0), Today: today, Selected: month.AddDate(0, 1, 0), Grid: pages.MonthGrid(month.AddDate(0, 1, 0))},
+			want:    []string{`>January 2027</h1>`, `>Today</a>`, `<b class="text-foreground font-semibold">31</b> empty days to plan`},
 			missing: []string{"data-this-week", "days logged"},
 		},
 		{
 			name: "week view stacks days on phones, lays them out in columns on desktop and keeps the drawer",
 			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
 			want: []string{
-				"grid-cols-1 gap-2 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`,
+				"grid-cols-1 gap-2 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`,
+				`:class="drawerOpen &amp;&amp; selected === &#34;2026-12-10&#34; &amp;&amp; &#39;outline-primary outline-4 outline-offset-4&#39;"`, "data-day-spotlight",
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
 			},
 			missing: []string{"Calendar key", `id="day-panel"`, "hx-push-url", ">Today</a>", "data-this-week"},
 		},
 		{
-			name: "another week links back to today",
-			view: pages.CalendarView{Anchor: today.AddDate(0, 0, 7), Today: today, Selected: today.AddDate(0, 0, 7), Week: true, Grid: pages.WeekGrid(today.AddDate(0, 0, 7))},
-			want: []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-17"`, "Fill 7 empty days"},
+			name:    "another week links back to today",
+			view:    pages.CalendarView{Anchor: today.AddDate(0, 0, 7), Today: today, Selected: today.AddDate(0, 0, 7), Week: true, Grid: pages.WeekGrid(today.AddDate(0, 0, 7))},
+			want:    []string{`>14 – 20 December</h1>`, `href="/calendar?view=week&amp;date=2026-12-10"`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-17"`, "Fill 7 empty days"},
 			missing: []string{">This week</span>"},
 		},
 		{
@@ -103,6 +105,13 @@ func TestUnitCalendarPage(t *testing.T) {
 			},
 		},
 		{
+			name: "a picked day opens the drawer on load",
+			view: pages.CalendarView{Anchor: today, Today: today, Selected: today.AddDate(0, 0, 2), Week: true, Open: true, Grid: pages.WeekGrid(today)},
+			want: []string{
+				`hx-get="/calendar/days/2026-12-12/edit?panel=1&amp;view=week" hx-trigger="load"`, `data-day-editor-fallback="day-edit-2026-12-12"`,
+			},
+		},
+		{
 			name:    "month view has no day picker or glance",
 			view:    pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), ShowGlance: true},
 			missing: []string{`aria-label="Pick a day"`, "at a glance", "max-lg:hidden"},
@@ -114,63 +123,6 @@ func TestUnitCalendarPage(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.Calendar(tt.view))
-			for _, s := range tt.want {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.missing {
-				assert.NotContains(t, html, s)
-			}
-		})
-	}
-}
-
-func TestUnitCalendarEmptyDaysList(t *testing.T) {
-	t.Parallel()
-
-	month := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
-	planned := []service.OutfitDay{{Day: time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayPlanned}}
-
-	tests := []struct {
-		name    string
-		page    templ.Component
-		want    []string
-		missing []string
-	}{
-		{
-			name: "month panel lists the empty days ahead with a plan button and a forecast slot",
-			page: pages.Calendar(pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month), Days: planned}),
-			want: []string{
-				`id="calendar-empty-days"`, `aria-labelledby="calendar-empty-days-title"`, "Empty days ahead", ">Sun 27<", ">Thu 31<", `id="forecast-ahead-2026-12-27"`,
-				`hx-get="/calendar/forecast?days=2026-12-27,2026-12-28,2026-12-29,2026-12-31"`,
-				`aria-label="Plan Sunday 27 December"`, `hx-get="/calendar/days/2026-12-27/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-27"`,
-				`@click="selected = &#34;2026-12-27&#34;"`, "＋ Plan",
-			},
-			missing: []string{">Wed 30<", `id="forecast-ahead-2026-12-30"`},
-		},
-		{
-			name:    "a past month keeps an empty slot for the summary to fill",
-			page:    pages.Calendar(pages.CalendarView{Anchor: month, Today: time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC), Selected: month, Grid: pages.MonthGrid(month)}),
-			want:    []string{`id="calendar-empty-days"`},
-			missing: []string{"Empty days ahead", "calendar-empty-days-title"},
-		},
-		{
-			name:    "week view has no list",
-			page:    pages.Calendar(pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)}),
-			missing: []string{"calendar-empty-days"},
-		},
-		{
-			name: "summary refreshes the list out of band",
-			page: pages.CalendarSummary(pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month), Days: planned}),
-			want: []string{`id="calendar-empty-days" hx-swap-oob="true"`, ">Sun 27<"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, tt.page)
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -323,10 +275,10 @@ func TestUnitDayCell(t *testing.T) {
 			name: "empty past day selects itself with no outfit or prompt",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true},
 			want: []string{
-				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1"`, `hx-push-url="/calendar?day=2026-12-01"`, `@click="selected = &#34;2026-12-01&#34;"`,
+				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1"`, `hx-target="#day-editor"`, `@click="selected = &#34;2026-12-01&#34;"`,
 				"border-border-soft border-2", "has-aria-pressed:outline-3",
 			},
-			missing: []string{"data-outfit-unit", "＋", ":class=", "data-worn-mark"},
+			missing: []string{"data-outfit-unit", "＋", ":class=", "data-worn-mark", "hx-push-url"},
 		},
 		{
 			name:    "empty future day offers to plan with a forecast skeleton",
@@ -396,9 +348,9 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{`aria-label="Show Tuesday 1 December`, "Going out"},
 		},
 		{
-			name: "week day shows the main outfit and a more chip",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
-			want: []string{"data-week-slots", ">Going out</span>", "+2 more", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			name:    "week day shows the main outfit and a more chip",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
+			want:    []string{"data-week-slots", ">Going out</span>", "+2 more", `hx-get="/calendar/days/2026-12-01/edit?panel=1&amp;view=week"`},
 			missing: []string{"Lounging", "bg-secondary text-ink shadow-sm", "data-outfit-collage"},
 		},
 		{
@@ -417,14 +369,14 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"data-extras", "no top"},
 		},
 		{
-			name:    "a week day hides on phones until it's picked",
-			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, PhoneHidden: true},
-			want:    []string{`min-w-0 max-lg:hidden" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
+			name: "a week day hides on phones until it's picked",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, PhoneHidden: true},
+			want: []string{`min-w-0 max-lg:hidden" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
 		},
 		{
-			name:    "the picked week day shows on phones",
-			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
-			want:    []string{`min-w-0" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
+			name: "the picked week day shows on phones",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
+			want: []string{`min-w-0" :class="{ &#39;max-lg:hidden&#39;: selected !== &#34;2026-12-01&#34; }"`},
 		},
 		{
 			name:    "today in the week gets the date disc",
@@ -504,7 +456,7 @@ func TestUnitDayPane(t *testing.T) {
 				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `aria-label="Work Shirt`, "data-outfit-collage",
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
 			},
-			missing: []string{"Wore it", "Mark worn"},
+			missing: []string{"Wore it", "Mark worn", "data-day-step"},
 		},
 		{
 			name: "today offers wore it and mark worn on planned entries",
@@ -548,14 +500,30 @@ func TestUnitDayPane(t *testing.T) {
 				fmt.Sprintf(`hx-post="/calendar/days/2026-12-10/entries/%s/worn?panel=1"`, plannedToday.ID),
 				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-10/entries/%s?panel=1"`, plannedToday.ID),
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/occasions?panel=1"`, plannedToday.ID),
-				`hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-trigger="calendar-days-filled from:body"`, `hx-target="#day-panel"`,
+				"move between days",
 			},
 		},
 		{
-			name:    "week pane posts new entries back to the week",
+			name: "a month pane steps within the month over htmx and to another month by link",
+			in:   pages.DayPaneInput{Day: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), Cutoff: today, Panel: true},
+			want: []string{
+				`href="/calendar?day=2026-12-30" data-day-step="-1" hx-get="/calendar/days/2026-12-30/edit?panel=1"`, `@click="selected = &#34;2026-12-30&#34;"`,
+				`aria-label="Previous day, Wednesday 30 December"`, `href="/calendar?day=2027-01-01" data-day-step="1" aria-label="Next day, Friday 1 January"`,
+			},
+		},
+		{
+			name: "a week pane crosses into the next week by link",
+			in:   pages.DayPaneInput{Day: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Cutoff: today, Week: true, Panel: true, Outfits: []service.Outfit{work}},
+			want: []string{
+				`hx-post="/calendar/entries?panel=1&amp;view=week"`, `hx-get="/calendar/days/2026-12-12/edit?panel=1&amp;view=week"`,
+				`href="/calendar?view=week&amp;day=2026-12-14" data-day-step="1" aria-label`,
+			},
+		},
+		{
+			name:    "week pane outside the drawer posts new entries back to the week",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Week: true, Outfits: []service.Outfit{work}},
 			want:    []string{`hx-post="/calendar/entries?view=week"`},
-			missing: []string{"panel=1", "calendar-days-filled"},
+			missing: []string{"panel=1", "calendar-days-filled", "data-day-step"},
 		},
 		{
 			name:    "outfits already on the day are not offered again",

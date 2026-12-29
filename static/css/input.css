@@ -136,6 +136,7 @@
   --color-swatch-stripes: #5B8FA8;
 
   --color-shadow: #3A1F3D;
+  --color-scrim: color-mix(in srgb, var(--color-ink) 50%, transparent);
   --color-foil: rgb(255 255 255 / 0.8);
   --shadow-sm: 2px 2px 0 var(--color-shadow);
   --shadow-card: 5px 5px 0 var(--color-shadow);
@@ -149,6 +150,7 @@
   --shadow-btn-accent-active: 1px 1px 0 var(--color-shadow);
   --shadow-fab: 4px 4px 0 var(--color-shadow);
   --shadow-inset: inset 0 2px 0 rgba(58, 31, 61, 0.08);
+  --shadow-spotlight: 0 0 0 100vmax var(--color-scrim);
   --inset-shadow-tabs: inset 0 -2px 0 var(--color-border);
 
   --radius-card: 22px;
@@ -271,6 +273,7 @@
 
   --color-shadow: #6E5876;
   --color-foil: rgb(255 255 255 / 0.35);
+  --color-scrim: color-mix(in srgb, #0B060C 72%, transparent);
 
   color-scheme: dark;
 }

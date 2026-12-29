@@ -282,22 +282,3 @@ func (v CalendarView) fillWhy() string {
 		return "No days left to plan this month."
 	}
 }
-
-const emptyDaysShown = 5
-
-func (v CalendarView) emptyDaysAhead() []time.Time {
-	empty := v.FillDates()
-	return empty[:min(len(empty), emptyDaysShown)]
-}
-
-func aheadForecastURL(days []time.Time) string {
-	dates := make([]string, len(days))
-	for i, d := range days {
-		dates[i] = d.Format(time.DateOnly)
-	}
-	return fmt.Sprintf("/calendar/forecast?days=%s", strings.Join(dates, ","))
-}
-
-func aheadForecastID(day time.Time) string {
-	return fmt.Sprintf("forecast-ahead-%s", day.Format(time.DateOnly))
-}

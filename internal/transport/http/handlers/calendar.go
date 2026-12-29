@@ -169,8 +169,17 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 
 	view := pages.CalendarView{Today: today, Week: weekRequested(r.URL.Query())}
 	focus := today
+	picked, err := parseOptionalDate(r.URL.Query().Get("day"), time.Time{})
+	if err != nil {
+		http.Error(w, "Invalid date", http.StatusBadRequest)
+		return view, false
+	}
 	if view.Week {
-		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
+		fallback := today
+		if !picked.IsZero() {
+			fallback, focus = picked, picked
+		}
+		day, err := parseOptionalDate(r.URL.Query().Get("date"), fallback)
 		if err != nil {
 			http.Error(w, "Invalid date", http.StatusBadRequest)
 			return view, false
@@ -178,11 +187,6 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 		view.Anchor = day
 		view.Grid = pages.WeekGrid(day)
 	} else {
-		picked, err := parseOptionalDate(r.URL.Query().Get("day"), time.Time{})
-		if err != nil {
-			http.Error(w, "Invalid date", http.StatusBadRequest)
-			return view, false
-		}
 		fallback := today
 		if !picked.IsZero() {
 			fallback = picked
@@ -198,6 +202,7 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 		}
 	}
 	view.Selected = selectedDay(view, focus)
+	view.Open = !picked.IsZero() && view.Selected.Equal(picked)
 
 	days, err := h.calendar.ListRange(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 	if err != nil {
@@ -330,10 +335,6 @@ func selectedDay(view pages.CalendarView, today time.Time) time.Time {
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if listed := r.URL.Query().Get("days"); listed != "" {
-		h.showAheadForecast(w, r, listed)
-		return
-	}
 	from, to, ok := h.parseForecastRange(w, r)
 	if !ok {
 		return
@@ -345,31 +346,6 @@ func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.ForecastBadges(from, to, clock.Today(ctx), forecast)).ServeHTTP(w, r)
-}
-
-func (h *CalendarHandler) showAheadForecast(w http.ResponseWriter, r *http.Request, listed string) {
-	ctx := r.Context()
-	parts := strings.Split(listed, ",")
-	if len(parts) > forecastWindowDays {
-		http.Error(w, "Too many days", http.StatusBadRequest)
-		return
-	}
-	days := make([]time.Time, len(parts))
-	for i, p := range parts {
-		day, err := time.Parse(time.DateOnly, p)
-		if err != nil {
-			http.Error(w, "Invalid date", http.StatusBadRequest)
-			return
-		}
-		days[i] = day
-	}
-
-	forecast, err := h.weather.Forecast(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
-	}
-
-	templ.Handler(pages.AheadForecasts(days, clock.Today(ctx), forecast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) {

@@ -9,19 +9,31 @@ import (
 	"gothreads/internal/service"
 )
 
-func calendarDayEditorURL(day time.Time, week bool) string {
-	return dayURL(day, "/edit", week)
+func paneQuery(week, panel bool) string {
+	switch {
+	case week && panel:
+		return "?panel=1&view=week"
+	case week:
+		return "?view=week"
+	case panel:
+		return "?panel=1"
+	default:
+		return ""
+	}
 }
 
-func DayPanelURL(day time.Time) string {
-	return fmt.Sprintf("/calendar/days/%s/edit?panel=1", day.Format(time.DateOnly))
+func CalendarDayEditorURL(day time.Time, week bool) string {
+	return fmt.Sprintf("/calendar/days/%s/edit%s", day.Format(time.DateOnly), paneQuery(week, true))
 }
 
-func PanelSwapItemsURL(entryID uuid.UUID) string {
-	return fmt.Sprintf("%s?panel=1", SwapItemsURL(entryID))
+func PanelSwapItemsURL(entryID uuid.UUID, week bool) string {
+	return fmt.Sprintf("%s%s", SwapItemsURL(entryID), paneQuery(week, true))
 }
 
-func dayPushURL(day time.Time) string {
+func CalendarDayLink(day time.Time, week bool) string {
+	if week {
+		return fmt.Sprintf("/calendar?view=week&day=%s", day.Format(time.DateOnly))
+	}
 	return fmt.Sprintf("/calendar?day=%s", day.Format(time.DateOnly))
 }
 
@@ -33,14 +45,7 @@ func entryMutationURL(day time.Time, week bool, id uuid.UUID, suffix string) str
 }
 
 func (in DayPaneInput) query() string {
-	switch {
-	case in.Week:
-		return "?view=week"
-	case in.Panel:
-		return "?panel=1"
-	default:
-		return ""
-	}
+	return paneQuery(in.Week, in.Panel)
 }
 
 func (in DayPaneInput) entryURL(id uuid.UUID, suffix string) string {

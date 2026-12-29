@@ -125,7 +125,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 		notInBody   []string
 	}{
 		{
-			name:  "panel swap redraws the panel and the cell",
+			name:  "a month drawer swap redraws the drawer and the month cell",
 			query: "?panel=1",
 			setupMock: func(deps conflictDeps) {
 				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
@@ -135,10 +135,27 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			},
 			wantTrigger: "calendar-day-changed",
 			wantInBody: []string{
-				`id="day-panel" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
-				`id="day-2026-12-25" hx-swap-oob="true"`, "Swapped a piece for today", ">Undo</button>",
-				fmt.Sprintf(`/calendar/entries/%s/items?panel=1`, entryID), undoVals,
+				`id="day-editor" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
+				`id="day-2026-12-25" hx-swap-oob="true"`, "md:min-h-24", "Swapped a piece for today", ">Undo</button>",
+				fmt.Sprintf(`/calendar/entries/%s/items?panel=1"`, entryID), undoVals,
 			},
+			notInBody: []string{"day-panel", "lg:min-h-64"},
+		},
+		{
+			name:  "a week drawer swap keeps the week cell and the week query",
+			query: "?panel=1&view=week",
+			setupMock: func(deps conflictDeps) {
+				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
+				deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
+				deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
+			},
+			wantTrigger: "calendar-day-changed",
+			wantInBody: []string{
+				`id="day-editor" hx-swap-oob="innerHTML"`, `id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-64",
+				fmt.Sprintf(`/calendar/entries/%s/items?panel=1&amp;view=week`, entryID),
+			},
+			notInBody: []string{"md:min-h-24"},
 		},
 		{
 			name:        "drawer swap closes the drawer and leaves the panel out",

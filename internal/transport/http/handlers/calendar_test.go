@@ -68,7 +68,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?view=week&amp;date=2026-12-21"`, `href="/calendar?view=week&amp;date=2027-01-04"`,
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "lg:min-h-64", `id="calendar-grid"`,
+				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?panel=1&amp;view=week"`, "lg:min-h-64", `id="calendar-grid"`,
 				`hx-get="/calendar/summary?view=week&amp;date=2026-12-31"`, `hx-post="/calendar/fill?view=week&amp;date=2026-12-31"`, "Fill 6 empty days",
 				">December at a glance</h2>",
 			},
@@ -106,8 +106,8 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{">November 2026</h1>", `id="day-panel"`, `href="/calendar?month=2026-11" aria-current="page"`},
-			wantNotInBody: []string{"at a glance", `aria-label="Pick a day"`},
+			wantInBody:    []string{">November 2026</h1>", `id="day-editor"`, `href="/calendar?month=2026-11" aria-current="page"`},
+			wantNotInBody: []string{"at a glance", `aria-label="Pick a day"`, `id="day-panel"`, `hx-trigger="load" :hx-vals`},
 		},
 		{
 			name:  "the week still shows when the glance fails to load",
@@ -152,14 +152,34 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantNotInBody: []string{"Every day ahead has an outfit."},
 		},
 		{
-			name:  "a day picks its month and opens in the panel",
+			name:  "a day picks its month and opens in the drawer",
 			query: "?day=2026-11-20",
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
 			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"November 2026", `selected: &#34;2026-11-20&#34;`, `id="day-panel"`, `hx-get="/calendar/days/2026-11-20/edit?panel=1" hx-trigger="load"`},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"November 2026", `selected: &#34;2026-11-20&#34;`, `id="day-editor"`, `hx-get="/calendar/days/2026-11-20/edit?panel=1" hx-trigger="load"`},
+			wantNotInBody: []string{`id="day-panel"`},
 		},
+		{
+			name:  "a day in the week view picks its week and opens in the drawer",
+			query: "?view=week&day=2027-01-04",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{">4 – 10 January</h1>", `selected: &#34;2027-01-04&#34;`, `hx-get="/calendar/days/2027-01-04/edit?panel=1&amp;view=week" hx-trigger="load"`},
+		},
+		{
+			name:          "a day outside the requested week does not open the drawer",
+			query:         "?view=week&date=2026-11-20&day=2026-12-25",
+			setupMock:     anyRange,
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{">16 – 22 November</h1>", `selected: &#34;2026-11-16&#34;`},
+			wantNotInBody: []string{`hx-trigger="load" :hx-vals`},
+		},
+
 		{
 			name:          "a late day links to the next month without skipping a short one",
 			query:         "?day=2027-01-31",
@@ -202,6 +222,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantInBody: []string{"February 2020", `selected: &#34;2020-02-01&#34;`},
 		},
 		{name: "invalid day", query: "?day=nope", wantStatus: http.StatusBadRequest},
+		{name: "invalid week day", query: "?view=week&day=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid week date", query: "?view=week&date=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
 		{
@@ -267,9 +288,8 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			wantInBody: []string{
 				`id="calendar-fill" hx-swap-oob="true"`, "Fill 9 empty days",
 				`id="calendar-summary" hx-swap-oob="true"`, ">1 of 20</b> days logged", ">9</b> empty days ahead",
-				`id="calendar-empty-days" hx-swap-oob="true"`,
 			},
-			wantNotInBody: []string{`id="calendar-grid"`},
+			wantNotInBody: []string{`id="calendar-grid"`, "calendar-empty-days"},
 		},
 		{
 			name:  "a cleared plan frees a day to fill",
@@ -765,18 +785,6 @@ func TestUnitCalendarHandler_ShowForecast(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{fmt.Sprintf(`id="forecast-%s"`, key(today))},
 		},
-		{
-			name:  "listed days get their own slots",
-			query: fmt.Sprintf("?days=%s,%s", key(yesterday), key(tomorrow)),
-			setupMock: func(weather *mocks.MockCalendarForecaster) {
-				weather.EXPECT().Forecast(mock.Anything).Return(forecast, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{fmt.Sprintf(`id="forecast-ahead-%s" hx-swap-oob="true"`, key(tomorrow)), "🌧️ 10°"},
-			notInBody:  []string{fmt.Sprintf(`id="forecast-%s"`, key(tomorrow)), "forecast-ahead-" + key(yesterday)},
-		},
-		{name: "invalid listed day", query: "?days=2026-12-01,soon", wantStatus: http.StatusBadRequest},
-		{name: "too many listed days", query: "?days=" + strings.Repeat("2026-12-01,", 7) + "2026-12-01", wantStatus: http.StatusBadRequest},
 		{name: "invalid month", query: "?month=nope", wantStatus: http.StatusBadRequest},
 		{name: "invalid range", query: "?from=2026-12-01&to=nope", wantStatus: http.StatusBadRequest},
 		{name: "range too long", query: "?from=2026-01-01&to=2026-12-31", wantStatus: http.StatusBadRequest},
@@ -870,7 +878,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week keeps column cells", query: "?view=week", want: []string{"/edit?view=week", "lg:min-h-64 lg:p-2"}, missing: []string{"md:min-h-24"}},
+		{name: "week keeps column cells", query: "?view=week", want: []string{"/edit?panel=1&amp;view=week", "lg:min-h-64 lg:p-2"}, missing: []string{"md:min-h-24"}},
 		{name: "month keeps small cells", query: "", want: []string{"md:min-h-24"}, missing: []string{"view=week"}},
 	}
 

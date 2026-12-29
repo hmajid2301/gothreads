@@ -142,7 +142,7 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 	}
 	undo := components.ToastAction{Label: "Undo", PutURL: pages.SwapItemsURL(entryID), Vals: pages.SwapVals(day, previous)}
 	if isPanel(r) {
-		undo.PutURL = pages.PanelSwapItemsURL(entryID)
+		undo.PutURL = pages.PanelSwapItemsURL(entryID, isWeekView(r))
 		h.renderPanelSwap(w, r, day, components.ToastWithAction(toast, components.ToastSuccess, undo))
 		return
 	}
@@ -158,13 +158,14 @@ func (h *CalendarHandler) renderPanelSwap(w http.ResponseWriter, r *http.Request
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
 		return
 	}
-	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: day, Cutoff: h.cutoff(ctx, ""), Panel: true, Entries: entries})
+	week := isWeekView(r)
+	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: day, Cutoff: h.cutoff(ctx, ""), Week: week, Panel: true, Entries: entries})
 	if !ok {
 		return
 	}
-	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Trip: pane.Trip, Entries: entries}
+	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
-	templ.Handler(templ.Join(pages.DayPanelOOB(pane), pages.DayCell(cell), toast)).ServeHTTP(w, r)
+	templ.Handler(templ.Join(pages.DayEditorOOB(pane), pages.DayCell(cell), toast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) entryError(w http.ResponseWriter, r *http.Request, err error) {

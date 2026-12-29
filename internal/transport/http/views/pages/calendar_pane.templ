@@ -111,6 +111,20 @@ func deckXData(deck []dayPaneOption) string {
 
 const dayPaneTarget = "closest [data-day-pane]"
 
+func (in DayPaneInput) inView(day time.Time) bool {
+	if in.Week {
+		return WeekGrid(day)[0].Equal(WeekGrid(in.Day)[0])
+	}
+	return day.Year() == in.Day.Year() && day.Month() == in.Day.Month()
+}
+
+func stepLabel(day time.Time, dir int) string {
+	if dir < 0 {
+		return fmt.Sprintf("Previous day, %s", day.Format("Monday 2 January"))
+	}
+	return fmt.Sprintf("Next day, %s", day.Format("Monday 2 January"))
+}
+
 func (in DayPaneInput) emptyNote() string {
 	if in.planning() {
 		return "Nothing planned yet."
@@ -131,22 +145,12 @@ func (in DayPaneInput) addTitle() string {
 
 templ DayPane(in DayPaneInput) {
 	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-4">
-		<header class={ templ.KV("pr-10", !in.Panel) }>
-			<p class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
-				{ in.when() }
-				if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
-					<span aria-hidden="true">·</span>
-					@forecastSlot(fmt.Sprintf("pane-forecast-%s", in.Day.Format(time.DateOnly)), in.Forecast, false, false)
-				}
-			</p>
-			<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ in.Day.Format("Monday 2 January") }</h3>
-			if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
-				<p class="text-muted-foreground mt-1 text-sm">{ in.Forecast.Summary() }</p>
-			}
-			if in.Trip != nil {
-				<div class="mt-2">
-					@calendarTripLine(in.Trip)
-				</div>
+		<header class="flex items-start gap-3 pr-10">
+			<div class="min-w-0 flex-1">
+				@dayPaneHeading(in)
+			</div>
+			if in.Panel {
+				@dayPaneSteps(in)
 			}
 		</header>
 		if len(in.Conflicts) > 0 {
@@ -169,17 +173,63 @@ templ DayPane(in DayPaneInput) {
 		}
 		@dayPaneAdd(in)
 		if in.Panel {
-			<div
-				hidden
-				hx-get={ DayPanelURL(in.Day) }
-				:hx-vals={ todayVals }
-				hx-trigger="calendar-days-filled from:body"
-				hx-target="#day-panel"
-				hx-sync="#day-panel:replace"
-				hx-swap="innerHTML"
-			></div>
+			<p class="border-border-soft text-muted-foreground hidden items-center gap-1.5 border-t-2 pt-3 text-xs lg:flex">
+				<kbd class="border-border-soft rounded border-2 px-1.5 font-semibold">←</kbd>
+				<kbd class="border-border-soft rounded border-2 px-1.5 font-semibold">→</kbd>
+				move between days
+			</p>
 		}
 	</div>
+}
+
+templ dayPaneHeading(in DayPaneInput) {
+	<p class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+		{ in.when() }
+		if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
+			<span aria-hidden="true">·</span>
+			@forecastSlot(fmt.Sprintf("pane-forecast-%s", in.Day.Format(time.DateOnly)), in.Forecast, false, false)
+		}
+	</p>
+	<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ in.Day.Format("Monday 2 January") }</h3>
+	if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
+		<p class="text-muted-foreground mt-1 text-sm">{ in.Forecast.Summary() }</p>
+	}
+	if in.Trip != nil {
+		<div class="mt-2">
+			@calendarTripLine(in.Trip)
+		</div>
+	}
+}
+
+templ dayPaneSteps(in DayPaneInput) {
+	<nav aria-label="Move between days" class="hidden shrink-0 gap-1.5 md:flex">
+		@dayPaneStep(in, -1)
+		@dayPaneStep(in, 1)
+	</nav>
+}
+
+templ dayPaneStep(in DayPaneInput, dir int) {
+	{{ day := in.Day.AddDate(0, 0, dir) }}
+	<a
+		href={ templ.SafeURL(CalendarDayLink(day, in.Week)) }
+		data-day-step={ fmt.Sprint(dir) }
+		if in.inView(day) {
+			hx-get={ CalendarDayEditorURL(day, in.Week) }
+			:hx-vals={ todayVals }
+			hx-target="#day-editor"
+			hx-sync="#day-editor:replace"
+			hx-swap="innerHTML"
+			@click={ fmt.Sprintf("selected = %q", day.Format(time.DateOnly)) }
+		}
+		aria-label={ stepLabel(day, dir) }
+		class="border-border bg-card text-foreground hover:bg-surface flex size-8 items-center justify-center rounded-full border-2 font-bold shadow-sm"
+	>
+		if dir < 0 {
+			‹
+		} else {
+			›
+		}
+	</a>
 }
 
 func (in DayPaneInput) swapVals(c DayConflict) (string, error) {
@@ -198,7 +248,7 @@ templ dayPaneConflict(in DayPaneInput, c DayConflict) {
 				if in.Panel && c.Swap != nil {
 					<button
 						type="button"
-						hx-put={ PanelSwapItemsURL(c.Entry.ID) }
+						hx-put={ PanelSwapItemsURL(c.Entry.ID, in.Week) }
 						hx-vals={ in.swapVals(c) }
 						hx-swap="none"
 						hx-disabled-elt="this"

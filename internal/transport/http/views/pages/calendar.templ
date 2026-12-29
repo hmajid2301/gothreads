@@ -21,6 +21,7 @@ type CalendarView struct {
 
 	Glance     []service.OutfitDay
 	ShowGlance bool
+	Open       bool
 }
 
 func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
@@ -60,6 +61,15 @@ func (v CalendarView) weekToggleLink() string {
 	}
 	return v.weekLink(time.Date(v.Anchor.Year(), v.Anchor.Month(), 1, 0, 0, 0, 0, time.UTC))
 }
+
+func (v CalendarView) selfURL() string {
+	if v.Week {
+		return v.weekLink(v.Anchor)
+	}
+	return v.monthLink(v.Anchor)
+}
+
+const forecastTrigger = "load, calendar-day-changed from:body, htmx:afterSettle[detail.target.id === 'calendar-grid'] from:body"
 
 func (v CalendarView) forecastURL() string {
 	return fmt.Sprintf("/calendar/forecast?from=%s&to=%s", v.Grid[0].Format(time.DateOnly), v.Grid[len(v.Grid)-1].Format(time.DateOnly))
@@ -123,7 +133,7 @@ const skippedVals = "JSON.stringify({ today, skipped: true })"
 const calendarNavClass = "border-border bg-card text-foreground hover:bg-surface flex size-9 shrink-0 items-center justify-center rounded-full border-3 font-bold shadow-sm md:size-10"
 
 func (v CalendarView) state() string {
-	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q }", v.Selected.Format(time.DateOnly))
+	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, drawerOpen: false }", v.Selected.Format(time.DateOnly))
 }
 
 templ Calendar(view CalendarView) {
@@ -132,34 +142,49 @@ templ Calendar(view CalendarView) {
 			id="calendar-page"
 			hx-history="false"
 			x-data={ view.state() }
+			@day-editor-toggle="drawerOpen = $event.detail.open"
 			class="mx-auto max-w-344"
 		>
-			@calendarHeader(view)
-			if view.Week {
-				if view.ShowGlance {
-					@monthGlanceStrip(view)
+			<div data-calendar-board :class="drawerOpen && 'lg:pr-116'" class="transition-all duration-300 ease-out motion-reduce:transition-none">
+				@calendarHeader(view)
+				if view.Week {
+					if view.ShowGlance {
+						@monthGlanceStrip(view)
+					}
+					@weekBoard(view)
+				} else {
+					@monthCard(view)
 				}
-				@weekBoard(view)
-			} else {
-				<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
-					<div class="min-w-0 flex-1">
-						@monthCard(view)
-					</div>
-					@dayPanel(view)
-				</div>
-			}
+			</div>
 			<div
 				hx-get={ view.forecastURL() }
-				hx-trigger="load, calendar-day-changed from:body"
+				hx-trigger={ forecastTrigger }
 				hx-swap="none"
+			></div>
+			<div
+				hidden
+				hx-get={ view.selfURL() }
+				hx-select="#calendar-grid"
+				hx-target="#calendar-grid"
+				hx-swap="outerHTML"
+				hx-trigger="calendar-days-filled from:body"
 			></div>
 			<div
 				hx-get={ view.summaryURL() }
 				hx-trigger="calendar-day-changed from:body"
 				hx-swap="none"
 			></div>
-			if view.Week {
-				@dayEditorDrawer("calendar-view")
+			@dayEditorDrawer("calendar-view", true)
+			if view.Open {
+				<div
+					hidden
+					hx-get={ CalendarDayEditorURL(view.Selected, view.Week) }
+					hx-trigger="load"
+					:hx-vals={ todayVals }
+					hx-target="#day-editor"
+					hx-swap="innerHTML"
+					data-day-editor-fallback={ dayEditorButtonID(view.Selected) }
+				></div>
 			}
 		</div>
 	}
@@ -374,35 +399,10 @@ templ monthCard(view CalendarView) {
 	</div>
 }
 
-templ DayPanelOOB(in DayPaneInput) {
-	<div id="day-panel" hx-swap-oob="innerHTML">
+templ DayEditorOOB(in DayPaneInput) {
+	<div id="day-editor" hx-swap-oob="innerHTML">
 		@DayPane(in)
 	</div>
-}
-
-templ dayPanel(view CalendarView) {
-	<aside aria-label="Selected day" class="rounded-card border-border bg-card shadow-card flex flex-col gap-5 border-3 p-4 md:p-5 lg:sticky lg:top-4 lg:w-92 lg:shrink-0">
-		<div
-			id="day-panel"
-			data-day-pane
-			hx-disinherit="*"
-			hx-get={ DayPanelURL(view.Selected) }
-			hx-trigger="load"
-			:hx-vals={ todayVals }
-			hx-swap="innerHTML"
-			x-data="{
-				reveal(event, panel) {
-					if (event.target !== panel || panel.contains(event.detail.requestConfig?.elt)) return;
-					if (matchMedia('(min-width: 1024px)').matches) return;
-					const top = panel.getBoundingClientRect().top;
-					if (top < 0 || top > innerHeight - 96) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-				},
-			}"
-			@htmx:after-settle="reveal($event, $el)"
-			class="scroll-mt-24"
-		></div>
-		@CalendarEmptyDays(view, false)
-	</aside>
 }
 
 func fillLabel(days int) string {
@@ -459,44 +459,6 @@ templ CalendarFill(view CalendarView, oob bool) {
 templ CalendarSummary(view CalendarView) {
 	@CalendarFill(view, true)
 	@CalendarSummaryLine(view, true)
-	if !view.Week {
-		@CalendarEmptyDays(view, true)
-	}
-}
-
-templ CalendarEmptyDays(view CalendarView, oob bool) {
-	{{ days := view.emptyDaysAhead() }}
-	<section
-		id="calendar-empty-days"
-		if oob {
-			hx-swap-oob="true"
-		}
-		if len(days) > 0 {
-			aria-labelledby="calendar-empty-days-title"
-		}
-		class="border-border-soft border-t-2 pt-4 empty:hidden"
-	>
-		if len(days) > 0 {
-			<h3 id="calendar-empty-days-title" class="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">Empty days ahead</h3>
-			<ul hx-get={ aheadForecastURL(days) } hx-trigger="load" hx-swap="none" class="flex flex-col gap-1.5">
-				for _, d := range days {
-					<li class="flex items-center gap-3">
-						<span class="text-foreground flex-1 font-semibold">{ d.Format("Mon 2") }</span>
-						@forecastSlot(aheadForecastID(d), nil, false, forecastPending(d, view.Today))
-						<button
-							type="button"
-							{ dayCellTarget(DayCellInput{Day: d})... }
-							:hx-vals={ todayVals }
-							hx-swap="innerHTML"
-							@click={ fmt.Sprintf("selected = %q", d.Format(time.DateOnly)) }
-							aria-label={ fmt.Sprintf("Plan %s", d.Format("Monday 2 January")) }
-							class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-xl border-2 px-3 py-2.5 text-xs font-semibold shadow-sm md:py-1.5"
-						>＋ Plan</button>
-					</li>
-				}
-			</ul>
-		}
-	</section>
 }
 
 templ CalendarKey(oob bool) {
@@ -535,16 +497,17 @@ templ CalendarKey(oob bool) {
 	</ul>
 }
 
-templ dayEditorDrawer(fallbackID string) {
-	<div
-		data-focus-fallback={ fallbackID }
-		x-data="{
+func drawerXData(spotlight bool) string {
+	return fmt.Sprintf(`{
+			spotlight: %t,
+			spot: { top: 0, left: 0, width: 0, height: 0 },
 			launcher: null,
 			returnedTo: null,
 			afterSwap(event) {
 				const drawer = this.$refs.drawer;
 				if (drawer.open) {
 					if (!drawer.contains(drawer.ownerDocument.activeElement)) this.$refs.closeButton.focus();
+					if (event.detail.target === this.$refs.content) this.light();
 					return;
 				}
 				if (event.detail.target !== this.$refs.content || event.detail.xhr.status >= 400) return;
@@ -552,6 +515,31 @@ templ dayEditorDrawer(fallbackID string) {
 				this.returnedTo = null;
 				drawer.showModal();
 				this.moveToast(drawer);
+				this.$dispatch('day-editor-toggle', { open: true });
+				this.light();
+			},
+			light() {
+				if (!this.spotlight) return;
+				const until = performance.now() + 400;
+				const tick = () => {
+					this.measure();
+					if (performance.now() < until) requestAnimationFrame(tick);
+				};
+				requestAnimationFrame(tick);
+			},
+			measure() {
+				const drawer = this.$refs.drawer;
+				const cell = drawer.open && matchMedia('(min-width: 1024px)').matches && drawer.ownerDocument.getElementById('day-' + this.selected);
+				const box = cell ? cell.getBoundingClientRect() : null;
+				const lit = box && box.width && box.right < this.$refs.panel.getBoundingClientRect().left;
+				this.spot = lit ? { top: box.top - 8, left: box.left - 8, width: box.width + 16, height: box.height + 16 } : { top: 0, left: 0, width: 0, height: 0 };
+			},
+			step(event, dir) {
+				if (event.target.closest('input, textarea, select')) return;
+				const link = this.$refs.content.querySelector('[data-day-step=\'' + dir + '\']');
+				if (!link || !link.getClientRects().length) return;
+				event.preventDefault();
+				link.click();
 			},
 			moveToast(target) {
 				const toast = target.ownerDocument.getElementById('toast-container');
@@ -583,22 +571,46 @@ templ dayEditorDrawer(fallbackID string) {
 				const page = this.$root.ownerDocument;
 				if (this.returnedTo && !this.returnedTo.isConnected && page.activeElement === page.body) this.restoreFocus();
 			},
-		}"
+		}`, spotlight)
+}
+
+func drawerDialogClass(spotlight bool) string {
+	if spotlight {
+		return "backdrop:bg-scrim lg:backdrop:bg-transparent fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+	}
+	return "backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+}
+
+const spotStyle = "{ top: spot.top + 'px', left: spot.left + 'px', width: spot.width + 'px', height: spot.height + 'px' }"
+
+templ dayEditorDrawer(fallbackID string, spotlight bool) {
+	<div
+		data-focus-fallback={ fallbackID }
+		x-data={ drawerXData(spotlight) }
 		@htmx:after-swap.window="afterSwap($event)"
 		@htmx:after-settle.window="afterSettle()"
 		@htmx:before-history-save.window="close()"
 		@day-editor-close.window="close()"
 		@focusin.window="if (returnedTo && $event.target !== returnedTo) returnedTo = null"
+		if spotlight {
+			@resize.window="light()"
+			@scroll.window="measure()"
+		}
 	>
 		<dialog
 			x-ref="drawer"
 			aria-labelledby="day-editor-title"
 			@click.self="close()"
 			@keydown.tab="wrapTab($event)"
-			@close="if (!$refs.drawer.open) { moveToast($root.ownerDocument.body); restoreFocus() }"
-			class="backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+			@keydown.left="step($event, -1)"
+			@keydown.right="step($event, 1)"
+			@close="if (!$refs.drawer.open) { moveToast($root.ownerDocument.body); $dispatch('day-editor-toggle', { open: false }); restoreFocus() }"
+			class={ drawerDialogClass(spotlight) }
 		>
-			<div class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none">
+			if spotlight {
+				<div data-day-spotlight aria-hidden="true" :style={ spotStyle } class="rounded-card shadow-spotlight pointer-events-none fixed hidden lg:block"></div>
+			}
+			<div x-ref="panel" class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none">
 				<button type="button" x-ref="closeButton" autofocus @click="close()" aria-label="Close" class="text-muted-foreground hover:text-foreground hover:bg-surface absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg md:h-8 md:w-8">✕</button>
 				<div id="day-editor" data-day-pane x-ref="content"></div>
 			</div>
@@ -678,6 +690,8 @@ func dayCellLabel(day time.Time, entries []service.OutfitDay, today time.Time) s
 	return label
 }
 
+const weekCellOpenClass = "outline-primary outline-4 outline-offset-4"
+
 const dayCellSelectedClass = "has-aria-pressed:outline-3 has-aria-pressed:outline-offset-2 has-aria-pressed:outline-foreground"
 
 func occasionNames(occasions []service.Occasion) string {
@@ -727,10 +741,7 @@ templ DayCell(in DayCellInput) {
 }
 
 func dayCellTarget(in DayCellInput) templ.Attributes {
-	if in.Week {
-		return templ.Attributes{"hx-get": calendarDayEditorURL(in.Day, true), "hx-target": "#day-editor", "hx-sync": "this:replace"}
-	}
-	return templ.Attributes{"hx-get": DayPanelURL(in.Day), "hx-target": "#day-panel", "hx-sync": "#day-panel:replace", "hx-push-url": dayPushURL(in.Day)}
+	return templ.Attributes{"hx-get": CalendarDayEditorURL(in.Day, in.Week), "hx-target": "#day-editor", "hx-sync": "this:replace"}
 }
 
 templ dayCellButton(in DayCellInput, entries []service.OutfitDay, title string) {
@@ -825,7 +836,10 @@ templ monthCellBody(in DayCellInput) {
 
 templ weekCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
-	<div class={ "relative flex h-full flex-col gap-2 rounded-2xl p-3 text-xs transition-all duration-150 lg:min-h-64 lg:p-2", weekCellState(in, entries).boxClass() }>
+	<div
+		class={ "relative flex h-full flex-col gap-2 rounded-2xl p-3 text-xs transition-all duration-150 lg:min-h-64 lg:p-2", weekCellState(in, entries).boxClass() }
+		:class={ fmt.Sprintf("drawerOpen && selected === %q && '%s'", day.Format(time.DateOnly), weekCellOpenClass) }
+	>
 		@dayCellButton(in, entries, "")
 		<span class="pointer-events-none relative flex min-h-7 flex-wrap items-center gap-1.5">
 			<span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ day.Format("Mon") }</span>
@@ -907,14 +921,6 @@ templ forecastSlot(id string, w *service.Weather, oob, pending bool) {
 			<span data-forecast-loading aria-hidden="true" class="bg-surface block h-4 w-11 rounded-full @max-day:w-5"></span>
 		}
 	</span>
-}
-
-templ AheadForecasts(days []time.Time, today time.Time, forecast map[string]service.Weather) {
-	for _, d := range days {
-		if !d.Before(today) {
-			@forecastSlot(aheadForecastID(d), forecastOn(forecast, d), true, false)
-		}
-	}
 }
 
 templ ForecastBadges(from, to, today time.Time, forecast map[string]service.Weather) {

@@ -71,8 +71,6 @@ const forecastWindowDays = 7
 
 const maxForecastRangeDays = 42
 
-const warningLookbackDays = 14
-
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 	Today(ctx context.Context) (service.WeatherReport, error)
@@ -293,7 +291,7 @@ func (h *CalendarHandler) completeDayPane(w http.ResponseWriter, r *http.Request
 }
 
 func (h *CalendarHandler) earlierDays(ctx context.Context, day time.Time) []service.OutfitDay {
-	earlier, err := h.calendar.ListRange(ctx, day.AddDate(0, 0, -warningLookbackDays), day.AddDate(0, 0, -1))
+	earlier, err := h.calendar.ListRange(ctx, day.AddDate(0, 0, -service.DayWarningLookbackDays), day.AddDate(0, 0, -1))
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list earlier days for day warnings", slog.Any("error", err))
 	}
@@ -347,7 +345,7 @@ func (h *CalendarHandler) ShowWarnings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	days, err := h.calendar.ListRange(ctx, from.AddDate(0, 0, -warningLookbackDays), to)
+	days, err := h.calendar.ListRange(ctx, from.AddDate(0, 0, -service.DayWarningLookbackDays), to)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list calendar days for warnings", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

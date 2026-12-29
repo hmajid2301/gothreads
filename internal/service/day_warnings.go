@@ -24,6 +24,8 @@ const (
 const (
 	coldNoLayerMaxC = 5
 	streakMinDays   = 3
+
+	DayWarningLookbackDays = 14
 )
 
 var (
@@ -45,6 +47,23 @@ func (w DayWarning) Blocking() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func (w DayWarning) Note() string {
+	switch w.Kind {
+	case WarnAtRepair:
+		return fmt.Sprintf("%s at repair", w.Item.Name)
+	case WarnCold:
+		return fmt.Sprintf("%s and no outer layer", w.Temp)
+	case WarnWashDue:
+		return fmt.Sprintf("%s due a wash", w.Item.Name)
+	case WarnRain:
+		return fmt.Sprintf("%s in the rain", w.Item.Name)
+	case WarnStreak:
+		return fmt.Sprintf("%s %d days running", w.Item.Name, w.Days)
+	default:
+		return fmt.Sprintf("%s in the wash", w.Item.Name)
 	}
 }
 
@@ -81,6 +100,47 @@ func DayWarnings(in DayWarningsInput) []DayWarning {
 	slices.SortStableFunc(out, func(a, b DayWarning) int {
 		return cmp.Compare(warningRank(a), warningRank(b))
 	})
+	return out
+}
+
+type RangeWarningsInput struct {
+	// Days should reach back DayWarningLookbackDays before From so streaks are counted.
+	Days     []OutfitDay
+	From     time.Time
+	To       time.Time
+	Today    time.Time
+	Forecast map[string]Weather
+}
+
+type DatedWarnings struct {
+	Day      time.Time
+	Warnings []DayWarning
+}
+
+func RangeWarnings(in RangeWarningsInput) []DatedWarnings {
+	from := dateOnly(in.From)
+	if today := dateOnly(in.Today); from.Before(today) {
+		from = today
+	}
+	var out []DatedWarnings
+	for day := from; !day.After(dateOnly(in.To)); day = day.AddDate(0, 0, 1) {
+		var entries, earlier []OutfitDay
+		for _, e := range in.Days {
+			switch d := dateOnly(e.Day); {
+			case d.Equal(day):
+				entries = append(entries, e)
+			case d.Before(day):
+				earlier = append(earlier, e)
+			}
+		}
+		var forecast *Weather
+		if w, ok := in.Forecast[day.Format(time.DateOnly)]; ok {
+			forecast = &w
+		}
+		out = append(out, DatedWarnings{Day: day, Warnings: DayWarnings(DayWarningsInput{
+			Entries: entries, Day: day, Today: in.Today, Forecast: forecast, Earlier: earlier,
+		})})
+	}
 	return out
 }
 

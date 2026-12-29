@@ -168,6 +168,96 @@ func TestUnitRainShy(t *testing.T) {
 	}
 }
 
+func TestUnitDayWarningNote(t *testing.T) {
+	t.Parallel()
+
+	tee := warnItem("Grey Tee", "Tops")
+
+	tests := []struct {
+		name    string
+		warning service.DayWarning
+		want    string
+	}{
+		{name: "in the wash", warning: service.DayWarning{Kind: service.WarnInWash, Item: tee}, want: "Grey Tee in the wash"},
+		{name: "at repair", warning: service.DayWarning{Kind: service.WarnAtRepair, Item: tee}, want: "Grey Tee at repair"},
+		{name: "due a wash", warning: service.DayWarning{Kind: service.WarnWashDue, Item: tee}, want: "Grey Tee due a wash"},
+		{name: "cold", warning: service.DayWarning{Kind: service.WarnCold, Temp: "4°C"}, want: "4°C and no outer layer"},
+		{name: "rain", warning: service.DayWarning{Kind: service.WarnRain, Item: tee}, want: "Grey Tee in the rain"},
+		{name: "streak", warning: service.DayWarning{Kind: service.WarnStreak, Item: tee, Days: 4}, want: "Grey Tee 4 days running"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.warning.Note())
+		})
+	}
+}
+
+func TestUnitRangeWarnings(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	tee := warnItem("White Crew Tee", "Tops")
+	jeans := warnItem("Dark Straight Jeans", "Bottoms")
+	washing := warnItem("Grey Tee", "Tops")
+	washing.InWash = true
+	entry := func(offset int, status service.OutfitDayStatus, items ...service.Item) service.OutfitDay {
+		return service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today.AddDate(0, 0, offset), Status: status, Items: items}
+	}
+	days := []service.OutfitDay{
+		entry(-2, service.OutfitDayWorn, tee),
+		entry(-1, service.OutfitDayWorn, tee),
+		entry(0, service.OutfitDayWorn, tee),
+		entry(1, service.OutfitDayPlanned, tee, washing),
+		entry(2, service.OutfitDayPlanned, jeans),
+	}
+
+	tests := []struct {
+		name     string
+		from     time.Time
+		to       time.Time
+		forecast map[string]service.Weather
+		want     map[string][]string
+	}{
+		{
+			name: "starts at today and counts streaks from earlier days",
+			from: today.AddDate(0, 0, -3), to: today.AddDate(0, 0, 2),
+			want: map[string][]string{
+				"2026-12-28": nil,
+				"2026-12-29": {"Grey Tee in the wash", "White Crew Tee 4 days running"},
+				"2026-12-30": nil,
+			},
+		},
+		{
+			name: "uses the forecast for each day",
+			from: today.AddDate(0, 0, 2), to: today.AddDate(0, 0, 2),
+			forecast: map[string]service.Weather{"2026-12-30": {TempMax: 2}},
+			want:     map[string][]string{"2026-12-30": {"2°C and no outer layer"}},
+		},
+		{name: "a range in the past has no days", from: today.AddDate(0, 0, -5), to: today.AddDate(0, 0, -1), want: map[string][]string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.RangeWarnings(service.RangeWarningsInput{Days: days, From: tt.from, To: tt.to, Today: today, Forecast: tt.forecast})
+
+			notes := map[string][]string{}
+			for _, d := range got {
+				var dayNotes []string
+				for _, w := range d.Warnings {
+					dayNotes = append(dayNotes, w.Note())
+				}
+				notes[d.Day.Format(time.DateOnly)] = dayNotes
+			}
+			assert.Equal(t, tt.want, notes)
+		})
+	}
+}
+
 type warnWant struct {
 	Kind     service.DayWarningKind
 	Item     string

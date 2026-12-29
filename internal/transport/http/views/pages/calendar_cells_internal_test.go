@@ -173,7 +173,7 @@ func TestUnitDayConflictCopy(t *testing.T) {
 
 			assert.Equal(t, tt.wantTitle, c.title())
 			assert.Equal(t, tt.wantDetail, c.detail())
-			assert.Equal(t, tt.wantNote, warningNote(tt.warning))
+			assert.Equal(t, tt.wantNote, tt.warning.Note())
 		})
 	}
 }

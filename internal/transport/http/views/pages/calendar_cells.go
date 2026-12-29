@@ -210,27 +210,10 @@ func daysBetween(from, to time.Time) int {
 	return int(day(to).Sub(day(from)) / (24 * time.Hour))
 }
 
-func warningNote(w service.DayWarning) string {
-	switch w.Kind {
-	case service.WarnAtRepair:
-		return fmt.Sprintf("%s at repair", w.Item.Name)
-	case service.WarnCold:
-		return fmt.Sprintf("%s and no outer layer", w.Temp)
-	case service.WarnWashDue:
-		return fmt.Sprintf("%s due a wash", w.Item.Name)
-	case service.WarnRain:
-		return fmt.Sprintf("%s in the rain", w.Item.Name)
-	case service.WarnStreak:
-		return fmt.Sprintf("%s %d days running", w.Item.Name, w.Days)
-	default:
-		return fmt.Sprintf("%s in the wash", w.Item.Name)
-	}
-}
-
 func warningNotes(warnings []service.DayWarning) string {
 	notes := make([]string, len(warnings))
 	for i, w := range warnings {
-		notes[i] = warningNote(w)
+		notes[i] = w.Note()
 	}
 	return strings.Join(notes, " · ")
 }

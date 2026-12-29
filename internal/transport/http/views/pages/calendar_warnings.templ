@@ -32,31 +32,6 @@ func (v CalendarView) warningsURL() string {
 	return u
 }
 
-func (in CalendarWarningsInput) days() []time.Time {
-	from := in.From
-	if from.Before(in.Today) {
-		from = in.Today
-	}
-	var days []time.Time
-	for d := from; !d.After(in.To); d = d.AddDate(0, 0, 1) {
-		days = append(days, d)
-	}
-	return days
-}
-
-func (in CalendarWarningsInput) on(day time.Time) []service.DayWarning {
-	var entries, earlier []service.OutfitDay
-	for _, e := range in.Days {
-		switch {
-		case e.Day.Equal(day):
-			entries = append(entries, e)
-		case e.Day.Before(day):
-			earlier = append(earlier, e)
-		}
-	}
-	return service.DayWarnings(service.DayWarningsInput{Entries: entries, Day: day, Today: in.Today, Forecast: forecastOn(in.Forecast, day), Earlier: earlier})
-}
-
 func dayWarningsID(day time.Time) string {
 	return fmt.Sprintf("day-warnings-%s", day.Format(time.DateOnly))
 }
@@ -78,7 +53,7 @@ func warningChipLabel(warnings []service.DayWarning) string {
 func warningTitle(warnings []service.DayWarning) string {
 	notes := make([]string, len(warnings))
 	for i, w := range warnings {
-		notes[i] = warningNote(w)
+		notes[i] = w.Note()
 	}
 	return strings.Join(notes, "\n")
 }
@@ -105,8 +80,8 @@ func monthWarningDotClass(blocking bool) string {
 }
 
 templ CalendarWarnings(in CalendarWarningsInput) {
-	for _, d := range in.days() {
-		@DayWarnings(DayWarningsInput{Day: d, Warnings: in.on(d), Week: in.Week, OOB: true})
+	for _, d := range service.RangeWarnings(service.RangeWarningsInput{Days: in.Days, From: in.From, To: in.To, Today: in.Today, Forecast: in.Forecast}) {
+		@DayWarnings(DayWarningsInput{Day: d.Day, Warnings: d.Warnings, Week: in.Week, OOB: true})
 	}
 }
 
@@ -126,7 +101,7 @@ templ DayWarnings(in DayWarningsInput) {
 				</span>
 				<ul aria-hidden="true" class="flex flex-col gap-1 lg:hidden">
 					for _, w := range in.Warnings {
-						<li class="text-foreground flex gap-1.5 text-sm"><span>{ warningIcon(w) }</span>{ warningNote(w) }</li>
+						<li class="text-foreground flex gap-1.5 text-sm"><span>{ warningIcon(w) }</span>{ w.Note() }</li>
 					}
 				</ul>
 			}

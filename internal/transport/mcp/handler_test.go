@@ -1112,6 +1112,9 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "update_outfit"},
 		{tool: "add_item_copies"},
 		{tool: "group_items_as_copies", wantDestructive: true},
+		{tool: "retry_import", wantOpenWorld: true},
+		{tool: "set_item_cover"},
+		{tool: "delete_item_photo", wantDestructive: true},
 	}
 
 	env := newTestEnv(t)

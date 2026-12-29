@@ -254,6 +254,69 @@ func (_c *MockItemService_CreateItem_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// DeleteItemPhoto provides a mock function for the type MockItemService
+func (_mock *MockItemService) DeleteItemPhoto(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID) error {
+	ret := _mock.Called(ctx, itemID, photoID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteItemPhoto")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, itemID, photoID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemService_DeleteItemPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteItemPhoto'
+type MockItemService_DeleteItemPhoto_Call struct {
+	*mock.Call
+}
+
+// DeleteItemPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+//   - photoID uuid.UUID
+func (_e *MockItemService_Expecter) DeleteItemPhoto(ctx any, itemID any, photoID any) *MockItemService_DeleteItemPhoto_Call {
+	return &MockItemService_DeleteItemPhoto_Call{Call: _e.mock.On("DeleteItemPhoto", ctx, itemID, photoID)}
+}
+
+func (_c *MockItemService_DeleteItemPhoto_Call) Run(run func(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID)) *MockItemService_DeleteItemPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_DeleteItemPhoto_Call) Return(err error) *MockItemService_DeleteItemPhoto_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemService_DeleteItemPhoto_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID) error) *MockItemService_DeleteItemPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error) {
 	ret := _mock.Called(ctx, itemID)
@@ -874,6 +937,69 @@ func (_c *MockItemService_SetItemPattern_Call) Return(item service.Item, err err
 }
 
 func (_c *MockItemService_SetItemPattern_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)) *MockItemService_SetItemPattern_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetItemPhotoAsCover provides a mock function for the type MockItemService
+func (_mock *MockItemService) SetItemPhotoAsCover(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID) error {
+	ret := _mock.Called(ctx, itemID, photoID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemPhotoAsCover")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, itemID, photoID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemService_SetItemPhotoAsCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemPhotoAsCover'
+type MockItemService_SetItemPhotoAsCover_Call struct {
+	*mock.Call
+}
+
+// SetItemPhotoAsCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+//   - photoID uuid.UUID
+func (_e *MockItemService_Expecter) SetItemPhotoAsCover(ctx any, itemID any, photoID any) *MockItemService_SetItemPhotoAsCover_Call {
+	return &MockItemService_SetItemPhotoAsCover_Call{Call: _e.mock.On("SetItemPhotoAsCover", ctx, itemID, photoID)}
+}
+
+func (_c *MockItemService_SetItemPhotoAsCover_Call) Run(run func(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID)) *MockItemService_SetItemPhotoAsCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_SetItemPhotoAsCover_Call) Return(err error) *MockItemService_SetItemPhotoAsCover_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemService_SetItemPhotoAsCover_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, photoID uuid.UUID) error) *MockItemService_SetItemPhotoAsCover_Call {
 	_c.Call.Return(run)
 	return _c
 }

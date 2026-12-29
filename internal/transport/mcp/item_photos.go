@@ -102,6 +102,76 @@ func (t *tools) registerPhotoUploads(srv *mcp.Server, readOnly *mcp.ToolAnnotati
 	}, t.getPhotoUpload)
 }
 
+func (t *tools) registerPhotoEdits(srv *mcp.Server, write func(string, bool) *mcp.ToolAnnotations) {
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_item_cover", Annotations: write("Set item cover photo", false),
+		Description: "Make one of an item's photos its cover. Take photo_id from get_item's photos (the cover has no id). " +
+			"The photo swaps places with the old cover, which keeps photo_id, so sending the same photo_id again swaps them back. " +
+			"Returns the updated item. Requires write access.",
+	}, t.setItemCover)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "delete_item_photo",
+		Annotations: &mcp.ToolAnnotations{
+			Title: "Delete item photo", IdempotentHint: true, DestructiveHint: new(true), OpenWorldHint: new(false),
+		},
+		Description: "Permanently delete one of an item's photos. This can't be undone. Take photo_id from get_item's photos. " +
+			"The cover has no id and can't be deleted: make another photo the cover with set_item_cover first, then delete the old cover by that photo_id. " +
+			"Returns the updated item. Requires write access.",
+	}, t.deleteItemPhoto)
+}
+
+type itemPhotoInput struct {
+	ItemID  string `json:"item_id" jsonschema:"UUID of the item"`
+	PhotoID string `json:"photo_id" jsonschema:"UUID of the photo from get_item's photos"`
+}
+
+func (in itemPhotoInput) ids() (uuid.UUID, uuid.UUID, error) {
+	itemID, err := parseID(in.ItemID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	photoID, err := parseID(in.PhotoID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return itemID, photoID, nil
+}
+
+func (t *tools) setItemCover(ctx context.Context, _ *mcp.CallToolRequest, in itemPhotoInput) (*mcp.CallToolResult, item, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, item{}, err
+	}
+	itemID, photoID, err := in.ids()
+	if err != nil {
+		return nil, item{}, err
+	}
+	if err := t.items.SetItemPhotoAsCover(ctx, itemID, photoID); err != nil {
+		return nil, item{}, t.toolError(ctx, "set_item_cover", photoNotFound(err, photoID))
+	}
+	return t.itemDetail(ctx, "set_item_cover", itemID)
+}
+
+func (t *tools) deleteItemPhoto(ctx context.Context, _ *mcp.CallToolRequest, in itemPhotoInput) (*mcp.CallToolResult, item, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, item{}, err
+	}
+	itemID, photoID, err := in.ids()
+	if err != nil {
+		return nil, item{}, err
+	}
+	if err := t.items.DeleteItemPhoto(ctx, itemID, photoID); err != nil {
+		return nil, item{}, t.toolError(ctx, "delete_item_photo", photoNotFound(err, photoID))
+	}
+	return t.itemDetail(ctx, "delete_item_photo", itemID)
+}
+
+func photoNotFound(err error, photoID uuid.UUID) error {
+	if errors.Is(err, service.ErrItemNotFound) {
+		return fmt.Errorf("failed to find photo %s on that item: %w", photoID, service.ErrNotFound)
+	}
+	return err
+}
+
 func (t *tools) getPhotoUpload(ctx context.Context, _ *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, photoUpload, error) {
 	id, err := parseID(in.ID)
 	if err != nil {

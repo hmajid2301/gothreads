@@ -31,6 +31,8 @@ type ItemService interface {
 	ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)
 	AddItemCopies(ctx context.Context, in service.AddItemCopiesInput) ([]service.Item, error)
 	GroupItemsAsCopies(ctx context.Context, in service.GroupCopiesInput) ([]service.Item, error)
+	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
+	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
 }
 
 type OutfitService interface {
@@ -321,6 +323,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerWishlist(srv, write)
 	t.registerImports(srv, readOnly)
 	t.registerPhotoUploads(srv, readOnly)
+	t.registerPhotoEdits(srv, write)
 	t.registerItems(srv, write)
 	t.registerCopies(srv, write)
 	t.registerRepairs(srv, readOnly, write)

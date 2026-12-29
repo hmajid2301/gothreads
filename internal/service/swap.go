@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -11,6 +12,8 @@ type SwapCandidate struct {
 	Item     Item
 	LastWorn time.Time
 	Rain     bool
+	WashDue  bool
+	rainShy  bool
 }
 
 type SwapCandidatesInput struct {
@@ -34,9 +37,15 @@ func SwapCandidates(in SwapCandidatesInput) []SwapCandidate {
 		if worn[item.ID] || item.InWash || item.AtRepair || item.IsDraft || !sameKind(in.Piece, item) {
 			continue
 		}
-		out = append(out, SwapCandidate{Item: item, LastWorn: in.LastWorn[item.ID], Rain: rainy && goodForRain(item)})
+		out = append(out, SwapCandidate{
+			Item: item, LastWorn: in.LastWorn[item.ID], Rain: rainy && goodForRain(item),
+			WashDue: item.Laundry.AtLimit(), rainShy: rainy && RainShy(item),
+		})
 	}
 	slices.SortStableFunc(out, func(a, b SwapCandidate) int {
+		if c := cmp.Compare(a.penalty(), b.penalty()); c != 0 {
+			return c
+		}
 		switch {
 		case a.Rain && !b.Rain:
 			return -1
@@ -46,6 +55,17 @@ func SwapCandidates(in SwapCandidatesInput) []SwapCandidate {
 		return a.LastWorn.Compare(b.LastWorn)
 	})
 	return out
+}
+
+func (c SwapCandidate) penalty() int {
+	p := 0
+	if c.WashDue {
+		p += 2
+	}
+	if c.rainShy {
+		p++
+	}
+	return p
 }
 
 func sameKind(piece, item Item) bool {

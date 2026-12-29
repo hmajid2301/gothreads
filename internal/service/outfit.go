@@ -647,12 +647,16 @@ func SuggestOutfits(outfits []Outfit, day time.Time, precipChance int, limit int
 			return a.LastWorn.Compare(b.LastWorn)
 		}
 	})
+	rainy := precipChance >= rainPrecipThreshold
+	slices.SortStableFunc(sorted, func(a, b Outfit) int {
+		return cmp.Compare(outfitSnags(a, rainy), outfitSnags(b, rainy))
+	})
 
 	suggestions := make([]OutfitSuggestion, 0, len(sorted))
 	promoted := -1
-	if precipChance >= rainPrecipThreshold {
+	if rainy {
 		for i, outfit := range sorted {
-			if reason, ok := rainReason(outfit); ok {
+			if reason, ok := rainReason(outfit); ok && outfitSnags(outfit, rainy) == 0 {
 				promoted = i
 				suggestions = append(suggestions, OutfitSuggestion{Outfit: outfit, Reason: reason})
 				break
@@ -671,6 +675,19 @@ func SuggestOutfits(outfits []Outfit, day time.Time, precipChance int, limit int
 		suggestions = suggestions[:limit]
 	}
 	return suggestions
+}
+
+func outfitSnags(o Outfit, rainy bool) int {
+	snags := 0
+	for _, item := range o.Items {
+		if !item.InWash && item.Laundry.AtLimit() {
+			snags++
+		}
+		if rainy && RainShy(item) {
+			snags++
+		}
+	}
+	return min(snags, 1)
 }
 
 func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]OutfitSuggestion, error) {

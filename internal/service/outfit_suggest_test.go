@@ -78,6 +78,48 @@ func TestUnitSuggestOutfits(t *testing.T) {
 			wantReasons:  []string{"Has an outer layer, for rain", "Last worn 1 days ago"},
 		},
 		{
+			name: "outfits with a piece due a wash drop back",
+			outfits: []service.Outfit{
+				outfit("Due", time.Time{}, service.Item{Category: "Tops", Name: "Grey tee", Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}}),
+				outfit("Fresh", day.AddDate(0, 0, -3)),
+			},
+			limit:       2,
+			wantNames:   []string{"Fresh", "Due"},
+			wantReasons: []string{"Last worn 3 days ago", "Never worn"},
+		},
+		{
+			name: "rain-shy shoes drop back when rain is likely",
+			outfits: []service.Outfit{
+				outfit("Trainers", time.Time{}, shoes("White Court Sneakers")),
+				outfit("Loafers", day.AddDate(0, 0, -3), shoes("Black Loafers")),
+			},
+			precipChance: 70,
+			limit:        2,
+			wantNames:    []string{"Loafers", "Trainers"},
+			wantReasons:  []string{"Last worn 3 days ago", "Never worn"},
+		},
+		{
+			name: "a coat with trainers is not promoted for rain",
+			outfits: []service.Outfit{
+				outfit("Parka and trainers", day.AddDate(0, 0, -9), outerwear, shoes("Grey Runners")),
+				outfit("Recent", day.AddDate(0, 0, -1)),
+			},
+			precipChance: 80,
+			limit:        2,
+			wantNames:    []string{"Recent", "Parka and trainers"},
+			wantReasons:  []string{"Last worn 1 days ago", "Last worn 9 days ago"},
+		},
+		{
+			name: "rain-shy shoes keep their place on a dry day",
+			outfits: []service.Outfit{
+				outfit("Trainers", time.Time{}, shoes("White Court Sneakers")),
+				outfit("Loafers", day.AddDate(0, 0, -3), shoes("Black Loafers")),
+			},
+			limit:       2,
+			wantNames:   []string{"Trainers", "Loafers"},
+			wantReasons: []string{"Never worn", "Last worn 3 days ago"},
+		},
+		{
 			name: "truncates to the limit",
 			outfits: []service.Outfit{
 				outfit("A", time.Time{}),

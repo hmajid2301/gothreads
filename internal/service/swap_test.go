@@ -96,6 +96,65 @@ func TestUnitSwapCandidates(t *testing.T) {
 	}
 }
 
+func TestUnitSwapCandidatesWashAndWeather(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	item := func(name, category string) service.Item {
+		return service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: category}
+	}
+	tee := item("White tee", "Tops")
+	greyTee := item("Grey tee", "Tops")
+	dueTee := item("Due tee", "Tops")
+	dueTee.Laundry = service.Laundry{WearsSinceWash: 4, Threshold: 4}
+	loafers := item("Black loafers", "Shoes")
+	trainers := item("White trainers", "Shoes")
+	boots := item("Brown boots", "Shoes")
+	derbies := item("Derbies", "Shoes")
+	coat := item("Overcoat", "Outerwear")
+	jacket := item("Denim jacket", "Outerwear")
+	jacket.OuterwearType = "Jacket"
+	wardrobe := []service.Item{tee, greyTee, dueTee, loafers, trainers, boots, derbies, coat, jacket}
+	lastWorn := map[uuid.UUID]time.Time{
+		greyTee.ID: today.AddDate(0, 0, -3),
+		boots.ID:   today.AddDate(0, 0, -2),
+		derbies.ID: today.AddDate(0, 0, -10),
+		jacket.ID:  today.AddDate(0, 0, -1),
+	}
+
+	tests := []struct {
+		name    string
+		piece   service.Item
+		outfit  []service.Item
+		precip  int
+		want    []string
+		washDue []string
+	}{
+		{name: "pieces due a wash go last", piece: tee, outfit: []service.Item{tee}, want: []string{"Grey tee", "Due tee"}, washDue: []string{"Due tee"}},
+		{name: "dry days keep wear order", piece: loafers, outfit: []service.Item{loafers}, want: []string{"White trainers", "Derbies", "Brown boots"}},
+		{name: "rain puts boots first and rain-shy shoes last", piece: loafers, outfit: []service.Item{loafers}, precip: 80, want: []string{"Brown boots", "Derbies", "White trainers"}},
+		{name: "adding a layer offers every free layer", piece: service.Item{Category: "Outerwear"}, outfit: []service.Item{tee}, want: []string{"Overcoat", "Denim jacket"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.SwapCandidates(service.SwapCandidatesInput{Piece: tt.piece, Items: wardrobe, Outfit: tt.outfit, LastWorn: lastWorn, PrecipChance: tt.precip})
+
+			var names, due []string
+			for _, c := range got {
+				names = append(names, c.Item.Name)
+				if c.WashDue {
+					due = append(due, c.Item.Name)
+				}
+			}
+			assert.Equal(t, tt.want, names)
+			assert.Equal(t, tt.washDue, due)
+		})
+	}
+}
+
 func TestUnitSwapItemIDs(t *testing.T) {
 	t.Parallel()
 

@@ -22,7 +22,10 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-const plannedOnField = "planned_on"
+const (
+	plannedOnField    = "planned_on"
+	calendarViewField = "calendar_view"
+)
 
 const outfitPlanHorizonDays = 90
 
@@ -173,12 +176,16 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 	toast := fmt.Sprintf("%s outfit created!", outfit.Name)
 	message := flash.Message{Kind: flash.OutfitReused}
 	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok && h.planner != nil {
-		_, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{
+		entry, err := h.planner.SetEntry(ctx, service.CalendarSetEntryInput{
 			Ref:      service.EntryRef{Day: day},
 			Today:    clock.Today(ctx),
 			OutfitID: outfit.ID,
 			Append:   true,
 		})
+		if view := r.PostFormValue(calendarViewField); view != "" {
+			h.finishInCalendar(w, r, calendarBuild{outfit: outfit, day: day, week: view == "week", entry: entry, err: err})
+			return
+		}
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to add outfit to calendar", slog.Any("error", err), slog.String("outfit_id", outfit.ID.String()))
 			if !outfit.Reused {
@@ -202,6 +209,60 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 		return
 	}
 	response.SuccessWithToast(w, r, toast)
+}
+
+type calendarBuild struct {
+	outfit service.Outfit
+	day    time.Time
+	week   bool
+	entry  service.OutfitDay
+	err    error
+}
+
+func (b calendarBuild) toast() string {
+	day := b.day.Format("Mon 2 Jan")
+	worn := b.entry.Status == service.OutfitDayWorn
+	switch {
+	case b.outfit.Reused && worn:
+		return fmt.Sprintf("You already had %s, so it's logged as worn on %s", b.outfit.Name, day)
+	case b.outfit.Reused:
+		return fmt.Sprintf("You already had %s, so it's planned for %s", b.outfit.Name, day)
+	case worn:
+		return fmt.Sprintf("Saved %s to Outfits and logged it as worn on %s", b.outfit.Name, day)
+	default:
+		return fmt.Sprintf("Saved %s to Outfits and planned it for %s", b.outfit.Name, day)
+	}
+}
+
+func (h *OutfitHandler) finishInCalendar(w http.ResponseWriter, r *http.Request, build calendarBuild) {
+	ctx := r.Context()
+	if build.err != nil {
+		h.logger.ErrorContext(ctx, "failed to add outfit to calendar", slog.Any("error", build.err), slog.String("outfit_id", build.outfit.ID.String()))
+		setTrigger(ctx, w, triggerInput{header: "HX-Trigger-After-Settle", events: map[string]any{"builder-modal-close": true}})
+		response.WarningWithToast(w, r, fmt.Sprintf("%s outfit created, but it couldn't be added to %s", build.outfit.Name, build.day.Format("Mon 2 Jan")))
+		return
+	}
+	// Closing the modal detaches the form, so the calendar events go first, before the swap.
+	setTrigger(ctx, w, triggerInput{header: "HX-Trigger", events: map[string]any{calendarDayChanged: true, calendarOutfitBuilt: true}})
+	setTrigger(ctx, w, triggerInput{header: "HX-Trigger-After-Settle", events: map[string]any{
+		"builder-modal-saved": map[string]string{"day": build.day.Format(time.DateOnly)},
+	}})
+	undo := components.ToastAction{Label: "Undo", DeleteURL: pages.UndoEntryURL(build.day, build.week, build.entry.ID, "")}
+	response.SuccessWithToastAction(w, r, build.toast(), undo)
+}
+
+type triggerInput struct {
+	header string
+	events map[string]any
+}
+
+func setTrigger(ctx context.Context, w http.ResponseWriter, in triggerInput) {
+	raw, err := json.Marshal(in.events)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to encode htmx events", slog.Any("error", err))
+		return
+	}
+	w.Header().Set(in.header, string(raw))
 }
 
 func (h *OutfitHandler) planSuggestion(ctx context.Context, raw string, req *service.SuggestOutfitRequest) {

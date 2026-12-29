@@ -1,0 +1,76 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+)
+
+const builderModalBodyID = "builder-modal-body"
+
+func BuilderModalURL(day time.Time, week bool) string {
+	url := fmt.Sprintf("/outfits/new?date=%s&modal=1", day.Format(time.DateOnly))
+	if week {
+		return fmt.Sprintf("%s&view=week", url)
+	}
+	return url
+}
+
+// settle:0ms makes htmx bind the builder's picker loader before Alpine opens the first slot.
+func builderModalTarget(day time.Time, week bool) templ.Attributes {
+	return templ.Attributes{
+		"hx-get":    BuilderModalURL(day, week),
+		"hx-target": fmt.Sprintf("#%s", builderModalBodyID),
+		"hx-swap":   "innerHTML settle:0ms",
+		"hx-sync":   fmt.Sprintf("#%s:replace", builderModalBodyID),
+	}
+}
+
+const builderModalXData = `{
+	toastHome: null,
+	afterSwap(event) {
+		if (event.detail.target !== this.$refs.body || event.detail.xhr.status >= 400) return;
+		const dialog = this.$refs.dialog;
+		const toast = dialog.ownerDocument.getElementById('toast-container');
+		if (!dialog.open) {
+			this.toastHome = toast?.parentElement ?? null;
+			dialog.showModal();
+		}
+		if (toast && toast.parentElement !== dialog) dialog.append(toast);
+	},
+	close() {
+		const dialog = this.$refs.dialog;
+		if (!dialog.open) return;
+		const toast = dialog.ownerDocument.getElementById('toast-container');
+		if (toast && this.toastHome?.isConnected) this.toastHome.append(toast);
+		dialog.close();
+		this.$refs.body.replaceChildren();
+	},
+	saved(day) {
+		this.close();
+		this.$dispatch('day-editor-close');
+		this.savedDay = day;
+		setTimeout(() => { if (this.savedDay === day) this.savedDay = '' }, 6000);
+	},
+}`
+
+templ builderModal() {
+	<div
+		x-data={ builderModalXData }
+		@htmx:after-swap.window="afterSwap($event)"
+		@builder-modal-close.window="close()"
+		@builder-modal-saved.window="saved($event.detail.day)"
+	>
+		<dialog
+			x-ref="dialog"
+			aria-label="New outfit"
+			@cancel.prevent
+			@keydown.escape.prevent="close()"
+			@click.self="close()"
+			class="backdrop:bg-scrim fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+		>
+			<div class="bg-background border-border md:rounded-card md:shadow-raised absolute inset-0 overflow-y-auto overscroll-contain px-4 pt-4 md:inset-6 md:border-3 md:p-6 xl:inset-x-16">
+				<div id={ builderModalBodyID } x-ref="body"></div>
+			</div>
+		</dialog>
+	</div>
+}

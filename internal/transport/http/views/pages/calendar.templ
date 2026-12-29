@@ -36,7 +36,7 @@ func (v CalendarView) gridRefreshTrigger() string {
 	if v.Week {
 		return "calendar-days-filled from:body, calendar-day-changed from:body"
 	}
-	return "calendar-days-filled from:body"
+	return "calendar-days-filled from:body, calendar-outfit-built from:body"
 }
 
 func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
@@ -150,7 +150,7 @@ const skippedVals = "JSON.stringify({ today, skipped: true })"
 const calendarNavClass = "border-border bg-card text-foreground hover:bg-surface flex size-9 shrink-0 items-center justify-center rounded-full border-3 font-bold shadow-sm md:size-10"
 
 func (v CalendarView) state() string {
-	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, drawerOpen: false, pickerFilters: {} }", v.Selected.Format(time.DateOnly))
+	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, drawerOpen: false, pickerFilters: {}, savedDay: \"\" }", v.Selected.Format(time.DateOnly))
 }
 
 templ Calendar(view CalendarView) {
@@ -198,6 +198,7 @@ templ Calendar(view CalendarView) {
 				hx-swap="none"
 			></div>
 			@dayEditorDrawer("calendar-view", true)
+			@builderModal()
 			if view.Open {
 				<div
 					hidden
@@ -532,6 +533,7 @@ func drawerXData(spotlight bool) string {
 			returnedTo: null,
 			afterSwap(event) {
 				const drawer = this.$refs.drawer;
+				if (drawer.open && !drawer.contains(event.detail.target)) return;
 				if (drawer.open) {
 					if (!drawer.contains(drawer.ownerDocument.activeElement)) this.$refs.closeButton.focus();
 					if (event.detail.target === this.$refs.content) this.light();
@@ -721,6 +723,8 @@ func dayCellLabel(day time.Time, entries []service.OutfitDay, today time.Time) s
 
 const weekCellOpenClass = "outline-primary outline-4 outline-offset-4"
 
+const monthCellSavedClass = "outline-primary! outline-4 outline-offset-4"
+
 const dayCellSelectedClass = "has-aria-pressed:outline-3 has-aria-pressed:outline-offset-2 has-aria-pressed:outline-foreground"
 
 func occasionNames(occasions []service.Occasion) string {
@@ -823,7 +827,10 @@ templ dayCellHeader(in DayCellInput, entries []service.OutfitDay, warnings []ser
 templ monthCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
 	{{ warnings := cellWarnings(entries, day, today) }}
-	<div class={ "relative flex h-full min-h-14 flex-col items-center gap-1 rounded-xl p-1 text-xs transition-all duration-150 md:min-h-24 md:items-stretch md:gap-1.5 md:rounded-2xl md:p-1.5", dayCellSelectedClass, monthCellState(in, entries).boxClass() }>
+	<div
+		class={ "relative flex h-full min-h-14 flex-col items-center gap-1 rounded-xl p-1 text-xs transition-all duration-150 md:min-h-24 md:items-stretch md:gap-1.5 md:rounded-2xl md:p-1.5", dayCellSelectedClass, monthCellState(in, entries).boxClass() }
+		:class={ fmt.Sprintf("savedDay === %q && '%s'", day.Format(time.DateOnly), monthCellSavedClass) }
+	>
 		if in.InMonth {
 			@dayCellButton(in, entries, warningNotes(warnings))
 		}
@@ -861,7 +868,7 @@ templ weekCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
 	<div
 		class={ "relative flex h-full flex-col gap-2 rounded-2xl p-3 text-xs transition-all duration-150 lg:min-h-64 lg:p-2", weekCellState(in, entries).boxClass() }
-		:class={ fmt.Sprintf("drawerOpen && selected === %q && '%s'", day.Format(time.DateOnly), weekCellOpenClass) }
+		:class={ fmt.Sprintf("(drawerOpen && selected === %[1]q || savedDay === %[1]q) && '%[2]s'", day.Format(time.DateOnly), weekCellOpenClass) }
 	>
 		@dayCellButton(in, entries, "")
 		<span class="pointer-events-none relative flex min-h-7 flex-wrap items-center gap-1.5">

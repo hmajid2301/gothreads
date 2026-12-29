@@ -13,140 +13,154 @@ import (
 )
 
 templ OutfitBuilder(input OutfitBuilderInput) {
-	{{ items, outfit := input.Items, input.Outfit }}
 	@layouts.Base(builderTitle(input.mode()), builderActivePage(input)) {
-		<form id="outfit-suggestion-context"></form>
-		<form id="builder-picker-query"></form>
-		if input.Trip == nil {
-			<form id="builder-gopher-query"></form>
-		}
+		@outfitBuilderBody(input)
+	}
+}
+
+templ OutfitBuilderModal(input OutfitBuilderInput) {
+	@outfitBuilderBody(input)
+}
+
+templ outfitBuilderBody(input OutfitBuilderInput) {
+	{{ items, outfit := input.Items, input.Outfit }}
+	<form id="outfit-suggestion-context"></form>
+	<form id="builder-picker-query"></form>
+	if input.Trip == nil {
+		<form id="builder-gopher-query"></form>
+	}
+	if input.Trip != nil {
+		@builderTripPills(*input.Trip)
+	}
+	<div class="flex items-start gap-6">
 		if input.Trip != nil {
-			@builderTripPills(*input.Trip)
+			@builderTripRail(*input.Trip, items)
 		}
-		<div class="flex items-start gap-6">
-			if input.Trip != nil {
-				@builderTripRail(*input.Trip, items)
+		<form
+			x-data={ builderXData(input) }
+			hx-history="false"
+			if len(input.selected()) > 0 {
+				data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
 			}
-			<form
-				x-data={ builderXData(input) }
-				hx-history="false"
-				if len(input.selected()) > 0 {
-					data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
+			if input.mode() == builderModeEdit {
+				x-init={ builderEditInit() }
+			} else {
+				x-init={ builderDraftInit(len(input.selected()) > 0) }
+				@change="if ($event.target.name) $dispatch('draft-change')"
+				@input="if ($event.target.name) $dispatch('draft-change')"
+			}
+			@submit.prevent
+			@outfit-rating-selection="ratedKey = $event.detail"
+			@outfit-suggest-started="suggestStarted($event.detail.id)"
+			if input.Trip != nil {
+				@trip-nav.window="tripLeave($event.detail)"
+				@htmx:after-request={ builderTripArrived }
+			}
+			hx-ext="ignore:json-enc"
+			hx-target="#toast-container"
+			hx-swap="innerHTML"
+			class="flex min-w-0 flex-1 flex-col gap-6 pb-24 lg:pb-0"
+		>
+			if input.Trip != nil {
+				@builderTripFields(input)
+			}
+			if input.Trip != nil && input.mode() != builderModeEdit {
+				@TripBuilderAutosave(*input.Trip, input.outfitID(), false)
+			} else if input.mode() != builderModeEdit {
+				@BuilderAutosave(input.outfitID(), false, false)
+			} else {
+				<input id="name-outfit-context" type="hidden" name="outfit_id" value={ input.outfitID() }/>
+			}
+			if input.Plan != nil {
+				<input type="hidden" id="outfit-planned-on" name="planned_on" value={ input.Plan.Day.Format(time.DateOnly) }/>
+				if input.Plan.Modal {
+					<input type="hidden" name="calendar_view" value={ input.Plan.calendarView() }/>
 				}
-				if input.mode() == builderModeEdit {
-					x-init={ builderEditInit() }
-				} else {
-					x-init={ builderDraftInit(len(input.selected()) > 0) }
-					@change="if ($event.target.name) $dispatch('draft-change')"
-					@input="if ($event.target.name) $dispatch('draft-change')"
-				}
-				@submit.prevent
-				@outfit-rating-selection="ratedKey = $event.detail"
-				@outfit-suggest-started="suggestStarted($event.detail.id)"
-				if input.Trip != nil {
-					@trip-nav.window="tripLeave($event.detail)"
-					@htmx:after-request={ builderTripArrived }
-				}
-				hx-ext="ignore:json-enc"
-				hx-target="#toast-container"
-				hx-swap="innerHTML"
-				class="flex min-w-0 flex-1 flex-col gap-6 pb-24 lg:pb-0"
-			>
-				if input.Trip != nil {
-					@builderTripFields(input)
-				}
-				if input.Trip != nil && input.mode() != builderModeEdit {
-					@TripBuilderAutosave(*input.Trip, input.outfitID(), false)
-				} else if input.mode() != builderModeEdit {
-					@BuilderAutosave(input.outfitID(), false, false)
-				} else {
-					<input id="name-outfit-context" type="hidden" name="outfit_id" value={ input.outfitID() }/>
-				}
-				if input.Plan != nil {
-					<input type="hidden" id="outfit-planned-on" name="planned_on" value={ input.Plan.Day.Format(time.DateOnly) }/>
-				}
-				<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
-				<div id="builder-suggest-cancel" hx-post="/outfits/suggest/cancel" hx-trigger="builder-suggest-cancel from:body" :hx-vals="cancelVals()" hx-swap="none" class="hidden"></div>
-				<div id="selected-items-list" class="hidden" aria-hidden="true">
-					<template x-for="item in selectedItems" :key="'id-' + item.id">
-						<input type="hidden" name="item_ids" :value="item.id"/>
-					</template>
-					<template x-for="item in selectedItems" :key="'keep-' + item.id">
-						<input type="hidden" name="keep_item_ids" :value="item.id"/>
-					</template>
+			}
+			<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
+			<div id="builder-suggest-cancel" hx-post="/outfits/suggest/cancel" hx-trigger="builder-suggest-cancel from:body" :hx-vals="cancelVals()" hx-swap="none" class="hidden"></div>
+			<div id="selected-items-list" class="hidden" aria-hidden="true">
+				<template x-for="item in selectedItems" :key="'id-' + item.id">
+					<input type="hidden" name="item_ids" :value="item.id"/>
+				</template>
+				<template x-for="item in selectedItems" :key="'keep-' + item.id">
+					<input type="hidden" name="keep_item_ids" :value="item.id"/>
+				</template>
+			</div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+				<a
+					href={ templ.SafeURL(builderBackURL(input)) }
+					aria-label={ builderBackLabel(input) }
+					if input.Trip != nil {
+						hx-boost="false"
+						@click.prevent="tripLeave($el.getAttribute('href'))"
+					}
+					if input.Trip == nil && input.inModal() {
+						@click.prevent="$dispatch('builder-modal-close')"
+					}
+					class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm"
+				>
+					←
+				</a>
+				<div class="contents lg:block lg:min-w-0 lg:grow lg:basis-64">
+					<div class="flex min-w-0 grow items-center gap-2">
+						<h1 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
+							if input.Trip != nil {
+								{ input.Trip.eyebrow() } ·
+							} else {
+								{ builderEyebrow(input.mode()) } ·
+							}
+							<span x-text="selectedItems.length === 1 ? '1 item' : selectedItems.length + ' items'">0 items</span>
+						</h1>
+						if input.mode() != builderModeEdit {
+							@DraftStatus("", false)
+						}
+						if input.Collection != nil {
+							<span x-show="onlyCollection" x-cloak data-only-collection class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">
+								{ fmt.Sprintf("Only: %s", input.Collection.Name) }
+								<button type="button" @click={ builderShowAllClick(input) } aria-label="Show all items" class="cursor-pointer font-bold">✕</button>
+							</span>
+						}
+					</div>
+					<div data-name-field class="border-border bg-card shadow-inset focus-within:ring-primary-strong flex basis-full items-center gap-2 rounded-xl border-2 py-1 pr-1.5 pl-1 focus-within:ring-3 lg:mt-1">
+						<label for="outfit-name" class="sr-only">Name</label>
+						@OutfitNameInput(builderName(outfit), false)
+						@builderAIButton("naming", builderNameSuggest())
+					</div>
 				</div>
-				<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-					<a
-						href={ templ.SafeURL(builderBackURL(input)) }
-						aria-label={ builderBackLabel(input) }
-						if input.Trip != nil {
-							hx-boost="false"
-							@click.prevent="tripLeave($el.getAttribute('href'))"
-						}
-						class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm"
-					>
-						←
-					</a>
-					<div class="contents lg:block lg:min-w-0 lg:grow lg:basis-64">
-						<div class="flex min-w-0 grow items-center gap-2">
-							<h1 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-								if input.Trip != nil {
-									{ input.Trip.eyebrow() } ·
-								} else {
-									{ builderEyebrow(input.mode()) } ·
-								}
-								<span x-text="selectedItems.length === 1 ? '1 item' : selectedItems.length + ' items'">0 items</span>
-							</h1>
-							if input.mode() != builderModeEdit {
-								@DraftStatus("", false)
-							}
-							if input.Collection != nil {
-								<span x-show="onlyCollection" x-cloak data-only-collection class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">
-									{ fmt.Sprintf("Only: %s", input.Collection.Name) }
-									<button type="button" @click={ builderShowAllClick(input) } aria-label="Show all items" class="cursor-pointer font-bold">✕</button>
-								</span>
-							}
-						</div>
-						<div data-name-field class="border-border bg-card shadow-inset focus-within:ring-primary-strong flex basis-full items-center gap-2 rounded-xl border-2 py-1 pr-1.5 pl-1 focus-within:ring-3 lg:mt-1">
-							<label for="outfit-name" class="sr-only">Name</label>
-							@OutfitNameInput(builderName(outfit), false)
-							@builderAIButton("naming", builderNameSuggest())
-						</div>
-					</div>
-					<div class="flex items-center gap-3">
-						if input.Trip != nil {
-							@builderTripWeather(*input.Trip)
-							@builderTripSubmit(*input.Trip, false)
-						} else {
-							@BuilderSubmit(input.mode(), input.outfitID(), false, false)
-						}
-					</div>
-					if input.Trip == nil {
-						@BuilderReuseNotice(input.Reuse, false)
+				<div class="flex items-center gap-3">
+					if input.Trip != nil {
+						@builderTripWeather(*input.Trip)
+						@builderTripSubmit(*input.Trip, false)
+					} else {
+						@BuilderSubmit(input.mode(), input.outfitID(), false, false)
 					}
 				</div>
-				if input.Trip != nil {
-					@builderRowsLayout(input)
-				} else {
-					@builderCanvasLayout(input)
+				if input.Trip == nil {
+					@BuilderReuseNotice(input.Reuse, false)
 				}
-				if input.mode() == builderModeEdit && input.Trip != nil {
-					@builderTripLeaveGuard(*input.Trip)
-				} else if input.mode() == builderModeEdit {
-					@builderLeaveGuard(input.outfitID())
-				}
-				if input.Trip != nil {
-					<div class="border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden">
-						@builderTripSubmit(*input.Trip, true)
-					</div>
-				} else {
-					<div data-hide-tabbar class="border-border bg-card pb-safe fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 lg:hidden">
-						@BuilderSubmit(input.mode(), input.outfitID(), true, false)
-					</div>
-				}
-			</form>
-		</div>
-	}
+			</div>
+			if input.Trip != nil {
+				@builderRowsLayout(input)
+			} else {
+				@builderCanvasLayout(input)
+			}
+			if input.mode() == builderModeEdit && input.Trip != nil {
+				@builderTripLeaveGuard(*input.Trip)
+			} else if input.mode() == builderModeEdit {
+				@builderLeaveGuard(input.outfitID())
+			}
+			if input.Trip != nil {
+				<div class="border-border bg-card max-md:dock-above-tabs fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 pb-5 md:pb-2 lg:hidden">
+					@builderTripSubmit(*input.Trip, true)
+				</div>
+			} else {
+				<div data-hide-tabbar class="border-border bg-card pb-safe fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 pt-2 lg:hidden">
+					@BuilderSubmit(input.mode(), input.outfitID(), true, false)
+				</div>
+			}
+		</form>
+	</div>
 }
 
 templ builderRowsLayout(input OutfitBuilderInput) {

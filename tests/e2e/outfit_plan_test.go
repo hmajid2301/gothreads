@@ -20,21 +20,21 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 	day := time.Date(now.Year(), now.Month()+2, 12, 0, 0, 0, 0, time.UTC)
 
 	openCalendarDay(t, page, day)
-	editor := dayPanel(page)
-	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"}).Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
-	waitForAlpine(t, page)
-
-	require.NoError(t, expect.Locator(page.Locator("#weather-badge")).ToContainText(fmt.Sprintf("For %s", day.Format("Mon 2 Jan"))))
-	require.NoError(t, expect.Locator(page.Locator("#outfit-planned-on")).ToHaveValue(day.Format(time.DateOnly)))
+	require.NoError(t, dayPanel(page).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"}).Click())
+	modal := builderModal(page)
+	require.NoError(t, expect.Locator(modal.Locator("#weather-badge")).ToContainText(fmt.Sprintf("For %s", day.Format("Mon 2 Jan"))))
+	require.NoError(t, expect.Locator(modal.Locator("#outfit-planned-on")).ToHaveValue(day.Format(time.DateOnly)))
 	pickBuilderItem(t, page, "Tops", itemName)
 	require.NoError(t, page.Locator("#outfit-name").Fill("Planned Ahead"))
 	submitNewOutfit(t, page)
 
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?month=%s$`, day.Format("2006-01")))))
+	require.NoError(t, expect.Locator(modal).Not().ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Saved Planned Ahead to Outfits and planned it for %s", day.Format("Mon 2 Jan"))))
+	require.NoError(t, expect.Locator(dayPanel(page)).Not().ToBeVisible())
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned Ahead"))
 	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?month=%s$`, day.Format("2006-01")))))
 }
 
 func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {
@@ -46,9 +46,7 @@ func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {
 	createOutfitViaUI(t, page, "Original Plan", shirt)
 	day := time.Now().UTC().AddDate(0, 0, 5)
 
-	openCalendarDay(t, page, day)
-	require.NoError(t, dayPanel(page).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"}).Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new?date=%s", webappURL, day.Format(time.DateOnly)))
 	waitForAlpine(t, page)
 	pickBuilderItem(t, page, "Tops", shirt)
 	require.NoError(t, expect.Locator(page.Locator("#builder-reuse-notice")).ToContainText("Original Plan"))

@@ -37,7 +37,7 @@ func TestUnitCalendarPage(t *testing.T) {
 				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1"`, `hx-target="#day-editor"`,
 				`aria-labelledby="day-editor-title"`, `id="day-editor"`, "data-day-pane", "data-day-spotlight", "shadow-spotlight",
 				`@day-editor-toggle="drawerOpen = $event.detail.open"`, `:class="drawerOpen && 'lg:pr-116'"`,
-				`hx-get="/calendar?month=2026-12" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body"`,
+				`hx-get="/calendar?month=2026-12" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body, calendar-outfit-built from:body"`,
 				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", `<span class="hidden htmx-request:inline">Filling 20 days…</span>`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "can't wear as planned", "worth a look", `hx-get="/calendar/warnings?from=2026-11-30&amp;to=2027-01-03"`, "this week", "wet day",
 				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
 				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
@@ -68,7 +68,7 @@ func TestUnitCalendarPage(t *testing.T) {
 			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Week: true, Grid: pages.WeekGrid(today)},
 			want: []string{
 				"grid-cols-1 gap-2 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`,
-				`:class="drawerOpen &amp;&amp; selected === &#34;2026-12-10&#34; &amp;&amp; &#39;outline-primary outline-4 outline-offset-4&#39;"`, "data-day-spotlight",
+				`:class="(drawerOpen &amp;&amp; selected === &#34;2026-12-10&#34; || savedDay === &#34;2026-12-10&#34;) &amp;&amp; &#39;outline-primary outline-4 outline-offset-4&#39;"`, "data-day-spotlight",
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
 			},
 			missing: []string{"Calendar key", `id="day-panel"`, "hx-push-url", ">Today</a>", "data-this-week"},
@@ -278,7 +278,7 @@ func TestUnitDayCell(t *testing.T) {
 				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1"`, `hx-target="#day-editor"`, `@click="selected = &#34;2026-12-01&#34;"`,
 				"border-border-soft border-2", "has-aria-pressed:outline-3",
 			},
-			missing: []string{"data-outfit-unit", "＋", ":class=", "data-worn-mark", "hx-push-url"},
+			missing: []string{"data-outfit-unit", "＋", ":class=\"{", "data-worn-mark", "hx-push-url"},
 		},
 		{
 			name:    "empty future day offers to plan with a forecast skeleton",

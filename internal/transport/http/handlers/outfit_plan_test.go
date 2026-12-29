@@ -200,6 +200,140 @@ func TestUnitCreateOutfitPlanStatus(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitBuilderInCalendarModal(t *testing.T) {
+	t.Parallel()
+
+	day := todayUTC().AddDate(0, 0, 3)
+
+	tests := []struct {
+		name    string
+		query   string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "week view gets the builder without the page around it",
+			query:   fmt.Sprintf("date=%s&modal=1&view=week", day.Format(time.DateOnly)),
+			want:    []string{`name="calendar_view" value="week"`, "builder-modal-close"},
+			notWant: []string{"<!doctype"},
+		},
+		{
+			name:    "month view",
+			query:   fmt.Sprintf("date=%s&modal=1", day.Format(time.DateOnly)),
+			want:    []string{`name="calendar_view" value="month"`},
+			notWant: []string{"<!doctype"},
+		},
+		{
+			name:    "no day keeps the full page",
+			query:   "modal=1",
+			want:    []string{"<!doctype"},
+			notWant: []string{`name="calendar_view"`, "builder-modal-close"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc, weather, _ := setupOutfitPlanTest(t)
+			svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
+			svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/outfits/new?%s", tt.query), nil, uuid.Must(uuid.NewV7()))
+			w := httptest.NewRecorder()
+
+			handler.ShowOutfitBuilder(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCreateOutfitFromCalendarModal(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	entryID := uuid.Must(uuid.NewV7())
+	future := todayUTC().AddDate(0, 0, 1)
+	past := todayUTC().AddDate(0, 0, -2)
+
+	tests := []struct {
+		name        string
+		day         time.Time
+		view        string
+		reused      bool
+		planErr     error
+		wantTrigger []string
+		wantRefresh bool
+		wantBody    []string
+	}{
+		{
+			name: "a future day is planned and the week rings it", day: future, view: "week",
+			wantTrigger: []string{fmt.Sprintf(`"builder-modal-saved":{"day":%q}`, future.Format(time.DateOnly))},
+			wantRefresh: true,
+			wantBody: []string{
+				fmt.Sprintf("Saved Saturday to Outfits and planned it for %s", future.Format("Mon 2 Jan")),
+				fmt.Sprintf(`hx-delete="/calendar/days/%s/entries/%s?panel=1&amp;view=week&amp;undo=1"`, future.Format(time.DateOnly), entryID), ">Undo<",
+			},
+		},
+		{
+			name: "a past day is logged from the month grid", day: past, view: "month", wantRefresh: true,
+			wantTrigger: []string{fmt.Sprintf(`"builder-modal-saved":{"day":%q}`, past.Format(time.DateOnly))},
+			wantBody: []string{
+				fmt.Sprintf("Saved Saturday to Outfits and logged it as worn on %s", past.Format("Mon 2 Jan")),
+				fmt.Sprintf(`hx-delete="/calendar/days/%s/entries/%s?panel=1&amp;undo=1"`, past.Format(time.DateOnly), entryID),
+			},
+		},
+		{
+			name: "an outfit you already had is planned instead of copied", day: future, view: "week", reused: true,
+			wantTrigger: []string{`"builder-modal-saved"`},
+			wantBody:    []string{fmt.Sprintf("You already had Saturday, so it&#39;s planned for %s", future.Format("Mon 2 Jan"))},
+		},
+		{
+			name: "the outfit is kept when the day can't be saved", day: future, view: "week", planErr: assert.AnError,
+			wantTrigger: []string{`"builder-modal-close":true`},
+			wantBody:    []string{fmt.Sprintf("Saturday outfit created, but it couldn&#39;t be added to %s", future.Format("Mon 2 Jan"))},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Saturday", Reused: tt.reused}
+			handler, svc, _, planner := setupOutfitPlanTest(t)
+			svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(outfit, nil)
+			planner.EXPECT().SetEntry(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error) {
+				return service.OutfitDay{ID: entryID, Day: in.Ref.Day, OutfitID: outfit.ID, OutfitName: outfit.Name, Status: service.OutfitDayStatusForDate(in.Ref.Day, in.Today)}, tt.planErr
+			})
+			body := url.Values{"name": {"Saturday"}, "item_ids": {uuid.Must(uuid.NewV7()).String()}, "planned_on": {tt.day.Format(time.DateOnly)}, "calendar_view": {tt.view}}.Encode()
+			req := authedRequest(t, http.MethodPost, "/outfits", strings.NewReader(body), userID)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.CreateOutfit(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Empty(t, w.Header().Get("HX-Redirect"))
+			for _, s := range tt.wantTrigger {
+				assert.Contains(t, w.Header().Get("HX-Trigger-After-Settle"), s)
+			}
+			if tt.wantRefresh {
+				assert.JSONEq(t, `{"calendar-day-changed":true,"calendar-outfit-built":true}`, w.Header().Get("HX-Trigger"))
+			}
+			for _, s := range tt.wantBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitSuggestOutfitForPlannedDay(t *testing.T) {
 	t.Parallel()
 

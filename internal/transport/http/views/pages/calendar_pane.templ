@@ -238,6 +238,7 @@ templ dayPaneStep(in DayPaneInput, dir int) {
 templ dayPaneBuildFirst(in DayPaneInput) {
 	<a
 		href={ templ.SafeURL(fmt.Sprintf("/outfits/new?date=%s", in.Day.Format(time.DateOnly))) }
+		{ builderModalTarget(in.Day, in.Week)... }
 		data-build-first
 		class="rounded-card border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover flex items-center gap-4 border-3 p-4 transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
 	>
@@ -588,6 +589,7 @@ templ dayPaneAdd(in DayPaneInput) {
 templ buildNewLink(in DayPaneInput) {
 	<a
 		href={ templ.SafeURL(fmt.Sprintf("/outfits/new?date=%s", in.Day.Format(time.DateOnly))) }
+		{ builderModalTarget(in.Day, in.Week)... }
 		class="border-border bg-card text-foreground hover:bg-surface rounded-btn shadow-btn border-3 px-4 py-2.5 text-sm font-semibold whitespace-nowrap"
 	>＋ Build new</a>
 }

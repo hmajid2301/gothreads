@@ -268,14 +268,24 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	plan := h.builderPlan(ctx, r.URL.Query().Get("date"))
-	selected := preselectedItems(items, r.URL.Query().Get("items"))
-	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
+	query := r.URL.Query()
+	plan := h.builderPlan(ctx, query.Get("date"))
+	if plan != nil && query.Get("modal") == "1" {
+		plan.Modal = true
+		plan.Week = query.Get("view") == "week"
+	}
+	selected := preselectedItems(items, query.Get("items"))
+	input := pages.OutfitBuilderInput{
 		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: selected,
 		Reuse: h.builderReuse(ctx, service.FindOutfitWithItemsInput{ItemIDs: itemIDs(selected)}),
-		Plan:  plan, Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
+		Plan:  plan, Collection: h.builderCollection(ctx, query.Get("collection")),
 		OutdoorOpen: h.builderOutdoorOpen(ctx, plan),
-	})).ServeHTTP(w, r)
+	}
+	view := pages.OutfitBuilder(input)
+	if plan != nil && plan.Modal {
+		view = pages.OutfitBuilderModal(input)
+	}
+	templ.Handler(view).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) builderOutdoorOpen(ctx context.Context, plan *pages.BuilderPlan) bool {

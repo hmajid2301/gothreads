@@ -62,8 +62,9 @@ type CalendarOccasions interface {
 }
 
 const (
-	calendarDayChanged = "calendar-day-changed"
-	calendarDaysFilled = "calendar-days-filled"
+	calendarDayChanged  = "calendar-day-changed"
+	calendarDaysFilled  = "calendar-days-filled"
+	calendarOutfitBuilt = "calendar-outfit-built"
 )
 
 const forecastWindowDays = 7

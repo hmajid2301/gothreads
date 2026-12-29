@@ -94,6 +94,19 @@ type BuilderPlan struct {
 	Season   string
 	Location string
 	Weather  *service.Weather
+	Modal    bool
+	Week     bool
+}
+
+func (p BuilderPlan) calendarView() string {
+	if p.Week {
+		return "week"
+	}
+	return "month"
+}
+
+func (in OutfitBuilderInput) inModal() bool {
+	return in.Plan != nil && in.Plan.Modal
 }
 
 func (p BuilderPlan) label() string {

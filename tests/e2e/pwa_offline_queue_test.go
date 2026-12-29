@@ -136,7 +136,7 @@ func warmQuickOffline(t *testing.T, page playwright.Page, proxy *dropProxy) {
 	gotoAndWait(t, page, proxy.URL+"/quick")
 	waitForPromise(t, page, `() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`, "service worker did not take control")
 	gotoAndWait(t, page, proxy.URL+"/quick")
-	waitForPromise(t, page, `() => caches.open("gothreads-pages-v1").then((c) => Promise.all([c.match("/quick"), c.match("/quick/queued")])).then(([page, queued]) => !!page && !!queued)`,
+	waitForPromise(t, page, fmt.Sprintf(`() => %s.then((c) => Promise.all([c.match("/quick"), c.match("/quick/queued")])).then(([page, queued]) => !!page && !!queued)`, openPagesCache),
 		"quick log and its queued fragment should be cached")
 }
 

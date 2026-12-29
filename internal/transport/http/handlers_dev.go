@@ -3,8 +3,10 @@
 package http
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/pprof"
+	"os"
 
 	"github.com/aarol/reload"
 	"github.com/go-pkgz/routegroup"
@@ -26,12 +28,15 @@ func (s *Server) wrapWithReload(handler http.Handler) http.Handler {
 	return reloader.Handle(handler)
 }
 
-func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
-	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
+func (s *Server) staticFS() fs.FS {
+	return os.DirFS("static")
 }
 
-func (s *Server) serveServiceWorker(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, "./static/service-worker.js")
+// Dev builds hash ./static once at startup.
+func (s *Server) requestVersion(*http.Request) string {
+	return s.version
+}
+
+func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
+	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
 }

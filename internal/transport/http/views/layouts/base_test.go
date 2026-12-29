@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/buildversion"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
@@ -118,6 +119,42 @@ func TestUnitBasePageContainer(t *testing.T) {
 			assert.Contains(t, classes, tt.want)
 			assert.Contains(t, classes, "px-safe-4")
 			assert.NotContains(t, classes, tt.notWant)
+		})
+	}
+}
+
+func TestUnitLayoutsVersionAssets(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		component templ.Component
+	}{
+		{name: "base", component: layouts.Base("Home", "home")},
+		{name: "shared", component: layouts.Shared("Outfit", layouts.ShareView{}, layouts.OG{})},
+		{name: "bare", component: layouts.Bare("Bare", layouts.OG{})},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := buildversion.WithContext(t.Context(), "abc123def456")
+			var buf bytes.Buffer
+			require.NoError(t, tc.component.Render(ctx, &buf))
+			html := buf.String()
+
+			for _, want := range []string{
+				`<link rel="stylesheet" href="/static/css/output.css?v=abc123def456">`,
+				`<script src="/static/vendor/htmx.org@2.0.11/dist/htmx.min.js?v=abc123def456"></script>`,
+				`<script src="/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js?v=abc123def456"></script>`,
+				`<script src="/static/vendor/htmx-ext-sse@2.2.4/sse.js?v=abc123def456"></script>`,
+				`<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js?v=abc123def456"></script>`,
+				`<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font"`,
+			} {
+				assert.Contains(t, html, want)
+			}
+			assert.NotContains(t, html, `href="/static/css/output.css"`)
 		})
 	}
 }

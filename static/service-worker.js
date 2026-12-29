@@ -1,5 +1,7 @@
-const STATIC_CACHE = "gothreads-static-v1";
-const PAGES_CACHE = "gothreads-pages-v1";
+// The server swaps in the build version, so each deploy installs a fresh worker and drops the old caches.
+const VERSION = "__GOTHREADS_VERSION__";
+const STATIC_CACHE = `gothreads-static-${VERSION}`;
+const PAGES_CACHE = `gothreads-pages-${VERSION}`;
 const OFFLINE_URL = "/static/offline.html";
 const QUICK_URL = "/quick";
 const QUICK_QUEUED_URL = "/quick/queued";
@@ -10,13 +12,16 @@ const QUEUE_SYNC_TAG = "quick-wear";
 const REPLAY_TIMEOUT_MS = 15000;
 const RETRY_STATUSES = [401, 403, 408, 409, 429];
 
+const versioned = (path) => `${path}?v=${encodeURIComponent(VERSION)}`;
+
+// Pages load these with ?v=VERSION; lookups match on the path alone so the unversioned offline page finds them too.
 const PRECACHE = [
   OFFLINE_URL,
-  "/static/css/output.css",
-  "/static/vendor/htmx.org@2.0.11/dist/htmx.min.js",
-  "/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js",
-  "/static/vendor/htmx-ext-sse@2.2.4/sse.js",
-  "/static/vendor/alpinejs@3.17.6/dist/cdn.min.js",
+  versioned("/static/css/output.css"),
+  versioned("/static/vendor/htmx.org@2.0.11/dist/htmx.min.js"),
+  versioned("/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js"),
+  versioned("/static/vendor/htmx-ext-sse@2.2.4/sse.js"),
+  versioned("/static/vendor/alpinejs@3.17.6/dist/cdn.min.js"),
   "/static/vendor/fredoka@v17/fredoka-latin.woff2",
   "/static/favicon.svg",
   "/static/favicon-32x32.png",
@@ -26,6 +31,8 @@ const PRECACHE = [
   "/static/icon-maskable-512.png",
   "/static/apple-touch-icon.png",
 ];
+
+const PRECACHE_PATHS = PRECACHE.map((url) => new URL(url, self.location.origin).pathname);
 
 const UNCACHED_PREFIXES = [
   "/auth/login",
@@ -108,10 +115,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (PRECACHE.includes(url.pathname)) {
+  if (PRECACHE_PATHS.includes(url.pathname)) {
     event.respondWith(
       fetch(request).catch(() =>
-        caches.match(url.pathname, { cacheName: STATIC_CACHE }).then((cached) => cached || Response.error()),
+        caches
+          .open(STATIC_CACHE)
+          .then((cache) => cache.match(url.pathname, { ignoreSearch: true }))
+          .then((cached) => cached || Response.error()),
       ),
     );
     return;

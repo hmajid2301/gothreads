@@ -131,7 +131,7 @@ templ head(title string, og OG) {
 			content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'
 		/>
 		<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin/>
-		<link rel="stylesheet" href="/static/css/output.css"/>
+		<link rel="stylesheet" href={ components.AssetURL(ctx, "/static/css/output.css") }/>
 		@ThemeInit()
 	</head>
 }
@@ -148,9 +148,9 @@ templ ThemeInit() {
 }
 
 templ scripts() {
-	<script src="/static/vendor/htmx.org@2.0.11/dist/htmx.min.js"></script>
-	<script src="/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js"></script>
-	<script src="/static/vendor/htmx-ext-sse@2.2.4/sse.js"></script>
+	<script src={ components.AssetURL(ctx, "/static/vendor/htmx.org@2.0.11/dist/htmx.min.js") }></script>
+	<script src={ components.AssetURL(ctx, "/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js") }></script>
+	<script src={ components.AssetURL(ctx, "/static/vendor/htmx-ext-sse@2.2.4/sse.js") }></script>
 	<script>
 	document.addEventListener('alpine:initialized', function() {
 		document.addEventListener('htmx:afterSwap', function(e) {
@@ -158,7 +158,7 @@ templ scripts() {
 		});
 	});
 </script>
-	<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js"></script>
+	<script defer src={ components.AssetURL(ctx, "/static/vendor/alpinejs@3.17.6/dist/cdn.min.js") }></script>
 	<script>
 		if ('serviceWorker' in navigator) {
 			window.addEventListener('load', function () {

@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -96,6 +97,8 @@ type Server struct {
 	build           BuildInfo
 	webBotDirectory []byte
 	webBotSigner    *webbotauth.Signer
+	static          fs.FS
+	version         string
 }
 
 func NewServer(
@@ -118,6 +121,9 @@ func NewServer(
 		webBotDirectory: webBotDirectory,
 		webBotSigner:    webBotSigner,
 	}
+	s.static = s.staticFS()
+	s.version = s.computeVersion()
+	logger.Info("build version", slog.String("version", s.version))
 
 	mux := http.NewServeMux()
 	router := s.setupRoutes(mux)
@@ -172,6 +178,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		router.Use(middleware.Metrics(mux, s.handlers.RequestMetrics))
 	}
 	router.Use(middleware.NoCacheMiddleware)
+	router.Use(withVersion(s.requestVersion))
 	router.NotFoundHandler(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		if err := pages.NotFound().Render(r.Context(), w); err != nil {

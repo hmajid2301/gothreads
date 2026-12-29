@@ -124,8 +124,8 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 
 	waitForTrue(t, page, trueWait{
-		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) =>
-			keys.some((k) => k.url.includes("/wardrobe")) && keys.some((k) => k.url.includes("/calendar")))`,
+		Expression: fmt.Sprintf(`() => %s.then((c) => c.keys()).then((keys) =>
+			keys.some((k) => k.url.includes("/wardrobe")) && keys.some((k) => k.url.includes("/calendar")))`, openPagesCache),
 		Timeout: 10000,
 		Message: "pages should be cached before going offline",
 	})
@@ -173,7 +173,7 @@ func TestE2EPWA_LogoutClearsCache(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 
 	waitForTrue(t, page, trueWait{
-		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.some((k) => k.url.includes("/wardrobe")))`,
+		Expression: fmt.Sprintf(`() => %s.then((c) => c.keys()).then((keys) => keys.some((k) => k.url.includes("/wardrobe")))`, openPagesCache),
 		Timeout:    10000,
 		Message:    "wardrobe page should be cached",
 	})
@@ -182,11 +182,14 @@ func TestE2EPWA_LogoutClearsCache(t *testing.T) {
 	require.NoError(t, err)
 
 	waitForTrue(t, page, trueWait{
-		Expression: `() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) => keys.length === 0)`,
+		Expression: fmt.Sprintf(`() => %s.then((c) => c.keys()).then((keys) => keys.length === 0)`, openPagesCache),
 		Timeout:    10000,
 		Message:    "pages cache should be cleared after logout",
 	})
 }
+
+// The service worker names its caches after the build version.
+const openPagesCache = `caches.keys().then((keys) => caches.open(keys.find((k) => k.startsWith("gothreads-pages-")) || "gothreads-missing"))`
 
 type trueWait struct {
 	Expression string

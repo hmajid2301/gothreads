@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/buildversion"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 	"gothreads/internal/transport/http/views/pages"
@@ -41,6 +42,17 @@ func TestUnitThemeInitRendersOnce(t *testing.T) {
 			assert.Less(t, script, strings.Index(html, "</head>"))
 		})
 	}
+}
+
+func TestUnitLoginVersionsAssets(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	ctx := buildversion.WithContext(t.Context(), "abc123def456")
+	require.NoError(t, pages.Login(pages.LoginInput{}).Render(ctx, &buf))
+
+	assert.Contains(t, buf.String(), `<link rel="stylesheet" href="/static/css/output.css?v=abc123def456">`)
+	assert.Contains(t, buf.String(), `<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js?v=abc123def456"></script>`)
 }
 
 func TestUnitLoginHeadline(t *testing.T) {

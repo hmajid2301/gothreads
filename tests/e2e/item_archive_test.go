@@ -160,7 +160,7 @@ func TestE2EItem_ArchiveToastNotCachedOffline(t *testing.T) {
 	createItemViaAPI(t, page, name, "Outerwear")
 	href := itemHref(t, page, name)
 	_, err = page.WaitForFunction(
-		`() => caches.open("gothreads-pages-v1").then((c) => c.match(location.origin + "/wardrobe")).then((r) => !!r)`,
+		fmt.Sprintf(`() => %s.then((c) => c.match(location.origin + "/wardrobe")).then((r) => !!r)`, openPagesCache),
 		nil,
 		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
 	)
@@ -171,9 +171,9 @@ func TestE2EItem_ArchiveToastNotCachedOffline(t *testing.T) {
 	require.NoError(t, page.WaitForURL(webappURL+"/wardrobe"))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Item archived"))
 
-	cached, err := page.Evaluate(`() => caches.open("gothreads-pages-v1")
+	cached, err := page.Evaluate(fmt.Sprintf(`() => %s
 		.then((c) => c.match(location.origin + "/wardrobe"))
-		.then((r) => (r ? r.text() : ""))`)
+		.then((r) => (r ? r.text() : ""))`, openPagesCache))
 	require.NoError(t, err)
 	require.False(t, strings.Contains(cached.(string), "Item archived"), "cached wardrobe must not replay the flash toast")
 }

@@ -110,13 +110,21 @@ type outfit struct {
 }
 
 type calendarDay struct {
-	Date       string   `json:"date"`
-	Status     string   `json:"status"`
-	OutfitID   string   `json:"outfit_id,omitempty"`
-	OutfitName string   `json:"outfit_name,omitempty"`
-	Items      []item   `json:"items,omitempty"`
-	Occasions  []string `json:"occasions,omitempty"`
-	IsMain     bool     `json:"is_main"`
+	Date       string            `json:"date"`
+	Status     string            `json:"status"`
+	OutfitID   string            `json:"outfit_id,omitempty"`
+	OutfitName string            `json:"outfit_name,omitempty"`
+	Items      []item            `json:"items,omitempty"`
+	Occasions  []string          `json:"occasions,omitempty"`
+	IsMain     bool              `json:"is_main"`
+	Warnings   []calendarWarning `json:"warnings,omitempty" jsonschema:"problems with a planned outfit from today on, the same ones the web calendar shows"`
+}
+
+type calendarWarning struct {
+	Kind     string   `json:"kind" jsonschema:"in_wash, at_repair, cold, wash_due, rain or streak"`
+	Message  string   `json:"message"`
+	ItemIDs  []string `json:"item_ids,omitempty" jsonschema:"the items involved; empty for cold, which is about a missing outer layer"`
+	Blocking bool     `json:"blocking,omitempty" jsonschema:"true when the outfit can't be worn as planned (in_wash, at_repair, cold)"`
 }
 
 type want struct {
@@ -336,15 +344,42 @@ func (t *tools) getCalendar(ctx context.Context, _ *mcp.CallToolRequest, in cale
 	if to.Before(from) || to.Sub(from) > maxCalendarDays*24*time.Hour {
 		return nil, calendarOutput{}, fmt.Errorf("%w: range must be forwards and at most %d days", errInvalidInput, maxCalendarDays)
 	}
-	days, err := t.calendar.ListRange(ctx, from, to)
+	days, err := t.calendar.ListRange(ctx, from.AddDate(0, 0, -service.DayWarningLookbackDays), to)
 	if err != nil {
 		return nil, calendarOutput{}, t.toolError(ctx, "get_calendar", err)
 	}
-	out := calendarOutput{Days: make([]calendarDay, len(days))}
-	for i, d := range days {
-		out.Days[i] = toCalendarDay(d)
+	warnings := t.calendarWarnings(ctx, service.RangeWarningsInput{Days: days, From: from, To: to, Today: t.today(ctx)})
+	out := calendarOutput{Days: []calendarDay{}}
+	for _, d := range days {
+		if d.Day.Before(from) {
+			continue
+		}
+		day := toCalendarDay(d)
+		day.Warnings = warnings[d.ID]
+		out.Days = append(out.Days, day)
 	}
 	return nil, out, nil
+}
+
+func (t *tools) calendarWarnings(ctx context.Context, in service.RangeWarningsInput) map[uuid.UUID][]calendarWarning {
+	if t.weather != nil {
+		forecast, err := t.weather.Forecast(ctx)
+		if err != nil {
+			t.logger.WarnContext(ctx, "mcp forecast unavailable for calendar warnings", slog.Any("error", err))
+		}
+		in.Forecast = forecast
+	}
+	out := map[uuid.UUID][]calendarWarning{}
+	for _, day := range service.RangeWarnings(in) {
+		for _, w := range day.Warnings {
+			warning := calendarWarning{Kind: string(w.Kind), Message: w.Note(), Blocking: w.Blocking()}
+			if w.Item.ID != uuid.Nil {
+				warning.ItemIDs = []string{w.Item.ID.String()}
+			}
+			out[w.Entry.ID] = append(out[w.Entry.ID], warning)
+		}
+	}
+	return out
 }
 
 type suggestInput struct {

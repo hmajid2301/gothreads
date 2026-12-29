@@ -268,7 +268,9 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.getOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_calendar", Annotations: readOnly,
-		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first.",
+		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first. " +
+			"Planned outfits from today on carry warnings, the same ones the web calendar shows: kind (in_wash, at_repair, cold, wash_due, rain, streak), " +
+			"a short message, the item_ids involved and blocking when the outfit can't be worn as planned. Cold and rain need a forecast, so only the next few days get them.",
 	}, t.getCalendar)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "suggest_outfits_for_day", Annotations: readOnly,

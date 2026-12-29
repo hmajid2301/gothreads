@@ -224,13 +224,13 @@ var Collections = []CollectionSeed{
 
 var Outfits = []OutfitSeed{
 	{Key: "market", Name: "Saturday Market Run", ItemKeys: []string{"bomber", "white-tee", "dark-jeans", "tan-sneakers"}, Tags: []string{"casual", "weekend"}, Seasons: []string{"autumn"}, WearCount: 4, LastDaysAgo: 0, Occasions: []string{"Casual"}},
-	{Key: "office", Name: "Office Tuesday", ItemKeys: []string{"suit", "chambray", "boots"}, Tags: []string{"business casual"}, Seasons: []string{"autumn", "winter"}, WearCount: 4, LastDaysAgo: 1, Occasions: []string{"Work", "Friday prayer"}},
+	{Key: "office", Name: "Office Tuesday", ItemKeys: []string{"suit", "chambray", "boots"}, Tags: []string{"business casual", "work"}, Seasons: []string{"autumn", "winter"}, WearCount: 4, LastDaysAgo: 1, Occasions: []string{"Work", "Friday prayer"}},
 	{Key: "gig", Name: "Gig Night", ItemKeys: []string{"leather", "grey-tee", "levis", "court"}, Tags: []string{"date night"}, Seasons: []string{"autumn", "winter"}, Favourite: true, WearCount: 2, LastDaysAgo: 3, Occasions: []string{"Night out", "Date"}},
 	{Key: "cosy", Name: "Cosy Sunday", ItemKeys: []string{"cardigan", "grey-tee", "dark-jeans", "runners"}, Tags: []string{"weekend"}, Seasons: []string{"winter"}, WearCount: 2, LastDaysAgo: 5, Occasions: []string{"Casual"}},
 	{Key: "brunch", Name: "Brunch with Sam", ItemKeys: []string{"chambray", "dark-jeans", "tan-sneakers", "briefcase"}, Tags: []string{"weekend"}, WearCount: 2, LastDaysAgo: 8, Occasions: []string{"Date"}},
 	{Key: "park", Name: "Summer Park Day", ItemKeys: []string{"cat-tee", "levis", "court", "cap"}, Tags: []string{"casual"}, Seasons: []string{"summer"}, WearCount: 2, LastDaysAgo: 40, Occasions: []string{"Casual"}},
 	{Key: "roast", Name: "Sunday Roast", ItemKeys: []string{"leather", "chambray", "levis", "boots"}, Tags: []string{"weekend"}, Seasons: []string{"autumn", "winter"}, WearCount: 3, LastDaysAgo: 44, Occasions: []string{"Casual"}},
-	{Key: "commute", Name: "Rainy Commute", ItemKeys: []string{"leather", "chambray", "dark-jeans", "boots"}, Tags: []string{"business casual"}, Seasons: []string{"autumn", "winter"}, WearCount: 5, LastDaysAgo: 52, Occasions: []string{"Work"}},
+	{Key: "commute", Name: "Rainy Commute", ItemKeys: []string{"leather", "chambray", "dark-jeans", "boots"}, Tags: []string{"business casual", "work", "rain"}, Seasons: []string{"autumn", "winter"}, WearCount: 5, LastDaysAgo: 52, Occasions: []string{"Work"}},
 	{Key: "airport", Name: "Airport Comfy", ItemKeys: []string{"cardigan", "white-tee", "levis", "runners"}, Tags: []string{"travel"}, WearCount: 1, LastDaysAgo: 63},
 }
 

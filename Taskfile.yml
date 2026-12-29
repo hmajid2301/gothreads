@@ -186,6 +186,7 @@ tasks:
         # "Fill from link" e2e tests fetch mock product pages from smocker on localhost.
         export GOTHREADS_PRODUCT_PAGE_ALLOW_PRIVATE="${GOTHREADS_E2E_PRODUCT_PAGE_ALLOW_PRIVATE:-true}"
         PARALLEL_FLAG=""
+        if [ "$E2E_PARALLEL" = auto ]; then E2E_PARALLEL=$(scripts/ci/e2e-parallel.sh); echo "e2e parallel: $E2E_PARALLEL"; fi
         if [ -n "$E2E_PARALLEL" ]; then PARALLEL_FLAG="-parallel $E2E_PARALLEL"; fi
         # A second server with visual search on (embed stub on 8083) runs the TestE2EVisual* tests.
         VISUAL_ENV="GOTHREADS_SERVER_PORT=8082 GOTHREADS_EMBED_BASE_URL=http://localhost:8083 GOTHREADS_EMBED_SWEEP_INTERVAL=2s"
@@ -236,6 +237,7 @@ tasks:
         # "Fill from link" e2e tests fetch mock product pages from smocker on localhost.
         export GOTHREADS_PRODUCT_PAGE_ALLOW_PRIVATE="${GOTHREADS_E2E_PRODUCT_PAGE_ALLOW_PRIVATE:-true}"
         PARALLEL_FLAG=""
+        if [ "$E2E_PARALLEL" = auto ]; then E2E_PARALLEL=$(scripts/ci/e2e-parallel.sh); echo "e2e parallel: $E2E_PARALLEL"; fi
         if [ -n "$E2E_PARALLEL" ]; then PARALLEL_FLAG="-parallel $E2E_PARALLEL"; fi
         # A second server with visual search on (embed stub on 8083) runs the TestE2EVisual* tests.
         VISUAL_ENV="GOTHREADS_SERVER_PORT=8082 GOTHREADS_EMBED_BASE_URL=http://localhost:8083 GOTHREADS_EMBED_SWEEP_INTERVAL=2s"

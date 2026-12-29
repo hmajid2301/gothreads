@@ -71,11 +71,14 @@ func (h *OutfitHandler) CreateDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pushURL := fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())
-	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok {
-		pushURL = fmt.Sprintf("%s?date=%s", pushURL, day.Format(time.DateOnly))
+	// The calendar modal keeps the calendar URL; pushing the edit page there would leave the user on it after saving.
+	if r.PostFormValue(calendarViewField) == "" {
+		pushURL := fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())
+		if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok {
+			pushURL = fmt.Sprintf("%s?date=%s", pushURL, day.Format(time.DateOnly))
+		}
+		w.Header().Set("HX-Push-Url", pushURL)
 	}
-	w.Header().Set("HX-Push-Url", pushURL)
 	templ.Handler(pages.DraftCreated(outfit.ID.String())).ServeHTTP(w, r)
 }
 

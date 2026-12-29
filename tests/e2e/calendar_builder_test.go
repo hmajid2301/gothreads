@@ -21,7 +21,8 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	createItemViaAPI(t, page, "Modal Loafers", "Shoes")
 
 	tomorrow := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, tomorrow.Format(time.DateOnly)))
+	calendarURL := fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, tomorrow.Format(time.DateOnly))
+	gotoAndWait(t, page, calendarURL)
 	waitForAlpine(t, page)
 	waitForCalendarIdle(t, page)
 	cell := page.Locator(fmt.Sprintf("#day-%s", tomorrow.Format(time.DateOnly)))
@@ -47,6 +48,8 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	pickBuilderItem(t, page, "Bottoms", "Modal Chinos")
 	pickBuilderItem(t, page, "Shoes", "Modal Loafers")
 	require.NoError(t, page.Locator("#outfit-name").Fill("Modal Monday"))
+	require.NoError(t, expect.Locator(modal.Locator("#draft-status")).ToHaveText("Saved"))
+	require.Equal(t, calendarURL, page.URL(), "the autosaved draft keeps the calendar URL")
 	submitNewOutfit(t, page)
 
 	toast := page.Locator("#toast-container")
@@ -56,7 +59,7 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText("Modal Monday"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Worn"))
 	require.NoError(t, expect.Locator(cell.Locator("div").First()).ToHaveClass(regexp.MustCompile(`outline-primary`)))
-	require.Contains(t, page.URL(), fmt.Sprintf("/calendar?view=week&date=%s", tomorrow.Format(time.DateOnly)), "saving stays on the calendar")
+	require.Equal(t, calendarURL, page.URL(), "saving stays on the calendar")
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(toast).ToContainText("Outfit removed"))

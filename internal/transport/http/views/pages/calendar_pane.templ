@@ -156,7 +156,7 @@ templ DayPane(in DayPaneInput) {
 			}
 		</header>
 		if len(in.Conflicts) > 0 {
-			<ul aria-label="Needs attention" class="flex flex-col gap-2">
+			<ul aria-label="Problems with this plan" class="flex flex-col gap-2">
 				for _, c := range in.Conflicts {
 					@dayPaneConflict(in, c)
 				}
@@ -255,12 +255,50 @@ templ dayPaneBuildFirst(in DayPaneInput) {
 }
 
 func (in DayPaneInput) swapVals(c DayConflict) (string, error) {
+	if c.Kind == service.WarnCold {
+		return templ.JSONString(SwapVals(in.Day, service.AddItemIDs(c.Entry.Items, c.Swap.ID)))
+	}
 	return templ.JSONString(SwapVals(in.Day, service.SwapItemIDs(service.SwapItemIDsInput{Items: c.Entry.Items, From: c.Item.ID, To: c.Swap.ID})))
 }
 
+func (in DayPaneInput) swapListURL(c DayConflict) string {
+	if c.Kind == service.WarnCold {
+		return fmt.Sprintf("/calendar/entries/%s/swap?date=%s&add=outer&panel=1%s", c.Entry.ID, in.Day.Format(time.DateOnly), weekParam(in.Week))
+	}
+	return fmt.Sprintf("%s&panel=1%s", swapPickerURL(c.Entry, c.Item), weekParam(in.Week))
+}
+
+func weekParam(week bool) string {
+	if week {
+		return "&view=week"
+	}
+	return ""
+}
+
+func (c DayConflict) quickLabel() string {
+	if c.Kind == service.WarnCold {
+		return fmt.Sprintf("Add %s", c.Swap.Name)
+	}
+	return fmt.Sprintf("Swap for %s", c.Swap.Name)
+}
+
+func (c DayConflict) listLabel() string {
+	if c.Kind == service.WarnCold {
+		return "Other layers"
+	}
+	return "Other pieces"
+}
+
+func conflictClass(blocking bool) string {
+	if blocking {
+		return "border-border bg-accent-light text-ink flex gap-2 rounded-2xl border-3 p-3"
+	}
+	return "border-border bg-highlight text-ink flex gap-2 rounded-2xl border-3 p-3"
+}
+
 templ dayPaneConflict(in DayPaneInput, c DayConflict) {
-	<li data-conflict class="border-border bg-highlight text-ink flex gap-2 rounded-2xl border-3 p-3">
-		<span aria-hidden="true" class="font-bold">⚠</span>
+	<li data-conflict data-warning={ string(c.Kind) } class={ conflictClass(c.Blocking()) }>
+		<span aria-hidden="true" class="font-bold">{ warningIcon(c.DayWarning) }</span>
 		<div class="min-w-0 flex-1">
 			<p class="font-bold">{ c.title() }</p>
 			if detail := c.detail(); detail != "" {
@@ -275,9 +313,18 @@ templ dayPaneConflict(in DayPaneInput, c DayConflict) {
 						hx-swap="none"
 						hx-disabled-elt="this"
 						class={ conflictButtonClass }
-					>{ fmt.Sprintf("Swap for %s", c.Swap.Name) }</button>
+					>{ c.quickLabel() }</button>
+					<button
+						type="button"
+						hx-get={ in.swapListURL(c) }
+						hx-target="#day-editor"
+						hx-swap="innerHTML"
+						class={ conflictButtonClass }
+					>{ c.listLabel() }</button>
 				}
-				<button type="button" @click={ changeOutfitEvent } class={ conflictButtonClass }>Change outfit</button>
+				if c.Blocking() {
+					<button type="button" @click={ changeOutfitEvent } class={ conflictButtonClass }>Change outfit</button>
+				}
 			</div>
 		</div>
 	</li>

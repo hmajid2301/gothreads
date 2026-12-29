@@ -29,16 +29,6 @@ func inWashOn(item Item, day, today time.Time) bool {
 	return item.InWash && !dateOnly(day).After(dateOnly(today).AddDate(0, 0, 1))
 }
 
-func AwayOnDay(entries []OutfitDay, day, today time.Time) []Item {
-	var items []Item
-	for _, e := range entries {
-		if e.Status == OutfitDayPlanned {
-			items = append(items, e.Items...)
-		}
-	}
-	return AwayItems(items, day, today)
-}
-
 func AwayItems(items []Item, day, today time.Time) []Item {
 	if dateOnly(day).Before(dateOnly(today)) {
 		return nil

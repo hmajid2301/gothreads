@@ -38,7 +38,7 @@ func TestUnitCalendarPage(t *testing.T) {
 				`aria-labelledby="day-editor-title"`, `id="day-editor"`, "data-day-pane", "data-day-spotlight", "shadow-spotlight",
 				`@day-editor-toggle="drawerOpen = $event.detail.open"`, `:class="drawerOpen && 'lg:pr-116'"`,
 				`hx-get="/calendar?month=2026-12" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body"`,
-				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", `<span class="hidden htmx-request:inline">Filling 20 days…</span>`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "needs attention", "this week", "wet day",
+				`hx-post="/calendar/fill?month=2026-12"`, "Fill 20 empty days", `<span class="hidden htmx-request:inline">Filling 20 days…</span>`, `selected: &#34;2026-12-10&#34;`, `aria-label="Calendar key"`, "can't wear as planned", "worth a look", `hx-get="/calendar/warnings?from=2026-11-30&amp;to=2027-01-03"`, "this week", "wet day",
 				`>December 2026</h1>`, `aria-label="Previous month"`, `href="/calendar?month=2027-01"`,
 				`<b class="text-foreground font-semibold">1 of 10</b> days logged · <b class="text-foreground font-semibold">20</b> empty days ahead`,
 				`data-this-week aria-label="This week"`,
@@ -284,7 +284,7 @@ func TestUnitDayCell(t *testing.T) {
 			name:    "empty future day offers to plan with a forecast skeleton",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today, InMonth: true},
 			want:    []string{"＋ Plan", ">＋</span>", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit?panel=1"`, "data-forecast-loading"},
-			missing: []string{"data-worn-mark", "data-attention"},
+			missing: []string{"data-worn-mark", "data-day-warnings"},
 		},
 		{
 			name:    "days past the forecast horizon get no skeleton",
@@ -307,7 +307,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "planned day with a piece at repair needs attention",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: []service.OutfitDay{atRepair}},
-			want:    []string{"data-attention", `title="Desert Boots at repair"`, "⚠ Desert Boots at repair", "bg-highlight border-border"},
+			want:    []string{"data-day-warnings", `title="Desert Boots at repair"`, "⚠ 1", "1 problem with this plan: Desert Boots at repair", "bg-accent border-border absolute", `id="day-warnings-2026-12-12"`},
 			missing: []string{"data-repair-warning", "data-worn-mark"},
 		},
 		{
@@ -322,7 +322,7 @@ func TestUnitDayCell(t *testing.T) {
 			name:    "planned day is dashed with a full bar and the forecast slot",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Entries: planned},
 			want:    []string{"border-border bg-card border-2 border-dashed", "data-planned-bar", `id="forecast-2026-12-12"`},
-			missing: []string{"data-worn-mark", "data-attention", "＋", "opacity-50"},
+			missing: []string{"data-worn-mark", "data-day-warnings", "＋", "opacity-50"},
 		},
 		{
 			name:    "worn day is a plain card with a mint tick and no forecast slot",
@@ -599,11 +599,20 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Straight Jeans", Category: "Bottoms"}
 	chelsea := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes"}
 	entry := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Items: []service.Item{boots, jeans}}
-	conflict := pages.DayConflicts([]service.OutfitDay{entry}, day, today)[0]
+	conflict := pages.DayConflicts(service.DayWarningsInput{Entries: []service.OutfitDay{entry}, Day: day, Today: today})[0]
 	conflict.Shop, conflict.Swap = "the cobbler", &chelsea
 	noSwap := conflict
 	noSwap.Swap = nil
 	swapVals := fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-30&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]}"`, chelsea.ID, jeans.ID)
+	overcoat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Overcoat", Category: "Outerwear"}
+	bare := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Errands", Status: service.OutfitDayPlanned, Items: []service.Item{jeans}}
+	cold := pages.DayConflicts(service.DayWarningsInput{Entries: []service.OutfitDay{bare}, Day: day, Today: today, Forecast: &service.Weather{TempMax: 3}})[0]
+	cold.Swap = &overcoat
+	addVals := fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]`, jeans.ID, overcoat.ID)
+	trainers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Court Sneakers", Category: "Shoes"}
+	wet := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Weekend", Status: service.OutfitDayPlanned, Items: []service.Item{jeans, trainers}}
+	rain := pages.DayConflicts(service.DayWarningsInput{Entries: []service.OutfitDay{wet}, Day: day, Today: today, Forecast: &service.Weather{TempMax: 12, PrecipChance: 80}})[0]
+	rain.Swap = &chelsea
 
 	tests := []struct {
 		name    string
@@ -615,9 +624,10 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 			name: "spells out the conflict with a swap and a change",
 			in:   pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
 			want: []string{
-				`aria-label="Needs attention"`, "data-conflict", "Brown Work Boots · at the cobbler", "Due back 1 Jan, two days after this.",
+				`aria-label="Problems with this plan"`, "data-conflict", `data-warning="at_repair"`, "Brown Work Boots · at the cobbler", "Due back 1 Jan, two days after this.",
 				fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1"`, entry.ID), swapVals, "Swap for Chelsea Boots",
-				`@click="$dispatch(&#39;day-change-outfit&#39;)"`, "Change outfit", "bg-highlight text-ink",
+				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-30&amp;item=%s&amp;panel=1"`, entry.ID, boots.ID), "Other pieces",
+				`@click="$dispatch(&#39;day-change-outfit&#39;)"`, "Change outfit", "bg-accent-light text-ink", ">⚠</span>",
 			},
 			missing: []string{"data-repair-warning", "truncate", "panel&#34;"},
 		},
@@ -634,9 +644,23 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 			missing: []string{"Swap for", "hx-put"},
 		},
 		{
+			name: "a cold day without a layer offers to add one",
+			in:   pages.DayPaneInput{Day: day, Cutoff: today, Week: true, Panel: true, Entries: []service.OutfitDay{bare}, Conflicts: []pages.DayConflict{cold}},
+			want: []string{
+				"3°C and no outer layer", "Add a coat or jacket.", "Add Navy Overcoat", addVals, "Other layers",
+				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-30&amp;add=outer&amp;panel=1&amp;view=week"`, bare.ID), "Change outfit",
+			},
+		},
+		{
+			name:    "rain on trainers is advice",
+			in:      pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{wet}, Conflicts: []pages.DayConflict{rain}},
+			want:    []string{"White Court Sneakers · rain forecast", "These will get soaked.", "bg-highlight text-ink", ">💡</span>", "Swap for Chelsea Boots"},
+			missing: []string{"Change outfit", "bg-accent-light"},
+		},
+		{
 			name:    "no conflicts, no box",
 			in:      pages.DayPaneInput{Day: day, Cutoff: today, Entries: []service.OutfitDay{entry}},
-			missing: []string{"data-conflict", "Needs attention", "data-repair-warning"},
+			missing: []string{"data-conflict", "Problems with this plan", "data-repair-warning"},
 		},
 	}
 
@@ -646,7 +670,7 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 
 			html := render(t, pages.DayPane(tt.in))
 			conflicts := html
-			if start := strings.Index(html, `aria-label="Needs attention"`); start >= 0 {
+			if start := strings.Index(html, `aria-label="Problems with this plan"`); start >= 0 {
 				conflicts = html[start:strings.Index(html, `aria-label="Outfits on this day"`)]
 			}
 

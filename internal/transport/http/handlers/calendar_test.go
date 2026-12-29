@@ -463,6 +463,7 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{
 					{ID: entryB, Day: day, OutfitID: outfitID, OutfitName: "Gym", Status: service.OutfitDayPlanned},
 				}, nil)
+				cal.EXPECT().ListRange(mock.Anything, day.AddDate(0, 0, -14), day.AddDate(0, 0, -1)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Main outfit changed", "text-xs\"> Planned</p>"},
@@ -1101,6 +1102,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 				cal.EXPECT().GetEntries(mock.Anything, future).Return([]service.OutfitDay{{ID: entryA, Day: future, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayPlanned}}, nil)
+				cal.EXPECT().ListRange(mock.Anything, future.AddDate(0, 0, -14), future.AddDate(0, 0, -1)).Return(nil, nil)
 				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,

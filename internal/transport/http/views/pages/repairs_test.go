@@ -343,9 +343,9 @@ func TestUnitCalendarRepairWarnings(t *testing.T) {
 
 			entries := entry(tt.day, tt.st)
 			cell := render(t, pages.DayCell(pages.DayCellInput{Day: tt.day, Today: today, InMonth: true, Entries: entries}))
-			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entries, Conflicts: pages.DayConflicts(entries, tt.day, today)}))
+			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entries, Conflicts: pages.DayConflicts(service.DayWarningsInput{Entries: entries, Day: tt.day, Today: today})}))
 
-			assert.Equal(t, tt.want, strings.Contains(cell, "⚠ Blazer at repair"))
+			assert.Equal(t, tt.want, strings.Contains(cell, "problem with this plan: Blazer at repair"))
 			assert.Equal(t, tt.want, strings.Contains(pane, "Blazer · at repair"))
 		})
 	}

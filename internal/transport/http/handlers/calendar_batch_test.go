@@ -47,6 +47,7 @@ func TestUnitCalendarHandler_AddEntries(t *testing.T) {
 					return in.Append && in.OutfitID == gym
 				})).Return(added(gym, "Gym"), nil).Once()
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{added(work, "Work"), added(gym, "Gym")}, nil)
+				cal.EXPECT().ListRange(mock.Anything, day.AddDate(0, 0, -14), day.AddDate(0, 0, -1)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Planned 2 outfits", fmt.Sprintf(`id="day-%s"`, date)},
@@ -60,6 +61,7 @@ func TestUnitCalendarHandler_AddEntries(t *testing.T) {
 					return in.OutfitID == work
 				})).Return(added(work, "Work"), nil).Once()
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{existing, added(work, "Work")}, nil)
+				cal.EXPECT().ListRange(mock.Anything, day.AddDate(0, 0, -14), day.AddDate(0, 0, -1)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Planned Work · 1 already on this day"},

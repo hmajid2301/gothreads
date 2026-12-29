@@ -69,6 +69,8 @@ const forecastWindowDays = 7
 
 const maxForecastRangeDays = 42
 
+const warningLookbackDays = 14
+
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 	Today(ctx context.Context) (service.WeatherReport, error)
@@ -265,8 +267,21 @@ func (h *CalendarHandler) completeDayPane(w http.ResponseWriter, r *http.Request
 	return in, true
 }
 
+func (h *CalendarHandler) earlierDays(ctx context.Context, day time.Time) []service.OutfitDay {
+	earlier, err := h.calendar.ListRange(ctx, day.AddDate(0, 0, -warningLookbackDays), day.AddDate(0, 0, -1))
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list earlier days for day warnings", slog.Any("error", err))
+	}
+	return earlier
+}
+
 func (h *CalendarHandler) dayConflicts(ctx context.Context, in pages.DayPaneInput, precip int) []pages.DayConflict {
-	conflicts := pages.DayConflicts(in.Entries, in.Day, in.Cutoff)
+	if in.Day.Before(in.Cutoff) || !anyPlanned(in.Entries) {
+		return nil
+	}
+	conflicts := pages.DayConflicts(service.DayWarningsInput{
+		Entries: in.Entries, Day: in.Day, Today: in.Cutoff, Forecast: in.Forecast, Earlier: h.earlierDays(ctx, in.Day),
+	})
 	if len(conflicts) == 0 {
 		return nil
 	}
@@ -282,7 +297,9 @@ func (h *CalendarHandler) dayConflicts(ctx context.Context, in pages.DayPaneInpu
 	for i, c := range conflicts {
 		conflicts[i].Shop = shops[c.Item.ID]
 		piece := c.Item
-		if full, ok := findItem(items, piece.ID); ok {
+		if c.Kind == service.WarnCold {
+			piece = service.Item{Category: "Outerwear"}
+		} else if full, ok := findItem(items, piece.ID); ok {
 			piece = full
 		}
 		swaps := service.SwapCandidates(service.SwapCandidatesInput{Piece: piece, Items: items, Outfit: c.Entry.Items, LastWorn: lastWorn, PrecipChance: precip})
@@ -291,6 +308,32 @@ func (h *CalendarHandler) dayConflicts(ctx context.Context, in pages.DayPaneInpu
 		}
 	}
 	return conflicts
+}
+
+func anyPlanned(entries []service.OutfitDay) bool {
+	return slices.ContainsFunc(entries, func(e service.OutfitDay) bool { return e.Status == service.OutfitDayPlanned })
+}
+
+func (h *CalendarHandler) ShowWarnings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	from, to, ok := h.parseForecastRange(w, r)
+	if !ok {
+		return
+	}
+	days, err := h.calendar.ListRange(ctx, from.AddDate(0, 0, -warningLookbackDays), to)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days for warnings", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar forecast for warnings", slog.Any("error", err))
+	}
+
+	templ.Handler(pages.CalendarWarnings(pages.CalendarWarningsInput{
+		From: from, To: to, Today: clock.Today(ctx), Week: isWeekView(r), Days: days, Forecast: forecast,
+	})).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) repairShops(ctx context.Context) map[uuid.UUID]string {

@@ -165,6 +165,11 @@ templ Calendar(view CalendarView) {
 				hx-swap="none"
 			></div>
 			<div
+				hx-get={ view.warningsURL() }
+				hx-trigger={ forecastTrigger }
+				hx-swap="none"
+			></div>
+			<div
 				hidden
 				hx-get={ view.selfURL() }
 				hx-select="#calendar-grid"
@@ -482,8 +487,12 @@ templ CalendarKey(oob bool) {
 			planned
 		</li>
 		<li class="flex items-center gap-1.5">
-			<span aria-hidden="true" class="bg-highlight text-ink border-border text-3xs flex size-4 items-center justify-center rounded-full border-2 font-bold">!</span>
-			needs attention
+			<span aria-hidden="true" class="bg-accent text-ink border-border text-3xs rounded-full border-2 px-1 font-bold">⚠ 1</span>
+			can't wear as planned
+		</li>
+		<li class="flex items-center gap-1.5">
+			<span aria-hidden="true" class="bg-highlight text-ink border-border text-3xs rounded-full border-2 px-1 font-bold">⚠ 1</span>
+			worth a look
 		</li>
 		<li class="flex items-center gap-1.5">
 			<span aria-hidden="true" class="bg-primary border-border size-4 rounded-full border-2"></span>
@@ -777,15 +786,12 @@ templ wornMark(class string) {
 	<span data-worn-mark aria-hidden="true" class={ "bg-secondary text-ink border-border text-3xs size-4 shrink-0 items-center justify-center rounded-full border-2 font-bold", class }>✓</span>
 }
 
-templ dayCellHeader(in DayCellInput, entries []service.OutfitDay, attention string) {
+templ dayCellHeader(in DayCellInput, entries []service.OutfitDay, warnings []service.DayWarning) {
 	{{ day, today := in.Day, in.Today }}
 	if anyWornEntry(entries) {
 		@wornMark("hidden md:flex")
 	}
-	if attention != "" {
-		<span data-attention aria-hidden="true" class="bg-highlight text-ink border-border text-2xs hidden size-5 shrink-0 items-center justify-center rounded-full border-2 font-bold md:flex">!</span>
-		<span class="sr-only">{ fmt.Sprintf("⚠ %s", attention) }</span>
-	}
+	@DayWarnings(DayWarningsInput{Day: day, Warnings: warnings})
 	if in.InMonth && !day.Before(today) {
 		<span class="ml-auto hidden md:inline-flex">
 			@ForecastBadge(day, nil, false, forecastPending(day, today))
@@ -800,15 +806,15 @@ templ dayCellHeader(in DayCellInput, entries []service.OutfitDay, attention stri
 
 templ monthCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
-	{{ attention := dayAttention(entries, day, today) }}
+	{{ warnings := cellWarnings(entries, day, today) }}
 	<div class={ "relative flex h-full min-h-14 flex-col items-center gap-1 rounded-xl p-1 text-xs transition-all duration-150 md:min-h-24 md:items-stretch md:gap-1.5 md:rounded-2xl md:p-1.5", dayCellSelectedClass, monthCellState(in, entries).boxClass() }>
 		if in.InMonth {
-			@dayCellButton(in, entries, attention)
+			@dayCellButton(in, entries, warningNotes(warnings))
 		}
 		<span class="pointer-events-none relative flex min-h-6 w-full items-center justify-center gap-1 md:justify-start">
 			<span class={ monthDateClass(day, today, in.InMonth) }>{ day.Format("2") }</span>
 			if in.InMonth {
-				@dayCellHeader(in, entries, attention)
+				@dayCellHeader(in, entries, warnings)
 			}
 		</span>
 		if in.InMonth && len(entries) > 0 {
@@ -817,7 +823,7 @@ templ monthCellBody(in DayCellInput) {
 				@components.OutfitUnit(components.OutfitUnitInput{Items: main.Items, Name: main.OutfitName, Occasions: occasionList(main.Occasions), More: len(entries) - 1, Size: components.UnitCell})
 			</span>
 			<span
-				class={ "pointer-events-none relative mt-auto w-full md:hidden", monthBarsClass(attention) }
+				class="pointer-events-none relative mt-auto flex w-full md:hidden"
 				if main.Status == service.OutfitDayPlanned {
 					data-planned-bar
 				}
@@ -827,9 +833,6 @@ templ monthCellBody(in DayCellInput) {
 			if len(entries) > 1 {
 				<span aria-hidden="true" class="text-foreground text-2xs pointer-events-none relative leading-none font-bold md:hidden">{ fmt.Sprintf("+%d", len(entries)-1) }</span>
 			}
-		}
-		if attention != "" {
-			<span aria-hidden="true" class="bg-highlight border-border pointer-events-none relative mt-auto size-3 rounded-sm border-2 md:hidden"></span>
 		}
 		if in.InMonth && len(entries) == 0 && day.After(today) {
 			<span aria-hidden="true" class="text-muted-foreground pointer-events-none relative mt-auto text-sm leading-none font-bold md:hidden">＋</span>
@@ -871,11 +874,7 @@ templ weekCellBody(in DayCellInput) {
 		} else {
 			<span aria-hidden="true" class={ weekSlotClass(day, today) }>{ weekEmptyLabel(day, today) }</span>
 		}
-		if away := service.AwayOnDay(entries, day, today); len(away) > 0 {
-			<div class="pointer-events-none relative flex flex-wrap gap-1">
-				@components.RepairWarnings(away)
-			</div>
-		}
+		@DayWarnings(DayWarningsInput{Day: day, Warnings: cellWarnings(entries, day, today), Week: true})
 	</div>
 }
 

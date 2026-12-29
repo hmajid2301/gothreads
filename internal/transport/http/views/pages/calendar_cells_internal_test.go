@@ -45,7 +45,7 @@ func TestUnitDayCellState(t *testing.T) {
 	}
 }
 
-func TestUnitDayAttention(t *testing.T) {
+func TestUnitCellWarningNotes(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
@@ -67,6 +67,7 @@ func TestUnitDayAttention(t *testing.T) {
 		{name: "planned piece in the wash tomorrow", day: today.AddDate(0, 0, 1), entries: []service.OutfitDay{plan(today.AddDate(0, 0, 1), tee, jeans)}, want: "White Crew Tee in the wash"},
 		{name: "both, each named once", day: today.AddDate(0, 0, 1), entries: []service.OutfitDay{plan(today.AddDate(0, 0, 1), boots, tee), plan(today.AddDate(0, 0, 1), boots)}, want: "Brown Work Boots at repair · White Crew Tee in the wash"},
 		{name: "wash only matters until tomorrow", day: today.AddDate(0, 0, 3), entries: []service.OutfitDay{plan(today.AddDate(0, 0, 3), tee)}},
+		{name: "a piece due a wash", day: today.AddDate(0, 0, 2), entries: []service.OutfitDay{plan(today.AddDate(0, 0, 2), service.Item{Name: "Grey Tee", Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}})}, want: "Grey Tee due a wash"},
 		{name: "repair is back by the day", day: today.AddDate(0, 0, 7), entries: []service.OutfitDay{plan(today.AddDate(0, 0, 7), boots)}},
 		{name: "worn entries need nothing", day: today, entries: []service.OutfitDay{{Day: today, Status: service.OutfitDayWorn, Items: []service.Item{boots}}}},
 		{name: "past days need nothing", day: today.AddDate(0, 0, -1), entries: []service.OutfitDay{plan(today.AddDate(0, 0, -1), boots, tee)}},
@@ -76,7 +77,7 @@ func TestUnitDayAttention(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tt.want, dayAttention(tt.entries, tt.day, today))
+			assert.Equal(t, tt.want, warningNotes(cellWarnings(tt.entries, tt.day, today)))
 		})
 	}
 }
@@ -127,7 +128,7 @@ func TestUnitDayConflicts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := DayConflicts(tt.entries, today.AddDate(0, 0, tt.days), today)
+			got := DayConflicts(service.DayWarningsInput{Entries: tt.entries, Day: today.AddDate(0, 0, tt.days), Today: today})
 
 			titles := make([]string, len(got))
 			for i := range got {
@@ -140,6 +141,39 @@ func TestUnitDayConflicts(t *testing.T) {
 				assert.Equal(t, tt.entries[0].ID, got[0].Entry.ID)
 				assert.Equal(t, tt.wantDetail, got[0].detail())
 			}
+		})
+	}
+}
+
+func TestUnitDayConflictCopy(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{Name: "Grey Tee", Laundry: service.Laundry{WearsSinceWash: 6, Threshold: 5}}
+	trainers := service.Item{Name: "White Court Sneakers"}
+
+	tests := []struct {
+		name       string
+		warning    service.DayWarning
+		wantTitle  string
+		wantDetail string
+		wantNote   string
+	}{
+		{name: "due a wash", warning: service.DayWarning{Kind: service.WarnWashDue, Item: tee}, wantTitle: "Grey Tee · due a wash", wantDetail: "Worn 6× since its last wash.", wantNote: "Grey Tee due a wash"},
+		{name: "cold", warning: service.DayWarning{Kind: service.WarnCold, Temp: "4°C"}, wantTitle: "4°C and no outer layer", wantDetail: "Add a coat or jacket.", wantNote: "4°C and no outer layer"},
+		{name: "rain", warning: service.DayWarning{Kind: service.WarnRain, Item: trainers}, wantTitle: "White Court Sneakers · rain forecast", wantDetail: "These will get soaked.", wantNote: "White Court Sneakers in the rain"},
+		{name: "streak", warning: service.DayWarning{Kind: service.WarnStreak, Item: tee, Days: 4}, wantTitle: "Grey Tee · 4 days running", wantNote: "Grey Tee 4 days running"},
+		{name: "in the wash", warning: service.DayWarning{Kind: service.WarnInWash, Item: tee}, wantTitle: "Grey Tee · in the wash", wantNote: "Grey Tee in the wash"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := DayConflict{DayWarning: tt.warning}
+
+			assert.Equal(t, tt.wantTitle, c.title())
+			assert.Equal(t, tt.wantDetail, c.detail())
+			assert.Equal(t, tt.wantNote, warningNote(tt.warning))
 		})
 	}
 }

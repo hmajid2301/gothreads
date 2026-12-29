@@ -366,7 +366,7 @@ func TestE2ECalendar_QuietMonthOnMobile(t *testing.T) {
 	require.NoError(t, expect.Locator(cell.GetByText("＋", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeHidden())
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(daysAheadInMonth(now, nextMonth))})).ToBeEnabled())
-	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
+	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("can't wear as planned"))
 
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
 	require.NoError(t, err)
@@ -502,7 +502,7 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 	conflict := panel.Locator("[data-conflict]")
 	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots · at The Camden Cobbler"))
 	require.NoError(t, expect.Locator(conflict).ToContainText(fmt.Sprintf("Due back %s, two days after this.", due.Format("2 Jan"))))
-	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("[data-day-warnings]")).ToHaveCount(1))
 	clipped, err := conflict.Evaluate(`el => el.matches('.truncate') || !!el.querySelector('.truncate') || [...el.querySelectorAll('p')].some(p => p.scrollWidth > p.clientWidth)`, nil)
 	require.NoError(t, err)
 	assert.Equal(t, false, clipped, "the conflict sentence should wrap, not truncate")
@@ -512,14 +512,58 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Swapped a piece for today"))
 	require.NoError(t, expect.Locator(conflict).ToHaveCount(0))
 	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("swapped"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(cell.Locator("[data-day-warnings]")).ToHaveCount(0))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots · at The Camden Cobbler"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-attention]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("[data-day-warnings]")).ToHaveCount(1))
 
 	require.NoError(t, conflict.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change outfit"}).Click())
 	require.NoError(t, expect.Locator(panel.GetByRole("searchbox", playwright.LocatorGetByRoleOptions{Name: "Search outfits"})).ToBeFocused())
+}
+
+func TestE2ECalendar_WarnsAboutRepeatsAndSwapsFromTheList(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-warnings@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	seedOutfitWithItems(t, email, "Tee and Jeans", "white-tee", "dark-jeans", "boots")
+	seedOutfitWithItems(t, email, "Spare Denim", "grey-tee", "levis")
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	logOutfitsToday(t, page, "Tee and Jeans")
+	for _, offset := range []int{1, 2} {
+		openCalendarDay(t, page, today.AddDate(0, 0, offset))
+		panel := dayPanel(page)
+		tickOutfit(t, panel, "Tee and Jeans")
+		require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
+		require.NoError(t, expect.Locator(dayEntries(panel)).ToHaveCount(1))
+	}
+
+	day := today.AddDate(0, 0, 2)
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&day=%s", webappURL, day.Format(time.DateOnly)))
+	panel := dayPanel(page)
+	chip := page.Locator(fmt.Sprintf("#day-warnings-%s [data-day-warnings]", day.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(chip).ToContainText("⚠ 2"))
+	require.NoError(t, expect.Locator(chip).ToHaveAttribute("title", "White Crew Tee 3 days running\nDark Straight Jeans 3 days running"))
+	streaks := panel.Locator(`[data-warning="streak"]`)
+	require.NoError(t, expect.Locator(streaks).ToHaveCount(2))
+	jeans := streaks.Filter(playwright.LocatorFilterOptions{HasText: "Dark Straight Jeans · 3 days running"})
+	require.NoError(t, expect.Locator(jeans).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-warnings-%s [data-day-warnings]", today.AddDate(0, 0, 1).Format(time.DateOnly)))).ToHaveCount(0))
+
+	require.NoError(t, jeans.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Other pieces"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText("Swap your Dark Straight Jeans"))
+	require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "← Back to the day"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
+
+	require.NoError(t, jeans.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Other pieces"}).Click())
+	require.NoError(t, panel.GetByRole("button").Filter(playwright.LocatorFilterOptions{HasText: "Levi's 501 Stack"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped a piece for today"))
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
+	require.NoError(t, expect.Locator(streaks).ToHaveCount(1))
+	require.NoError(t, expect.Locator(streaks).ToContainText("White Crew Tee · 3 days running"))
+	require.NoError(t, expect.Locator(chip).ToContainText("⚠ 1"))
 }
 
 func TestE2ECalendar_MonthCellShowsCoreItems(t *testing.T) {

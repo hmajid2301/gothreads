@@ -54,7 +54,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, expect.Locator(wardrobeCard(page, suit)).ToContainText("at repair"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, tomorrow.Format("2006-01")))
-	require.NoError(t, expect.Locator(calendarCell(page, tomorrow)).ToContainText(fmt.Sprintf("⚠ %s at repair", suit)))
+	require.NoError(t, expect.Locator(calendarCell(page, tomorrow)).ToContainText(fmt.Sprintf("1 problem with this plan: %s at repair", suit)))
 
 	gotoAndWait(t, page, webappURL+"/outfits/new")
 	waitForAlpine(t, page)

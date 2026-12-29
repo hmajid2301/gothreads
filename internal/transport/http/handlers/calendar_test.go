@@ -239,10 +239,11 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, cal, _, _ := setupCalendarTest(t)
+			handler, cal, outfits, weather := setupCalendarTest(t)
 			if tt.setupMock != nil {
 				tt.setupMock(cal)
 			}
+			allowWeekTries(cal, outfits, weather)
 
 			req := authedRequest(t, http.MethodGet, "/calendar"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
@@ -1358,6 +1359,12 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 			}
 		})
 	}
+}
+
+func allowWeekTries(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+	cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
+	outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 }
 
 func setupCalendarTest(t *testing.T) (*handlers.CalendarHandler, *mocks.MockCalendarService, *mocks.MockOutfitService, *mocks.MockCalendarForecaster) {

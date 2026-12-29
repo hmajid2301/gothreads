@@ -22,6 +22,21 @@ type CalendarView struct {
 	Glance     []service.OutfitDay
 	ShowGlance bool
 	Open       bool
+	Tries      map[string]service.OutfitSuggestion
+}
+
+func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
+	if try, ok := v.Tries[day.Format(time.DateOnly)]; ok {
+		return &try
+	}
+	return nil
+}
+
+func (v CalendarView) gridRefreshTrigger() string {
+	if v.Week {
+		return "calendar-days-filled from:body, calendar-day-changed from:body"
+	}
+	return "calendar-days-filled from:body"
 }
 
 func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
@@ -175,7 +190,7 @@ templ Calendar(view CalendarView) {
 				hx-select="#calendar-grid"
 				hx-target="#calendar-grid"
 				hx-swap="outerHTML"
-				hx-trigger="calendar-days-filled from:body"
+				hx-trigger={ view.gridRefreshTrigger() }
 			></div>
 			<div
 				hx-get={ view.summaryURL() }
@@ -268,7 +283,7 @@ templ weekBoard(view CalendarView) {
 		<h2 class="sr-only">{ WeekTitle(view.Grid) }</h2>
 		<div id="calendar-grid" class="grid grid-cols-1 gap-2 lg:grid-cols-7 lg:gap-2.5">
 			for _, d := range view.Grid {
-				@DayCell(DayCellInput{Day: d, Today: view.Today, InMonth: true, Week: true, PhoneHidden: !d.Equal(view.Selected), Trip: view.tripOn(d), Entries: byDay[d.Format(time.DateOnly)]})
+				@DayCell(DayCellInput{Day: d, Today: view.Today, InMonth: true, Week: true, PhoneHidden: !d.Equal(view.Selected), Trip: view.tripOn(d), Entries: byDay[d.Format(time.DateOnly)], Try: view.tryOn(d)})
 			}
 		</div>
 	</div>
@@ -640,6 +655,7 @@ type DayCellInput struct {
 	OOB       bool
 	Week      bool
 	Trip      *CalendarTrip
+	Try       *service.OutfitSuggestion
 
 	PhoneHidden bool
 }
@@ -871,11 +887,36 @@ templ weekCellBody(in DayCellInput) {
 					@components.MoreChip(len(entries) - 1)
 				</span>
 			</span>
+		} else if in.Try != nil {
+			@weekTry(day, *in.Try)
 		} else {
 			<span aria-hidden="true" class={ weekSlotClass(day, today) }>{ weekEmptyLabel(day, today) }</span>
 		}
 		@DayWarnings(DayWarningsInput{Day: day, Warnings: cellWarnings(entries, day, today), Week: true})
 	</div>
+}
+
+templ weekTry(day time.Time, try service.OutfitSuggestion) {
+	<span data-try class="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-2 lg:gap-1.5">
+		<span aria-hidden="true" class="flex flex-col gap-2 opacity-50 lg:gap-1.5">
+			@weekSlots(try.Outfit.Items)
+		</span>
+		<span class="flex min-w-0 flex-col lg:mt-auto">
+			<span class="text-muted-foreground text-2xs font-bold tracking-widest uppercase">Try</span>
+			<span data-try-name class="text-foreground truncate text-sm font-bold">{ try.Outfit.Name }</span>
+			<span class="text-muted-foreground truncate text-xs">{ try.Reason }</span>
+		</span>
+		<button
+			type="button"
+			data-plan-try
+			hx-post="/calendar/entries?view=week"
+			:hx-vals={ pickedVals(day, try.Outfit.ID) }
+			hx-swap="none"
+			hx-disabled-elt="this"
+			aria-label={ fmt.Sprintf("Plan %s for %s", try.Outfit.Name, day.Format("Monday 2 January")) }
+			class="bg-primary text-ink border-border hover:bg-primary-hover pointer-events-auto relative w-full cursor-pointer rounded-full border-2 px-3 py-1.5 text-xs font-bold shadow-sm disabled:opacity-60"
+		>Plan it</button>
+	</span>
 }
 
 templ swappedMark(od *service.OutfitDay) {

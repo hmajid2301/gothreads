@@ -48,6 +48,7 @@ type CalendarOutfits interface {
 	BrowseOutfits(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error)
 	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
 	NextSavedForDay(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error)
+	WeekTries(ctx context.Context, in service.WeekTriesInput) (map[string]service.OutfitSuggestion, error)
 	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
 }
 
@@ -146,8 +147,31 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	view.Trips = h.tripSpans(r.Context(), view.Grid[0], view.Grid[len(view.Grid)-1])
 	if view.Week {
 		view.Glance, view.ShowGlance = h.glanceDays(r.Context(), view.Anchor)
+		view.Tries = h.weekTries(r.Context(), view)
 	}
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) weekTries(ctx context.Context, view pages.CalendarView) map[string]service.OutfitSuggestion {
+	if len(view.FillDates()) == 0 {
+		return nil
+	}
+	before := view.Grid[0].AddDate(0, 0, -1)
+	earlier, err := h.calendar.ListRange(ctx, before, before)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list the day before the week for tries", slog.Any("error", err))
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get the forecast for week tries", slog.Any("error", err))
+	}
+	tries, err := h.outfits.WeekTries(ctx, service.WeekTriesInput{
+		Days: view.Grid, Today: view.Today, Entries: append(earlier, view.Days...), Forecast: forecast,
+	})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to suggest outfits for the week", slog.Any("error", err))
+	}
+	return tries
 }
 
 func (h *CalendarHandler) glanceDays(ctx context.Context, anchor time.Time) ([]service.OutfitDay, bool) {

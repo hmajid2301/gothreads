@@ -236,8 +236,10 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, expect.Locator(pane).ToContainText(next.Format("Monday 2 January")))
 	tickOutfit(t, pane, outfitName)
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned "+outfitName))
 
 	cell := page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(cell.Locator("[data-try]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
 	require.NoError(t, page.Keyboard().Press("Escape"))

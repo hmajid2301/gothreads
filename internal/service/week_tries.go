@@ -21,6 +21,7 @@ type WeekTriesInput struct {
 	Entries  []OutfitDay
 	Outfits  []Outfit
 	Forecast map[string]Weather
+	Location *Location
 }
 
 func (s *OutfitService) WeekTries(ctx context.Context, in WeekTriesInput) (map[string]OutfitSuggestion, error) {
@@ -30,6 +31,7 @@ func (s *OutfitService) WeekTries(ctx context.Context, in WeekTriesInput) (map[s
 	}
 	minimum := s.minimumFit(ctx)
 	in.Outfits = slices.DeleteFunc(outfits, func(o Outfit) bool { return OutfitBelowMinFit(o.Items, minimum) })
+	in.Location = s.homeLocation(ctx)
 	return PlanWeekTries(in), nil
 }
 
@@ -60,7 +62,7 @@ func PlanWeekTries(in WeekTriesInput) map[string]OutfitSuggestion {
 		if w, ok := in.Forecast[day.Format(time.DateOnly)]; ok {
 			forecast = &w
 		}
-		try, ok := weekTry(weekTryInput{day: day, today: in.Today, outfits: in.Outfits, used: used, before: byDay[day.AddDate(0, 0, -1)], forecast: forecast})
+		try, ok := weekTry(weekTryInput{day: day, today: in.Today, season: SeasonAt(day, in.Location), outfits: in.Outfits, used: used, before: byDay[day.AddDate(0, 0, -1)], forecast: forecast})
 		if !ok {
 			continue
 		}
@@ -73,6 +75,7 @@ func PlanWeekTries(in WeekTriesInput) map[string]OutfitSuggestion {
 
 type weekTryInput struct {
 	day, today time.Time
+	season     string
 	outfits    []Outfit
 	used       map[uuid.UUID]bool
 	before     []Item
@@ -97,7 +100,7 @@ func weekTry(in weekTryInput) (OutfitSuggestion, bool) {
 		precip = in.forecast.PrecipChance
 	}
 	for _, group := range [][]Outfit{preferred, rest} {
-		if picked := SuggestOutfits(group, in.day, precip, 1); len(picked) > 0 {
+		if picked := SuggestOutfits(SuggestOutfitsInput{Outfits: group, Day: in.day, Season: in.season, PrecipChance: precip, Limit: 1}); len(picked) > 0 {
 			return picked[0], true
 		}
 	}

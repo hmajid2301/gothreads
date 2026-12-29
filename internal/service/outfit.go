@@ -629,12 +629,21 @@ type OutfitSuggestion struct {
 	Reason string
 }
 
-func SuggestOutfits(outfits []Outfit, day time.Time, precipChance int, limit int) []OutfitSuggestion {
-	if limit <= 0 {
+type SuggestOutfitsInput struct {
+	Outfits      []Outfit
+	Day          time.Time
+	Season       string
+	PrecipChance int
+	Limit        int
+}
+
+func SuggestOutfits(in SuggestOutfitsInput) []OutfitSuggestion {
+	if in.Limit <= 0 {
 		return nil
 	}
+	day, precipChance, limit := in.Day, in.PrecipChance, in.Limit
 
-	sorted := slices.Clone(outfits)
+	sorted := slices.DeleteFunc(slices.Clone(in.Outfits), func(o Outfit) bool { return !inSeason(o, in.Season) })
 	slices.SortStableFunc(sorted, func(a, b Outfit) int {
 		switch {
 		case a.LastWorn.IsZero() && b.LastWorn.IsZero():
@@ -710,7 +719,21 @@ func (s *OutfitService) SuggestSavedForDay(ctx context.Context, in SuggestForDay
 	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool {
 		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, in.Day, today)
 	})
-	return SuggestOutfits(outfits, in.Day, in.PrecipChance, in.Limit), nil
+	return SuggestOutfits(SuggestOutfitsInput{
+		Outfits: outfits, Day: in.Day, Season: SeasonAt(in.Day, s.homeLocation(ctx)), PrecipChance: in.PrecipChance, Limit: in.Limit,
+	}), nil
+}
+
+func (s *OutfitService) homeLocation(ctx context.Context) *Location {
+	if s.weather == nil {
+		return nil
+	}
+	report, err := s.weather.Today(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "home location for outfit seasons unavailable", slog.Any("error", err))
+		return nil
+	}
+	return report.Location
 }
 
 type NextSavedForDayInput struct {
@@ -741,7 +764,7 @@ func (s *OutfitService) NextSavedForDay(ctx context.Context, in NextSavedForDayI
 		}
 		outfits = append(outfits, o)
 	}
-	ranked = SuggestOutfits(outfits, in.Day, in.PrecipChance, len(outfits))
+	ranked = SuggestOutfits(SuggestOutfitsInput{Outfits: outfits, Day: in.Day, PrecipChance: in.PrecipChance, Limit: len(outfits)})
 
 	cur := slices.IndexFunc(ranked, func(r OutfitSuggestion) bool { return r.Outfit.ID == in.Current })
 	for step := 1; step <= len(ranked); step++ {

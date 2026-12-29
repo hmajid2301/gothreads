@@ -59,3 +59,14 @@ func CurrentSeason(t time.Time, latitude float64) string {
 	}
 	return seasons[index]
 }
+
+func SeasonAt(day time.Time, home *Location) string {
+	if home == nil {
+		return ""
+	}
+	return CurrentSeason(day, home.Latitude)
+}
+
+func inSeason(o Outfit, season string) bool {
+	return len(o.Seasons) == 0 || MatchesSeason(o.Seasons, season)
+}

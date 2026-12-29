@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
 	"gothreads/internal/store/db"
 )
 
@@ -22,6 +23,11 @@ func TestUnitSuggestOutfits(t *testing.T) {
 	outfit := func(name string, lastWorn time.Time, items ...service.Item) service.Outfit {
 		return service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: name, LastWorn: lastWorn, Items: items}
 	}
+	seasonal := func(name string, lastWorn time.Time, seasons ...string) service.Outfit {
+		o := outfit(name, lastWorn)
+		o.Seasons = seasons
+		return o
+	}
 	shoes := func(name string) service.Item {
 		return service.Item{Category: "Shoes", Name: name}
 	}
@@ -30,6 +36,7 @@ func TestUnitSuggestOutfits(t *testing.T) {
 	tests := []struct {
 		name         string
 		outfits      []service.Outfit
+		season       string
 		precipChance int
 		limit        int
 		wantNames    []string
@@ -120,6 +127,40 @@ func TestUnitSuggestOutfits(t *testing.T) {
 			wantReasons: []string{"Never worn", "Last worn 3 days ago"},
 		},
 		{
+			name: "outfits tagged for other seasons are dropped and untagged ones count as any season",
+			outfits: []service.Outfit{
+				seasonal("Surf Tee & Easies", time.Time{}, service.SeasonSummer),
+				seasonal("Untagged", day.AddDate(0, 0, -20)),
+				seasonal("Wool Layers", day.AddDate(0, 0, -5), service.SeasonAutumn, service.SeasonWinter),
+			},
+			season:      service.SeasonWinter,
+			limit:       3,
+			wantNames:   []string{"Untagged", "Wool Layers"},
+			wantReasons: []string{"Last worn 20 days ago", "Last worn 5 days ago"},
+		},
+		{
+			name: "an unknown season keeps every outfit",
+			outfits: []service.Outfit{
+				seasonal("Surf Tee & Easies", time.Time{}, service.SeasonSummer),
+				seasonal("Wool Layers", day.AddDate(0, 0, -5), service.SeasonWinter),
+			},
+			limit:       2,
+			wantNames:   []string{"Surf Tee & Easies", "Wool Layers"},
+			wantReasons: []string{"Never worn", "Last worn 5 days ago"},
+		},
+		{
+			name: "a rain-ready outfit from another season is not promoted",
+			outfits: []service.Outfit{
+				outfit("Recent", day.AddDate(0, 0, -1)),
+				{ID: uuid.Must(uuid.NewV7()), Name: "Summer Boots", Seasons: []string{service.SeasonSummer}, Items: []service.Item{shoes("Chelsea Boots")}},
+			},
+			season:       service.SeasonWinter,
+			precipChance: 80,
+			limit:        2,
+			wantNames:    []string{"Recent"},
+			wantReasons:  []string{"Last worn 1 days ago"},
+		},
+		{
 			name: "truncates to the limit",
 			outfits: []service.Outfit{
 				outfit("A", time.Time{}),
@@ -137,13 +178,80 @@ func TestUnitSuggestOutfits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := service.SuggestOutfits(tt.outfits, day, tt.precipChance, tt.limit)
+			got := service.SuggestOutfits(service.SuggestOutfitsInput{
+				Outfits: tt.outfits, Day: day, Season: tt.season, PrecipChance: tt.precipChance, Limit: tt.limit,
+			})
 
 			require.Len(t, got, len(tt.wantNames))
 			for i := range tt.wantNames {
 				assert.Equal(t, tt.wantNames[i], got[i].Outfit.Name)
 				assert.Equal(t, tt.wantReasons[i], got[i].Reason)
 			}
+		})
+	}
+}
+
+func TestUnitOutfitService_SuggestForDaySeasons(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)
+	london := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.1}
+	sydney := &service.Location{Name: "Sydney", Latitude: -33.9, Longitude: 151.2}
+
+	tests := []struct {
+		name      string
+		report    service.WeatherReport
+		err       error
+		wantNames []string
+	}{
+		{
+			name:      "a northern home drops summer outfits in January",
+			report:    service.WeatherReport{Location: london},
+			wantNames: []string{"Untagged", "Wool Layers"},
+		},
+		{
+			name:      "a southern home drops winter outfits in January",
+			report:    service.WeatherReport{Location: sydney},
+			wantNames: []string{"Surf Tee & Easies", "Untagged"},
+		},
+		{
+			name:      "no home location keeps every season",
+			wantNames: []string{"Surf Tee & Easies", "Untagged", "Wool Layers"},
+		},
+		{
+			name:      "a weather error keeps every season",
+			err:       assert.AnError,
+			wantNames: []string{"Surf Tee & Easies", "Untagged", "Wool Layers"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			weather := mocks.NewMockTodayWeather(t)
+			svc.WithWeather(weather)
+			surf := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Surf Tee & Easies", Seasons: []string{service.SeasonSummer}}
+			untagged := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Untagged"}
+			wool := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Wool Layers", Seasons: []string{service.SeasonAutumn, service.SeasonWinter}}
+			ids := []uuid.UUID{surf.ID, untagged.ID, wool.ID}
+
+			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{surf, untagged, wool}, nil)
+			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
+			store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil)
+			store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil)
+			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+			weather.EXPECT().Today(mock.Anything).Return(tt.report, tt.err)
+
+			got, err := svc.SuggestForDay(t.Context(), day, 0, 3)
+			require.NoError(t, err)
+
+			names := make([]string, 0, len(got))
+			for _, s := range got {
+				names = append(names, s.Outfit.Name)
+			}
+			assert.Equal(t, tt.wantNames, names)
 		})
 	}
 }

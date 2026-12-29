@@ -52,6 +52,7 @@ func TestUnitPlanWeekTries(t *testing.T) {
 		entries  []service.OutfitDay
 		outfits  []service.Outfit
 		forecast map[string]service.Weather
+		location *service.Location
 		want     map[time.Time]string
 	}{
 		{
@@ -122,6 +123,20 @@ func TestUnitPlanWeekTries(t *testing.T) {
 			want:    map[time.Time]string{},
 		},
 		{
+			name:     "outfits for another season at home are skipped",
+			entries:  plannedExcept(fri),
+			outfits:  []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Surf Tee & Easies", Seasons: []string{service.SeasonSummer}, Items: []service.Item{tee}, LastWorn: today.AddDate(0, 0, -90)}, pub},
+			location: &service.Location{Name: "London", Latitude: 51.5},
+			want:     map[time.Time]string{fri: "Pub Mix"},
+		},
+		{
+			name:     "the home hemisphere decides the season",
+			entries:  plannedExcept(fri),
+			outfits:  []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Surf Tee & Easies", Seasons: []string{service.SeasonSummer}, Items: []service.Item{tee}, LastWorn: today.AddDate(0, 0, -90)}, pub},
+			location: &service.Location{Name: "Sydney", Latitude: -33.9},
+			want:     map[time.Time]string{fri: "Surf Tee & Easies"},
+		},
+		{
 			name:    "drafts and archived outfits are skipped",
 			entries: plannedExcept(fri),
 			outfits: []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Draft", IsDraft: true, Items: []service.Item{tee}}, {ID: uuid.Must(uuid.NewV7()), Name: "Old", Archived: true, Items: []service.Item{tee}}},
@@ -133,7 +148,7 @@ func TestUnitPlanWeekTries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			tries := service.PlanWeekTries(service.WeekTriesInput{Days: week, Today: today, Entries: tt.entries, Outfits: tt.outfits, Forecast: tt.forecast})
+			tries := service.PlanWeekTries(service.WeekTriesInput{Days: week, Today: today, Entries: tt.entries, Outfits: tt.outfits, Forecast: tt.forecast, Location: tt.location})
 
 			got := map[time.Time]string{}
 			for date, s := range tries {

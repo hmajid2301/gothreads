@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -132,6 +131,7 @@ func TestE2EItem_ToastPausesOnHover(t *testing.T) {
 	createItemViaAPI(t, page, name, "Outerwear")
 	toast := page.Locator("#toast-container [role=status]")
 	href := itemHref(t, page, name)
+	require.NoError(t, page.Clock().Install())
 
 	gotoAndWait(t, page, webappURL+href)
 	archiveFromItemPage(t, page, "")
@@ -140,8 +140,12 @@ func TestE2EItem_ToastPausesOnHover(t *testing.T) {
 	waitForAlpine(t, page)
 
 	require.NoError(t, toast.Hover())
-	time.Sleep(9 * time.Second)
+	require.NoError(t, page.Clock().RunFor("00:09"))
 	require.NoError(t, expect.Locator(toast).ToBeVisible())
+
+	require.NoError(t, page.Mouse().Move(0, 0))
+	require.NoError(t, page.Clock().RunFor("00:09"))
+	require.NoError(t, expect.Locator(toast).ToHaveCount(0))
 }
 
 func TestE2EItem_ArchiveToastNotCachedOffline(t *testing.T) {

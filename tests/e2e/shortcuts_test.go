@@ -139,9 +139,12 @@ func TestE2EShortcuts(t *testing.T) {
 				pressKeys(t, page, "/")
 				_, err := page.Evaluate(`() => { htmx.config.defaultSettleDelay = 1500; }`)
 				require.NoError(t, err)
+				entered := make(chan struct{})
+				releaseSearch := sync.OnceFunc(func() { close(entered) })
+				t.Cleanup(releaseSearch)
 				require.NoError(t, page.Route("**/search?*", func(route playwright.Route) {
 					if route.Request().URL() != fmt.Sprintf("%s/search?q=zzznomatch", webappURL) {
-						time.Sleep(2200 * time.Millisecond)
+						<-entered
 					}
 					_ = route.Continue()
 				}))
@@ -150,6 +153,7 @@ func TestE2EShortcuts(t *testing.T) {
 				require.NoError(t, expect.Locator(page.Locator("#search-results[data-query=zzznomatch]")).ToBeVisible())
 				require.NoError(t, search.Fill("gig night"))
 				pressKeys(t, page, "Enter")
+				releaseSearch()
 				require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 				require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("Gig Night"))
 			},

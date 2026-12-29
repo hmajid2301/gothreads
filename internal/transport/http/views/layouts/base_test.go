@@ -159,6 +159,66 @@ func TestUnitLayoutsVersionAssets(t *testing.T) {
 	}
 }
 
+func TestUnitBaseUpdateCheck(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		version string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "sends the page version on htmx requests",
+			version: "abc123def456",
+			want: []string{
+				`hx-headers="{&#34;X-Gothreads-Version&#34;:&#34;abc123def456&#34;}"`,
+				`data-version-headers="{&#34;X-Gothreads-Version&#34;:&#34;abc123def456&#34;}"`,
+				`:hx-headers="updateShown ? '{}' : $el.dataset.versionHeaders"`,
+				`updateShown: false`,
+				`<div id="update-toast-slot" hx-preserve="true"`,
+				`hx-get="/version" hx-trigger="visibilitychange[document.visibilityState=='visible'] from:document" hx-swap="none"`,
+			},
+		},
+		{
+			name:    "no version sends no header",
+			notWant: []string{"X-Gothreads-Version", `hx-get="/version"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			if tt.version != "" {
+				ctx = buildversion.WithContext(ctx, tt.version)
+			}
+			var buf bytes.Buffer
+			require.NoError(t, layouts.Base("Home", "home").Render(ctx, &buf))
+			html := buf.String()
+
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, w := range tt.notWant {
+				assert.NotContains(t, html, w)
+			}
+		})
+	}
+}
+
+func TestUnitSharedSkipsUpdateCheck(t *testing.T) {
+	t.Parallel()
+
+	ctx := buildversion.WithContext(t.Context(), "abc123def456")
+	var buf bytes.Buffer
+	require.NoError(t, layouts.Shared("Outfit", layouts.ShareView{}, layouts.OG{}).Render(ctx, &buf))
+
+	assert.NotContains(t, buf.String(), "X-Gothreads-Version")
+	assert.NotContains(t, buf.String(), `hx-get="/version"`)
+}
+
 func repoPath(t *testing.T, href string) string {
 	t.Helper()
 

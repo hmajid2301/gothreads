@@ -32,6 +32,8 @@ const PRECACHE = [
   "/static/apple-touch-icon.png",
 ];
 
+const NO_CACHE_HEADERS = ["X-Gothreads-Flash", "X-Gothreads-Update"];
+
 const PRECACHE_PATHS = PRECACHE.map((url) => new URL(url, self.location.origin).pathname);
 
 const UNCACHED_PREFIXES = [
@@ -42,6 +44,7 @@ const UNCACHED_PREFIXES = [
   "/health",
   "/mcp",
   "/s/",
+  "/version",
 ];
 
 self.addEventListener("install", (event) => {
@@ -159,7 +162,7 @@ function networkFirst(request, cacheName) {
   return caches.open(cacheName).then((cache) =>
     fetch(request)
       .then((response) => {
-        if (response && response.ok && !response.headers.has("X-Gothreads-Flash")) {
+        if (response && response.ok && !NO_CACHE_HEADERS.some((header) => response.headers.has(header))) {
           cache.put(request.url, response.clone());
         }
         return response;

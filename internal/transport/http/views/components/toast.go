@@ -88,15 +88,31 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	return flashToast{}, false
 }
 
-func toastData(hasAction bool) string {
+// The slot keeps hx-preserve so the toast survives boosted navigation, which swaps the whole body after OOB swaps.
+const (
+	UpdateToastID     = "update-toast"
+	UpdateToastSlotID = "update-toast-slot"
+)
+
+func toastData(p toastProps) string {
 	ms := toastPlainMS
-	if hasAction {
+	switch {
+	case p.sticky:
+		ms = 0
+	case p.action != nil:
 		ms = toastActionMS
 	}
 	return fmt.Sprintf(`{ show: true, ms: %d, timer: null, `+
-		`start() { clearTimeout(this.timer); this.timer = setTimeout(() => this.dismiss(), this.ms) }, `+
+		`start() { clearTimeout(this.timer); if (this.ms) this.timer = setTimeout(() => this.dismiss(), this.ms) }, `+
 		`stop() { clearTimeout(this.timer) }, `+
 		`dismiss() { this.stop(); this.show = false; setTimeout(() => this.$el.remove(), 300) } }`, ms)
+}
+
+func toastInit(p toastProps) string {
+	if p.onShow == "" {
+		return "start()"
+	}
+	return fmt.Sprintf("start(); %s", p.onShow)
 }
 
 func photosSharedMessage(n int) string {

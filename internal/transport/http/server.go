@@ -26,6 +26,7 @@ import (
 	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
+	"gothreads/internal/transport/http/update"
 	"gothreads/internal/transport/http/views/pages"
 	transport_mcp "gothreads/internal/transport/mcp"
 	transport_sse "gothreads/internal/transport/sse"
@@ -239,11 +240,14 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		authed.Use(s.handlers.Timezone.Middleware)
 	}
 	authed.Use(flash.Middleware(s.logger))
+	notice := update.New(s.logger)
+	authed.Use(notice.Middleware)
 	authed.Use(s.handlers.Visual.Middleware)
 	authed.Use(s.handlers.Import.WriteLock)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /nav/more", s.handlers.Nav.More)
+	authed.HandleFunc("GET /version", notice.Version)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
 	authed.HandleFunc("GET /wardrobe/backgrounds", s.handlers.ItemBulk.PhotoBackgroundReview)
 	authed.HandleFunc("POST /wardrobe/backgrounds/status", s.handlers.ItemBulk.PhotoBackgroundStatus)

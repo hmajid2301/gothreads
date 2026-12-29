@@ -70,6 +70,22 @@ func TestUnitToast(t *testing.T) {
 			notWant: []string{"hx-post"},
 		},
 		{
+			name: "update toast",
+			comp: components.UpdateToast("/wardrobe?q=navy"),
+			want: []string{
+				`hx-swap-oob="beforeend:#update-toast-slot"`, `id="update-toast"`, `role="status"`, "Go Threads has been updated",
+				`x-init="start(); updateShown = true"`, "ms: 0",
+				`<a href="/wardrobe?q=navy" hx-boost="false" @click.prevent="location.reload()"`, ">Reload</a>",
+			},
+			notWant: []string{`id="toast-container"`, "hx-post", "ms: 8000"},
+		},
+		{
+			name:    "plain toast does not mark the update as shown",
+			comp:    components.Toast("Item saved", components.ToastSuccess),
+			want:    []string{`x-init="start()"`},
+			notWant: []string{"updateShown", `hx-boost="false"`, `id="update-toast"`},
+		},
+		{
 			name:    "flash without message renders nothing",
 			ctx:     func(ctx context.Context) context.Context { return ctx },
 			notWant: []string{"role"},

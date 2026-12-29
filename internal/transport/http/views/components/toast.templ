@@ -1,6 +1,9 @@
 package components
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 type ToastType string
 
@@ -19,6 +22,16 @@ type ToastAction struct {
 	Vals    map[string]any
 
 	DeleteURL string
+	Reload    bool
+}
+
+type toastProps struct {
+	id      string
+	message string
+	kind    ToastType
+	action  *ToastAction
+	sticky  bool
+	onShow  string
 }
 
 const (
@@ -34,25 +47,41 @@ templ ToastWithAction(message string, t ToastType, action ToastAction) {
 	@toastOOB(message, t, &action)
 }
 
+templ UpdateToast(reloadHref string) {
+	<div hx-swap-oob={ fmt.Sprintf("beforeend:#%s", UpdateToastSlotID) }>
+		@toastBody(toastProps{
+			id:      UpdateToastID,
+			message: "Go Threads has been updated",
+			kind:    ToastInfo,
+			action:  &ToastAction{Label: "Reload", Href: reloadHref, Reload: true},
+			sticky:  true,
+			onShow:  "updateShown = true",
+		})
+	</div>
+}
+
 templ FlashToast(ctx context.Context) {
 	if f, ok := flashToastFor(ctx); ok {
-		@toastBody(f.message, f.kind, f.action)
+		@toastBody(toastProps{message: f.message, kind: f.kind, action: f.action})
 	}
 }
 
 templ toastOOB(message string, t ToastType, action *ToastAction) {
 	<div id="toast-container" hx-swap-oob="true" class="pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto">
-		@toastBody(message, t, action)
+		@toastBody(toastProps{message: message, kind: t, action: action})
 	</div>
 }
 
-templ toastBody(message string, t ToastType, action *ToastAction) {
+templ toastBody(p toastProps) {
 	<div
+		if p.id != "" {
+			id={ p.id }
+		}
 		role="status"
-		x-data={ toastData(action != nil) }
+		x-data={ toastData(p) }
 		x-show="show"
-		x-init="start()"
-		if action != nil {
+		x-init={ toastInit(p) }
+		if p.action != nil {
 			@mouseenter="stop()"
 			@focusin="stop()"
 			@mouseleave="start()"
@@ -64,19 +93,19 @@ templ toastBody(message string, t ToastType, action *ToastAction) {
 			aria-hidden="true"
 			class={
 				"w-2 shrink-0 border-r-3 border-border",
-				templ.KV("bg-success", t == ToastSuccess),
-				templ.KV("bg-error", t == ToastError),
-				templ.KV("bg-warning", t == ToastWarning),
-				templ.KV("bg-info", t == ToastInfo),
+				templ.KV("bg-success", p.kind == ToastSuccess),
+				templ.KV("bg-error", p.kind == ToastError),
+				templ.KV("bg-warning", p.kind == ToastWarning),
+				templ.KV("bg-info", p.kind == ToastInfo),
 			}
 		></span>
 		<div class="flex flex-1 items-center gap-3 px-4 py-3">
-			if t == ToastSuccess {
+			if p.kind == ToastSuccess {
 				@Gopher(GopherHappy, "h-8 w-8 shrink-0")
 			}
-			<div class="text-foreground flex-1 text-sm">{ message }</div>
-			if action != nil {
-				@toastActionControl(*action)
+			<div class="text-foreground flex-1 text-sm">{ p.message }</div>
+			if p.action != nil {
+				@toastActionControl(*p.action)
 			}
 			<button type="button" aria-label="Dismiss" @click="dismiss()" class="text-muted-foreground hover:text-foreground flex-shrink-0 cursor-pointer">
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -112,7 +141,12 @@ templ toastActionControl(action ToastAction) {
 	} else {
 		<a
 			href={ templ.SafeURL(action.Href) }
-			@click="stop(); show = false"
+			if action.Reload {
+				hx-boost="false"
+				@click.prevent="location.reload()"
+			} else {
+				@click="stop(); show = false"
+			}
 			class="bg-primary text-ink border-border shrink-0 rounded-full border-2 px-3 py-1 text-xs font-semibold"
 		>{ action.Label }</a>
 	}

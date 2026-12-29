@@ -32,10 +32,15 @@ func (s *Server) staticFS() fs.FS {
 	return os.DirFS("static")
 }
 
-// Dev builds hash ./static once at startup.
-func (s *Server) requestVersion(*http.Request) string {
+// Dev builds hash ./static once at startup. The cookie lets e2e tests pretend a deploy happened for one browser.
+func (s *Server) requestVersion(r *http.Request) string {
+	if c, err := r.Cookie(devVersionCookie); err == nil && c.Value != "" {
+		return c.Value
+	}
 	return s.version
 }
+
+const devVersionCookie = "gothreads_dev_version"
 
 func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
 	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))

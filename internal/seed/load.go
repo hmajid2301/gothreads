@@ -15,6 +15,7 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	"gothreads/internal/store/s3"
@@ -46,7 +47,7 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := clearUserData(ctx, queries); err != nil {
 		return err
 	}
-	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID, Images: images, Seeds: items})
+	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID, Images: images, Seeds: items, Cutouts: true})
 	if err != nil {
 		return err
 	}
@@ -366,6 +367,7 @@ type insertItemsInput struct {
 	UserID  uuid.UUID
 	Images  map[string][]byte
 	Seeds   []ItemSeed
+	Cutouts bool
 }
 
 func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.UUID, error) {
@@ -375,8 +377,12 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 		if !ok || len(data) == 0 {
 			return nil, fmt.Errorf("failed to read photo for item %q: missing image", seedItem.Key)
 		}
-		key := s3.GenerateItemKey(input.UserID, "jpg")
-		if err := input.Photos.UploadImage(ctx, input.UserID, data, key, "image/jpeg"); err != nil {
+		photo, err := seedPhoto(seedItem, data, input.Cutouts)
+		if err != nil {
+			return nil, err
+		}
+		key := s3.GenerateItemKey(input.UserID, photo.ext)
+		if err := input.Photos.UploadImage(ctx, input.UserID, photo.data, key, photo.contentType); err != nil {
 			return nil, fmt.Errorf("failed to upload photo for item %q: %w", seedItem.Key, err)
 		}
 
@@ -402,23 +408,25 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 		}
 
 		item, err := input.Queries.CreateItem(ctx, db.CreateItemParams{
-			UserID:           input.UserID,
-			Name:             seedItem.Name,
-			Category:         seedItem.Category,
-			Brand:            stringPtr(seedItem.Brand),
-			ImageUrl:         &imageURL,
-			PriceMinor:       &priceMinor,
-			Currency:         &currency,
-			Materials:        materials,
-			SizeExtra:        []byte("[]"),
-			LaundryThreshold: threshold,
-			Seasons:          seasons,
-			AccessoryType:    stringPtr(seedItem.Accessory),
-			OuterwearType:    stringPtr(seedItem.Outerwear),
-			Formality:        stringPtr(seedItem.Formality),
-			ColorSwatch:      stringPtr(seedItem.Swatch),
-			Pattern:          stringPtr(seedItem.Pattern),
-			Retailer:         stringPtr(seedItem.Retailer),
+			UserID:                input.UserID,
+			Name:                  seedItem.Name,
+			Category:              seedItem.Category,
+			Brand:                 stringPtr(seedItem.Brand),
+			ImageUrl:              &imageURL,
+			PriceMinor:            &priceMinor,
+			Currency:              &currency,
+			Materials:             materials,
+			SizeExtra:             []byte("[]"),
+			LaundryThreshold:      threshold,
+			Seasons:               seasons,
+			AccessoryType:         stringPtr(seedItem.Accessory),
+			OuterwearType:         stringPtr(seedItem.Outerwear),
+			Formality:             stringPtr(seedItem.Formality),
+			ColorSwatch:           stringPtr(seedItem.Swatch),
+			Pattern:               stringPtr(seedItem.Pattern),
+			Retailer:              stringPtr(seedItem.Retailer),
+			ImageLuminance:        photo.luminance,
+			ImageLuminanceChecked: photo.luminance != nil,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create item %q: %w", seedItem.Key, err)
@@ -431,6 +439,32 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 		itemIDs[seedItem.Key] = item.ID
 	}
 	return itemIDs, nil
+}
+
+type seedPhotoFile struct {
+	data        []byte
+	ext         string
+	contentType string
+	luminance   *float32
+}
+
+func seedPhoto(item ItemSeed, photo []byte, cutouts bool) (seedPhotoFile, error) {
+	plain := seedPhotoFile{data: photo, ext: "jpg", contentType: "image/jpeg"}
+	if !cutouts {
+		return plain, nil
+	}
+	cutout, ok, err := readCutout(item.Image)
+	if err != nil || !ok {
+		return plain, err
+	}
+	luminance, measured, err := imageprocessing.MeasureLuminance(cutout)
+	if err != nil {
+		return plain, fmt.Errorf("failed to measure cut-out for item %q: %w", item.Key, err)
+	}
+	if !measured {
+		return plain, fmt.Errorf("failed to measure cut-out for item %q: no transparent background", item.Key)
+	}
+	return seedPhotoFile{data: cutout, ext: "webp", contentType: "image/webp", luminance: new(float32(luminance))}, nil
 }
 
 type insertOutfitsInput struct {
@@ -516,6 +550,17 @@ func logCalendar(ctx context.Context, input logCalendarInput) error {
 		}
 		if _, err := input.WearStore.ConfirmOutfitDay(ctx, wornOn); err != nil {
 			return fmt.Errorf("failed to mark calendar day %d days ago worn: %w", day.DaysAgo, err)
+		}
+	}
+	for _, day := range Planned {
+		plannedOn := input.Today.AddDate(0, 0, day.DaysAhead)
+		if _, err := input.WearStore.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: plannedOn, OutfitID: input.OutfitIDs[day.OutfitKey], Status: service.OutfitDayPlanned}); err != nil {
+			return fmt.Errorf("failed to plan %q %d days ahead: %w", day.OutfitKey, day.DaysAhead, err)
+		}
+		if ids := occasionsByOutfit[day.OutfitKey]; len(ids) > 0 {
+			if err := input.WearStore.SetOutfitDayOccasions(ctx, plannedOn, ids); err != nil {
+				return fmt.Errorf("failed to tag %q %d days ahead: %w", day.OutfitKey, day.DaysAhead, err)
+			}
 		}
 	}
 	return nil

@@ -147,7 +147,7 @@ func insertInboxItems(ctx context.Context, in LoadInboxInput) error {
 	if err != nil {
 		return fmt.Errorf("failed to load inbox seed images: %w", err)
 	}
-	ids, err := insertItems(ctx, insertItemsInput{Queries: db.New(in.Pool), Photos: in.Photos, UserID: in.UserID, Images: images, Seeds: seeds})
+	ids, err := insertItems(ctx, insertItemsInput{Queries: db.New(in.Pool), Photos: in.Photos, UserID: in.UserID, Images: images, Seeds: seeds, Cutouts: true})
 	if err != nil {
 		return err
 	}

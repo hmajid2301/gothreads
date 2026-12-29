@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"strings"
 	"unicode/utf8"
 
@@ -17,7 +18,7 @@ const (
 	wearSpacingInDays = 7
 )
 
-//go:embed images/*.jpg
+//go:embed images/*.jpg images/cutouts/*.webp
 var imagesFS embed.FS
 
 var validSeasons = map[string]bool{
@@ -62,6 +63,11 @@ type CalendarDaySeed struct {
 	OutfitKey string
 	DaysAgo   int
 	Worn      bool
+}
+
+type PlannedDaySeed struct {
+	OutfitKey string
+	DaysAhead int
 }
 
 var Items = []ItemSeed{
@@ -229,6 +235,11 @@ var Outfits = []OutfitSeed{
 }
 
 var Calendar = buildCalendar(Outfits)
+
+var Planned = []PlannedDaySeed{
+	{OutfitKey: "office", DaysAhead: 1},
+	{OutfitKey: "gig", DaysAhead: 2},
+}
 
 var YearExtras = []CalendarDaySeed{
 	{OutfitKey: "gig", DaysAgo: 0, Worn: true},
@@ -404,6 +415,20 @@ func Validate() error {
 		}
 		calendarDays[day.DaysAgo] = true
 	}
+
+	plannedDays := map[int]bool{InboxPlannedDaysAhead: true}
+	for _, day := range Planned {
+		if !outfitKeys[day.OutfitKey] {
+			return fmt.Errorf("planned day references unknown outfit %q", day.OutfitKey)
+		}
+		if day.DaysAhead < 1 {
+			return fmt.Errorf("planned day for outfit %q must be ahead of today, got %d", day.OutfitKey, day.DaysAhead)
+		}
+		if plannedDays[day.DaysAhead] {
+			return fmt.Errorf("duplicate planned day %d days ahead", day.DaysAhead)
+		}
+		plannedDays[day.DaysAhead] = true
+	}
 	return nil
 }
 
@@ -438,6 +463,17 @@ func validateRepair(repair RepairSeed, itemKeys map[string]bool) error {
 
 func readImage(name string) ([]byte, error) {
 	return fs.ReadFile(imagesFS, name)
+}
+
+func readCutout(image string) ([]byte, bool, error) {
+	data, err := fs.ReadFile(imagesFS, fmt.Sprintf("images/cutouts/%s.webp", strings.TrimSuffix(path.Base(image), path.Ext(image))))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to read cut-out for %s: %w", image, err)
+	}
+	return data, true, nil
 }
 
 func pct(n int) *int {

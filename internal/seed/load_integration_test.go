@@ -109,7 +109,7 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	).Scan(&archived))
 	assert.Equal(t, len(Archived), archived)
 	assert.Equal(t, len(Outfits), e.countForUser(t, "outfits", e.userID))
-	assert.Equal(t, len(Calendar), e.countForUser(t, "outfit_days", e.userID))
+	assert.Equal(t, len(Calendar)+len(Planned), e.countForUser(t, "outfit_days", e.userID))
 	assert.Equal(t, expectedWearTotal(), e.countForUser(t, "wear_history", e.userID))
 	assert.Equal(t, expectedTagTotal(), e.countForUser(t, "outfit_tags", e.userID))
 	assert.Equal(t, len(Occasions), e.countForUser(t, "occasions", e.userID))
@@ -134,9 +134,15 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 
 	var planned int
 	require.NoError(t, e.adminPool.QueryRow(t.Context(),
-		"SELECT COUNT(*) FROM outfit_days WHERE user_id = $1 AND status <> 'worn'", e.userID,
+		"SELECT COUNT(*) FROM outfit_days WHERE user_id = $1 AND status = 'planned' AND worn_on > $2", e.userID, e.today,
 	).Scan(&planned))
-	assert.Zero(t, planned)
+	assert.Equal(t, len(Planned), planned)
+
+	var cutouts int
+	require.NoError(t, e.adminPool.QueryRow(t.Context(),
+		"SELECT COUNT(*) FROM items WHERE user_id = $1 AND image_luminance IS NOT NULL AND image_url LIKE '%_webp'", e.userID,
+	).Scan(&cutouts))
+	assert.Equal(t, len(Items), cutouts)
 }
 
 func (e *seedTestEnv) assertGaps(t *testing.T) {
@@ -170,11 +176,15 @@ func (e *seedTestEnv) assertImageURLs(t *testing.T) {
 	expected := make(map[string]string, len(seeds))
 	for i, item := range seeds {
 		upload := e.photos.uploads[i]
+		contentType, ext := "image/jpeg", "_jpg"
+		if i < len(Items) {
+			contentType, ext = "image/webp", "_webp"
+		}
 		assert.Equal(t, e.userID, upload.userID)
-		assert.Equal(t, "image/jpeg", upload.contentType)
+		assert.Equal(t, contentType, upload.contentType, item.Name)
 		assert.NotEmpty(t, upload.data)
 		assert.True(t, strings.HasPrefix(upload.key, fmt.Sprintf("items/%s/", e.userID.String())))
-		assert.True(t, strings.HasSuffix(upload.key, "_jpg"))
+		assert.True(t, strings.HasSuffix(upload.key, ext), upload.key)
 		expected[item.Name] = fmt.Sprintf("/images/%s", upload.key)
 	}
 
@@ -237,7 +247,10 @@ func (e *seedTestEnv) assertWearDates(t *testing.T) {
 		outfitsByKey[outfit.Key] = outfit
 	}
 
-	expectedDays := make(map[string]string, len(Calendar))
+	expectedDays := make(map[string]string, len(Calendar)+len(Planned))
+	for _, day := range Planned {
+		expectedDays[e.today.AddDate(0, 0, day.DaysAhead).Format(time.DateOnly)] = outfitsByKey[day.OutfitKey].Name
+	}
 	expectedWears := make(map[string]int)
 	for _, day := range Calendar {
 		date := e.today.AddDate(0, 0, -day.DaysAgo).Format(time.DateOnly)
@@ -327,7 +340,7 @@ func (e *seedTestEnv) assertRLS(t *testing.T) {
 
 	assert.Equal(t, len(Items)+len(Archived), e.countForUser(t, "items", e.userID))
 	assert.Equal(t, len(Outfits), e.countForUser(t, "outfits", e.userID))
-	assert.Equal(t, len(Calendar), e.countForUser(t, "outfit_days", e.userID))
+	assert.Equal(t, len(Calendar)+len(Planned), e.countForUser(t, "outfit_days", e.userID))
 	assert.Equal(t, expectedWearTotal(), e.countForUser(t, "wear_history", e.userID))
 
 	assert.Equal(t, 1, e.countForUser(t, "items", e.otherUserID))
@@ -472,6 +485,9 @@ func expectedDayOccasionTotal() int {
 	}
 	total := 0
 	for _, day := range Calendar {
+		total += perOutfit[day.OutfitKey]
+	}
+	for _, day := range Planned {
 		total += perOutfit[day.OutfitKey]
 	}
 	return total

@@ -24,6 +24,7 @@ func TestUnitSeedData(t *testing.T) {
 		assert.Len(t, Items, 16)
 		assert.Len(t, Outfits, 9)
 		assert.Len(t, Calendar, 25)
+		assert.Len(t, Planned, 2)
 		assert.Equal(t, []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}, Occasions)
 
 		itemKeys := make([]string, 0, len(Items))
@@ -244,6 +245,28 @@ func TestUnitSeedData(t *testing.T) {
 			},
 			wantErr: "duplicate calendar day",
 		},
+		{
+			name:    "planned day for an unknown outfit",
+			mutate:  func() { Planned = []PlannedDaySeed{{OutfitKey: "moon", DaysAhead: 1}} },
+			wantErr: "planned day references unknown outfit",
+		},
+		{
+			name:    "planned day in the past",
+			mutate:  func() { Planned = []PlannedDaySeed{{OutfitKey: "office", DaysAhead: 0}} },
+			wantErr: "must be ahead",
+		},
+		{
+			name:    "planned day clashes with the inbox plan",
+			mutate:  func() { Planned = []PlannedDaySeed{{OutfitKey: "office", DaysAhead: InboxPlannedDaysAhead}} },
+			wantErr: "duplicate planned day",
+		},
+		{
+			name: "duplicate planned day",
+			mutate: func() {
+				Planned = []PlannedDaySeed{{OutfitKey: "office", DaysAhead: 1}, {OutfitKey: "gig", DaysAhead: 1}}
+			},
+			wantErr: "duplicate planned day",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -432,8 +455,9 @@ func snapshotDataset() func() {
 	occasions := slices.Clone(Occasions)
 	archived := slices.Clone(Archived)
 	repairs := slices.Clone(Repairs)
+	planned := slices.Clone(Planned)
 	return func() {
-		Items, Outfits, Calendar, Occasions, Archived, Repairs = items, outfits, calendar, occasions, archived, repairs
+		Items, Outfits, Calendar, Occasions, Archived, Repairs, Planned = items, outfits, calendar, occasions, archived, repairs, planned
 	}
 }
 

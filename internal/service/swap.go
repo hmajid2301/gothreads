@@ -98,3 +98,11 @@ func SwapItemIDs(in SwapItemIDsInput) []uuid.UUID {
 	}
 	return ids
 }
+
+func AddItemIDs(items []Item, id uuid.UUID) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items)+1)
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	return append(ids, id)
+}

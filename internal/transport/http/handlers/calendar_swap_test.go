@@ -34,10 +34,13 @@ func TestUnitCalendarHandler_ShowSwap(t *testing.T) {
 	loafers, boots := newItem("Loafers", "Shoes"), newItem("Chelsea Boots", "Shoes")
 	washing := newItem("Washing tee", "Tops")
 	washing.InWash = true
+	dueTee := newItem("Due tee", "Tops")
+	dueTee.Laundry = service.Laundry{WearsSinceWash: 6, Threshold: 6}
+	overcoat := newItem("Navy overcoat", "Outerwear")
 	entryID := uuid.Must(uuid.NewV7())
 	ref := service.EntryRef{Day: today, ID: entryID}
 	entry := service.OutfitDay{ID: entryID, Day: today, OutfitName: "Boxing Day", Items: []service.Item{tee, jeans, sneakers}}
-	wardrobe := []service.Item{tee, jeans, greyTee, sneakers, loafers, boots, washing}
+	wardrobe := []service.Item{tee, jeans, greyTee, sneakers, loafers, boots, washing, dueTee, overcoat}
 	lastWorn := map[uuid.UUID]time.Time{boots.ID: today.AddDate(0, 0, -1)}
 
 	tests := []struct {
@@ -119,6 +122,39 @@ func TestUnitCalendarHandler_ShowSwap(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to load your wardrobe"},
 		},
+		{
+			name:  "the drawer swaps in place, with pieces due a wash last",
+			entry: entryID.String(), query: fmt.Sprintf("date=%s&item=%s&panel=1&view=week", date, tee.ID),
+			setupMock: func(cal *mocks.MockCalendarService, items *mocks.MockCalendarItems, worn *mocks.MockLastWornLister, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(wardrobe, nil)
+				worn.EXPECT().ListLastWornDates(mock.Anything).Return(lastWorn, nil)
+				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1&amp;view=week"`, entryID), "data-swap-back", "← Back to the day",
+				fmt.Sprintf(`hx-get="/calendar/days/%s/edit?panel=1&amp;view=week"`, date), "Wash me first",
+			},
+			wantOrder: []string{"Grey tee", "Due tee"},
+		},
+		{
+			name:  "adds an outer layer after the outfit's pieces",
+			entry: entryID.String(), query: fmt.Sprintf("date=%s&add=outer&panel=1", date),
+			setupMock: func(cal *mocks.MockCalendarService, items *mocks.MockCalendarItems, worn *mocks.MockLastWornLister, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
+				items.EXPECT().ListItems(mock.Anything).Return(wardrobe, nil)
+				worn.EXPECT().ListLastWornDates(mock.Anything).Return(lastWorn, nil)
+				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				"Add an outer layer", "Navy overcoat", "Add →",
+				fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;]`, tee.ID, jeans.ID, sneakers.ID, overcoat.ID),
+			},
+			notInBody: []string{"data-current-piece", "Grey tee"},
+		},
+		{name: "unknown add slot", entry: entryID.String(), query: fmt.Sprintf("date=%s&add=hat", date), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "invalid entry id", entry: "nope", query: fmt.Sprintf("date=%s&item=%s", date, tee.ID), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid calendar outfit"}},
 		{name: "missing piece", entry: entryID.String(), query: fmt.Sprintf("date=%s", date), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "invalid date", entry: entryID.String(), query: fmt.Sprintf("date=soon&item=%s", tee.ID), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},

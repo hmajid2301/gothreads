@@ -17,6 +17,9 @@ type SwapPickerInput struct {
 	Piece      service.Item
 	Candidates []service.SwapCandidate
 	Today      time.Time
+	Adding     bool
+	Panel      bool
+	Week       bool
 }
 
 func SwapItemsURL(entryID uuid.UUID) string {
@@ -32,6 +35,9 @@ func SwapVals(day time.Time, itemIDs []uuid.UUID) map[string]any {
 }
 
 func (in SwapPickerInput) vals(c service.SwapCandidate) (string, error) {
+	if in.Adding {
+		return templ.JSONString(SwapVals(in.Entry.Day, service.AddItemIDs(in.Entry.Items, c.Item.ID)))
+	}
 	ids := service.SwapItemIDs(service.SwapItemIDsInput{Items: in.Entry.Items, From: in.Piece.ID, To: c.Item.ID})
 	return templ.JSONString(SwapVals(in.Entry.Day, ids))
 }
@@ -64,7 +70,39 @@ func swapWhen(day, today time.Time) string {
 	return day.Format("Mon 2 Jan")
 }
 
+func (in SwapPickerInput) putURL() string {
+	if in.Panel {
+		return PanelSwapItemsURL(in.Entry.ID, in.Week)
+	}
+	return SwapItemsURL(in.Entry.ID)
+}
+
+func (in SwapPickerInput) emptyLine() string {
+	if in.Adding {
+		return "No outer layers are free to wear right now."
+	}
+	return fmt.Sprintf("Nothing else in %s is free to wear right now.", in.Piece.Category)
+}
+
+func (in SwapPickerInput) pickLabel() string {
+	if in.Adding {
+		return "Add →"
+	}
+	return "Swap in →"
+}
+
+func (in SwapPickerInput) heading() string {
+	if in.Adding {
+		return "Add an outer layer"
+	}
+	return fmt.Sprintf("Swap your %s", in.Piece.Name)
+}
+
 func (in SwapPickerInput) slot() *service.CoreSlot {
+	if in.Adding {
+		outer := service.CoreOuter
+		return &outer
+	}
 	if slot, ok := service.CoreSlotOf(in.Entry.Items, in.Piece.ID); ok {
 		return &slot
 	}
@@ -85,6 +123,9 @@ func (in SwapPickerInput) countLine() string {
 	if slot := in.slot(); slot != nil {
 		noun = swapSlotPlurals[*slot]
 	}
+	if in.Adding {
+		return fmt.Sprintf("%d %s to pick from, least recently worn first.", len(in.Candidates), noun)
+	}
 	return fmt.Sprintf("%d other %s to pick from, least recently worn first.", len(in.Candidates), noun)
 }
 
@@ -98,8 +139,18 @@ func swapColour(item service.Item) string {
 templ SwapPicker(in SwapPickerInput) {
 	<div class="flex flex-col gap-4">
 		<header class="pr-10">
+			if in.Panel {
+				<button
+					type="button"
+					data-swap-back
+					hx-get={ CalendarDayEditorURL(in.Entry.Day, in.Week) }
+					hx-target="#day-editor"
+					hx-swap="innerHTML"
+					class="text-muted-foreground hover:text-foreground mb-2 cursor-pointer text-sm font-semibold"
+				>← Back to the day</button>
+			}
 			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName } · { swapWhen(in.Entry.Day, in.Today) }</p>
-			<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ fmt.Sprintf("Swap your %s", in.Piece.Name) }</h3>
+			<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ in.heading() }</h3>
 			<p class="text-muted-foreground mt-1 text-sm">{ swapScope(in.Entry.Day, in.Today) } The saved outfit stays as it is.</p>
 		</header>
 		<div class="border-border-soft flex items-center gap-3.5 rounded-2xl border-2 p-3">
@@ -114,11 +165,13 @@ templ SwapPicker(in SwapPickerInput) {
 		<div id="swap-errors" class="empty:hidden"></div>
 		<div x-data="{ all: false }" class="flex flex-col gap-3">
 			<ul aria-label="Pieces to swap in" class="flex flex-col gap-2">
-				<li data-current-piece class="border-border flex items-center gap-3 rounded-2xl border-2 border-dashed p-2">
-					@swapThumb(in.Piece)
-					@swapPieceText(in.Piece, "")
-					<span class="border-border-soft text-foreground shrink-0 rounded-full border-2 px-2 text-xs font-semibold">now</span>
-				</li>
+				if !in.Adding {
+					<li data-current-piece class="border-border flex items-center gap-3 rounded-2xl border-2 border-dashed p-2">
+						@swapThumb(in.Piece)
+						@swapPieceText(in.Piece, "")
+						<span class="border-border-soft text-foreground shrink-0 rounded-full border-2 px-2 text-xs font-semibold">now</span>
+					</li>
+				}
 				for i, c := range in.Candidates {
 					<li
 						if i >= swapShown {
@@ -131,7 +184,7 @@ templ SwapPicker(in SwapPickerInput) {
 				}
 			</ul>
 			if len(in.Candidates) == 0 {
-				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-4 text-center text-sm">{ fmt.Sprintf("Nothing else in %s is free to wear right now.", in.Piece.Category) }</p>
+				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-4 text-center text-sm">{ in.emptyLine() }</p>
 			}
 			if extra := len(in.Candidates); extra > swapShown {
 				<button
@@ -176,7 +229,7 @@ templ swapPieceText(item service.Item, worn string) {
 templ swapCandidate(in SwapPickerInput, c service.SwapCandidate) {
 	<button
 		type="button"
-		hx-put={ SwapItemsURL(in.Entry.ID) }
+		hx-put={ in.putURL() }
 		hx-vals={ in.vals(c) }
 		hx-swap="none"
 		class="border-border bg-card text-foreground hover:bg-surface flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-2 text-left shadow-sm transition-all duration-150 ease-out"
@@ -186,6 +239,9 @@ templ swapCandidate(in SwapPickerInput, c service.SwapCandidate) {
 		if c.Rain {
 			<span class="bg-info text-ink border-border shrink-0 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🌧 good for rain</span>
 		}
-		<span aria-hidden="true" class="shrink-0 text-xs font-semibold">Swap in →</span>
+		if c.WashDue {
+			<span data-wash-due class="bg-highlight text-ink border-border shrink-0 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Wash me first</span>
+		}
+		<span aria-hidden="true" class="shrink-0 text-xs font-semibold">{ in.pickLabel() }</span>
 	</button>
 }

@@ -179,3 +179,26 @@ func TestUnitSwapItemIDs(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitAddItemIDs(t *testing.T) {
+	t.Parallel()
+
+	a, b, c := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []uuid.UUID
+	}{
+		{name: "appends after the outfit's pieces", items: []service.Item{{ID: a}, {ID: b}}, want: []uuid.UUID{a, b, c}},
+		{name: "an empty outfit gets just the piece", want: []uuid.UUID{c}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.AddItemIDs(tt.items, c))
+		})
+	}
+}

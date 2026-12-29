@@ -28,7 +28,8 @@ const dayEditorClose = "day-editor-close"
 
 type swapPickerRequest struct {
 	Date string `validate:"required,datetime=2006-01-02"`
-	Item string `validate:"required,uuid"`
+	Item string `validate:"required_without=Add,omitempty,uuid"`
+	Add  string `validate:"omitempty,oneof=outer"`
 }
 
 type setEntryItemsRequest struct {
@@ -42,7 +43,8 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	req := swapPickerRequest{Date: r.URL.Query().Get("date"), Item: r.URL.Query().Get("item")}
+	q := r.URL.Query()
+	req := swapPickerRequest{Date: q.Get("date"), Item: q.Get("item"), Add: q.Get("add")}
 	if err := h.validate.Struct(req); err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
@@ -55,8 +57,11 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 		h.entryError(w, r, err)
 		return
 	}
+	adding := req.Add != ""
 	piece, ok := findItem(entry.Items, pieceID)
-	if !ok {
+	if adding {
+		piece = service.Item{Category: "Outerwear"}
+	} else if !ok {
 		response.ErrorWithToast(w, r, http.StatusNotFound, "That piece isn't in this outfit")
 		return
 	}
@@ -67,7 +72,7 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load your wardrobe")
 		return
 	}
-	if full, ok := findItem(items, pieceID); ok {
+	if full, ok := findItem(items, pieceID); ok && !adding {
 		piece = full
 	}
 	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
@@ -82,7 +87,9 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 	candidates := service.SwapCandidates(service.SwapCandidatesInput{
 		Piece: piece, Items: items, Outfit: entry.Items, LastWorn: lastWorn, PrecipChance: precip,
 	})
-	templ.Handler(pages.SwapPicker(pages.SwapPickerInput{Entry: *entry, Piece: piece, Candidates: candidates, Today: clock.Today(ctx)})).ServeHTTP(w, r)
+	templ.Handler(pages.SwapPicker(pages.SwapPickerInput{
+		Entry: *entry, Piece: piece, Candidates: candidates, Today: clock.Today(ctx), Adding: adding, Panel: isPanel(r), Week: isWeekView(r),
+	})).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) {

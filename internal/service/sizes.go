@@ -38,6 +38,7 @@ type SizeHint struct {
 type SizesPage struct {
 	Units        Units
 	Measurements []Measurement
+	Estimates    map[MeasurementKind]MeasurementEstimate
 	MySizes      []MySize
 	Hints        []SizeHint
 	Rows         []SizeRow
@@ -88,6 +89,7 @@ func (s *SizesService) Page(ctx context.Context) (SizesPage, error) {
 	return SizesPage{
 		Units:        settings.Units,
 		Measurements: measurements,
+		Estimates:    EstimateMeasurements(owned, measurements),
 		MySizes:      mine,
 		Hints:        SizeHints(owned, mine),
 		Rows:         rows,

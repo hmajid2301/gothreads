@@ -79,7 +79,7 @@ func TestUnitSizesService_Page(t *testing.T) {
 	settings := mocks.NewMockSettingsStore(t)
 	settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsImperial}, nil)
 	store := mocks.NewMockSizesStore(t)
-	store.EXPECT().ListMeasurements(t.Context()).Return(nil, nil)
+	store.EXPECT().ListMeasurements(t.Context()).Return([]service.Measurement{{Kind: service.MeasureNeck, Value: 390}}, nil)
 	store.EXPECT().ListMySizes(t.Context()).Return([]service.MySize{{Category: "Shoes", Size: eu43}}, nil)
 	store.EXPECT().ListOwnedSizes(t.Context()).Return([]service.OwnedSize{{Category: "Tops", Size: m, Count: 3}}, nil)
 	svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: settings})
@@ -92,6 +92,9 @@ func TestUnitSizesService_Page(t *testing.T) {
 	assert.Equal(t, &service.SizeSuggestion{Size: m, Count: 3, Total: 3, Confident: true}, page.Rows[0].Suggestion)
 	assert.Equal(t, []service.MySize{{Category: "Shoes", Size: eu43}}, page.Other)
 	assert.NotEmpty(t, page.Hints)
+	assert.Equal(t, map[service.MeasurementKind]service.MeasurementEstimate{
+		service.MeasureChest: {Kind: service.MeasureChest, Min: 965, Max: 1041, Basis: "from 3 tops in M"},
+	}, page.Estimates)
 }
 
 func TestUnitSizesService_SaveMySize(t *testing.T) {

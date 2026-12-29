@@ -21,7 +21,7 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 
 	openCalendarDay(t, page, day)
 	editor := dayPanel(page)
-	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build new"}).Click())
+	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
 	waitForAlpine(t, page)
 
@@ -47,7 +47,7 @@ func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {
 	day := time.Now().UTC().AddDate(0, 0, 5)
 
 	openCalendarDay(t, page, day)
-	require.NoError(t, dayPanel(page).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build new"}).Click())
+	require.NoError(t, dayPanel(page).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
 	waitForAlpine(t, page)
 	pickBuilderItem(t, page, "Tops", shirt)

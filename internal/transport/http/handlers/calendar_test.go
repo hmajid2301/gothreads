@@ -1070,7 +1070,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Upcoming", ">Plan</button>", `hx-post="/calendar/entries"`, "Nothing planned yet."},
+			wantInBody: []string{"Upcoming", ">Plan</button>", `hx-post="/calendar/entries"`, ">Build a new outfit</span>"},
 			notInBody:  []string{"Wore it"},
 		},
 		{

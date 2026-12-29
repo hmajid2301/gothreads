@@ -125,11 +125,33 @@ func stepLabel(day time.Time, dir int) string {
 	return fmt.Sprintf("Next day, %s", day.Format("Monday 2 January"))
 }
 
-func (in DayPaneInput) emptyNote() string {
-	if in.planning() {
-		return "Nothing planned yet."
+func (in DayPaneInput) buildTitle() string {
+	switch {
+	case in.planning():
+		return "Build a new outfit"
+	case in.Day.Equal(in.Cutoff):
+		return "Build what you're wearing"
+	default:
+		return "Build what you wore"
 	}
-	return "Nothing logged. Add what you wore."
+}
+
+func (in DayPaneInput) buildNote() string {
+	when := fmt.Sprintf("For %s", in.Day.Format("Mon 2 Jan"))
+	if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
+		when = fmt.Sprintf("%s, %s", when, in.Forecast.Range())
+	}
+	if in.planning() {
+		return fmt.Sprintf("%s. Saved to Outfits and planned.", when)
+	}
+	return fmt.Sprintf("%s. Saved to Outfits and logged.", when)
+}
+
+func (in DayPaneInput) deckTitle() string {
+	if len(in.Entries) == 0 && in.Day.Before(in.Cutoff) {
+		return "Maybe one of these?"
+	}
+	return "Suggested for this day"
 }
 
 func (in DayPaneInput) addTitle() string {
@@ -160,14 +182,15 @@ templ DayPane(in DayPaneInput) {
 				}
 			</ul>
 		}
-		<section aria-label="Outfits on this day" class="flex flex-col gap-2.5">
-			for _, entry := range in.Entries {
-				@dayPaneEntry(in, entry)
-			}
-			if len(in.Entries) == 0 {
-				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-4 text-center text-sm">{ in.emptyNote() }</p>
-			}
-		</section>
+		if len(in.Entries) == 0 {
+			@dayPaneBuildFirst(in)
+		} else {
+			<section aria-label="Outfits on this day" class="flex flex-col gap-2.5">
+				for _, entry := range in.Entries {
+					@dayPaneEntry(in, entry)
+				}
+			</section>
+		}
 		if deck := in.deck(); len(deck) > 0 {
 			@dayPaneDeck(in, deck)
 		}
@@ -232,6 +255,25 @@ templ dayPaneStep(in DayPaneInput, dir int) {
 	</a>
 }
 
+templ dayPaneBuildFirst(in DayPaneInput) {
+	<a
+		href={ templ.SafeURL(fmt.Sprintf("/outfits/new?date=%s", in.Day.Format(time.DateOnly))) }
+		data-build-first
+		class="rounded-card border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover flex items-center gap-4 border-3 p-4 transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+	>
+		<span aria-hidden="true" class="border-border bg-card text-foreground grid size-14 shrink-0 place-items-center rounded-2xl border-3 text-3xl leading-none font-bold">＋</span>
+		<span class="min-w-0">
+			<span class="block text-lg leading-tight font-bold">{ in.buildTitle() }</span>
+			<span class="block text-sm">{ in.buildNote() }</span>
+		</span>
+	</a>
+	<p class="text-muted-foreground flex items-center gap-3 text-xs font-bold tracking-widest uppercase">
+		<span aria-hidden="true" class="bg-border-soft h-0.5 flex-1"></span>
+		or reuse one
+		<span aria-hidden="true" class="bg-border-soft h-0.5 flex-1"></span>
+	</p>
+}
+
 func (in DayPaneInput) swapVals(c DayConflict) (string, error) {
 	return templ.JSONString(SwapVals(in.Day, service.SwapItemIDs(service.SwapItemIDsInput{Items: c.Entry.Items, From: c.Item.ID, To: c.Swap.ID})))
 }
@@ -278,7 +320,7 @@ func corePieceNames(items []service.Item) string {
 templ dayPaneDeck(in DayPaneInput, deck []dayPaneOption) {
 	<section data-suggestion-deck aria-labelledby="day-deck-title" x-data={ deckXData(deck) } class="flex flex-col gap-2.5">
 		<div class="flex items-baseline justify-between gap-2">
-			<h4 id="day-deck-title" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">Suggested for this day</h4>
+			<h4 id="day-deck-title" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ in.deckTitle() }</h4>
 			if len(deck) > 1 {
 				<p class="text-muted-foreground text-xs" aria-live="polite" x-text={ fmt.Sprintf("(i + 1) + ' of %d'", len(deck)) }>{ fmt.Sprintf("1 of %d", len(deck)) }</p>
 			}
@@ -545,7 +587,9 @@ templ dayPaneAdd(in DayPaneInput) {
 						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover flex-1 cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
 					>{ in.submitLabel() }</button>
 				}
-				@buildNewLink(in)
+				if len(in.Entries) > 0 {
+					@buildNewLink(in)
+				}
 			</div>
 		</div>
 	</section>

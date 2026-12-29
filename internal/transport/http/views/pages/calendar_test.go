@@ -449,14 +449,15 @@ func TestUnitDayPane(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "future day plans outfits",
-			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}},
+			name: "a free day leads with building a new outfit, then reusing one",
+			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}, Forecast: &service.Weather{TempMin: 3, TempMax: 8}},
 			want: []string{
-				"Upcoming", "Sunday 13 December", "Nothing planned yet.", "Plan outfits", `hx-post="/calendar/entries"`,
+				"Upcoming", "Sunday 13 December", "data-build-first", ">Build a new outfit</span>", "For Sun 13 Dec, 3–8°C. Saved to Outfits and planned.",
+				"or reuse one", "Plan outfits", `hx-post="/calendar/entries"`,
 				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `aria-label="Work Shirt`, "data-outfit-collage",
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
 			},
-			missing: []string{"Wore it", "Mark worn", "data-day-step"},
+			missing: []string{"Wore it", "Mark worn", "＋ Build new", "Nothing planned yet.", "data-day-step"},
 		},
 		{
 			name: "today offers wore it and mark worn on planned entries",
@@ -489,8 +490,25 @@ func TestUnitDayPane(t *testing.T) {
 		{
 			name:    "an empty day keeps the picker open",
 			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -1), Cutoff: today, Outfits: []service.Outfit{sleep}},
-			want:    []string{"Nothing logged. Add what you wore.", "Add outfits</h4>", "adding: true", ">Wore it</button>"},
-			missing: []string{"＋ Add another outfit", `x-show="adding"`},
+			want:    []string{">Build what you wore</span>", "For Wed 9 Dec. Saved to Outfits and logged.", "or reuse one", "Add outfits</h4>", "adding: true", ">Wore it</button>"},
+			missing: []string{"＋ Add another outfit", `x-show="adding"`, "＋ Build new"},
+		},
+		{
+			name: "an empty today builds what you're wearing",
+			in:   pages.DayPaneInput{Day: today, Cutoff: today, Outfits: []service.Outfit{sleep}},
+			want: []string{">Build what you&#39;re wearing</span>", "Saved to Outfits and logged."},
+		},
+		{
+			name:    "a planned day keeps build new beside add another",
+			in:      pages.DayPaneInput{Day: future, Cutoff: today, Entries: []service.OutfitDay{entry(future, work, service.OutfitDayPlanned)}, Outfits: []service.Outfit{gym}},
+			want:    []string{"＋ Build new", "＋ Add another outfit"},
+			missing: []string{"data-build-first", "or reuse one"},
+		},
+		{
+			name:    "a missed day's suggestions ask rather than suggest",
+			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -1), Cutoff: today, Outfits: []service.Outfit{work}, Suggestions: []service.OutfitSuggestion{{Outfit: gym, Reason: "Not worn lately"}}},
+			want:    []string{">Maybe one of these?</h4>"},
+			missing: []string{"Suggested for this day"},
 		},
 		{
 			name: "panel keeps its mode on every write",

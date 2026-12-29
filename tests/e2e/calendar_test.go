@@ -33,7 +33,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	cell := openCalendarDay(t, page, day)
 	pane := dayPanel(page)
 	require.NoError(t, expect.Locator(pane).ToContainText(day.Format("Monday 2 January")))
-	require.NoError(t, expect.Locator(pane).ToContainText("Nothing logged. Add what you wore."))
+	require.NoError(t, expect.Locator(pane.Locator("[data-build-first]")).ToContainText("Build what you wore"))
 
 	tickOutfit(t, pane, "Office Oxford")
 	tickOutfit(t, pane, "Sofa Joggers")
@@ -78,6 +78,9 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	cell := openCalendarDay(t, page, day)
 	pane := dayPanel(page)
 	require.NoError(t, expect.Locator(pane).ToContainText("Upcoming"))
+	build := pane.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"})
+	require.NoError(t, expect.Locator(build).ToHaveAttribute("href", fmt.Sprintf("/outfits/new?date=%s", day.Format(time.DateOnly))))
+	require.NoError(t, expect.Locator(pane).ToContainText("or reuse one"))
 	require.NoError(t, expect.Locator(pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)})).ToBeDisabled())
 
 	tickOutfit(t, pane, outfitName)
@@ -135,7 +138,7 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty)))
 	require.NoError(t, expect.Locator(fill).ToBeEnabled())
-	require.NoError(t, expect.Locator(pane).ToContainText("Nothing planned yet."))
+	require.NoError(t, expect.Locator(pane.Locator("[data-build-first]")).ToBeVisible())
 
 	require.NoError(t, page.Keyboard().Press("Escape"))
 	require.NoError(t, expect.Locator(pane).ToBeHidden())
@@ -450,6 +453,7 @@ func TestE2ECalendar_WeekDrawerCrossesIntoTheNextWeek(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&day=%s", webappURL, sunday.Format(time.DateOnly)))
 	panel := dayPanel(page)
 	require.NoError(t, expect.Locator(panel).ToContainText(sunday.Format("Monday 2 January")))
+	require.NoError(t, expect.Locator(panel.Locator("[data-build-first]")).ToContainText("Build a new outfit"))
 	expectDayLit(t, page, sunday)
 
 	stepTo(t, page, func() error { return page.Keyboard().Press("ArrowLeft") }, sunday.AddDate(0, 0, -1))

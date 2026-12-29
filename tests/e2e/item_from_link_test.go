@@ -73,8 +73,10 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 
 	card := page.Locator("#item-upload-queue-card")
 	failedInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "This shop blocks automatic reading"})
-	require.NoError(t, failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"}).Click())
-	time.Sleep(2500 * time.Millisecond)
+	pasteToggle := failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"})
+	require.NoError(t, expect.Locator(page.Locator("#item-upload-queue-card:not([hx-get])")).ToBeAttached())
+	require.NoError(t, expect.Locator(pasteToggle).ToHaveAttribute("aria-expanded", "false"))
+	require.NoError(t, pasteToggle.Click())
 	pasteField := failedInline.Locator(`textarea[name="page_html"]`)
 	require.NoError(t, expect.Locator(pasteField).ToBeVisible())
 	require.NoError(t, pasteField.Fill(

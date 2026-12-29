@@ -430,6 +430,7 @@ type logWearInput struct {
 }
 
 type logWearOutput struct {
+	WearID         string `json:"wear_id"`
 	ItemID         string `json:"item_id"`
 	WornOn         string `json:"worn_on"`
 	WearCount      int    `json:"wear_count"`
@@ -459,7 +460,7 @@ func (t *tools) logWear(ctx context.Context, _ *mcp.CallToolRequest, in logWearI
 		return nil, logWearOutput{}, t.toolError(ctx, "log_wear", err)
 	}
 	return nil, logWearOutput{
-		ItemID: id.String(), WornOn: day.Format(time.DateOnly),
+		WearID: event.ID.String(), ItemID: id.String(), WornOn: day.Format(time.DateOnly),
 		WearCount: event.WearCount, WearsSinceWash: event.Laundry.WearsSinceWash,
 	}, nil
 }

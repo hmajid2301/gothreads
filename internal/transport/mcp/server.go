@@ -55,6 +55,8 @@ type CalendarService interface {
 type WearService interface {
 	LogWear(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error)
 	MarkWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)
+	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
+	DeleteWear(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error)
 }
 
 type WishlistReader interface {
@@ -277,7 +279,7 @@ func (t *tools) register(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "log_wear", Annotations: write("Log wear", false),
-		Description: "Record that an item was worn on a date (today if omitted). Requires write access.",
+		Description: "Record that an item was worn on a date (today if omitted). Returns the new wear's wear_id (for delete_wear), the item's wear_count and wears_since_wash. Requires write access.",
 	}, t.logWear)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "create_outfit", Annotations: write("Create outfit", false),
@@ -327,6 +329,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerPhotoUploads(srv, readOnly)
 	t.registerPhotoEdits(srv, write)
 	t.registerLaundry(srv, write)
+	t.registerWears(srv, readOnly)
 	t.registerItems(srv, write)
 	t.registerCopies(srv, write)
 	t.registerRepairs(srv, readOnly, write)
@@ -345,6 +348,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrItemNotFound),
 		errors.Is(err, service.ErrOutfitNotFound),
 		errors.Is(err, service.ErrOutfitDayNotFound),
+		errors.Is(err, service.ErrWearNotFound),
 		errors.Is(err, service.ErrNotFound),
 		errors.Is(err, service.ErrInvalidOutfit),
 		errors.Is(err, service.ErrInvalidWant),

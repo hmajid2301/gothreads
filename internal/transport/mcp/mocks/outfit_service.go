@@ -120,6 +120,63 @@ func (_c *MockOutfitService_CreateOutfit_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// DeleteOutfit provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
+	ret := _mock.Called(ctx, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteOutfit")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, outfitID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOutfitService_DeleteOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOutfit'
+type MockOutfitService_DeleteOutfit_Call struct {
+	*mock.Call
+}
+
+// DeleteOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+func (_e *MockOutfitService_Expecter) DeleteOutfit(ctx any, outfitID any) *MockOutfitService_DeleteOutfit_Call {
+	return &MockOutfitService_DeleteOutfit_Call{Call: _e.mock.On("DeleteOutfit", ctx, outfitID)}
+}
+
+func (_c *MockOutfitService_DeleteOutfit_Call) Run(run func(ctx context.Context, outfitID uuid.UUID)) *MockOutfitService_DeleteOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_DeleteOutfit_Call) Return(err error) *MockOutfitService_DeleteOutfit_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOutfitService_DeleteOutfit_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) error) *MockOutfitService_DeleteOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FilterOutfits provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error) {
 	ret := _mock.Called(ctx, filter)

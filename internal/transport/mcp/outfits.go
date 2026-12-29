@@ -152,3 +152,25 @@ func parseSeasons(raw []string) ([]string, error) {
 	}
 	return seasons, nil
 }
+
+type deleteOutfitInput struct {
+	ID string `json:"id" jsonschema:"UUID of the outfit"`
+}
+
+func (t *tools) deleteOutfit(ctx context.Context, _ *mcp.CallToolRequest, in deleteOutfitInput) (*mcp.CallToolResult, okOutput, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	// DeleteOutfit reports success for ids it can't see, so look the outfit up first to report another user's id as not found.
+	if _, err := t.outfits.GetOutfit(ctx, id); err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "delete_outfit", err)
+	}
+	if err := t.outfits.DeleteOutfit(ctx, id); err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "delete_outfit", err)
+	}
+	return nil, okOutput{OK: true}, nil
+}

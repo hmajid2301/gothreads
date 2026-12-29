@@ -1067,6 +1067,10 @@ func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
 		{name: "import_item_from_url is blocked", tool: "import_item_from_url", args: `{"url":"https://shop.example.com/loafers"}`, wantError: "import in progress"},
 		{name: "update_taste_profile is blocked", tool: "update_taste_profile", args: `{"bullets":["Navy"]}`, wantError: "import in progress"},
 		{name: "add_item_copies is blocked", tool: "add_item_copies", args: fmt.Sprintf(`{"item_id":%q,"count":1}`, itemID), wantError: "import in progress"},
+		{name: "delete_outfit is blocked", tool: "delete_outfit", args: fmt.Sprintf(`{"id":%q}`, itemID), wantError: "import in progress"},
+		{name: "retry_import is blocked", tool: "retry_import", args: fmt.Sprintf(`{"id":%q}`, itemID), wantError: "import in progress"},
+		{name: "mark_washed is blocked", tool: "mark_washed", args: fmt.Sprintf(`{"item_ids":[%q]}`, itemID), wantError: "import in progress"},
+		{name: "delete_wear is blocked", tool: "delete_wear", args: fmt.Sprintf(`{"item_id":%q,"wear_id":%q}`, itemID, userID), wantError: "import in progress"},
 		{name: "group_items_as_copies is blocked", tool: "group_items_as_copies", args: fmt.Sprintf(`{"item_ids":[%q,%q]}`, itemID, userID), wantError: "import in progress"},
 		{
 			name: "read tool still works", tool: "list_wishlist", args: `{}`,
@@ -1118,6 +1122,7 @@ func TestUnitMCPToolAnnotations(t *testing.T) {
 		{tool: "mark_washed"},
 		{tool: "set_in_wash"},
 		{tool: "delete_wear", wantDestructive: true},
+		{tool: "delete_outfit", wantDestructive: true},
 	}
 
 	env := newTestEnv(t)

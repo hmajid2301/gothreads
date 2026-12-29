@@ -195,3 +195,41 @@ func TestUnitMCPUpdateOutfit(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitMCPDeleteOutfit(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	args := fmt.Sprintf(`{"id":%q}`, outfitID)
+
+	tests := []toolCase{
+		{name: "needs write scope", tool: "delete_outfit", args: args, wantError: "lacks the write scope"},
+		{
+			name: "deletes the outfit", scopes: writeScope, tool: "delete_outfit", args: args,
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				env.outfits.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(nil)
+			},
+			wantJSON: []string{`{"ok":true}`},
+		},
+		{
+			name: "another user's outfit is not found and not deleted", scopes: writeScope, tool: "delete_outfit", args: args,
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantError: "outfit not found",
+		},
+		{name: "bad id", scopes: writeScope, tool: "delete_outfit", args: `{"id":"office"}`, wantError: `"office" is not a valid id`},
+		{
+			name: "hides internal errors", scopes: writeScope, tool: "delete_outfit", args: args,
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID}, nil)
+				env.outfits.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(assert.AnError)
+			},
+			wantError: "failed to run delete_outfit",
+		},
+	}
+
+	runToolCases(t, userID, tests)
+}

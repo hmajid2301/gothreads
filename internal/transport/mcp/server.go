@@ -43,6 +43,7 @@ type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
+	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 }
 
 type CalendarService interface {
@@ -290,6 +291,15 @@ func (t *tools) register(srv *mcp.Server) {
 		Description: "Edit a saved outfit. Only the fields you send change: an empty description clears it, and tags, seasons or item_ids replace the whole list " +
 			"(empty tags or seasons clear them; item_ids needs at least one item). The name can't be empty. Returns the updated outfit. Requires write access.",
 	}, t.updateOutfit)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "delete_outfit",
+		Annotations: &mcp.ToolAnnotations{
+			Title: "Delete outfit", IdempotentHint: true, DestructiveHint: new(true), OpenWorldHint: new(false),
+		},
+		Description: "Permanently delete a saved outfit. This can't be undone. The outfit also comes off every calendar day it was planned or worn on " +
+			"and out of trip plans, and its outfit photos and share links are deleted. Its items stay, and so do their wears: " +
+			"wear counts don't change, the wears just lose their link to the outfit. Requires write access.",
+	}, t.deleteOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
 		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the day's main outfit stays main (is_main in the response says whether this outfit is the main one); adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. Requires write access.",

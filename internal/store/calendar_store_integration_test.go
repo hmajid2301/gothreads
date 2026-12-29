@@ -104,7 +104,7 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 
 	days, err := env.wear.ListOutfitDays(ctx, day.AddDate(0, 0, -1), day.AddDate(0, 0, 1))
 	require.NoError(t, err)
-	assert.Equal(t, []service.OutfitDay{{ID: od.ID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
+	assert.Equal(t, []service.OutfitDay{{ID: od.ID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: accountLaundryThreshold}}}}}, days)
 
 	require.NoError(t, env.wear.ClearOutfitDay(ctx, day))
 	days, err = env.wear.ListOutfitDays(ctx, day, day)
@@ -259,7 +259,7 @@ func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
 
 	days, err := env.wear.ListOutfitDays(ctx, day, day)
 	require.NoError(t, err)
-	assert.Equal(t, []service.OutfitDay{{ID: firstID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
+	assert.Equal(t, []service.OutfitDay{{ID: firstID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: accountLaundryThreshold}}}}}, days)
 }
 
 func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {

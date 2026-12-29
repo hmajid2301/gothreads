@@ -106,7 +106,10 @@ WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY d.worn_on, d.is_main DESC, d.created_at, d.id;
 
 -- name: ListOutfitDayItems :many
-SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer,
+    i.materials, i.wears_since_wash,
+    COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
 FROM outfit_days od
 JOIN LATERAL (
     SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
@@ -122,6 +125,7 @@ JOIN LATERAL (
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 JOIN items i ON i.id = effective.item_id
+JOIN users u ON u.id = i.user_id
 WHERE od.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY od.id, effective.position ASC, i.id ASC;
 

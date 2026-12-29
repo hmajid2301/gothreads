@@ -533,7 +533,10 @@ func (q *Queries) ListLastWornDates(ctx context.Context) ([]ListLastWornDatesRow
 }
 
 const listOutfitDayItems = `-- name: ListOutfitDayItems :many
-SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern, i.outdoor_layer,
+    i.materials, i.wears_since_wash,
+    COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
+    (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
 FROM outfit_days od
 JOIN LATERAL (
     SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
@@ -549,6 +552,7 @@ JOIN LATERAL (
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 JOIN items i ON i.id = effective.item_id
+JOIN users u ON u.id = i.user_id
 WHERE od.worn_on BETWEEN $1::date AND $2::date
 ORDER BY od.id, effective.position ASC, i.id ASC
 `
@@ -559,19 +563,23 @@ type ListOutfitDayItemsParams struct {
 }
 
 type ListOutfitDayItemsRow struct {
-	EntryID       uuid.UUID   `json:"entry_id"`
-	ID            uuid.UUID   `json:"id"`
-	Name          string      `json:"name"`
-	Category      string      `json:"category"`
-	ImageUrl      *string     `json:"image_url"`
-	InWash        bool        `json:"in_wash"`
-	AtRepair      bool        `json:"at_repair"`
-	RepairDueOn   pgtype.Date `json:"repair_due_on"`
-	Color         *string     `json:"color"`
-	ColorSwatch   *string     `json:"color_swatch"`
-	OuterwearType *string     `json:"outerwear_type"`
-	Pattern       *string     `json:"pattern"`
-	OutdoorLayer  *bool       `json:"outdoor_layer"`
+	EntryID          uuid.UUID   `json:"entry_id"`
+	ID               uuid.UUID   `json:"id"`
+	Name             string      `json:"name"`
+	Category         string      `json:"category"`
+	ImageUrl         *string     `json:"image_url"`
+	InWash           bool        `json:"in_wash"`
+	AtRepair         bool        `json:"at_repair"`
+	RepairDueOn      pgtype.Date `json:"repair_due_on"`
+	Color            *string     `json:"color"`
+	ColorSwatch      *string     `json:"color_swatch"`
+	OuterwearType    *string     `json:"outerwear_type"`
+	Pattern          *string     `json:"pattern"`
+	OutdoorLayer     *bool       `json:"outdoor_layer"`
+	Materials        []byte      `json:"materials"`
+	WearsSinceWash   int32       `json:"wears_since_wash"`
+	LaundryThreshold int32       `json:"laundry_threshold"`
+	LaundryInherited bool        `json:"laundry_inherited"`
 }
 
 func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItemsParams) ([]ListOutfitDayItemsRow, error) {
@@ -597,6 +605,10 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 			&i.OuterwearType,
 			&i.Pattern,
 			&i.OutdoorLayer,
+			&i.Materials,
+			&i.WearsSinceWash,
+			&i.LaundryThreshold,
+			&i.LaundryInherited,
 		); err != nil {
 			return nil, err
 		}

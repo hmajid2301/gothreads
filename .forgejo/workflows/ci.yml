@@ -12,8 +12,8 @@ jobs:
     uses: hmajid2301/ci/.forgejo/workflows/go-ci.yml@main
     with:
       unit: task unit:tests
-      integration: task integration:tests
-      e2e: bash -c 'docker compose up migrate && task ${{ forgejo.event_name == 'pull_request' && 'e2e:test' || 'e2e:coverage' }}'
+      integration: bash -c 'scripts/ci/pr-passed.sh integration || task integration:tests'
+      e2e: bash -c 'scripts/ci/pr-passed.sh e2e || { docker compose up migrate && task ${{ forgejo.event_name == 'pull_request' && 'e2e:test' || 'e2e:coverage' }}; }'
       compose: >-
         cp .env.example .env &&
         docker compose up -d --wait postgres garage mock-oauth2 smocker &&

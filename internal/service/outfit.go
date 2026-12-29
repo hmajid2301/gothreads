@@ -204,6 +204,7 @@ type Outfit struct {
 	Tags             []string
 	Favourite        bool
 	IsDraft          bool
+	Reused           bool
 	Archived         bool
 	Seasons          []string
 	Cover            string
@@ -224,11 +225,12 @@ type OutfitPhoto struct {
 }
 
 type CreateOutfitInput struct {
-	Name        string
-	Description string
-	Tags        []string
-	Seasons     []string
-	ItemIDs     []uuid.UUID
+	Name           string
+	Description    string
+	Tags           []string
+	Seasons        []string
+	ItemIDs        []uuid.UUID
+	AllowDuplicate bool
 }
 
 type TagCount struct {
@@ -240,6 +242,12 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	input, err := s.withDefaultName(ctx, input)
 	if err != nil {
 		return Outfit{}, err
+	}
+	if !input.AllowDuplicate {
+		existing, err := s.reusableOutfit(ctx, FindOutfitWithItemsInput{UserID: userID, ItemIDs: input.ItemIDs})
+		if !errors.Is(err, ErrNotFound) {
+			return existing, err
+		}
 	}
 
 	row, err := s.queries.CreateOutfit(ctx, db.CreateOutfitParams{
@@ -318,6 +326,13 @@ func (s *OutfitService) PublishDraft(ctx context.Context, outfitID uuid.UUID, in
 	input, err := s.withDefaultName(ctx, input)
 	if err != nil {
 		return Outfit{}, err
+	}
+	if !input.AllowDuplicate {
+		owner := identity.GetFromContext(ctx).UserID
+		existing, err := s.reusableOutfit(ctx, FindOutfitWithItemsInput{UserID: owner, ItemIDs: input.ItemIDs})
+		if !errors.Is(err, ErrNotFound) {
+			return existing, err
+		}
 	}
 	return s.updateOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input, OnlyDraft: true, Publish: true})
 }

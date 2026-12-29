@@ -106,9 +106,9 @@ func TestIntegrationOutfitSuggest_BriefCanReuseEligibleSavedLook(t *testing.T) {
 		return outfit
 	}
 	for i := range 6 {
-		create(ctx, owner, service.CreateOutfitInput{Name: fmt.Sprintf("Other saved look %d", i), ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}})
+		create(ctx, owner, service.CreateOutfitInput{Name: fmt.Sprintf("Other saved look %d", i), ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}, AllowDuplicate: true})
 	}
-	original := create(ctx, owner, service.CreateOutfitInput{Name: "Dinner favourite", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}})
+	original := create(ctx, owner, service.CreateOutfitInput{Name: "Dinner favourite", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}, AllowDuplicate: true})
 	create(otherCtx, other, service.CreateOutfitInput{Name: "Other user's outfit", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{foreign.ID}})
 	create(ctx, owner, service.CreateOutfitInput{Name: "Archived combination", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{archived.ID, shoes.ID}})
 	_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: archived.ID, Archived: true})

@@ -131,9 +131,9 @@ func TestIntegrationOutfitService_FavouritesAndSeasons(t *testing.T) {
 	beach, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Beach", Tags: []string{"holiday"}, Seasons: []string{"summer"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"summer"}, beach.Seasons)
-	ski, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"winter"}, ItemIDs: []uuid.UUID{shirt.ID}})
+	ski, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"winter"}, ItemIDs: []uuid.UUID{shirt.ID}, AllowDuplicate: true})
 	require.NoError(t, err)
-	office, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{shirt.ID}})
+	office, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{shirt.ID}, AllowDuplicate: true})
 	require.NoError(t, err)
 
 	starred, err := outfits.SetFavourite(ctx, beach.ID, true)

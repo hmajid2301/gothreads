@@ -80,8 +80,9 @@ func TestE2ETripPickerFavourites(t *testing.T) {
 	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	starred, plain := "Picker Star "+suffix, "Picker Plain "+suffix
 	createItemViaAPI(t, page, "Picker tee "+suffix, "Tops")
+	createItemViaAPI(t, page, "Picker polo "+suffix, "Tops")
 	createOutfitViaUI(t, page, starred, "Picker tee "+suffix)
-	createOutfitViaUI(t, page, plain, "Picker tee "+suffix)
+	createOutfitViaUI(t, page, plain, "Picker polo "+suffix)
 	openOutfit(t, page, starred)
 	require.NoError(t, page.Locator("#outfit-favourite").Click())
 	require.NoError(t, expect.Locator(page.Locator("#outfit-favourite")).ToHaveAttribute("aria-pressed", "true"))

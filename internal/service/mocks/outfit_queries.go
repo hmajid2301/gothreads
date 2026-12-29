@@ -370,6 +370,72 @@ func (_c *MockOutfitQueries_DeleteOutfitPhoto_Call) RunAndReturn(run func(contex
 	return _c
 }
 
+// FindOutfitWithItems provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) FindOutfitWithItems(context1 context.Context, findOutfitWithItemsParams db.FindOutfitWithItemsParams) (db.Outfit, error) {
+	ret := _mock.Called(context1, findOutfitWithItemsParams)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindOutfitWithItems")
+	}
+
+	var r0 db.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.FindOutfitWithItemsParams) (db.Outfit, error)); ok {
+		return returnFunc(context1, findOutfitWithItemsParams)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.FindOutfitWithItemsParams) db.Outfit); ok {
+		r0 = returnFunc(context1, findOutfitWithItemsParams)
+	} else {
+		r0 = ret.Get(0).(db.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.FindOutfitWithItemsParams) error); ok {
+		r1 = returnFunc(context1, findOutfitWithItemsParams)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_FindOutfitWithItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindOutfitWithItems'
+type MockOutfitQueries_FindOutfitWithItems_Call struct {
+	*mock.Call
+}
+
+// FindOutfitWithItems is a helper method to define mock.On call
+//   - context1 context.Context
+//   - findOutfitWithItemsParams db.FindOutfitWithItemsParams
+func (_e *MockOutfitQueries_Expecter) FindOutfitWithItems(context1 any, findOutfitWithItemsParams any) *MockOutfitQueries_FindOutfitWithItems_Call {
+	return &MockOutfitQueries_FindOutfitWithItems_Call{Call: _e.mock.On("FindOutfitWithItems", context1, findOutfitWithItemsParams)}
+}
+
+func (_c *MockOutfitQueries_FindOutfitWithItems_Call) Run(run func(context1 context.Context, findOutfitWithItemsParams db.FindOutfitWithItemsParams)) *MockOutfitQueries_FindOutfitWithItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.FindOutfitWithItemsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.FindOutfitWithItemsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_FindOutfitWithItems_Call) Return(outfit db.Outfit, err error) *MockOutfitQueries_FindOutfitWithItems_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_FindOutfitWithItems_Call) RunAndReturn(run func(context1 context.Context, findOutfitWithItemsParams db.FindOutfitWithItemsParams) (db.Outfit, error)) *MockOutfitQueries_FindOutfitWithItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetOutfit provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) GetOutfit(context1 context.Context, uUID uuid.UUID) (db.Outfit, error) {
 	ret := _mock.Called(context1, uUID)

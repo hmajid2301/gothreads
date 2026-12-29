@@ -14,6 +14,7 @@ import (
 
 type OutfitQueries interface {
 	CreateOutfit(context.Context, db.CreateOutfitParams) (db.CreateOutfitRow, error)
+	FindOutfitWithItems(context.Context, db.FindOutfitWithItemsParams) (db.Outfit, error)
 	ListOutfits(context.Context, db.ListOutfitsParams) ([]db.Outfit, error)
 	ListOutfitCollections(context.Context) ([]db.ListOutfitCollectionsRow, error)
 	ListSuggestionLooks(context.Context, db.ListSuggestionLooksParams) ([]db.ListSuggestionLooksRow, error)
@@ -46,6 +47,41 @@ type OutfitQueries interface {
 
 type OutfitDraftWriter interface {
 	UpdateOutfitDraft(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
+}
+
+type FindOutfitWithItemsInput struct {
+	UserID    uuid.UUID
+	ExcludeID uuid.UUID
+	ItemIDs   []uuid.UUID
+}
+
+func (s *OutfitService) FindOutfitWithItems(ctx context.Context, in FindOutfitWithItemsInput) (Outfit, error) {
+	if len(in.ItemIDs) == 0 {
+		return Outfit{}, ErrNotFound
+	}
+	row, err := s.queries.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{
+		UserID: in.UserID, ExcludeID: in.ExcludeID, ItemIds: in.ItemIDs,
+	})
+	if isRowNotFound(err) {
+		return Outfit{}, ErrNotFound
+	}
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to find outfit with items: %w", err)
+	}
+	return outfitFromRow(row), nil
+}
+
+func (s *OutfitService) reusableOutfit(ctx context.Context, in FindOutfitWithItemsInput) (Outfit, error) {
+	match, err := s.FindOutfitWithItems(ctx, in)
+	if err != nil {
+		return Outfit{}, err
+	}
+	outfit, err := s.GetOutfit(ctx, match.ID)
+	if err != nil {
+		return Outfit{}, err
+	}
+	outfit.Reused = true
+	return outfit, nil
 }
 
 func outfitFromRow(row db.Outfit) Outfit {

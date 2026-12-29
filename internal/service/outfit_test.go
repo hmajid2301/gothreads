@@ -45,6 +45,7 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
+		store.EXPECT().FindOutfitWithItems(mock.Anything, mock.Anything).Return(db.Outfit{}, pgx.ErrNoRows).Once()
 		store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(params db.CreateOutfitParams) bool {
 			return params.Name == "Weekend Casual" && slices.Equal(params.ItemIds, []uuid.UUID{itemID})
 		})).Return(db.CreateOutfitRow{
@@ -87,6 +88,7 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
+		store.EXPECT().FindOutfitWithItems(mock.Anything, mock.Anything).Return(db.Outfit{}, pgx.ErrNoRows).Once()
 		store.EXPECT().CreateOutfit(mock.Anything, mock.AnythingOfType("db.CreateOutfitParams")).
 			Return(db.CreateOutfitRow{}, errors.New("db error"))
 
@@ -441,6 +443,7 @@ func TestUnitOutfitService_Tags(t *testing.T) {
 
 			svc, store, _, _, _ := newTestOutfitService(t)
 			if tt.wantErr == nil {
+				store.EXPECT().FindOutfitWithItems(mock.Anything, mock.Anything).Return(db.Outfit{}, pgx.ErrNoRows).Once()
 				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool { return p.Tags != nil && slices.Equal(p.Tags, tt.want) })).
 					Return(db.CreateOutfitRow{ID: outfitID, Name: "Office"}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil)
@@ -517,6 +520,7 @@ func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
 				items.EXPECT().ListItemsByID(mock.Anything, ids).Return(tt.listed, nil).Maybe()
 			}
 			if tt.wantErr == nil {
+				store.EXPECT().FindOutfitWithItems(mock.Anything, mock.Anything).Return(db.Outfit{}, pgx.ErrNoRows).Once()
 				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool { return p.Name == tt.wantName })).
 					Return(db.CreateOutfitRow{ID: outfitID, Name: tt.wantName}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.GetOutfitItemsRow{{Item: db.Item{ID: tee.ID}}, {Item: db.Item{ID: coat.ID}}}, nil)

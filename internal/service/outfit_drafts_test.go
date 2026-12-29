@@ -101,6 +101,7 @@ func TestUnitOutfitDrafts(t *testing.T) {
 			setup: func(deps draftTestDeps) {
 				deps.queries.EXPECT().GetOutfit(mock.Anything, outfitID).Return(draft, nil).Once()
 				deps.lister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{jeans.ID, tee.ID}).Return([]service.Item{jeans, tee}, nil).Once()
+				deps.queries.EXPECT().FindOutfitWithItems(mock.Anything, mock.Anything).Return(db.Outfit{}, pgx.ErrNoRows).Once()
 				deps.writer.EXPECT().UpdateOutfitDraft(mock.Anything, db.UpdateOutfitParams{
 					ID: outfitID, OnlyDraft: true, Publish: true, Name: "Tee + Jeans",
 					ItemIds: []uuid.UUID{jeans.ID, tee.ID}, Positions: []int32{0, 1}, Tags: []string{}, Seasons: []string{},

@@ -145,6 +145,48 @@ func (q *Queries) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const findOutfitWithItems = `-- name: FindOutfitWithItems :one
+WITH wanted AS (
+    SELECT ARRAY(SELECT DISTINCT id FROM unnest($1::uuid[]) AS t(id) ORDER BY id) AS ids
+)
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating
+FROM outfits o CROSS JOIN wanted w
+WHERE o.user_id = $2 AND NOT o.is_draft AND o.id <> $3::uuid
+  AND cardinality(w.ids) > 0
+  AND w.ids = ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
+  AND NOT EXISTS (
+      SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id AND i.archived_at IS NOT NULL
+  )
+ORDER BY (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
+         o.created_at DESC, o.id DESC
+LIMIT 1
+`
+
+type FindOutfitWithItemsParams struct {
+	ItemIds   []uuid.UUID `json:"item_ids"`
+	UserID    uuid.UUID   `json:"user_id"`
+	ExcludeID uuid.UUID   `json:"exclude_id"`
+}
+
+func (q *Queries) FindOutfitWithItems(ctx context.Context, arg FindOutfitWithItemsParams) (Outfit, error) {
+	row := q.db.QueryRow(ctx, findOutfitWithItems, arg.ItemIds, arg.UserID, arg.ExcludeID)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
+		&i.IsDraft,
+		&i.ManualRating,
+	)
+	return i, err
+}
+
 const getOutfit = `-- name: GetOutfit :one
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits WHERE id = $1
 `

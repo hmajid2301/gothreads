@@ -178,8 +178,10 @@ func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
 	page := setupTestWithLogin(t, uniqueEmail("calendar-home@example.com"))
 	itemName := "Home Shirt " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
+	poloName := "Home Polo " + uuid.Must(uuid.NewV4()).String()[:8]
+	createItemViaAPI(t, page, poloName, "Tops")
 	createOutfitViaUI(t, page, "Linen Layers", itemName)
-	createOutfitViaUI(t, page, "Linen Weekend", itemName)
+	createOutfitViaUI(t, page, "Linen Weekend", poloName)
 
 	openCalendarDay(t, page, time.Now().UTC())
 	pane := dayPanel(page)

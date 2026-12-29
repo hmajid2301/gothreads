@@ -19,6 +19,23 @@ WITH created AS (
 )
 SELECT * FROM created;
 
+-- name: FindOutfitWithItems :one
+WITH wanted AS (
+    SELECT ARRAY(SELECT DISTINCT id FROM unnest(@item_ids::uuid[]) AS t(id) ORDER BY id) AS ids
+)
+SELECT o.*
+FROM outfits o CROSS JOIN wanted w
+WHERE o.user_id = @user_id AND NOT o.is_draft AND o.id <> @exclude_id::uuid
+  AND cardinality(w.ids) > 0
+  AND w.ids = ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
+  AND NOT EXISTS (
+      SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id AND i.archived_at IS NOT NULL
+  )
+ORDER BY (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
+         o.created_at DESC, o.id DESC
+LIMIT 1;
+
 -- name: ListOutfits :many
 SELECT * FROM outfits
 WHERE NOT is_draft

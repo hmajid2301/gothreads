@@ -19,6 +19,8 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	dinner := fmt.Sprintf("Dinner %s", suffix)
 	lazy := fmt.Sprintf("Lazy Day %s", suffix)
 	createItemViaAPI(t, page, teeName, "Tops")
+	lazyTee := fmt.Sprintf("Lazy Tee %s", suffix)
+	createItemViaAPI(t, page, lazyTee, "Tops")
 
 	startOutfit(t, page, dinner, teeName)
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "+ #date night", Exact: playwright.Bool(true)}).Click())
@@ -33,7 +35,7 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	require.NoError(t, expect.Locator(body).ToContainText("#rainy"))
 	detailURL := page.URL()
 
-	startOutfit(t, page, lazy, teeName)
+	startOutfit(t, page, lazy, lazyTee)
 	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
@@ -79,6 +81,8 @@ func TestE2EOutfits_LookbookSearchAndTagPicker(t *testing.T) {
 	outfit := fmt.Sprintf("Picnic %s", suffix)
 	errand := fmt.Sprintf("Errand %s", suffix)
 	createItemViaAPI(t, page, shirt, "Tops")
+	errandShirt := fmt.Sprintf("Errand Oxford %s", suffix)
+	createItemViaAPI(t, page, errandShirt, "Tops")
 
 	startOutfit(t, page, outfit, shirt)
 	tagInput := page.GetByLabel("Tags", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
@@ -89,7 +93,7 @@ func TestE2EOutfits_LookbookSearchAndTagPicker(t *testing.T) {
 	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
-	startOutfit(t, page, errand, shirt)
+	startOutfit(t, page, errand, errandShirt)
 	require.NoError(t, tagInput.Fill("lb-zed"))
 	require.NoError(t, tagInput.Press("Enter"))
 	submitNewOutfit(t, page)

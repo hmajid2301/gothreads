@@ -214,9 +214,9 @@ func TestIntegrationOutfitService_Tags(t *testing.T) {
 	office, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work", "rainy"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"rainy", "work"}, office.Tags)
-	gym, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Gym", Tags: []string{"work"}, ItemIDs: []uuid.UUID{shirt.ID}})
+	gym, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Gym", Tags: []string{"work"}, ItemIDs: []uuid.UUID{shirt.ID}, AllowDuplicate: true})
 	require.NoError(t, err)
-	plain, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Plain", ItemIDs: []uuid.UUID{shirt.ID}})
+	plain, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Plain", ItemIDs: []uuid.UUID{shirt.ID}, AllowDuplicate: true})
 	require.NoError(t, err)
 	assert.Empty(t, plain.Tags)
 
@@ -270,7 +270,7 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 	env := setupShareRLS(t)
 	_, err := env.outfits.UpdateOutfit(env.ownerCtx, env.outfit.ID, service.CreateOutfitInput{Name: env.outfit.Name, Tags: []string{"weekend"}, ItemIDs: []uuid.UUID{env.item.ID}})
 	require.NoError(t, err)
-	other, err := env.outfits.CreateOutfit(env.ownerCtx, env.ownerID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work"}, ItemIDs: []uuid.UUID{env.item.ID}})
+	other, err := env.outfits.CreateOutfit(env.ownerCtx, env.ownerID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work"}, ItemIDs: []uuid.UUID{env.item.ID}, AllowDuplicate: true})
 	require.NoError(t, err)
 
 	stranger := authContext(t.Context(), createUser(t, env.pool))

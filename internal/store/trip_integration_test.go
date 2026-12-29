@@ -242,7 +242,7 @@ func TestIntegrationTripConfirm(t *testing.T) {
 		wantErr                                     error
 	}{
 		{name: "exact match", match: true},
-		{name: "most recently updated", match: true, newest: true},
+		{name: "newest creation breaks an unworn tie", match: true, newest: true},
 		{name: "explicit outfit overrides a match", match: true, override: true},
 		{name: "closest saved outfit overrides", closest: true},
 		{name: "rejects an empty override outfit", emptyOverride: true, wantErr: service.ErrEmptyTripOutfit},
@@ -278,7 +278,7 @@ func TestIntegrationTripConfirm(t *testing.T) {
 				}
 			}
 			if tc.newest {
-				_, err := pool.Exec(ctx, `UPDATE outfits SET updated_at = '2020-01-01' WHERE id = $1`, existing)
+				_, err := pool.Exec(ctx, `UPDATE outfits SET created_at = '2020-01-01' WHERE id = $1`, existing)
 				require.NoError(t, err)
 				existing = createOutfitWith(t, ctx, db.New(pool), owner, "Newer", item.ID).ID
 			}
@@ -342,6 +342,8 @@ func TestIntegrationTripConfirm(t *testing.T) {
 				require.Equal(t, chosen, day.OutfitID)
 			} else if tc.match {
 				require.Equal(t, existing, day.OutfitID)
+				require.Len(t, got.ReusedOutfits, 1)
+				require.Equal(t, existing, got.ReusedOutfits[0].ID)
 			} else {
 				require.NotEqual(t, existing, day.OutfitID)
 				require.Equal(t, "Dinner", day.Title)
@@ -1131,9 +1133,14 @@ func TestIntegrationTripDayDraftsHiddenFromDrafts(t *testing.T) {
 			name: "save with exact match",
 			act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
 				existing := createOutfitWith(t, ctx, db.New(pool), env.input.Owner, "Saved", env.piece)
+				_, err := store.NewWearStore(pool).SetOutfitDay(ctx, worn(day.AddDate(0, 0, -1), existing.ID))
+				require.NoError(t, err)
+				createOutfitWith(t, ctx, db.New(pool), env.input.Owner, "Newer copy", env.piece)
+
 				trip, err := env.trips.SaveBuilderLook(ctx, env.input)
 				require.NoError(t, err)
 				require.Equal(t, existing.ID, trip.Days[0].OutfitID)
+				require.Equal(t, []service.Outfit{{ID: existing.ID, Name: "Saved", Reused: true}}, trip.ReusedOutfits)
 				return trip
 			},
 			wantVersion: true,

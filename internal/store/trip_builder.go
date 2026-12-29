@@ -69,7 +69,8 @@ func (s *TripStore) SaveTripBuilderDraft(ctx context.Context, input service.Trip
 }
 
 func (s *TripStore) PlanTripBuilderLook(ctx context.Context, input service.TripBuilderSaveInput) (service.Trip, error) {
-	return s.mutateTrip(ctx, tripMutation{
+	var reused []service.Outfit
+	updated, err := s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
 		apply: func(q *db.Queries, trip db.Trip) error {
 			if !tripIncludesDay(trip, input.Day) {
@@ -93,18 +94,25 @@ func (s *TripStore) PlanTripBuilderLook(ctx context.Context, input service.TripB
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			outfitID, err := planBuilderOutfit(ctx, q, builderPlan{input: input, draft: draft})
+			outfit, err := planBuilderOutfit(ctx, q, builderPlan{input: input, draft: draft})
 			if err != nil {
 				return err
 			}
-			if draft != outfitID {
+			if outfit.Reused {
+				reused = append(reused, outfit)
+			}
+			if draft != outfit.ID {
 				if err := q.DeleteTripDayDraftOutfit(ctx, db.DeleteTripDayDraftOutfitParams{TripID: trip.ID, Day: day}); err != nil {
 					return err
 				}
 			}
-			return writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: trip.ID, outfitID: outfitID, day: input.Day, today: input.Today})
+			return writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: trip.ID, outfitID: outfit.ID, day: input.Day, today: input.Today})
 		},
 	})
+	if err == nil {
+		updated.ReusedOutfits = reused
+	}
+	return updated, err
 }
 
 type builderPlan struct {
@@ -112,29 +120,30 @@ type builderPlan struct {
 	draft uuid.UUID
 }
 
-func planBuilderOutfit(ctx context.Context, q *db.Queries, plan builderPlan) (uuid.UUID, error) {
+func planBuilderOutfit(ctx context.Context, q *db.Queries, plan builderPlan) (service.Outfit, error) {
 	input := plan.input
 	if input.EditOutfitID != uuid.Nil {
 		_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: input.EditOutfitID, outfit: input.Outfit, mode: builderEdit}))
-		return input.EditOutfitID, mapNotFound(err)
+		return service.Outfit{ID: input.EditOutfitID}, mapNotFound(err)
 	}
-	exact, err := q.FindOutfitByExactItems(ctx, db.FindOutfitByExactItemsParams{UserID: input.Owner, ItemIds: input.Outfit.ItemIDs})
+	exact, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{UserID: input.Owner, ItemIds: input.Outfit.ItemIDs})
 	if err == nil {
-		return exact.ID, nil
+		return service.Outfit{ID: exact.ID, Name: exact.Name, Reused: true}, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, err
+		return service.Outfit{}, err
 	}
 	if plan.draft != uuid.Nil {
 		_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: plan.draft, outfit: input.Outfit, mode: builderPublish}))
 		if err == nil {
-			return plan.draft, nil
+			return service.Outfit{ID: plan.draft}, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, err
+			return service.Outfit{}, err
 		}
 	}
-	return createBuilderOutfit(ctx, q, builderOutfit{owner: input.Owner, outfit: input.Outfit})
+	id, err := createBuilderOutfit(ctx, q, builderOutfit{owner: input.Owner, outfit: input.Outfit})
+	return service.Outfit{ID: id}, err
 }
 
 type builderOutfit struct {

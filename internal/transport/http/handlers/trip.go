@@ -20,6 +20,8 @@ import (
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/flash"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -379,6 +381,11 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 			view.Status = statusNotice
 			h.renderTrip(w, r, 200, view)
 		} else {
+			if len(trip.ReusedOutfits) != 0 {
+				if err := flash.Set(w, r, flash.Message{Kind: flash.OutfitReusedPlanned, IDs: []uuid.UUID{trip.ReusedOutfits[0].ID}}); err != nil {
+					h.logger.WarnContext(r.Context(), "failed to set trip outfit reuse toast", slog.Any("error", err))
+				}
+			}
 			tripRedirect(w, r, path)
 		}
 		return
@@ -503,6 +510,15 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 	page := pages.TripPage(view)
 	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {
 		page = pages.TripWorkspace(view)
+		if matches := view.Trip.ReusedOutfits; len(matches) != 0 {
+			msg := fmt.Sprintf("Used your existing outfit %q", matches[0].Name)
+			if len(matches) > 1 {
+				msg = fmt.Sprintf("Used %d existing outfits, including %q", len(matches), matches[0].Name)
+			}
+			page = templ.Join(page, components.ToastWithAction(msg, components.ToastSuccess, components.ToastAction{
+				Label: "Open outfit", Href: fmt.Sprintf("/outfits/%s", matches[0].ID),
+			}))
+		}
 	}
 	templ.Handler(page, templ.WithStatus(status)).ServeHTTP(w, r)
 }

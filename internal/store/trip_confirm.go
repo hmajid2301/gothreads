@@ -35,7 +35,7 @@ func (s *TripStore) PreviewTripConfirm(ctx context.Context, owner, tripID uuid.U
 				continue
 			}
 			plan := service.TripConfirmPlan{Date: day.Date, Title: day.Title, ItemIDs: day.ItemIDs}
-			exact, err := q.FindOutfitByExactItems(ctx, db.FindOutfitByExactItemsParams{UserID: owner, ItemIds: day.ItemIDs})
+			exact, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{UserID: owner, ItemIds: day.ItemIDs})
 			if err == nil {
 				plan.ReuseID, plan.ReuseName = exact.ID, exact.Name
 			} else if errors.Is(err, pgx.ErrNoRows) {
@@ -61,7 +61,8 @@ func (s *TripStore) PreviewTripConfirm(ctx context.Context, owner, tripID uuid.U
 }
 
 func (s *TripStore) ConfirmTripDays(ctx context.Context, input service.ConfirmTripDaysInput) (service.Trip, error) {
-	return s.mutateTrip(ctx, tripMutation{
+	var reused []service.Outfit
+	updated, err := s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
 		apply: func(q *db.Queries, trip db.Trip) error {
 			days := slices.Clone(input.Days)
@@ -88,9 +89,13 @@ func (s *TripStore) ConfirmTripDays(ctx context.Context, input service.ConfirmTr
 						return err
 					}
 				} else {
-					outfitID, err = resolveTripOutfit(ctx, q, proposedOutfit{owner: input.Owner, ids: look.ItemIds, name: service.TripConfirmName(day.Name, look.Title)})
+					outfit, err := resolveTripOutfit(ctx, q, proposedOutfit{owner: input.Owner, ids: look.ItemIds, name: service.TripConfirmName(day.Name, look.Title)})
 					if err != nil {
 						return err
+					}
+					outfitID = outfit.ID
+					if outfit.Reused && !slices.ContainsFunc(reused, func(o service.Outfit) bool { return o.ID == outfit.ID }) {
+						reused = append(reused, outfit)
 					}
 				}
 				if err := writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: trip.ID, outfitID: outfitID, day: day.Date, today: input.Today}); err != nil {
@@ -100,6 +105,10 @@ func (s *TripStore) ConfirmTripDays(ctx context.Context, input service.ConfirmTr
 			return nil
 		},
 	})
+	if err == nil {
+		updated.ReusedOutfits = reused
+	}
+	return updated, err
 }
 
 type proposedOutfit struct {
@@ -108,16 +117,16 @@ type proposedOutfit struct {
 	name  string
 }
 
-func resolveTripOutfit(ctx context.Context, q *db.Queries, input proposedOutfit) (uuid.UUID, error) {
-	exact, err := q.FindOutfitByExactItems(ctx, db.FindOutfitByExactItemsParams{UserID: input.owner, ItemIds: input.ids})
+func resolveTripOutfit(ctx context.Context, q *db.Queries, input proposedOutfit) (service.Outfit, error) {
+	exact, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{UserID: input.owner, ItemIds: input.ids})
 	if err == nil {
-		return exact.ID, nil
+		return service.Outfit{ID: exact.ID, Name: exact.Name, Reused: true}, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, err
+		return service.Outfit{}, err
 	}
 	outfit, err := q.CreateOutfit(ctx, db.CreateOutfitParams{UserID: input.owner, Name: input.name, ItemIds: input.ids, Seasons: []string{}})
-	return outfit.ID, err
+	return service.Outfit{ID: outfit.ID}, err
 }
 
 type confirmedTripDay struct {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
@@ -105,11 +107,19 @@ func (h *TripHandler) SaveBuild(w http.ResponseWriter, r *http.Request) {
 	}
 	input.TripPlanEdit = service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}
 	input.Day, input.Today = day, clock.Today(r.Context())
-	if _, err := h.trips.SaveBuilderLook(r.Context(), input); err != nil {
+	updated, err := h.trips.SaveBuilderLook(r.Context(), input)
+	if err != nil {
 		h.builderError(w, r, err)
 		return
 	}
 	name := input.Outfit.Name
+	if len(updated.ReusedOutfits) != 0 {
+		match := updated.ReusedOutfits[0]
+		name = match.Name
+		if err := flash.Set(w, r, flash.Message{Kind: flash.OutfitReusedPlanned, IDs: []uuid.UUID{match.ID}}); err != nil {
+			h.logger.WarnContext(r.Context(), "failed to set trip outfit reuse toast", slog.Any("error", err))
+		}
+	}
 	if name == "" {
 		name = "Outfit"
 	}

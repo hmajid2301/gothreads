@@ -35,6 +35,7 @@ func TestUnitTripConfirmDays(t *testing.T) {
 		want    []service.ConfirmTripDay
 		status  int
 		message string
+		reused  bool
 	}{
 		{
 			name: "use closest saved outfit instead",
@@ -45,6 +46,12 @@ func TestUnitTripConfirmDays(t *testing.T) {
 			name: "named new outfit",
 			form: url.Values{"version": {"4"}, "days[]": {"2027-01-09", "2027-01-10"}, "name_2027-01-10": {"Dinner"}},
 			want: []service.ConfirmTripDay{{Date: env.day}, {Date: env.day.AddDate(0, 0, 1), Name: "Dinner"}}, status: http.StatusOK,
+		},
+		{
+			name: "exact match shows a linked toast",
+			form: url.Values{"version": {"4"}, "days[]": {"2027-01-09"}},
+			want: []service.ConfirmTripDay{{Date: env.day}}, status: http.StatusOK,
+			message: "Used your existing outfit", reused: true,
 		},
 		{
 			name:   "malformed outfit id",
@@ -71,7 +78,11 @@ func TestUnitTripConfirmDays(t *testing.T) {
 			store := servicemocks.NewMockTripStore(t)
 			store.EXPECT().GetTrip(mock.Anything, env.owner, env.trip.ID).Return(env.trip, nil)
 			if tc.want != nil {
-				store.EXPECT().ConfirmTripDays(mock.Anything, service.ConfirmTripDaysInput{TripPlanEdit: edit, Today: clock.TodayAt(time.Now(), time.UTC), Days: tc.want}).Return(env.trip, nil)
+				result := env.trip
+				if tc.reused {
+					result.ReusedOutfits = []service.Outfit{{ID: closest, Name: "Navy Knit", Reused: true}}
+				}
+				store.EXPECT().ConfirmTripDays(mock.Anything, service.ConfirmTripDaysInput{TripPlanEdit: edit, Today: clock.TodayAt(time.Now(), time.UTC), Days: tc.want}).Return(result, nil)
 			}
 			h := env.handler(store, mocks.NewMockTripBuilderOutfits(t))
 
@@ -80,6 +91,10 @@ func TestUnitTripConfirmDays(t *testing.T) {
 
 			require.Equal(t, tc.status, w.Code)
 			require.Contains(t, w.Body.String(), tc.message)
+			if tc.reused {
+				require.Contains(t, w.Body.String(), "Navy Knit")
+				require.Contains(t, w.Body.String(), fmt.Sprintf(`href="/outfits/%s"`, closest))
+			}
 		})
 	}
 }

@@ -391,32 +391,6 @@ func (q *Queries) DropTripLooksOutsideDates(ctx context.Context, arg DropTripLoo
 	return err
 }
 
-const findOutfitByExactItems = `-- name: FindOutfitByExactItems :one
-SELECT o.id, o.name FROM outfits o
-WHERE o.user_id = $1 AND NOT o.is_draft
-    AND ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
-        = ARRAY(SELECT id FROM unnest($2::uuid[]) AS id ORDER BY id)
-ORDER BY o.updated_at DESC, o.id
-LIMIT 1
-`
-
-type FindOutfitByExactItemsParams struct {
-	UserID  uuid.UUID   `json:"user_id"`
-	ItemIds []uuid.UUID `json:"item_ids"`
-}
-
-type FindOutfitByExactItemsRow struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
-}
-
-func (q *Queries) FindOutfitByExactItems(ctx context.Context, arg FindOutfitByExactItemsParams) (FindOutfitByExactItemsRow, error) {
-	row := q.db.QueryRow(ctx, findOutfitByExactItems, arg.UserID, arg.ItemIds)
-	var i FindOutfitByExactItemsRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const getCalendarDayOutfit = `-- name: GetCalendarDayOutfit :one
 SELECT outfit_id FROM outfit_days WHERE user_id = $1 AND worn_on = $2
 ORDER BY is_main DESC, created_at, id LIMIT 1

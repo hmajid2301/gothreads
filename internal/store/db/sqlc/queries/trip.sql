@@ -187,14 +187,6 @@ WHERE t.user_id = sqlc.arg(user_id) AND t.id = ANY(sqlc.arg(trip_ids)::uuid[])
 GROUP BY t.id, od.id, o.name
 ORDER BY t.id, od.worn_on, od.created_at, od.id;
 
--- name: FindOutfitByExactItems :one
-SELECT o.id, o.name FROM outfits o
-WHERE o.user_id = @user_id AND NOT o.is_draft
-    AND ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
-        = ARRAY(SELECT id FROM unnest(@item_ids::uuid[]) AS id ORDER BY id)
-ORDER BY o.updated_at DESC, o.id
-LIMIT 1;
-
 -- name: ClosestOutfits :many
 SELECT o.id, o.name, count(*)::int AS shared, cardinality(@item_ids::uuid[])::int AS total
 FROM outfits o JOIN outfit_items oi ON oi.outfit_id = o.id

@@ -93,12 +93,13 @@ func (e TripOverlapError) Error() string {
 func (e TripOverlapError) Unwrap() error { return ErrTripOverlap }
 
 type Trip struct {
-	OverlapWith string
-	ID          uuid.UUID
-	Settings    TripSettings
-	Days        []TripDay
-	Pieces      []TripPiece
-	PlanVersion int64
+	OverlapWith   string
+	ID            uuid.UUID
+	Settings      TripSettings
+	Days          []TripDay
+	Pieces        []TripPiece
+	ReusedOutfits []Outfit
+	PlanVersion   int64
 }
 
 type UpdateTripSettingsInput struct {

@@ -3617,6 +3617,9 @@ func lastWornLabel(o service.Outfit, day time.Time) string {
 		return "Never worn"
 	}
 	days := int(day.Sub(o.LastWorn) / (24 * time.Hour))
+	if days < 0 {
+		return fmt.Sprintf("Worn %dd later", -days)
+	}
 	return fmt.Sprintf("Last worn %dd ago", days)
 }
 

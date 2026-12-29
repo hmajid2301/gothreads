@@ -544,6 +544,12 @@ func TestUnitDayPane(t *testing.T) {
 			missing: []string{"panel=1", "calendar-days-filled", "data-day-step"},
 		},
 		{
+			name:    "a past day counts later wears forwards",
+			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -4), Cutoff: today, Outfits: []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Later", LastWorn: today}, {ID: uuid.Must(uuid.NewV7()), Name: "Before", LastWorn: today.AddDate(0, 0, -6)}}},
+			want:    []string{">Worn 4d later</span>", ">Last worn 2d ago</span>"},
+			missing: []string{"-4d"},
+		},
+		{
 			name:    "outfits already on the day are not offered again",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{plannedToday}, Outfits: []service.Outfit{sleep, work}},
 			want:    []string{`data-name="Work"`},

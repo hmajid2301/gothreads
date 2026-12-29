@@ -197,13 +197,24 @@ type trueWait struct {
 	Message    string
 }
 
+// WaitForFunction treats a returned Promise as truthy and stops after one check, so this re-runs the
+// async check each frame until it resolves true.
 func waitForTrue(t *testing.T, page playwright.Page, w trueWait) {
 	t.Helper()
-	handle, err := page.WaitForFunction(w.Expression, nil, playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(w.Timeout)})
+	poll := fmt.Sprintf(`(() => {
+		const check = %s;
+		let done = false;
+		let pending = false;
+		return () => {
+			if (!done && !pending) {
+				pending = true;
+				Promise.resolve(check()).then((v) => { done = v === true; }, () => {}).finally(() => { pending = false; });
+			}
+			return done;
+		};
+	})()`, w.Expression)
+	_, err := page.WaitForFunction(poll, nil, playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(w.Timeout)})
 	require.NoError(t, err, w.Message)
-	value, err := handle.JSONValue()
-	require.NoError(t, err, w.Message)
-	require.Equal(t, true, value, w.Message)
 }
 
 func skipFirefoxOffline(t *testing.T) {

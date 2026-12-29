@@ -68,12 +68,11 @@ func TestE2EPWAShareTargetWithServiceWorker(t *testing.T) {
 
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-share-sw@example.com"))
 	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
-	_, err := page.WaitForFunction(
-		`() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "service worker did not take control")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`,
+		Timeout:    15000,
+		Message:    "service worker did not take control",
+	})
 
 	submitShare(t, page, shareSubmission{
 		files: []playwright.InputFile{{Name: "shared-overshirt.png", MimeType: "image/png", Buffer: testUploadPNGBytes()}},

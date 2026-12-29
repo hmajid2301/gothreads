@@ -155,20 +155,18 @@ func TestE2EItem_ArchiveToastNotCachedOffline(t *testing.T) {
 	name := fmt.Sprintf("Offline Parka %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("archive-offline@example.com"))
 	gotoAndWait(t, page, webappURL+"/")
-	_, err := page.WaitForFunction(
-		`() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(15000)},
-	)
-	require.NoError(t, err, "service worker did not become ready")
+	waitForTrue(t, page, trueWait{
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
+		Timeout:    15000,
+		Message:    "service worker did not become ready",
+	})
 	createItemViaAPI(t, page, name, "Outerwear")
 	href := itemHref(t, page, name)
-	_, err = page.WaitForFunction(
-		fmt.Sprintf(`() => %s.then((c) => c.match(location.origin + "/wardrobe")).then((r) => !!r)`, openPagesCache),
-		nil,
-		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
-	)
-	require.NoError(t, err, "wardrobe should be cached before archiving")
+	waitForTrue(t, page, trueWait{
+		Expression: fmt.Sprintf(`() => %s.then((c) => c.match(location.origin + "/wardrobe")).then((r) => !!r)`, openPagesCache),
+		Timeout:    10000,
+		Message:    "wardrobe should be cached before archiving",
+	})
 
 	gotoAndWait(t, page, webappURL+href)
 	archiveFromItemPage(t, page, "")

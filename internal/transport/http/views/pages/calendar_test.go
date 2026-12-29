@@ -69,6 +69,7 @@ func TestUnitCalendarPage(t *testing.T) {
 			want: []string{
 				"grid-cols-1 gap-2 lg:grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`, `aria-labelledby="day-editor-title"`,
 				`:class="(drawerOpen &amp;&amp; selected === &#34;2026-12-10&#34; || savedDay === &#34;2026-12-10&#34;) &amp;&amp; &#39;outline-primary outline-4 outline-offset-4&#39;"`, "data-day-spotlight",
+				`hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body" :hx-vals="JSON.stringify({ day: selected })"`,
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
 			},
 			missing: []string{"Calendar key", `id="day-panel"`, "hx-push-url", ">Today</a>", "data-this-week"},

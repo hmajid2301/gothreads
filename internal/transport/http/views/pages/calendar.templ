@@ -191,6 +191,7 @@ templ Calendar(view CalendarView) {
 				hx-target="#calendar-grid"
 				hx-swap="outerHTML"
 				hx-trigger={ view.gridRefreshTrigger() }
+				:hx-vals="JSON.stringify({ day: selected })"
 			></div>
 			<div
 				hx-get={ view.summaryURL() }

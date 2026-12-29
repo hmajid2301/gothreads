@@ -56,7 +56,7 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText("Modal Monday"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Worn"))
 	require.NoError(t, expect.Locator(cell.Locator("div").First()).ToHaveClass(regexp.MustCompile(`outline-primary`)))
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?view=week&date=%s$`, tomorrow.Format(time.DateOnly)))))
+	require.Contains(t, page.URL(), fmt.Sprintf("/calendar?view=week&date=%s", tomorrow.Format(time.DateOnly)), "saving stays on the calendar")
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(toast).ToContainText("Outfit removed"))

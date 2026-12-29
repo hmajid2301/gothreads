@@ -82,7 +82,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 
 			handler, deps := setupCalendarConflictTest(t)
 			deps.cal.EXPECT().GetEntries(mock.Anything, day).Return(tt.entries, nil)
-			deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+			deps.outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 			deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
 			deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			tt.setupMock(deps)
@@ -129,7 +129,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			query: "?panel=1",
 			setupMock: func(deps conflictDeps) {
 				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
-				deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				deps.outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 				deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
 				deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			},
@@ -146,7 +146,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			query: "?panel=1&view=week",
 			setupMock: func(deps conflictDeps) {
 				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
-				deps.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				deps.outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 				deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil)
 				deps.weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			},

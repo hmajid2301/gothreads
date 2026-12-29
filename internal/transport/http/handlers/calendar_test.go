@@ -505,7 +505,7 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			tt.setupMock(cal)
 			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
-			outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Work"}}, nil).Maybe()
+			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: outfitID, Name: "Work"}}}, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
@@ -843,7 +843,7 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			cal.EXPECT().GetEntries(mock.Anything, inWindow).Return(nil, nil)
-			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 			outfits.EXPECT().SuggestForDay(mock.Anything, inWindow, mock.Anything, 3).Return(nil, nil).Maybe()
 			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.err)
 
@@ -889,7 +889,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 			t.Run("edit", func(t *testing.T) {
 				handler, cal, outfits, _ := setupCalendarTest(t)
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{od}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Office Fit"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: outfitID, Name: "Office Fit"}}}, nil)
 				outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, 3).Return(nil, nil).Maybe()
 
 				req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit"+tt.query, nil, uuid.Must(uuid.NewV7()))
@@ -1067,32 +1067,30 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 				cal.EXPECT().GetEntries(mock.Anything, future).Return(nil, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Upcoming", ">Plan</button>", `hx-post="/calendar/entries"`, ">Build a new outfit</span>"},
 			notInBody:  []string{"Wore it"},
 		},
 		{
-			name: "archived outfits are excluded from the picker",
+			name: "the picker asks for live outfits, least recently worn first",
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetEntries(mock.Anything, day).Return(nil, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{
-					{ID: workID, Name: "Work"},
-					{ID: uuid.Must(uuid.NewV7()), Name: "Sold Fit", Archived: true},
-				}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.MatchedBy(func(f service.OutfitFilter) bool {
+					return f.Archived != nil && !*f.Archived && f.Sort == service.SortLongestWorn && f.SearchTags && f.AllTags && !f.Active()
+				})).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Work"},
-			notInBody:  []string{"Sold Fit"},
+			wantInBody: []string{`data-name="Work"`, `hx-get="/calendar/days/2026-12-01/outfits"`},
 		},
 		{
 			name: "past planned entry can be marked worn",
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{{ID: entryA, Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayPlanned}}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Past", "Mark worn", fmt.Sprintf(`hx-post="/calendar/days/2026-12-01/entries/%s/worn"`, entryA)},
@@ -1103,7 +1101,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 				cal.EXPECT().GetEntries(mock.Anything, future).Return([]service.OutfitDay{{ID: entryA, Day: future, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayPlanned}}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Planned", fmt.Sprintf(`hx-delete="/calendar/days/2030-01-01/entries/%s"`, entryA)},
@@ -1117,7 +1115,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 					{ID: entryA, Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayWorn},
 					{ID: entryB, Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Gym", Status: service.OutfitDayWorn},
 				}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Sofa"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Sofa"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Tuesday 1 December", ">Wore it</button>", `data-name="Sofa"`, fmt.Sprintf(`hx-delete="/calendar/days/2026-12-01/entries/%s"`, entryB)},
@@ -1129,7 +1127,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			query: "?panel=1",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{{ID: entryA, Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayWorn}}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Sofa"}}, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Sofa"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{`hx-post="/calendar/entries?panel=1"`, fmt.Sprintf(`hx-delete="/calendar/days/2026-12-01/entries/%s?panel=1"`, entryA)},
@@ -1139,7 +1137,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetEntries(mock.Anything, day).Return(nil, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"no outfits yet", "/outfits/new?date=2026-12-01"},
@@ -1223,7 +1221,7 @@ func TestUnitCalendarHandler_SetEntryOccasions(t *testing.T) {
 			cal.EXPECT().SetEntryOccasions(mock.Anything, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: tt.ids}).Return(tt.saved, nil)
 			cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{tt.saved}, nil)
 			occ.EXPECT().Active(mock.Anything).Return([]service.Occasion{prayer, work}, nil).Maybe()
-			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil).Maybe()

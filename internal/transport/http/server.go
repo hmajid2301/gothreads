@@ -441,6 +441,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /calendar/past-plans", s.handlers.Calendar.ShowPastPlans)
 	authed.HandleFunc("POST /calendar/entries", s.handlers.Calendar.AddEntries)
 	authed.HandleFunc("GET /calendar/days/{date}/edit", s.handlers.Calendar.EditDay)
+	authed.HandleFunc("GET /calendar/days/{date}/outfits", s.handlers.Calendar.ShowDayOutfits)
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
 	authed.HandleFunc("POST /calendar/days/{date}/surprise", s.handlers.Calendar.SurpriseDay)

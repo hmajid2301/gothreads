@@ -45,7 +45,7 @@ type CalendarService interface {
 }
 
 type CalendarOutfits interface {
-	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	BrowseOutfits(ctx context.Context, filter service.OutfitFilter) (service.OutfitBrowse, error)
 	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
 	NextSavedForDay(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error)
 	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
@@ -90,46 +90,49 @@ type setDayOccasionsRequest struct {
 }
 
 type CalendarHandler struct {
-	logger    *slog.Logger
-	calendar  CalendarService
-	outfits   CalendarOutfits
-	weather   CalendarForecaster
-	occasions CalendarOccasions
-	trips     CalendarTrips
-	items     CalendarItems
-	lastWorn  LastWornLister
-	repairs   CalendarRepairs
-	taste     TasteRecorder
-	validate  *validator.Validate
+	logger      *slog.Logger
+	calendar    CalendarService
+	outfits     CalendarOutfits
+	weather     CalendarForecaster
+	occasions   CalendarOccasions
+	trips       CalendarTrips
+	items       CalendarItems
+	lastWorn    LastWornLister
+	repairs     CalendarRepairs
+	collections CollectionLister
+	taste       TasteRecorder
+	validate    *validator.Validate
 }
 
 type NewCalendarHandlerInput struct {
-	Logger    *slog.Logger
-	Calendar  CalendarService
-	Outfits   CalendarOutfits
-	Weather   CalendarForecaster
-	Occasions CalendarOccasions
-	Trips     CalendarTrips
-	Items     CalendarItems
-	LastWorn  LastWornLister
-	Repairs   CalendarRepairs
-	Taste     TasteRecorder
-	Validate  *validator.Validate
+	Logger      *slog.Logger
+	Calendar    CalendarService
+	Outfits     CalendarOutfits
+	Weather     CalendarForecaster
+	Occasions   CalendarOccasions
+	Trips       CalendarTrips
+	Items       CalendarItems
+	LastWorn    LastWornLister
+	Repairs     CalendarRepairs
+	Collections CollectionLister
+	Taste       TasteRecorder
+	Validate    *validator.Validate
 }
 
 func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 	return &CalendarHandler{
-		logger:    input.Logger,
-		calendar:  input.Calendar,
-		outfits:   input.Outfits,
-		weather:   input.Weather,
-		occasions: input.Occasions,
-		trips:     input.Trips,
-		items:     input.Items,
-		lastWorn:  input.LastWorn,
-		repairs:   input.Repairs,
-		taste:     input.Taste,
-		validate:  input.Validate,
+		logger:      input.Logger,
+		calendar:    input.Calendar,
+		outfits:     input.Outfits,
+		weather:     input.Weather,
+		occasions:   input.Occasions,
+		trips:       input.Trips,
+		items:       input.Items,
+		lastWorn:    input.LastWorn,
+		repairs:     input.Repairs,
+		collections: input.Collections,
+		taste:       input.Taste,
+		validate:    input.Validate,
 	}
 }
 
@@ -235,13 +238,12 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 
 func (h *CalendarHandler) completeDayPane(w http.ResponseWriter, r *http.Request, in pages.DayPaneInput) (pages.DayPaneInput, bool) {
 	ctx := r.Context()
-	outfits, err := h.outfits.ListOutfits(ctx)
+	in, err := h.dayPicker(ctx, r.URL.Query(), in)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to browse outfits for the day pane", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
 		return in, false
 	}
-	outfits = slices.DeleteFunc(outfits, func(o service.Outfit) bool { return o.Archived })
 
 	forecast := h.dayForecast(ctx, in.Day)
 	precip := 0
@@ -258,7 +260,7 @@ func (h *CalendarHandler) completeDayPane(w http.ResponseWriter, r *http.Request
 		selected = append(selected, e.Occasions...)
 	}
 	in.Trip, in.Occasions = h.tripOn(ctx, in.Day), h.pickerOccasions(ctx, selected)
-	in.Outfits, in.Forecast, in.Suggestions = outfits, forecast, suggestions
+	in.Forecast, in.Suggestions = forecast, suggestions
 	in.Conflicts = h.dayConflicts(ctx, in, precip)
 	return in, true
 }

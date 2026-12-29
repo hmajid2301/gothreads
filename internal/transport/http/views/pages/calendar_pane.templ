@@ -19,6 +19,7 @@ type DayPaneInput struct {
 	Panel       bool
 	Entries     []service.OutfitDay
 	Outfits     []service.Outfit
+	Picker      DayPicker
 	Suggestions []service.OutfitSuggestion
 	Forecast    *service.Weather
 	Trip        *CalendarTrip
@@ -51,27 +52,6 @@ func (in DayPaneInput) submitLabel() string {
 		return "Plan"
 	}
 	return "Wore it"
-}
-
-func (in DayPaneInput) options() []dayPaneOption {
-	taken := make(map[uuid.UUID]bool, len(in.Entries)+len(in.Suggestions))
-	for _, e := range in.Entries {
-		taken[e.OutfitID] = true
-	}
-	options := make([]dayPaneOption, 0, len(in.Outfits))
-	for _, s := range in.Suggestions {
-		if !taken[s.Outfit.ID] {
-			taken[s.Outfit.ID] = true
-			options = append(options, dayPaneOption{Outfit: s.Outfit, Reason: s.Reason})
-		}
-	}
-	for _, o := range in.Outfits {
-		if !taken[o.ID] {
-			taken[o.ID] = true
-			options = append(options, dayPaneOption{Outfit: o, Reason: lastWornLabel(o, in.Day)})
-		}
-	}
-	return options
 }
 
 func (in DayPaneInput) deck() []dayPaneOption {
@@ -238,7 +218,7 @@ templ dayPaneStep(in DayPaneInput, dir int) {
 		data-day-step={ fmt.Sprint(dir) }
 		if in.inView(day) {
 			hx-get={ CalendarDayEditorURL(day, in.Week) }
-			:hx-vals={ todayVals }
+			:hx-vals={ dayEditorVals }
 			hx-target="#day-editor"
 			hx-sync="#day-editor:replace"
 			hx-swap="innerHTML"
@@ -502,13 +482,10 @@ templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 	</form>
 }
 
-const pickerShown = 6
-
 templ dayPaneAdd(in DayPaneInput) {
-	{{ options := in.options() }}
 	<section
 		aria-labelledby="day-add-title"
-		x-data={ fmt.Sprintf("{ q: '', picked: [], all: false, adding: %t }", len(in.Entries) == 0) }
+		x-data={ fmt.Sprintf("{ picked: [], all: false, adding: %t }", len(in.Entries) == 0) }
 		@day-change-outfit.window="adding = true; $nextTick(() => { $el.scrollIntoView({ behavior: 'smooth', block: 'start' }); $refs.search?.focus({ preventScroll: true }) })"
 		class="flex scroll-mt-24 flex-col gap-2"
 	>
@@ -534,48 +511,14 @@ templ dayPaneAdd(in DayPaneInput) {
 			class="flex flex-col gap-2"
 		>
 			<h4 id="day-add-title" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ in.addTitle() }</h4>
-			if len(in.Outfits) == 0 && len(in.Suggestions) == 0 {
+			if len(in.Outfits) == 0 && !in.Picker.filtered() {
 				<p class="text-muted-foreground text-sm">You have no outfits yet.</p>
 			} else {
-				<input
-					type="search"
-					x-ref="search"
-					x-model="q"
-					placeholder="Search outfits"
-					aria-label="Search outfits"
-					class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
-				/>
-				<ul role="list" class="grid grid-cols-3 gap-2 p-0.5">
-					for k, opt := range options {
-						{{ id := opt.Outfit.ID.String() }}
-						<li
-							x-show={ fmt.Sprintf("q === '' ? (all || %d < %d) : $el.dataset.name.toLowerCase().includes(q.toLowerCase())", k, pickerShown) }
-							x-cloak
-							data-name={ opt.Outfit.Name }
-						>
-							<button
-								type="button"
-								@click={ fmt.Sprintf("picked.includes(%q) ? picked.splice(picked.indexOf(%q), 1) : picked.push(%q)", id, id, id) }
-								:aria-pressed={ fmt.Sprintf("picked.includes(%q).toString()", id) }
-								aria-pressed="false"
-								class="group border-border-soft bg-card text-foreground hover:border-border aria-pressed:border-border aria-pressed:bg-highlight aria-pressed:text-ink relative flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-xl border-2 p-1.5 text-left"
-							>
-								@components.OutfitCollage(components.OutfitCollageInput{Items: opt.Outfit.Items, Compact: true})
-								@components.CoreColourBar(opt.Outfit.Items, true)
-								<span class="text-2xs w-full truncate leading-tight font-semibold">{ opt.Outfit.Name }</span>
-								<span class="text-muted-foreground group-aria-pressed:text-ink text-3xs truncate">{ opt.Reason }</span>
-								<span class="bg-primary text-ink border-border text-2xs absolute top-1 right-1 hidden size-5 place-items-center rounded-full border-2 font-bold group-aria-pressed:grid" aria-hidden="true">✓</span>
-							</button>
-						</li>
-					}
-				</ul>
-				if len(options) > pickerShown {
-					<button type="button" x-show="!all && q === ''" x-cloak @click="all = true" class="text-foreground cursor-pointer self-start text-sm font-semibold underline underline-offset-4">{ fmt.Sprintf("Show all %d outfits", len(options)) }</button>
-				}
+				@dayPicker(in)
 			}
 			<div id="day-pane-errors" aria-live="polite"></div>
 			<div class="flex gap-2">
-				if len(options) > 0 {
+				if len(in.Outfits) > 0 || in.Picker.filtered() {
 					<button
 						type="button"
 						hx-post={ in.entriesURL() }

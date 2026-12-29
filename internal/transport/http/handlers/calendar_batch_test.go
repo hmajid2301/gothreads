@@ -165,7 +165,7 @@ func utcToday() time.Time {
 
 func allowDayPane(outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
 	weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
-	outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Maybe()
+	outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil).Maybe()
 	outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 	outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 }

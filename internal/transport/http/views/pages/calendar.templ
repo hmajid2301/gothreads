@@ -128,12 +128,14 @@ func (v CalendarView) nav() calendarNav {
 
 const todayVals = "JSON.stringify({ today })"
 
+const dayEditorVals = "JSON.stringify({ ...pickerFilters, today })"
+
 const skippedVals = "JSON.stringify({ today, skipped: true })"
 
 const calendarNavClass = "border-border bg-card text-foreground hover:bg-surface flex size-9 shrink-0 items-center justify-center rounded-full border-3 font-bold shadow-sm md:size-10"
 
 func (v CalendarView) state() string {
-	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, drawerOpen: false }", v.Selected.Format(time.DateOnly))
+	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, drawerOpen: false, pickerFilters: {} }", v.Selected.Format(time.DateOnly))
 }
 
 templ Calendar(view CalendarView) {
@@ -143,6 +145,7 @@ templ Calendar(view CalendarView) {
 			hx-history="false"
 			x-data={ view.state() }
 			@day-editor-toggle="drawerOpen = $event.detail.open"
+			@picker-filters="pickerFilters = $event.detail"
 			class="mx-auto max-w-344"
 		>
 			<div data-calendar-board :class="drawerOpen && 'lg:pr-116'" class="transition-all duration-300 ease-out motion-reduce:transition-none">
@@ -180,7 +183,7 @@ templ Calendar(view CalendarView) {
 					hidden
 					hx-get={ CalendarDayEditorURL(view.Selected, view.Week) }
 					hx-trigger="load"
-					:hx-vals={ todayVals }
+					:hx-vals={ dayEditorVals }
 					hx-target="#day-editor"
 					hx-swap="innerHTML"
 					data-day-editor-fallback={ dayEditorButtonID(view.Selected) }
@@ -751,7 +754,7 @@ templ dayCellButton(in DayCellInput, entries []service.OutfitDay, title string) 
 		type="button"
 		id={ dayEditorButtonID(in.Day) }
 		{ dayCellTarget(in)... }
-		:hx-vals={ todayVals }
+		:hx-vals={ dayEditorVals }
 		hx-swap="innerHTML"
 		@click={ fmt.Sprintf("selected = %q", date) }
 		:aria-pressed={ fmt.Sprintf("(selected === %q).toString()", date) }

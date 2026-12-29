@@ -519,7 +519,8 @@ func drawerXData(spotlight bool) string {
 				this.light();
 			},
 			light() {
-				if (!this.spotlight) return;
+				if (!this.spotlight || !matchMedia('(min-width: 1024px)').matches) return;
+				this.$root.ownerDocument.getElementById('day-' + this.selected)?.scrollIntoView({ block: 'nearest' });
 				const until = performance.now() + 400;
 				const tick = () => {
 					this.measure();

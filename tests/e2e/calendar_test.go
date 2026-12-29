@@ -431,7 +431,9 @@ func TestE2ECalendar_DrawerStepsBetweenDaysOnDesktop(t *testing.T) {
 	require.NoError(t, err)
 
 	last := time.Date(today.Year(), today.Month()+1, 0, 0, 0, 0, 0, time.UTC)
-	openCalendarDay(t, page, last)
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, last.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(panel).ToContainText(last.Format("Monday 2 January")))
+	expectDayLit(t, page, last)
 	require.NoError(t, page.Keyboard().Press("ArrowRight"))
 	next := last.AddDate(0, 0, 1)
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", next.Format(time.DateOnly))))
@@ -656,7 +658,8 @@ func expectDayLit(t *testing.T, page playwright.Page, day time.Time) {
 		const cell = document.getElementById(id).getBoundingClientRect();
 		const spot = document.querySelector('[data-day-spotlight]').getBoundingClientRect();
 		const drawer = document.getElementById('day-editor').parentElement.getBoundingClientRect();
-		return spot.left <= cell.left && spot.right >= cell.right && spot.top <= cell.top && spot.bottom >= cell.bottom && cell.right < drawer.left;
+		return spot.left <= cell.left && spot.right >= cell.right && spot.top <= cell.top && spot.bottom >= cell.bottom &&
+			cell.right < drawer.left && cell.top >= 0 && cell.bottom <= innerHeight;
 	}`, "day-"+day.Format(time.DateOnly))
 	require.NoError(t, err)
 }

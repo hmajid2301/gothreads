@@ -13,7 +13,7 @@ jobs:
     with:
       unit: task unit:tests
       integration: task integration:tests
-      e2e: bash -c 'docker compose up migrate && task e2e:coverage'
+      e2e: bash -c 'docker compose up migrate && task ${{ forgejo.event_name == 'pull_request' && 'e2e:test' || 'e2e:coverage' }}'
       compose: >-
         cp .env.example .env &&
         docker compose up -d --wait postgres garage mock-oauth2 smocker &&

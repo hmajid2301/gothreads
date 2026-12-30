@@ -77,6 +77,24 @@ func TestE2EOutfits(t *testing.T) {
 		require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/outfits", webappURL)))
 		require.NoError(t, expect.Locator(tabs.Locator("a[aria-current='page']")).ToHaveText("Outfits"))
 	})
+
+	t.Run("MobileNewOutfit", func(t *testing.T) {
+		t.Parallel()
+
+		page := setupTestWithLogin(t, uniqueEmail("outfits-mobile-new@example.com"))
+		createItemViaAPI(t, page, "Navy oxford shirt", "Tops")
+		createOutfitViaUI(t, page, "Office Monday", "Navy oxford shirt")
+		require.NoError(t, page.SetViewportSize(390, 844))
+
+		gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
+		newOutfit := page.Locator("[data-page-header]").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "New outfit", Exact: playwright.Bool(true)}).Filter(playwright.LocatorFilterOptions{Visible: playwright.Bool(true)})
+		require.NoError(t, expect.Locator(newOutfit).ToBeVisible())
+		require.NoError(t, expect.Locator(newOutfit).ToBeInViewport())
+
+		require.NoError(t, newOutfit.Click())
+		require.NoError(t, page.WaitForURL("**/outfits/new"))
+		require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("New outfit"))
+	})
 }
 
 func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {

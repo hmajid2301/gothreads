@@ -38,6 +38,7 @@ templ Outfits(v OutfitsView) {
 					</select>
 				</div>
 				if len(v.Outfits) > 0 || v.Filtered() || v.Tab == "fav" {
+					<a href="/outfits/new" aria-label="New outfit" class="border-border bg-primary text-ink hover:bg-primary-hover rounded-btn inline-flex shrink-0 items-center border-2 px-4 py-1.5 text-sm font-semibold shadow-sm md:hidden">+ New</a>
 					<span class="max-md:hidden">
 						@components.ButtonLink("+ New outfit", "/outfits/new")
 					</span>

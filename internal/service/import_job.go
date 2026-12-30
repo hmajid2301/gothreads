@@ -98,6 +98,7 @@ func (s *ImportService) run(ctx context.Context, in RunImportInput, imp Import) 
 	}
 	export := archive.Export
 	RemapExport(&export)
+	ConvertCalendarPieces(&export)
 	uploaded, err := s.uploadImages(ctx, uploadImagesInput{UserID: in.UserID, Archive: archive, Export: &export})
 	if err != nil {
 		s.deleteUploaded(ctx, uploaded)

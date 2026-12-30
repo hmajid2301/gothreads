@@ -79,8 +79,22 @@ func tripEmptyDays(days []service.TripDay) int {
 }
 
 func (v TripView) dayItems(day service.TripDay) []service.Item {
-	items := make([]service.Item, 0, len(day.ItemIDs))
-	for _, id := range day.ItemIDs {
+	return v.itemsFor(day.ItemIDs)
+}
+
+func (v TripView) previewItems(day service.TripDay) []service.Item {
+	if len(day.OutfitItemIDs) > 0 {
+		return v.itemsFor(day.OutfitItemIDs)
+	}
+	if day.OutfitID != uuid.Nil {
+		return nil
+	}
+	return v.itemsFor(day.ItemIDs)
+}
+
+func (v TripView) itemsFor(ids []uuid.UUID) []service.Item {
+	items := make([]service.Item, 0, len(ids))
+	for _, id := range ids {
 		if i := slices.IndexFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == id }); i >= 0 {
 			items = append(items, v.Trip.Pieces[i].Item)
 		}
@@ -481,8 +495,8 @@ templ tripVersionField(trip service.Trip) {
 
 templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 	{{ date := day.Date.Format(time.DateOnly) }}
-	<article id={ TripDayAnchor(day.Date) } class={ "border-border-soft scroll-mt-20 space-y-2 rounded-xl border-2 p-3",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed) }>
-		<header class="flex flex-wrap items-center gap-2">
+	<article id={ TripDayAnchor(day.Date) } class={ "border-border-soft scroll-mt-20 flex flex-col gap-3 rounded-xl border-2 p-3 sm:flex-row sm:flex-wrap sm:items-center",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed) }>
+		<header class="flex flex-wrap items-center gap-2 sm:w-40 sm:shrink-0">
 			<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
 			if day.Proposed {
 				<span class="bg-highlight text-ink rounded-full px-2 py-0.5 text-xs font-semibold">✨ proposed</span>
@@ -496,24 +510,28 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 			}
 		</header>
 		if !tripHasLook(day) {
-			<p class="text-muted-foreground">No look planned</p>
+			<div class="min-w-0 flex-1 space-y-2">
+				<p class="text-muted-foreground">No look planned</p>
+				@tripDayButtons(v, day)
+			</div>
 		} else {
-			{{ items := v.dayItems(day) }}
-			<div class="flex items-start gap-3">
-				<span aria-hidden="true" class="w-24 shrink-0">
-					@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMedium})
-				</span>
-				<div class="min-w-0 space-y-1">
-					<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>
-					<ul class="flex flex-wrap gap-1.5">
-						for _, item := range items {
-							<li class="border-border-soft bg-card max-w-full rounded-full border px-2.5 py-0.5 text-sm break-words">{ item.Name }</li>
-						}
-					</ul>
-					<span class="mt-1 block">
-						@components.OutfitColourBar(items)
+			{{ preview := components.OutfitPreview(components.OutfitPreviewInput{Items: v.previewItems(day), Size: components.PreviewMedium}) }}
+			<div class="flex min-w-0 flex-1 items-center gap-3">
+				if day.OutfitID != uuid.Nil {
+					{{ outfit := templ.SafeURL(fmt.Sprintf("/outfits/%s", day.OutfitID)) }}
+					<a href={ outfit } aria-label={ tripLookTitle(day.Title) } tabindex="-1" class="w-24 shrink-0">
+						@preview
+					</a>
+					<a href={ outfit } class="text-foreground min-w-0 flex-1 font-bold break-words underline-offset-4 hover:underline">{ tripLookTitle(day.Title) } →</a>
+				} else {
+					<span aria-hidden="true" class="w-24 shrink-0">
+						@preview
 					</span>
-				</div>
+					<div class="min-w-0 flex-1 space-y-2">
+						<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>
+						@tripDayButtons(v, day)
+					</div>
+				}
 			</div>
 		}
 		@tripDayActions(v, day, days)

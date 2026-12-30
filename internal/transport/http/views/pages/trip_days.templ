@@ -88,12 +88,15 @@ templ TripDayPicker(p TripPicker) {
 	</div>
 }
 
-templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
+func tripPickerID(day service.TripDay) string {
+	return fmt.Sprintf("picker-%s", day.Date.Format(time.DateOnly))
+}
+
+templ tripDayButtons(v TripView, day service.TripDay) {
 	{{ path := TripDayURL(v.Trip, day.Date) }}
-	{{ picker := fmt.Sprintf("picker-%s", day.Date.Format(time.DateOnly)) }}
-	{{ calendar := tripSwapURL(day.Date) }}
+	{{ picker := tripPickerID(day) }}
 	if day.Proposed {
-		<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			<a class={ tripLink } href={ templ.SafeURL(fmt.Sprintf("%s/build", path)) }>✏ Edit proposed look</a>
 			<button class={ tripPrimary } type="button" hx-get={ fmt.Sprintf("%s/confirm?day=%s", TripURL(v.Trip.ID), day.Date.Format(time.DateOnly)) } hx-target="#trip-confirm-slot">✓ Keep</button>
 		</div>
@@ -103,9 +106,15 @@ templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
 			<a class={ tripButton } href={ templ.SafeURL(fmt.Sprintf("%s/build", path)) }>🧩 Build</a>
 		</div>
 	}
+}
+
+templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
+	{{ path := TripDayURL(v.Trip, day.Date) }}
+	{{ picker := tripPickerID(day) }}
+	{{ calendar := tripSwapURL(day.Date) }}
 	if tripHasLook(day) {
-		<details class="space-y-2">
-			<summary class={ tripLink }>Day options</summary>
+		<details class="space-y-2 sm:ml-auto sm:open:basis-full">
+			<summary class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1 py-2.5 text-sm font-semibold underline underline-offset-4 sm:justify-end sm:py-0">Day options <span aria-hidden="true">▾</span></summary>
 			<div class="flex flex-wrap items-center gap-2">
 				if day.OutfitID != uuid.Nil {
 					<a class={ tripLink } href={ templ.SafeURL(fmt.Sprintf("%s/build", path)) }>Edit outfit (everywhere)</a>
@@ -124,7 +133,7 @@ templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
 			}
 		</details>
 	}
-	<div id={ picker }></div>
+	<div id={ picker } class="empty:hidden sm:basis-full"></div>
 }
 
 templ tripCopyDay(trip service.Trip, source service.TripDay, days []service.TripDay) {

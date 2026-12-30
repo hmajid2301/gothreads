@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -61,20 +62,66 @@ func TestUnitTripTimeline(t *testing.T) {
 	}
 }
 
-func TestUnitTripDayShowsColourBar(t *testing.T) {
+func TestUnitTripSummaryRow(t *testing.T) {
 	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
-	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy tee", Category: "Tops", ColorSwatch: "Navy"}
-	shoes := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes", ColorSwatch: "Brown"}
-	trip := service.Trip{
-		ID:       uuid.Must(uuid.NewV7()),
-		Settings: service.TripSettings{Depart: day, Return: day},
-		Days:     []service.TripDay{{Date: day, Title: "City walk", ItemIDs: []uuid.UUID{tee.ID, shoes.ID}}},
-		Pieces:   []service.TripPiece{{Item: tee}, {Item: shoes}},
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy tee", Category: "Tops", ColorSwatch: "Navy", ImageURL: "/img/tee.png"}
+	pjs := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Striped PJs", Category: "Tops", ColorSwatch: "Brown", ImageURL: "/img/pjs.png"}
+	outfitID := uuid.Must(uuid.NewV7())
+	outfitHref := fmt.Sprintf(`href="/outfits/%s"`, outfitID)
+	for _, tc := range []struct {
+		name       string
+		day        service.TripDay
+		links      int
+		text       []string
+		hiddenText []string
+	}{
+		{
+			name:       "calendar day",
+			day:        service.TripDay{OutfitID: outfitID, Title: "City walk", OutfitItemIDs: []uuid.UUID{tee.ID}, ItemIDs: []uuid.UUID{tee.ID, pjs.ID}},
+			links:      2,
+			text:       []string{"City walk", "Navy tee"},
+			hiddenText: []string{"Striped PJs", "flex-1 bg-swatch-"},
+		},
+		{
+			name:       "proposed day",
+			day:        service.TripDay{Proposed: true, Title: "Walk", ItemIDs: []uuid.UUID{tee.ID}},
+			text:       []string{"Walk", "Edit proposed look", "✓ Keep", "Navy tee"},
+			hiddenText: []string{"/outfits/", "flex-1 bg-swatch-"},
+		},
+		{
+			name:  "archived main",
+			day:   service.TripDay{OutfitID: outfitID, Title: "Old favourite", ItemIDs: []uuid.UUID{pjs.ID}},
+			links:      1,
+			text:       []string{"Old favourite"},
+			hiddenText: []string{"Striped PJs"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.day.Date = day
+			trip := service.Trip{
+				ID:       uuid.Must(uuid.NewV7()),
+				Settings: service.TripSettings{Depart: day, Return: day},
+				Days:     []service.TripDay{tc.day},
+				Pieces:   []service.TripPiece{{Item: tee}, {Item: pjs}},
+			}
+			var html strings.Builder
+
+			require.NoError(t, TripWorkspace(TripView{Trip: trip, Packing: service.BuildPacking(trip)}).Render(t.Context(), &html))
+
+			row := tripDayRow(t, html.String(), day)
+			require.GreaterOrEqual(t, strings.Count(row, outfitHref), tc.links)
+			if tc.links == 0 {
+				require.NotContains(t, row, outfitHref)
+			}
+			for _, text := range tc.text {
+				require.Contains(t, row, text)
+			}
+			for _, text := range tc.hiddenText {
+				require.NotContains(t, row, text)
+			}
+			require.NotContains(t, row, "rounded-full border px-2.5", "item pills are gone")
+		})
 	}
-	var html strings.Builder
-	require.NoError(t, TripWorkspace(TripView{Trip: trip, Packing: service.BuildPacking(trip)}).Render(t.Context(), &html))
-	require.Contains(t, html.String(), "flex-1 bg-swatch-navy")
-	require.Contains(t, html.String(), "flex-1 bg-swatch-brown")
 }
 
 func TestUnitTripDayPickerShowsColourBar(t *testing.T) {
@@ -85,4 +132,14 @@ func TestUnitTripDayPickerShowsColourBar(t *testing.T) {
 	picker := TripPicker{Date: day, Trip: service.Trip{ID: uuid.Must(uuid.NewV7())}, Options: []TripPickerOption{{Outfit: outfit, InBag: 1}}}
 	require.NoError(t, TripDayPicker(picker).Render(t.Context(), &html))
 	require.Contains(t, html.String(), "flex-1 bg-swatch-navy")
+}
+
+func tripDayRow(t *testing.T, html string, day time.Time) string {
+	t.Helper()
+
+	start := strings.Index(html, fmt.Sprintf(`<article id="%s"`, TripDayAnchor(day)))
+	require.GreaterOrEqual(t, start, 0, "day row not rendered")
+	end := strings.Index(html[start:], "</article>")
+	require.GreaterOrEqual(t, end, 0)
+	return html[start : start+end]
 }

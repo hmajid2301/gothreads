@@ -408,10 +408,11 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 	second := service.Outfit{ID: secondOutfitID, Name: "Office Tuesday"}
 
 	tests := []struct {
-		name    string
-		outfits []service.Outfit
-		want    []string
-		missing []string
+		name     string
+		archived bool
+		outfits  []service.Outfit
+		want     []string
+		missing  []string
 	}{
 		{
 			name:    "one outfit",
@@ -452,13 +453,20 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 			want:    []string{fmt.Sprintf(`href="/outfits/new?items=%s"`, itemID), "+ New outfit with this"},
 			missing: []string{"In 0 outfit", "In 1 outfit"},
 		},
+		{
+			name:     "archived item lists its outfits without the new outfit link",
+			archived: true,
+			outfits:  []service.Outfit{first},
+			want:     []string{"In 1 outfit", "Saturday Market Run"},
+			missing:  []string{"+ New outfit with this"},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.ItemDetail(service.Item{ID: itemID, Name: "Bomber", Category: "Outerwear"}, tt.outfits))
+			html := render(t, pages.ItemDetail(service.Item{ID: itemID, Name: "Bomber", Category: "Outerwear", Archived: tt.archived}, tt.outfits))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -610,7 +618,7 @@ func TestUnitItemDock(t *testing.T) {
 	assert.Regexp(t, `@click.stop="\$dispatch\('item-more-open', \{ trigger: \$el \}\)" aria-label="More actions" aria-haspopup="menu" :aria-expanded="expanded.toString\(\)"[^>]*md:hidden[^"]*">⋯</button>`, dock)
 	assert.Equal(t, 1, strings.Count(html, `role="menu" aria-label="More actions"`))
 	assert.Contains(t, html, "pb-28 md:pb-0")
-	assert.Contains(t, html, `<section aria-label="Outfits with this item" class="flex flex-col gap-2 md:hidden">`)
+	assert.Contains(t, html, `<section aria-label="Outfits with this item" class="flex flex-col gap-2 empty:hidden md:hidden">`)
 }
 
 func TestUnitItemDetailTabs(t *testing.T) {

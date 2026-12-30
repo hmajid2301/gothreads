@@ -208,7 +208,7 @@ templ ItemTabPanel(in ItemDetailInput) {
 
 templ itemOverview(in ItemDetailInput) {
 	{{ item := in.Item }}
-	@itemOutfits(item.ID, in.Outfits)
+	@itemOutfits(item, in.Outfits)
 	@ItemCopies(ItemCopiesInput{Item: item, Copies: in.Copies, Today: in.today(ctx)})
 	if components.DuplicateWatchOn(ctx, item) {
 		@components.DuplicateWatch(item.ID.String(), 0)
@@ -289,12 +289,14 @@ templ itemCareRepairs(item service.Item) {
 	</section>
 }
 
-templ itemOutfits(itemID uuid.UUID, outfits []service.Outfit) {
+templ itemOutfits(item service.Item, outfits []service.Outfit) {
 	<section aria-label="Outfits with this item" class={ itemOutfitsClass(len(outfits)) }>
 		if len(outfits) > 0 {
 			<div class="flex items-baseline justify-between gap-3">
 				<h2 class="text-foreground font-bold">{ outfitCountLabel(len(outfits)) }</h2>
-				@newOutfitLink(itemID)
+				if !item.Archived {
+					@newOutfitLink(item.ID)
+				}
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2">
 				for _, outfit := range outfits {
@@ -317,15 +319,15 @@ templ itemOutfits(itemID uuid.UUID, outfits []service.Outfit) {
 					</a>
 				}
 			</div>
-		} else {
-			@newOutfitLink(itemID)
+		} else if !item.Archived {
+			@newOutfitLink(item.ID)
 		}
 	</section>
 }
 
 func itemOutfitsClass(count int) string {
 	if count == 0 {
-		return "flex flex-col gap-2 md:hidden"
+		return "flex flex-col gap-2 empty:hidden md:hidden"
 	}
 	return "flex flex-col gap-2"
 }

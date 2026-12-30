@@ -180,6 +180,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}
 	router.Use(middleware.NoCacheMiddleware)
 	router.Use(withVersion(s.requestVersion))
+	router.Use(devClock)
 	router.NotFoundHandler(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		if err := pages.NotFound().Render(r.Context(), w); err != nil {

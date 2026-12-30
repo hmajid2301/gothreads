@@ -15,6 +15,10 @@ func (s *Server) wrapWithReload(handler http.Handler) http.Handler {
 	return handler
 }
 
+func devClock(next http.Handler) http.Handler {
+	return next
+}
+
 func (s *Server) staticFS() fs.FS {
 	sub, err := fs.Sub(s.build.StaticFiles, "static")
 	if err != nil {

@@ -7,9 +7,12 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"time"
 
 	"github.com/aarol/reload"
 	"github.com/go-pkgz/routegroup"
+
+	"gothreads/internal/clock"
 )
 
 func (s *Server) registerDebugRoutes(mux *http.ServeMux) {
@@ -41,6 +44,20 @@ func (s *Server) requestVersion(r *http.Request) string {
 }
 
 const devVersionCookie = "gothreads_dev_version"
+
+// Lets an e2e test pin "now" for one browser, e.g. to run just after midnight.
+func devClock(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(devNowCookie); err == nil {
+			if now, err := time.Parse(time.RFC3339, c.Value); err == nil {
+				r = r.WithContext(clock.WithNow(r.Context(), now))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+const devNowCookie = "gothreads_dev_now"
 
 func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
 	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))

@@ -7,6 +7,8 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
+var ImagePrefixes = []string{"items/", "outfit-photos/", "outfit-days/"}
+
 func ItemImageKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("items/%s/%s%s", userID, uuid.Must(uuid.NewV7()), ext)
 }

@@ -210,6 +210,12 @@ func mainLogic() error {
 	if err != nil {
 		return fmt.Errorf("failed to create upload object cleaner: %w", err)
 	}
+	orphanSweep, err := service.NewOrphanSweep(service.NewOrphanSweepInput{
+		Store: uploadObjectStore, Objects: s3Client, Logger: logger, Meter: meters.Meter("gothreads"), Delete: conf.App.OrphanSweepDelete,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create orphan photo sweep: %w", err)
+	}
 
 	aiClient := ai.NewInstrumentedAIClient(ai.NewAIClientInput{
 		BaseURL: conf.AI.BaseURL, APIKey: conf.AI.APIKey, VisionModel: conf.AI.VisionModel, TextModel: conf.AI.TextModel, Logger: logger, Calls: aiMetrics,
@@ -475,6 +481,13 @@ func mainLogic() error {
 				Name:      jobprocessors.IdempotencyKeyPruneKind,
 				Schedule:  jobs.Daily(3, 45),
 				Processor: &jobprocessors.IdempotencyKeyPrune{Svc: idempotencyService, Logger: logger},
+			},
+			{
+				Name:        jobprocessors.OrphanPhotoSweepKind,
+				Schedule:    jobs.Daily(4, 15),
+				Processor:   &jobprocessors.OrphanPhotoSweep{Svc: orphanSweep},
+				MaxAttempts: 2,
+				Priority:    lowestJobPriority,
 			},
 			{
 				Name:        service.WeatherHistorySweepJobKind,

@@ -189,6 +189,26 @@ func (s *S3Client) DeleteKeys(ctx context.Context, keys []string) (int, error) {
 	return deleted, nil
 }
 
+func (s *S3Client) ListObjects(ctx context.Context, prefix string) ([]service.StoredObject, error) {
+	var objects []service.StoredObject
+	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket),
+		Prefix: aws.String(prefix),
+	})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list objects under %s: %w", prefix, err)
+		}
+		for _, obj := range page.Contents {
+			objects = append(objects, service.StoredObject{
+				Key: aws.ToString(obj.Key), Size: aws.ToInt64(obj.Size), LastModified: aws.ToTime(obj.LastModified),
+			})
+		}
+	}
+	return objects, nil
+}
+
 func (s *S3Client) DeletePrefix(ctx context.Context, prefix string) (int, error) {
 	if prefix == "" {
 		return 0, fmt.Errorf("failed to delete prefix: prefix is empty")

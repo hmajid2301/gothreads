@@ -62,6 +62,8 @@ type App struct {
 	Environment   string `env:"ENVIRONMENT, default=development"`
 	LogLevel      string `env:"LOG_LEVEL, default=info"`
 	PublicBaseURL string `env:"PUBLIC_BASE_URL"`
+
+	OrphanSweepDelete bool `env:"ORPHAN_SWEEP_DELETE, default=false"`
 }
 
 type OAuth struct {

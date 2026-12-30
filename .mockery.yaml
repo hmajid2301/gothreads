@@ -121,6 +121,8 @@ packages:
       MinFitReader:
       UploadObjectRecorder:
       UploadObjectCleanerStore:
+      OrphanSweepStore:
+      OrphanSweepObjects:
       GapCollections:
       GapFormula:
       GapWishlist:
@@ -142,6 +144,7 @@ packages:
       TripSuggestService:
       TastePruneService:
       IdempotencyPruneService:
+      OrphanPhotoSweepService:
       TasteProfileRefresher:
       WeatherHistoryPlanner:
       WeatherUserPager:

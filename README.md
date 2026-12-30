@@ -74,6 +74,7 @@ The flake provides a package, a container image and a NixOS module (`nixosModule
 Some features are optional and stay off until you set their variables:
 
 - Visual search: `GOTHREADS_EMBED_BASE_URL` pointing at a local Ollama with `embeddinggemma-2:440m`. Ollama Cloud has no embeddings.
+- Orphan photo cleanup: a daily job logs photos in storage that nothing uses and are over 7 days old. Set `GOTHREADS_ORPHAN_SWEEP_DELETE=true` to delete them too, at most 500 per run.
 - OpenTelemetry metrics and logs: `GOTHREADS_OTEL_ENDPOINT` and `GOTHREADS_OTEL_LOGS_ENDPOINT`. `GET /health` checks the database and reports the job backlog either way.
 - Browser fallback for product imports: `GOTHREADS_PRODUCT_PAGE_CARE_CHROMIUM` and `GOTHREADS_PRODUCT_PAGE_CARE_BWRAP`. Chromium runs inside a Bubblewrap sandbox with no network of its own.
 - [Shopify Web Bot Auth](https://shopify.dev/docs/api/usage/web-bot-auth): `GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH` and `GOTHREADS_PRODUCT_PAGE_WEB_BOT_DIRECTORY_URL`. Signed requests are not rate-limited like anonymous bots. To register the bot with Shopify, run `gothreads sign-challenge '<challenge>'` to sign the verification challenge.

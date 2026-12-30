@@ -2,6 +2,7 @@ package mcp_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,6 +73,135 @@ func TestUnitMCPCalendarWarnings(t *testing.T) {
 				env.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, assert.AnError)
 			},
 			wantError: "failed to run get_calendar",
+		},
+	}
+
+	runToolCases(t, userID, tests)
+}
+
+func TestUnitMCPCalendarEntries(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	day := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	mainID := uuid.Must(uuid.NewV7())
+	otherID := uuid.Must(uuid.NewV7())
+	strangerID := uuid.Must(uuid.NewV7())
+	mainEntry := uuid.Must(uuid.NewV7())
+	otherEntry := uuid.Must(uuid.NewV7())
+	shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops"}
+	joggers := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Joggers", Category: "Bottoms"}
+	foreign := uuid.Must(uuid.NewV7())
+	before := []service.OutfitDay{
+		{ID: mainEntry, Day: day, OutfitID: mainID, OutfitName: "Office", Status: service.OutfitDayWorn, Main: true},
+		{ID: otherEntry, Day: day, OutfitID: otherID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{shirt}},
+	}
+	after := []service.OutfitDay{
+		{ID: otherEntry, Day: day, OutfitID: otherID, OutfitName: "Gym", Status: service.OutfitDayWorn, Main: true, Items: []service.Item{shirt, joggers}},
+		{ID: mainEntry, Day: day, OutfitID: mainID, OutfitName: "Office", Status: service.OutfitDayWorn},
+	}
+	mainArgs := func(outfitID uuid.UUID) string {
+		return fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q}`, outfitID)
+	}
+	itemsArgs := func(outfitID uuid.UUID, itemIDs ...uuid.UUID) string {
+		quoted := make([]string, len(itemIDs))
+		for i, id := range itemIDs {
+			quoted[i] = fmt.Sprintf("%q", id)
+		}
+		return fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q,"item_ids":[%s]}`, outfitID, strings.Join(quoted, ","))
+	}
+	listDay := func(env *testEnv, days ...[]service.OutfitDay) {
+		for _, d := range days {
+			env.calendar.EXPECT().ListRange(mock.Anything, day, day).Return(d, nil).Once()
+		}
+	}
+	ownItems := func(env *testEnv) {
+		env.items.EXPECT().GetItem(mock.Anything, shirt.ID).Return(shirt, nil)
+		env.items.EXPECT().GetItem(mock.Anything, joggers.ID).Return(joggers, nil)
+	}
+
+	tests := []toolCase{
+		{name: "set main needs write", tool: "set_calendar_main", args: mainArgs(otherID), wantError: "lacks the write scope"},
+		{
+			name: "set main makes the outfit's entry main and lists the day", scopes: writeScope, tool: "set_calendar_main", args: mainArgs(otherID),
+			setup: func(env *testEnv) {
+				listDay(env, before, after)
+				env.calendar.EXPECT().MakeMain(mock.Anything, service.EntryRef{Day: day, ID: otherEntry}).Return(nil)
+			},
+			wantJSON: []string{
+				fmt.Sprintf(`{"date":"2026-12-18","entry_id":%q,"is_main":true,"items":[`, otherEntry),
+				fmt.Sprintf(`"outfit_id":%q,"outfit_name":"Gym","status":"worn"}`, otherID),
+				fmt.Sprintf(`{"date":"2026-12-18","entry_id":%q,"is_main":false,"outfit_id":%q`, mainEntry, mainID),
+			},
+		},
+		{
+			name: "set main with an outfit not on the day", scopes: writeScope, tool: "set_calendar_main", args: mainArgs(strangerID),
+			setup: func(env *testEnv) {
+				listDay(env, before)
+			},
+			wantError: fmt.Sprintf("outfit %s is not on 2026-12-18: no planned outfit for day", strangerID),
+		},
+		{
+			name: "set main when the entry went away meanwhile", scopes: writeScope, tool: "set_calendar_main", args: mainArgs(otherID),
+			setup: func(env *testEnv) {
+				listDay(env, before)
+				env.calendar.EXPECT().MakeMain(mock.Anything, mock.Anything).Return(service.ErrOutfitDayNotFound)
+			},
+			wantError: "no planned outfit for day",
+		},
+		{name: "set main with a bad date", scopes: writeScope, tool: "set_calendar_main", args: fmt.Sprintf(`{"date":"18/12","outfit_id":%q}`, otherID), wantError: "YYYY-MM-DD"},
+		{
+			name: "set main hides internal errors", scopes: writeScope, tool: "set_calendar_main", args: mainArgs(otherID),
+			setup: func(env *testEnv) {
+				listDay(env, before)
+				env.calendar.EXPECT().MakeMain(mock.Anything, mock.Anything).Return(assert.AnError)
+			},
+			wantError: "failed to run set_calendar_main",
+		},
+		{name: "set entry items needs write", tool: "set_calendar_entry_items", args: itemsArgs(otherID, shirt.ID), wantError: "lacks the write scope"},
+		{
+			name: "set entry items replaces the day's items and returns the entry", scopes: writeScope, tool: "set_calendar_entry_items", args: itemsArgs(otherID, shirt.ID, joggers.ID),
+			setup: func(env *testEnv) {
+				ownItems(env)
+				listDay(env, before, after)
+				env.calendar.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{
+					Ref: service.EntryRef{Day: day, ID: otherEntry}, ItemIDs: []uuid.UUID{shirt.ID, joggers.ID},
+				}).Return(service.OutfitDay{ID: otherEntry}, nil)
+			},
+			wantJSON: []string{
+				fmt.Sprintf(`"entry_id":%q`, otherEntry),
+				fmt.Sprintf(`"id":%q`, shirt.ID),
+				fmt.Sprintf(`"id":%q`, joggers.ID),
+				fmt.Sprintf(`"outfit_id":%q,"outfit_name":"Gym"`, otherID),
+			},
+			wantNot: []string{mainEntry.String()},
+		},
+		{
+			name: "set entry items with an outfit not on the day", scopes: writeScope, tool: "set_calendar_entry_items", args: itemsArgs(strangerID, shirt.ID, joggers.ID),
+			setup: func(env *testEnv) {
+				ownItems(env)
+				listDay(env, before)
+			},
+			wantError: fmt.Sprintf("outfit %s is not on 2026-12-18: no planned outfit for day", strangerID),
+		},
+		{
+			name: "set entry items with an unknown or another user's item", scopes: writeScope, tool: "set_calendar_entry_items", args: itemsArgs(otherID, shirt.ID, foreign),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, shirt.ID).Return(shirt, nil)
+				env.items.EXPECT().GetItem(mock.Anything, foreign).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantError: "item not found",
+		},
+		{name: "set entry items with no items", scopes: writeScope, tool: "set_calendar_entry_items", args: itemsArgs(otherID), wantError: "between 1 and 30 items"},
+		{name: "set entry items with a bad item id", scopes: writeScope, tool: "set_calendar_entry_items", args: fmt.Sprintf(`{"date":"2026-12-18","outfit_id":%q,"item_ids":["x"]}`, otherID), wantError: `"x" is not a valid id`},
+		{
+			name: "set entry items hides internal errors", scopes: writeScope, tool: "set_calendar_entry_items", args: itemsArgs(otherID, shirt.ID, joggers.ID),
+			setup: func(env *testEnv) {
+				ownItems(env)
+				listDay(env, before)
+				env.calendar.EXPECT().SetEntryItems(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
+			},
+			wantError: "failed to run set_calendar_entry_items",
 		},
 	}
 

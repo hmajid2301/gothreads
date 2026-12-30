@@ -111,6 +111,7 @@ type outfit struct {
 
 type calendarDay struct {
 	Date       string            `json:"date"`
+	EntryID    string            `json:"entry_id,omitempty" jsonschema:"the outfit's entry on this day"`
 	Status     string            `json:"status"`
 	OutfitID   string            `json:"outfit_id,omitempty"`
 	OutfitName string            `json:"outfit_name,omitempty"`
@@ -980,6 +981,9 @@ func toOutfit(o service.Outfit) outfit {
 
 func toCalendarDay(d service.OutfitDay) calendarDay {
 	out := calendarDay{Date: d.Day.Format(time.DateOnly), Status: string(d.Status), OutfitName: d.OutfitName, IsMain: d.Main}
+	if d.ID != uuid.Nil {
+		out.EntryID = d.ID.String()
+	}
 	if d.OutfitID != uuid.Nil {
 		out.OutfitID = d.OutfitID.String()
 	}

@@ -51,6 +51,8 @@ type CalendarService interface {
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 	ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error
+	MakeMain(ctx context.Context, ref service.EntryRef) error
+	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
 }
 
 type WearService interface {
@@ -268,7 +270,8 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.getOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_calendar", Annotations: readOnly,
-		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first. " +
+		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first and entry_id identifies each outfit's entry on its day. " +
+			"Each day lists the items it was planned or logged with, which can differ from the saved outfit's current items. " +
 			"Planned outfits from today on carry warnings, the same ones the web calendar shows: kind (in_wash, at_repair, cold, wash_due, rain, streak), " +
 			"a short message, the item_ids involved and blocking when the outfit can't be worn as planned. Cold and rain need a forecast, so only the next few days get them.",
 	}, t.getCalendar)
@@ -306,11 +309,13 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.deleteOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
-		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the day's main outfit stays main (is_main in the response says whether this outfit is the main one); adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. Requires write access.",
+		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the day's main outfit stays main (is_main in the response says whether this outfit is the main one); adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. " +
+			"To make the added outfit the day's main one, call set_calendar_main; to change the items of an outfit already on the day, call set_calendar_entry_items instead of clearing and adding it again. Requires write access.",
 	}, t.setCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "clear_calendar_day", Annotations: write("Clear calendar day", true),
-		Description: "Remove an outfit from a calendar day. With outfit_id, only that outfit is removed. Without outfit_id, the day's main outfit is removed and any other outfits stay. When the main outfit goes, the next outfit on the day becomes main. Requires write access.",
+		Description: "Remove an outfit from a calendar day. With outfit_id, only that outfit is removed. Without outfit_id, the day's main outfit is removed and any other outfits stay. When the main outfit goes, the next outfit on the day becomes main. " +
+			"To change which outfit is main, use set_calendar_main; to fix a day's items, use set_calendar_entry_items rather than clearing and logging it again. Requires write access.",
 	}, t.clearCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "add_to_wishlist", Annotations: write("Add to wishlist", false),
@@ -344,6 +349,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerPhotoEdits(srv, write)
 	t.registerLaundry(srv, write)
 	t.registerWears(srv, readOnly)
+	t.registerCalendar(srv, write)
 	t.registerItems(srv, write)
 	t.registerCopies(srv, write)
 	t.registerRepairs(srv, readOnly, write)

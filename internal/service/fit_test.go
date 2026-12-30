@@ -69,7 +69,7 @@ func TestUnitFitService_UploadFitPhoto(t *testing.T) {
 		wantErr  error
 	}{
 		{name: "new slot"},
-		{name: "replacing deletes the old object", oldKey: "items/old.png"},
+		{name: "replacing leaves the old object to the upload ledger", oldKey: "items/old.png"},
 		{name: "store failure deletes the new object", storeErr: dbErr, wantErr: dbErr},
 		{name: "missing item deletes the new object", storeErr: service.ErrItemNotFound, wantErr: service.ErrItemNotFound},
 	}
@@ -85,9 +85,6 @@ func TestUnitFitService_UploadFitPhoto(t *testing.T) {
 			d.store.EXPECT().UpsertFitPhoto(mock.Anything, mock.MatchedBy(func(p service.UpsertFitPhotoParams) bool {
 				return p.ItemID == itemID && p.Pose == service.FitPoseArmsUp && keyRe.MatchString(p.ImageKey)
 			})).Return(service.FitPhoto{ItemID: itemID, Pose: service.FitPoseArmsUp}, tt.oldKey, tt.storeErr)
-			if tt.oldKey != "" {
-				d.images.EXPECT().DeleteImage(mock.Anything, tt.oldKey).Return(nil)
-			}
 			if tt.storeErr != nil {
 				d.images.EXPECT().DeleteImage(mock.Anything, isKey).Return(nil)
 			}
@@ -110,7 +107,6 @@ func TestUnitFitService_DeleteFitPhoto(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	d := newFitDeps(t)
 	d.store.EXPECT().DeleteFitPhoto(mock.Anything, itemID, service.FitPoseBack).Return("k/back.png", nil)
-	d.images.EXPECT().DeleteImage(mock.Anything, "k/back.png").Return(errors.New("s3 down"))
 
 	require.NoError(t, d.svc.DeleteFitPhoto(t.Context(), itemID, service.FitPoseBack))
 }
@@ -330,7 +326,6 @@ func TestUnitFitService_PhotoGuide(t *testing.T) {
 	require.NoError(t, err)
 
 	d.store.EXPECT().DeleteFitGuide(mock.Anything, guide.ID).Return(guide, nil)
-	d.images.EXPECT().DeleteImage(mock.Anything, guide.ImageKey).Return(nil)
 	require.NoError(t, d.svc.DeleteGuide(t.Context(), guide.ID))
 }
 

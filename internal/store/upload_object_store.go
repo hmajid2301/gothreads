@@ -104,6 +104,22 @@ func (s *UploadObjectStore) SettleOrphanUploadCandidate(ctx context.Context, key
 	return service.UploadObjectState(state), nil
 }
 
+func (s *UploadObjectStore) SpareReferencedUploadObject(ctx context.Context, key string) (bool, error) {
+	n, err := s.queries.SpareReferencedUploadObject(ctx, key)
+	if err != nil {
+		return false, fmt.Errorf("failed to spare referenced upload object: %w", err)
+	}
+	return n > 0, nil
+}
+
+func (s *UploadObjectStore) ListReferencedImageKeys(ctx context.Context) ([]string, error) {
+	keys, err := s.queries.ListReferencedImageKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list referenced image keys: %w", err)
+	}
+	return keys, nil
+}
+
 func (s *UploadObjectStore) MarkUploadObjectDeleted(ctx context.Context, key string) error {
 	if _, err := s.queries.MarkUploadObjectDeleted(ctx, key); err != nil {
 		return fmt.Errorf("failed to mark upload object deleted: %w", err)

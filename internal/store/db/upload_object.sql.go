@@ -123,6 +123,30 @@ func (q *Queries) GetUploadObjectState(ctx context.Context, key string) (string,
 	return state, err
 }
 
+const listReferencedImageKeys = `-- name: ListReferencedImageKeys :many
+SELECT k::text AS key FROM public.list_referenced_image_keys() AS k
+`
+
+func (q *Queries) ListReferencedImageKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listReferencedImageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markUploadObjectDeleted = `-- name: MarkUploadObjectDeleted :execrows
 UPDATE upload_objects SET state = 'deleted', last_error = NULL, updated_at = now()
 WHERE key = $1 AND state = 'claimed_for_delete'
@@ -218,4 +242,17 @@ func (q *Queries) SettleOrphanUploadCandidate(ctx context.Context, key string) (
 	var state string
 	err := row.Scan(&state)
 	return state, err
+}
+
+const spareReferencedUploadObject = `-- name: SpareReferencedUploadObject :execrows
+UPDATE upload_objects SET state = 'adopted', updated_at = now()
+WHERE key = $1 AND state = 'claimed_for_delete' AND public.image_key_in_use($1)
+`
+
+func (q *Queries) SpareReferencedUploadObject(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, spareReferencedUploadObject, key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

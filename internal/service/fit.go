@@ -269,23 +269,18 @@ func (s *FitService) UploadFitPhoto(ctx context.Context, in UploadFitPhotoInput)
 	if err := s.images.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
 		return FitPhoto{}, fmt.Errorf("failed to upload fit photo: %w", err)
 	}
-	photo, oldKey, err := s.store.UpsertFitPhoto(ctx, UpsertFitPhotoParams{ItemID: in.ItemID, Pose: in.Pose, ImageKey: key})
+	photo, _, err := s.store.UpsertFitPhoto(ctx, UpsertFitPhotoParams{ItemID: in.ItemID, Pose: in.Pose, ImageKey: key})
 	if err != nil {
 		s.deleteObject(ctx, key)
 		return FitPhoto{}, fmt.Errorf("failed to save fit photo: %w", err)
-	}
-	if oldKey != "" {
-		s.deleteObject(ctx, oldKey)
 	}
 	return photo, nil
 }
 
 func (s *FitService) DeleteFitPhoto(ctx context.Context, itemID uuid.UUID, pose FitPose) error {
-	key, err := s.store.DeleteFitPhoto(ctx, itemID, pose)
-	if err != nil {
+	if _, err := s.store.DeleteFitPhoto(ctx, itemID, pose); err != nil {
 		return fmt.Errorf("failed to delete fit photo: %w", err)
 	}
-	s.deleteObject(ctx, key)
 	return nil
 }
 
@@ -462,12 +457,8 @@ func (s *FitService) AddPhotoGuide(ctx context.Context, in AddPhotoGuideInput) (
 }
 
 func (s *FitService) DeleteGuide(ctx context.Context, id uuid.UUID) error {
-	guide, err := s.store.DeleteFitGuide(ctx, id)
-	if err != nil {
+	if _, err := s.store.DeleteFitGuide(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete fit guide: %w", err)
-	}
-	if guide.ImageKey != "" {
-		s.deleteObject(ctx, guide.ImageKey)
 	}
 	return nil
 }

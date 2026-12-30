@@ -24,7 +24,7 @@ func TestIntegrationItemPhotoStore_Ownership(t *testing.T) {
 	}{
 		{name: "last reference is retired", wantState: "claimed_for_delete"},
 		{name: "cover still references image", cover: true, wantState: "adopted"},
-		{name: "legacy key remains untracked", legacy: true},
+		{name: "legacy key is retired too", legacy: true, wantState: "claimed_for_delete"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := setupShareRLS(t)
@@ -53,12 +53,8 @@ func TestIntegrationItemPhotoStore_Ownership(t *testing.T) {
 			require.NoError(t, err)
 			require.Empty(t, item.Photos)
 			state, err := q.GetUploadObjectState(ctx, key)
-			if tc.legacy {
-				require.ErrorIs(t, err, pgx.ErrNoRows)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, tc.wantState, state)
-			}
+			require.NoError(t, err)
+			require.Equal(t, tc.wantState, state)
 		})
 	}
 }

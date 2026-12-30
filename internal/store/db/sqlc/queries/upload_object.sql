@@ -75,3 +75,10 @@ WHERE o.key = sqlc.arg(key) AND o.state = 'owned' AND o.role = 'original'
       SELECT 1 FROM jobs j
       WHERE j.id = o.job_id AND public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
   ));
+
+-- name: SpareReferencedUploadObject :execrows
+UPDATE upload_objects SET state = 'adopted', updated_at = now()
+WHERE key = sqlc.arg(key) AND state = 'claimed_for_delete' AND public.image_key_in_use(sqlc.arg(key));
+
+-- name: ListReferencedImageKeys :many
+SELECT k::text AS key FROM public.list_referenced_image_keys() AS k;

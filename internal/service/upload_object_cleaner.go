@@ -28,6 +28,7 @@ type UploadObjectCleanerStore interface {
 	ListUploadObjectWork(ctx context.Context, batch int32) ([]UploadObjectWork, error)
 	SettleOrphanUploadCandidate(ctx context.Context, key string) (UploadObjectState, error)
 	ClaimExpiredUploadOriginal(ctx context.Context, key string) (bool, error)
+	SpareReferencedUploadObject(ctx context.Context, key string) (bool, error)
 	MarkUploadObjectDeleted(ctx context.Context, key string) error
 	RecordUploadObjectDeleteFailure(ctx context.Context, key string, deleteErr error) error
 }
@@ -122,6 +123,15 @@ func (c *UploadObjectCleaner) process(ctx context.Context, w UploadObjectWork) (
 		if state != UploadObjectClaimedForDelete {
 			return true, nil
 		}
+	}
+
+	spared, err := c.store.SpareReferencedUploadObject(userCtx, w.Key)
+	if err != nil {
+		return false, c.fail(ctx, logger, "spare", err)
+	}
+	if spared {
+		logger.WarnContext(ctx, "kept claimed upload object that a row still uses")
+		return true, nil
 	}
 
 	if err := c.objects.DeleteImage(userCtx, w.Key); err != nil {

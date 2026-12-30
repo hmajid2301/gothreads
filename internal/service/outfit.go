@@ -991,20 +991,12 @@ func (s *OutfitService) ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID
 }
 
 func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error {
-	imageURL, err := s.queries.DeleteOutfitPhoto(ctx, db.DeleteOutfitPhotoParams{ID: photoID, OutfitID: outfitID})
+	_, err := s.queries.DeleteOutfitPhoto(ctx, db.DeleteOutfitPhotoParams{ID: photoID, OutfitID: outfitID})
 	if err != nil {
 		if isRowNotFound(err) {
 			return ErrOutfitNotFound
 		}
 		return fmt.Errorf("failed to delete outfit photo: %w", err)
-	}
-
-	if s.photos != nil {
-		if key, ok := strings.CutPrefix(imageURL, imageProxyURL("")); ok && key != "" {
-			if err := s.photos.DeleteImage(ctx, key); err != nil {
-				s.logger.WarnContext(ctx, "failed to delete outfit photo object", slog.String("key", key), slog.Any("error", err))
-			}
-		}
 	}
 	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)
 

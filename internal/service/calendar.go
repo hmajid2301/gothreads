@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -406,11 +405,6 @@ func (s *CalendarService) ClearEntryPhoto(ctx context.Context, ref EntryRef) err
 	}
 	if err != nil {
 		return fmt.Errorf("failed to clear day photo: %w", calendarEntryError(err))
-	}
-	if s.photos != nil {
-		if key, ok := strings.CutPrefix(current.Cover, imageProxyURL("")); ok && key != "" {
-			_ = s.photos.DeleteImage(ctx, key)
-		}
 	}
 	return nil
 }

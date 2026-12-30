@@ -93,7 +93,13 @@ func (h *OutfitHandler) SaveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := h.service.SaveDraft(ctx, outfitID, input); err != nil {
+	_, err := h.service.SaveDraft(ctx, outfitID, input)
+	// An autosave still in flight when the outfit was published; the publish already carried the form.
+	if errors.Is(err, service.ErrOutfitNotDraft) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err != nil {
 		h.draftError(w, r, err, "failed to save outfit draft")
 		return
 	}

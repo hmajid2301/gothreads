@@ -25,15 +25,16 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 	withItem := url.Values{"item_ids": {itemID.String()}}
 
 	tests := []struct {
-		name       string
-		method     string
-		pathID     string
-		form       url.Values
-		call       func(h *handlers.OutfitHandler) http.HandlerFunc
-		setupMock  func(svc *mocks.MockOutfitService)
-		wantStatus int
-		wantHeader map[string]string
-		wantInBody []string
+		name          string
+		method        string
+		pathID        string
+		form          url.Values
+		call          func(h *handlers.OutfitHandler) http.HandlerFunc
+		setupMock     func(svc *mocks.MockOutfitService)
+		wantStatus    int
+		wantHeader    map[string]string
+		wantInBody    []string
+		wantEmptyBody bool
 	}{
 		{
 			name:   "create draft with no items",
@@ -93,7 +94,7 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 			wantInBody: []string{`id="draft-status"`, `hx-swap-oob="true"`, ">Saved<"},
 		},
 		{
-			name:   "save draft on finished outfit conflicts",
+			name:   "autosave landing after publish is dropped without a toast",
 			method: http.MethodPut,
 			pathID: outfitID.String(),
 			form:   withItem,
@@ -101,8 +102,20 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().SaveDraft(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, service.ErrOutfitNotDraft)
 			},
-			wantStatus: http.StatusConflict,
-			wantInBody: []string{"This outfit is already saved"},
+			wantStatus:    http.StatusNoContent,
+			wantEmptyBody: true,
+		},
+		{
+			name:   "save draft on missing outfit",
+			method: http.MethodPut,
+			pathID: outfitID.String(),
+			form:   withItem,
+			call:   func(h *handlers.OutfitHandler) http.HandlerFunc { return h.SaveDraft },
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SaveDraft(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Outfit not found"},
 		},
 		{
 			name:       "save draft bad id",
@@ -187,6 +200,9 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 			}
 			for _, want := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), want)
+			}
+			if tt.wantEmptyBody {
+				assert.Empty(t, w.Body.String())
 			}
 		})
 	}

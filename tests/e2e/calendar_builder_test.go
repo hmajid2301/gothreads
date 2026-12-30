@@ -20,7 +20,7 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	createItemViaAPI(t, page, "Modal Chinos", "Bottoms")
 	createItemViaAPI(t, page, "Modal Loafers", "Shoes")
 
-	tomorrow := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
+	tomorrow := pinNow(t, page).Truncate(24*time.Hour).AddDate(0, 0, 1)
 	calendarURL := fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, tomorrow.Format(time.DateOnly))
 	gotoAndWait(t, page, calendarURL)
 	waitForAlpine(t, page)

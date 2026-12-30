@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -291,4 +292,23 @@ func openItemEditGroup(t *testing.T, page playwright.Page, title string) {
 func pickItemCategory(t *testing.T, page playwright.Page, category string) {
 	t.Helper()
 	require.NoError(t, page.Locator(fmt.Sprintf("label:has(input[name='category'][value='%s'])", category)).Click())
+}
+
+// GOTHREADS_E2E_NOW (RFC 3339) pins the dev server and the browser to that instant for this page, e.g. 00:05 UTC.
+func pinNow(t *testing.T, page playwright.Page) time.Time {
+	t.Helper()
+
+	pinned := os.Getenv("GOTHREADS_E2E_NOW")
+	if pinned == "" {
+		return time.Now().UTC()
+	}
+	now, err := time.Parse(time.RFC3339, pinned)
+	require.NoError(t, err)
+	require.NoError(t, page.Context().AddCookies([]playwright.OptionalCookie{{
+		Name:  "gothreads_dev_now",
+		Value: now.Format(time.RFC3339),
+		URL:   playwright.String(webappURL),
+	}}))
+	require.NoError(t, page.Clock().Install(playwright.ClockInstallOptions{Time: now}))
+	return now.UTC()
 }

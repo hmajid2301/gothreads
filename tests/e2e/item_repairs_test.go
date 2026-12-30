@@ -19,7 +19,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	seedOutfit(t, email, "office")
 	require.NoError(t, page.SetViewportSize(1440, 1000))
 	page.OnDialog(func(dialog playwright.Dialog) { _ = dialog.Accept() })
-	today := time.Now().UTC().Truncate(24 * time.Hour)
+	today := pinNow(t, page).Truncate(24 * time.Hour)
 	tomorrow, due := today.AddDate(0, 0, 1), today.AddDate(0, 0, 5)
 	suit := "Navy Check Suit"
 	toast := page.Locator("#toast-container")
@@ -65,11 +65,19 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, picker.Click())
 	require.NoError(t, expect.Locator(builderSlot(page, "Outerwear")).ToContainText(suit))
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, today.Format("2006-01")))
-	_, err = page.ExpectResponse("**/calendar/fill**", func() error {
-		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: regexp.MustCompile(`^Fill \d+ empty days?$`)}).Click()
-	})
-	require.NoError(t, err)
+	filled := map[string]bool{}
+	for i := 2; i <= 5; i++ {
+		month := today.AddDate(0, 0, i).Format("2006-01")
+		if filled[month] {
+			continue
+		}
+		filled[month] = true
+		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, month))
+		_, err = page.ExpectResponse("**/calendar/fill**", func() error {
+			return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: regexp.MustCompile(`^Fill \d+ empty days?$`)}).Click()
+		})
+		require.NoErrorf(t, err, "fill %s", month)
+	}
 	for i := 2; i <= 5; i++ {
 		day := today.AddDate(0, 0, i)
 		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"testing"
-	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/assert"
@@ -45,10 +44,11 @@ func TestE2EHomeAvatarKeepsTheHeadingStillInTheRain(t *testing.T) {
 
 	email := uniqueEmail("home-avatar-rain@example.com")
 	page := setupTestWithLogin(t, email)
+	now := pinNow(t, page)
 	setupSmockerMocks(t, "docker/smocker/geocoding.yaml")
-	registerSmockerMocks(t, forecastMocks(time.Now().UTC()))
+	registerSmockerMocks(t, forecastMocks(now))
 	seedOutfitWithItems(t, email, "Market Run", "bomber", "white-tee", "dark-jeans")
-	logOutfitsToday(t, page, "Market Run")
+	logOutfitsOn(t, page, now, "Market Run")
 	widths := []int{1440, 390}
 
 	dry := make(map[int]float64, len(widths))

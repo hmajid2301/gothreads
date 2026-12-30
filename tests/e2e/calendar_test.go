@@ -644,8 +644,13 @@ func seedOutfitWithItems(t *testing.T, email, name string, itemKeys ...string) {
 
 func logOutfitsToday(t *testing.T, page playwright.Page, names ...string) playwright.Locator {
 	t.Helper()
+	return logOutfitsOn(t, page, time.Now().UTC(), names...)
+}
 
-	cell := openCalendarDay(t, page, time.Now().UTC())
+func logOutfitsOn(t *testing.T, page playwright.Page, day time.Time, names ...string) playwright.Locator {
+	t.Helper()
+
+	cell := openCalendarDay(t, page, day)
 	panel := dayPanel(page)
 	for _, name := range names {
 		tickOutfit(t, panel, name)

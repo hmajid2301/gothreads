@@ -299,7 +299,8 @@ func (t *tools) register(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "update_outfit", Annotations: write("Update outfit", true),
 		Description: "Edit a saved outfit. Only the fields you send change: an empty description clears it, and tags, seasons or item_ids replace the whole list " +
-			"(empty tags or seasons clear them; item_ids needs at least one item). The name can't be empty. Returns the updated outfit. Requires write access.",
+			"(empty tags or seasons clear them; item_ids needs at least one item). The name can't be empty. " +
+			"Every calendar day that points at the outfit shows its new items, and on days it was worn the wears follow (wear counts and wears since wash). Returns the updated outfit. Requires write access.",
 	}, t.updateOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "delete_outfit",

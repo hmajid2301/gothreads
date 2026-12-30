@@ -512,6 +512,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
 	authed.HandleFunc("GET /outfits/{id}/edit", s.handlers.Outfit.ShowEditOutfit)
 	authed.HandleFunc("PUT /outfits/{id}", s.handlers.Outfit.UpdateOutfit)
+	authed.HandleFunc("POST /outfits/{id}/undo-edit", s.handlers.Outfit.UndoOutfitEdit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
 	authed.HandleFunc("POST /outfits/{id}/save", s.handlers.Outfit.SaveOutfit)
 	authed.HandleFunc("POST /outfits/{id}/unsave", s.handlers.Outfit.RemoveFromSaved)

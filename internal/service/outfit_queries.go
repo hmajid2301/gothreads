@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -52,6 +53,27 @@ type OutfitQueries interface {
 
 type OutfitDraftWriter interface {
 	UpdateOutfitDraft(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
+}
+
+type OutfitWornSync struct {
+	PreviousItemIDs []uuid.UUID
+	Days            []time.Time
+}
+
+type RestoreOutfitItemsInput struct {
+	OutfitID uuid.UUID
+	ItemIDs  []uuid.UUID
+}
+
+type OutfitEditor interface {
+	EditOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, OutfitWornSync, error)
+	RestoreOutfitItems(context.Context, RestoreOutfitItemsInput) (OutfitWornSync, error)
+}
+
+type OutfitEdit struct {
+	Outfit          Outfit
+	WornDays        []time.Time
+	PreviousItemIDs []uuid.UUID
 }
 
 type FindOutfitWithItemsInput struct {

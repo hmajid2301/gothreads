@@ -3,6 +3,9 @@ package components
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"gothreads/internal/clock"
 
 	"gothreads/internal/transport/http/flash"
 )
@@ -60,6 +63,14 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	}
 	if m.Kind == flash.OutfitReusedPlanFailed {
 		return flashToast{message: "We opened your existing outfit, but couldn't add it to the calendar", kind: ToastWarning}, true
+	}
+	if m.Kind == flash.OutfitEditUndone {
+		return flashToast{message: undoneMessage(m.N), kind: ToastSuccess}, true
+	}
+	if m.Kind == flash.OutfitWornDaysUpdated && len(m.IDs) > 1 {
+		return flashToast{message: wornDaysMessage(ctx, m), kind: ToastSuccess, action: &ToastAction{
+			Label: "Undo", PostURL: fmt.Sprintf("/outfits/%s/undo-edit", m.IDs[0]), Vals: map[string]any{"item_ids": m.IDs[1:]},
+		}}, true
 	}
 	if len(m.IDs) == 0 {
 		return flashToast{}, false
@@ -127,4 +138,34 @@ func photosSharedMessage(n int) string {
 		noun = "photo"
 	}
 	return fmt.Sprintf("%d %s shared · analysing now", n, noun)
+}
+
+func wornDaysMessage(ctx context.Context, m flash.Message) string {
+	if day, err := time.Parse(time.DateOnly, m.On); err == nil && m.N == 1 {
+		return fmt.Sprintf("Also updated %s, the day you wore it", shortDay(ctx, day))
+	}
+	return fmt.Sprintf("Also updated %d days you wore it", m.N)
+}
+
+func shortDay(ctx context.Context, day time.Time) string {
+	today := clock.Today(ctx)
+	switch {
+	case day.Year() != today.Year():
+		return day.Format("Mon 2 Jan 2006")
+	case day.Month() != today.Month():
+		return day.Format("Mon 2 Jan")
+	default:
+		return day.Format("Mon 2")
+	}
+}
+
+func undoneMessage(days int) string {
+	switch days {
+	case 0:
+		return "Outfit put back"
+	case 1:
+		return "Outfit and the day you wore it put back"
+	default:
+		return fmt.Sprintf("Outfit and %d days you wore it put back", days)
+	}
 }

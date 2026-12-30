@@ -319,6 +319,7 @@ func mainLogic() error {
 	})
 	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
 		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
+		WithEditor(store.NewOutfitEditStore(pool)).
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
 		WithNamer(aiClient).
@@ -616,6 +617,7 @@ func mainLogic() error {
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService).
 			WithPlanner(calendarService).
+			WithValidator(httptransport.NewRequestValidator()).
 			WithLastWorn(wearStore).
 			WithShares(shareService).
 			WithCollections(collectionService).

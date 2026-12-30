@@ -495,9 +495,9 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   validBody,
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, service.CreateOutfitInput{
 					Name: "Office", Description: "Smart", Tags: []string{"Work", "rainy"}, ItemIDs: []uuid.UUID{itemID},
-				}).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				}).Return(service.OutfitEdit{Outfit: service.Outfit{ID: outfitID, Name: "Office"}}, nil)
 			},
 			wantStatus:   http.StatusOK,
 			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
@@ -507,8 +507,8 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   url.Values{"name": {"Office"}, "tags": {""}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
-					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
+					Return(service.OutfitEdit{Outfit: service.Outfit{ID: outfitID, Name: "Office"}}, nil)
 			},
 			wantStatus:   http.StatusOK,
 			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
@@ -518,8 +518,8 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   url.Values{"name": {"Office"}, "item_ids": {itemID.String()}, "return_to": {returnTo}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
-					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
+					Return(service.OutfitEdit{Outfit: service.Outfit{ID: outfitID, Name: "Office"}}, nil)
 			},
 			wantStatus:   http.StatusOK,
 			wantRedirect: returnTo,
@@ -529,8 +529,8 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   url.Values{"name": {"Office"}, "item_ids": {itemID.String()}, "return_to": {"https://evil.example"}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
-					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
+					Return(service.OutfitEdit{Outfit: service.Outfit{ID: outfitID, Name: "Office"}}, nil)
 			},
 			wantStatus:   http.StatusOK,
 			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
@@ -568,7 +568,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   validBody,
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, service.ErrOutfitNotFound)
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, mock.Anything).Return(service.OutfitEdit{}, service.ErrOutfitNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -577,7 +577,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			pathID: outfitID.String(),
 			body:   validBody,
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, assert.AnError)
+				svc.EXPECT().EditOutfit(mock.Anything, outfitID, mock.Anything).Return(service.OutfitEdit{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 		},

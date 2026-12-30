@@ -1,16 +1,18 @@
 package components_test
 
 import (
-	"fmt"
 	"bytes"
 	"context"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -19,6 +21,7 @@ func TestUnitToast(t *testing.T) {
 	t.Parallel()
 
 	id := uuid.Must(uuid.FromString("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))
+	piece := uuid.Must(uuid.FromString("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c"))
 
 	tests := []struct {
 		name    string
@@ -207,6 +210,28 @@ func TestUnitToast(t *testing.T) {
 				return flash.WithMessage(ctx, flash.Message{Kind: flash.PhotosSharedNoLink, N: 2})
 			},
 			want: []string{"2 photos shared · analysing now. The shared link was skipped; import it separately."},
+		},
+		{
+			name: "flash worn days updated offers undo",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.OutfitWornDaysUpdated, IDs: []uuid.UUID{id, piece}, N: 3})
+			},
+			want: []string{"Also updated 3 days you wore it", fmt.Sprintf(`hx-post="/outfits/%s/undo-edit"`, id), piece.String(), ">Undo</button>"},
+		},
+		{
+			name: "flash one worn day names it",
+			ctx: func(ctx context.Context) context.Context {
+				ctx = clock.WithNow(ctx, time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC))
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.OutfitWornDaysUpdated, IDs: []uuid.UUID{id, piece}, N: 1, On: "2026-12-29"})
+			},
+			want: []string{"Also updated Tue 29, the day you wore it"},
+		},
+		{
+			name: "flash outfit edit undone",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.OutfitEditUndone, N: 2})
+			},
+			want: []string{"Outfit and 2 days you wore it put back"},
 		},
 	}
 

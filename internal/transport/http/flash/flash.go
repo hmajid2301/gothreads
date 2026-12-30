@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -36,6 +37,8 @@ const (
 	OutfitReusedPlanFailed Kind = "outfit_reused_plan_failed"
 	OutfitSaved            Kind = "outfit_saved"
 	OutfitUnsaved          Kind = "outfit_unsaved"
+	OutfitWornDaysUpdated  Kind = "outfit_worn_days_updated"
+	OutfitEditUndone       Kind = "outfit_edit_undone"
 )
 
 const maxN = 400
@@ -69,21 +72,29 @@ var idCounts = map[Kind]int{
 	OutfitReusedPlanFailed: 0,
 	OutfitSaved:            0,
 	OutfitUnsaved:          0,
+	OutfitEditUndone:       0,
+}
+
+// The outfit ID followed by its previous pieces, so the toast can undo the edit.
+var idRanges = map[Kind][2]int{
+	OutfitWornDaysUpdated: {2, 51},
 }
 
 type Message struct {
 	Kind Kind        `json:"kind"`
 	IDs  []uuid.UUID `json:"ids"`
 	N    int         `json:"n,omitempty"`
+	On   string      `json:"on,omitempty"`
 }
 
 func (m Message) validate() error {
-	want, ok := idCounts[m.Kind]
-	if !ok {
-		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, m.Kind)
+	if err := m.validateIDCount(); err != nil {
+		return err
 	}
-	if len(m.IDs) != want {
-		return fmt.Errorf("%w: kind %q wants %d ids, got %d", ErrInvalid, m.Kind, want, len(m.IDs))
+	if m.On != "" {
+		if _, err := time.Parse(time.DateOnly, m.On); err != nil {
+			return fmt.Errorf("%w: on %q is not a date", ErrInvalid, m.On)
+		}
 	}
 	if m.N < 0 || m.N > maxN {
 		return fmt.Errorf("%w: n %d out of range", ErrInvalid, m.N)
@@ -92,6 +103,23 @@ func (m Message) validate() error {
 		if id == uuid.Nil {
 			return fmt.Errorf("%w: nil id", ErrInvalid)
 		}
+	}
+	return nil
+}
+
+func (m Message) validateIDCount() error {
+	if r, ok := idRanges[m.Kind]; ok {
+		if len(m.IDs) < r[0] || len(m.IDs) > r[1] {
+			return fmt.Errorf("%w: kind %q wants %d-%d ids, got %d", ErrInvalid, m.Kind, r[0], r[1], len(m.IDs))
+		}
+		return nil
+	}
+	want, ok := idCounts[m.Kind]
+	if !ok {
+		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, m.Kind)
+	}
+	if len(m.IDs) != want {
+		return fmt.Errorf("%w: kind %q wants %d ids, got %d", ErrInvalid, m.Kind, want, len(m.IDs))
 	}
 	return nil
 }

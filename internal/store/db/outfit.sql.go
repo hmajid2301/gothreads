@@ -1109,6 +1109,36 @@ func (q *Queries) SetOutfitFavourite(ctx context.Context, arg SetOutfitFavourite
 	return i, err
 }
 
+const setOutfitItems = `-- name: SetOutfitItems :one
+WITH target AS (
+    UPDATE outfits SET updated_at = now()
+    WHERE id = $1::uuid AND NOT is_draft
+    RETURNING id
+), removed AS (
+    DELETE FROM outfit_items oi
+    USING target
+    WHERE oi.outfit_id = target.id AND NOT (oi.item_id = ANY($2::uuid[]))
+), added AS (
+    INSERT INTO outfit_items (outfit_id, item_id, position)
+    SELECT target.id, t.item_id, (t.ord - 1)::int
+    FROM target, unnest($2::uuid[]) WITH ORDINALITY AS t(item_id, ord)
+    ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
+)
+SELECT id FROM target
+`
+
+type SetOutfitItemsParams struct {
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	ItemIds  []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) SetOutfitItems(ctx context.Context, arg SetOutfitItemsParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, setOutfitItems, arg.OutfitID, arg.ItemIds)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const setOutfitManualRating = `-- name: SetOutfitManualRating :execrows
 UPDATE outfits SET manual_rating = $1::smallint
 WHERE id = $2::uuid AND user_id = $3::uuid AND NOT is_draft

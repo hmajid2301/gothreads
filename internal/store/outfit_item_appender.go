@@ -27,7 +27,12 @@ func (s *OutfitItemAppender) OutfitExists(ctx context.Context, outfitID uuid.UUI
 }
 
 func (s *OutfitItemAppender) AddItemToOutfit(ctx context.Context, outfitID, itemID uuid.UUID) error {
-	rows, err := s.queries.AppendItemToOutfit(ctx, db.AppendItemToOutfitParams{OutfitID: outfitID, ItemID: itemID})
+	var rows int64
+	_, err := withWornDaysSynced(ctx, s.queries, wornDaysChange{outfitID: outfitID, itemIDs: []uuid.UUID{itemID}, apply: func() error {
+		var err error
+		rows, err = s.queries.AppendItemToOutfit(ctx, db.AppendItemToOutfitParams{OutfitID: outfitID, ItemID: itemID})
+		return err
+	}})
 	if err != nil {
 		return fmt.Errorf("failed to append item to outfit: %w", err)
 	}

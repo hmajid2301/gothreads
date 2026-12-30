@@ -63,6 +63,27 @@ func TestUnitFlash(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
+	t.Run("worn days updated round trip", func(t *testing.T) {
+		t.Parallel()
+
+		pieces := make([]uuid.UUID, 50)
+		for i := range pieces {
+			pieces[i] = uuid.Must(uuid.NewV7())
+		}
+		for _, want := range []flash.Message{
+			{Kind: flash.OutfitWornDaysUpdated, IDs: append([]uuid.UUID{id}, pieces[0]), N: 1, On: "2026-12-29"},
+			{Kind: flash.OutfitWornDaysUpdated, IDs: append([]uuid.UUID{id}, pieces...), N: 3},
+		} {
+			value, err := flash.Encode(want)
+			require.NoError(t, err)
+			assert.Less(t, len(value), 4000, "fits in a cookie")
+			got, err := flash.Decode(value)
+			require.NoError(t, err)
+
+			assert.Equal(t, want, got)
+		}
+	})
+
 	t.Run("rejects", func(t *testing.T) {
 		t.Parallel()
 
@@ -82,6 +103,8 @@ func TestUnitFlash(t *testing.T) {
 			{name: "too many ids", value: rawValue(`{"kind":"item_restored","ids":["` + id.String() + `","` + id.String() + `"]}`)},
 			{name: "archive saved without ids", value: rawValue(`{"kind":"item_archive_saved","ids":[]}`)},
 			{name: "archive saved with two ids", value: rawValue(`{"kind":"item_archive_saved","ids":["` + id.String() + `","` + id.String() + `"]}`)},
+			{name: "worn days updated without previous pieces", value: rawValue(`{"kind":"outfit_worn_days_updated","ids":["` + id.String() + `"],"n":1}`)},
+			{name: "worn days updated with a bad date", value: rawValue(`{"kind":"outfit_worn_days_updated","ids":["` + id.String() + `","` + id.String() + `"],"n":1,"on":"Tue 29"}`)},
 		}
 
 		for _, tt := range tests {

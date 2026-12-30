@@ -53,8 +53,9 @@ func TestIntegrationMCPCalendarEntries(t *testing.T) {
 
 	updated := env.callTool(t, owner, "update_outfit", fmt.Sprintf(`{"id":%q,"item_ids":[%q,%q,%q]}`, office.ID, shirt.ID, joggers.ID, trainers.ID))
 	require.False(t, updated.IsError, textOf(updated))
-	require.Equal(t, []int{1, 1}, wears(chinos.ID))
-	require.Equal(t, []int{0, 0}, wears(trainers.ID))
+	assert.Equal(t, []int{0, 0}, wears(chinos.ID), "editing a worn outfit moves the day's wears")
+	assert.Equal(t, []int{1, 1}, wears(trainers.ID))
+	assert.Equal(t, []int{1, 1}, wears(joggers.ID), "already worn that day in Lounge, so it still counts once")
 
 	synced := env.callTool(t, owner, "set_calendar_entry_items", fmt.Sprintf(`{"date":%q,"outfit_id":%q,"item_ids":[%q,%q,%q]}`, today, office.ID, shirt.ID, joggers.ID, trainers.ID))
 

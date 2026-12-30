@@ -123,7 +123,10 @@ type builderPlan struct {
 func planBuilderOutfit(ctx context.Context, q *db.Queries, plan builderPlan) (service.Outfit, error) {
 	input := plan.input
 	if input.EditOutfitID != uuid.Nil {
-		_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: input.EditOutfitID, outfit: input.Outfit, mode: builderEdit}))
+		_, err := withWornDaysSynced(ctx, q, wornDaysChange{outfitID: input.EditOutfitID, itemIDs: input.Outfit.ItemIDs, apply: func() error {
+			_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: input.EditOutfitID, outfit: input.Outfit, mode: builderEdit}))
+			return err
+		}})
 		return service.Outfit{ID: input.EditOutfitID}, mapNotFound(err)
 	}
 	exact, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{UserID: input.Owner, ItemIds: input.Outfit.ItemIDs})

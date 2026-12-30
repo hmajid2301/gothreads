@@ -396,7 +396,7 @@ func newIntegrationEnvWith(t *testing.T, deps integrationDeps) *integrationEnv {
 	server := transportmcp.NewServer(transportmcp.NewServerInput{
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items:          items,
-		Outfits:        service.NewOutfitService(logger, db.New(pool), items, nil, nil, nil, nil),
+		Outfits:        service.NewOutfitService(logger, db.New(pool), items, nil, nil, nil, nil).WithEditor(store.NewOutfitEditStore(pool)),
 		Calendar:       service.NewCalendarService(wearStore).WithItems(items),
 		Wear:           service.NewWearService(wearStore),
 		WishlistReader: wishlistStore,

@@ -38,7 +38,8 @@ type OutfitService interface {
 	SaveOutfit(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error)
 	RemoveFromSaved(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	ListWornOutfits(ctx context.Context) ([]service.WornOutfit, error)
-	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	EditOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.OutfitEdit, error)
+	RestoreOutfitItems(ctx context.Context, in service.RestoreOutfitItemsInput) (service.OutfitWornSync, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 	ListBuilderGopherItems(ctx context.Context, ids []uuid.UUID) ([]service.Item, error)
 	ColourHarmonies(ctx context.Context) outfitformula.Harmonies
@@ -480,7 +481,7 @@ func (h *OutfitHandler) UpdateOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outfit, err := h.service.UpdateOutfit(ctx, outfitID, input)
+	edit, err := h.service.EditOutfit(ctx, outfitID, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvalidOutfit):
@@ -494,10 +495,12 @@ func (h *OutfitHandler) UpdateOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	outfit := edit.Outfit
 	redirect := fmt.Sprintf("/outfits/%s", outfit.ID.String())
 	if returnTo, ok := safeReturnTo(r.PostFormValue("return_to")); ok {
 		redirect = returnTo
 	}
+	h.flashWornDays(w, r, edit)
 	w.Header().Set("HX-Redirect", redirect)
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit updated!", outfit.Name))
 }

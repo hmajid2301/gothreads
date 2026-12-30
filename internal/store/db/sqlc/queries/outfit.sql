@@ -285,3 +285,20 @@ WHERE NOT o.is_draft AND o.saved
   )
 ORDER BY word_similarity(array_to_string(sqlc.arg(terms)::text[], ' '), lower(o.name)) DESC, o.created_at DESC
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: SetOutfitItems :one
+WITH target AS (
+    UPDATE outfits SET updated_at = now()
+    WHERE id = sqlc.arg(outfit_id)::uuid AND NOT is_draft
+    RETURNING id
+), removed AS (
+    DELETE FROM outfit_items oi
+    USING target
+    WHERE oi.outfit_id = target.id AND NOT (oi.item_id = ANY(sqlc.arg(item_ids)::uuid[]))
+), added AS (
+    INSERT INTO outfit_items (outfit_id, item_id, position)
+    SELECT target.id, t.item_id, (t.ord - 1)::int
+    FROM target, unnest(sqlc.arg(item_ids)::uuid[]) WITH ORDINALITY AS t(item_id, ord)
+    ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
+)
+SELECT id FROM target;

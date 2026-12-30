@@ -353,3 +353,16 @@ SELECT DISTINCT ON (i.id) i.id, i.name, i.category, i.accessory_type, i.outerwea
 FROM wear_history w JOIN items i ON i.id = w.item_id
 WHERE w.calendar_entry_id = sqlc.arg(entry_id)::uuid
 ORDER BY i.id;
+
+-- name: ListOutfitWornEntries :many
+SELECT id, worn_on FROM outfit_days
+WHERE outfit_id = sqlc.arg(outfit_id)::uuid AND status = 'worn'
+ORDER BY worn_on, id;
+
+-- name: ListOutfitWornEntryItemIDs :many
+SELECT DISTINCT w.item_id FROM wear_history w
+JOIN outfit_days d ON d.id = w.calendar_entry_id
+WHERE d.outfit_id = sqlc.arg(outfit_id)::uuid AND d.status = 'worn';
+
+-- name: LockItemsForWears :exec
+SELECT id FROM items WHERE id = ANY(sqlc.arg(item_ids)::uuid[]) ORDER BY id FOR NO KEY UPDATE;

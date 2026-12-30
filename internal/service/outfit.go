@@ -129,6 +129,7 @@ type OutfitService struct {
 	logger     *slog.Logger
 	queries    OutfitQueries
 	drafts     OutfitDraftWriter
+	editor     OutfitEditor
 	itemLister ItemLister
 	suggester  OutfitSuggester
 	rater      OutfitRater
@@ -182,6 +183,11 @@ func NewOutfitService(logger *slog.Logger, queries OutfitQueries, itemLister Ite
 		jobs:       jobs,
 		dispatcher: dispatcher,
 	}
+}
+
+func (s *OutfitService) WithEditor(editor OutfitEditor) *OutfitService {
+	s.editor = editor
+	return s
 }
 
 func (s *OutfitService) WithDraftWriter(drafts OutfitDraftWriter) *OutfitService {
@@ -296,11 +302,38 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 }
 
 func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
+	edit, err := s.EditOutfit(ctx, outfitID, input)
+	return edit.Outfit, err
+}
+
+func (s *OutfitService) EditOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (OutfitEdit, error) {
 	input, err := s.withDefaultName(ctx, input)
 	if err != nil {
-		return Outfit{}, err
+		return OutfitEdit{}, err
 	}
-	return s.updateOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input})
+	outfit, synced, err := s.saveOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input})
+	if err != nil {
+		return OutfitEdit{}, err
+	}
+	return OutfitEdit{Outfit: outfit, WornDays: synced.Days, PreviousItemIDs: synced.PreviousItemIDs}, nil
+}
+
+func (s *OutfitService) RestoreOutfitItems(ctx context.Context, in RestoreOutfitItemsInput) (OutfitWornSync, error) {
+	in.ItemIDs = nonNilUniqueIDs(in.ItemIDs)
+	if len(in.ItemIDs) == 0 {
+		return OutfitWornSync{}, ErrInvalidOutfit
+	}
+	if s.editor == nil {
+		return OutfitWornSync{}, errors.New("outfit editor unavailable")
+	}
+	synced, err := s.editor.RestoreOutfitItems(ctx, in)
+	if errors.Is(err, ErrNotFound) {
+		return OutfitWornSync{}, ErrOutfitNotFound
+	}
+	if err != nil {
+		return OutfitWornSync{}, fmt.Errorf("failed to restore outfit items: %w", err)
+	}
+	return synced, nil
 }
 
 func (s *OutfitService) CreateDraft(ctx context.Context, userID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
@@ -433,20 +466,17 @@ type updateOutfitInput struct {
 }
 
 func (s *OutfitService) updateOutfit(ctx context.Context, in updateOutfitInput) (Outfit, error) {
+	outfit, _, err := s.saveOutfit(ctx, in)
+	return outfit, err
+}
+
+func (s *OutfitService) saveOutfit(ctx context.Context, in updateOutfitInput) (Outfit, OutfitWornSync, error) {
 	input := in.Input
 	positions := make([]int32, len(input.ItemIDs))
 	for i := range input.ItemIDs {
 		positions[i] = int32(i)
 	}
-
-	update := s.queries.UpdateOutfit
-	if in.OnlyDraft {
-		if s.drafts == nil {
-			return Outfit{}, errors.New("outfit draft writer unavailable")
-		}
-		update = s.drafts.UpdateOutfitDraft
-	}
-	row, err := update(ctx, db.UpdateOutfitParams{
+	params := db.UpdateOutfitParams{
 		ID:          in.ID,
 		Name:        input.Name,
 		Description: optionalStringParam(input.Description),
@@ -456,22 +486,36 @@ func (s *OutfitService) updateOutfit(ctx context.Context, in updateOutfitInput) 
 		Positions:   positions,
 		OnlyDraft:   in.OnlyDraft,
 		Publish:     in.Publish,
-	})
+	}
+
+	var row db.UpdateOutfitRow
+	var synced OutfitWornSync
+	var err error
+	switch {
+	case in.OnlyDraft && s.drafts == nil:
+		return Outfit{}, OutfitWornSync{}, errors.New("outfit draft writer unavailable")
+	case in.OnlyDraft:
+		row, err = s.drafts.UpdateOutfitDraft(ctx, params)
+	case s.editor != nil:
+		row, synced, err = s.editor.EditOutfit(ctx, params)
+	default:
+		row, err = s.queries.UpdateOutfit(ctx, params)
+	}
 	if err != nil {
-		if isRowNotFound(err) {
-			return Outfit{}, ErrOutfitNotFound
+		if isRowNotFound(err) || errors.Is(err, ErrNotFound) {
+			return Outfit{}, OutfitWornSync{}, ErrOutfitNotFound
 		}
-		return Outfit{}, fmt.Errorf("failed to update outfit: %w", err)
+		return Outfit{}, OutfitWornSync{}, fmt.Errorf("failed to update outfit: %w", err)
 	}
 
 	outfit := outfitFromRow(db.Outfit(row))
 	outfit.Tags = slices.Sorted(slices.Values(input.Tags))
 	outfit.Items, err = s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
-		return Outfit{}, fmt.Errorf("failed to get outfit items: %w", err)
+		return Outfit{}, OutfitWornSync{}, fmt.Errorf("failed to get outfit items: %w", err)
 	}
 
-	return outfit, nil
+	return outfit, synced, nil
 }
 
 func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {

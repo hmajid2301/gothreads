@@ -777,12 +777,78 @@ func (q *Queries) ListOutfitWearsSince(ctx context.Context, fromDay pgtype.Date)
 	return items, nil
 }
 
+const listOutfitWornEntries = `-- name: ListOutfitWornEntries :many
+SELECT id, worn_on FROM outfit_days
+WHERE outfit_id = $1::uuid AND status = 'worn'
+ORDER BY worn_on, id
+`
+
+type ListOutfitWornEntriesRow struct {
+	ID     uuid.UUID   `json:"id"`
+	WornOn pgtype.Date `json:"worn_on"`
+}
+
+func (q *Queries) ListOutfitWornEntries(ctx context.Context, outfitID uuid.UUID) ([]ListOutfitWornEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitWornEntries, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitWornEntriesRow
+	for rows.Next() {
+		var i ListOutfitWornEntriesRow
+		if err := rows.Scan(&i.ID, &i.WornOn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutfitWornEntryItemIDs = `-- name: ListOutfitWornEntryItemIDs :many
+SELECT DISTINCT w.item_id FROM wear_history w
+JOIN outfit_days d ON d.id = w.calendar_entry_id
+WHERE d.outfit_id = $1::uuid AND d.status = 'worn'
+`
+
+func (q *Queries) ListOutfitWornEntryItemIDs(ctx context.Context, outfitID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOutfitWornEntryItemIDs, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var item_id uuid.UUID
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCalendarDay = `-- name: LockCalendarDay :exec
 SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':' || ($1::date - DATE '2000-01-01')::text, 0))
 `
 
 func (q *Queries) LockCalendarDay(ctx context.Context, wornOn pgtype.Date) error {
 	_, err := q.db.Exec(ctx, lockCalendarDay, wornOn)
+	return err
+}
+
+const lockItemsForWears = `-- name: LockItemsForWears :exec
+SELECT id FROM items WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockItemsForWears(ctx context.Context, itemIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockItemsForWears, itemIds)
 	return err
 }
 

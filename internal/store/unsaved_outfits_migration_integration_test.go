@@ -95,3 +95,34 @@ func TestIntegrationUnsavedOutfitsMigration(t *testing.T) {
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'outfits' AND column_name = 'saved'`).Scan(&columns))
 	assert.Zero(t, columns)
 }
+
+func TestIntegrationUnsavedOutfitsMigrationAfterNoConversion(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.OwnerPool(t, gothreadstest.NewDB(t))
+	gothreadstest.MigrateDownTo(t, pool, 20261227150200)
+	ctx := t.Context()
+	user := createUser(t, pool)
+	tee, jeans := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	for _, id := range []uuid.UUID{tee, jeans} {
+		_, err := pool.Exec(ctx, `INSERT INTO items (id, user_id, name, category) VALUES ($1, $2, 'Grey Tee', 'Tops')`, id, user)
+		require.NoError(t, err)
+	}
+	weekend := uuid.Must(uuid.NewV7())
+	_, err := pool.Exec(ctx, `INSERT INTO outfits (id, user_id, name) VALUES ($1, $2, 'Weekend (17 Dec)')`, weekend, user)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `INSERT INTO outfit_items (outfit_id, item_id, position) VALUES ($1, $2, 0), ($1, $3, 1)`, weekend, tee, jeans)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `INSERT INTO outfit_days (user_id, worn_on, outfit_id, status) VALUES ($1, '2026-12-17', $2, 'planned')`, user, weekend)
+	require.NoError(t, err)
+
+	gothreadstest.MigrateUpToAsOwner(t, pool, 20261230000100)
+	gothreadstest.MigrateUpToAsOwner(t, pool, 20261230000200)
+
+	var outfits, saved int
+	var name string
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE saved), max(name) FROM outfits WHERE user_id = $1`, user).Scan(&outfits, &saved, &name))
+	assert.Equal(t, 1, outfits, "the conversion had nothing to convert, so nothing is created or deleted")
+	assert.Equal(t, 1, saved, "an outfit made before the conversion stays saved, even with a dated name")
+	assert.Equal(t, "Weekend (17 Dec)", name)
+}

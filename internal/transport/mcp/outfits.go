@@ -170,3 +170,29 @@ func (t *tools) deleteOutfit(ctx context.Context, _ *mcp.CallToolRequest, in del
 	}
 	return nil, okOutput{OK: true}, nil
 }
+
+type saveOutfitInput struct {
+	ID   string `json:"id" jsonschema:"UUID of the outfit"`
+	Name string `json:"name,omitempty" jsonschema:"new name; keeps the current one if omitted"`
+}
+
+func (t *tools) saveOutfit(ctx context.Context, _ *mcp.CallToolRequest, in saveOutfitInput) (*mcp.CallToolResult, outfit, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, outfit{}, err
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, outfit{}, err
+	}
+	if utf8.RuneCountInString(in.Name) > maxOutfitName {
+		return nil, outfit{}, fmt.Errorf("%w: name must be at most %d characters", errInvalidInput, maxOutfitName)
+	}
+	if _, err := t.outfits.SaveOutfit(ctx, service.SaveOutfitInput{ID: id, Name: in.Name}); err != nil {
+		return nil, outfit{}, t.toolError(ctx, "save_outfit", err)
+	}
+	saved, err := t.outfits.GetOutfit(ctx, id)
+	if err != nil {
+		return nil, outfit{}, t.toolError(ctx, "save_outfit", err)
+	}
+	return nil, toOutfit(saved), nil
+}

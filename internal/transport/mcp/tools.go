@@ -102,6 +102,7 @@ type outfit struct {
 	Tags        []string `json:"tags,omitempty"`
 	Seasons     []string `json:"seasons,omitempty"`
 	Favourite   bool     `json:"favourite,omitempty"`
+	Saved       bool     `json:"saved"`
 	WornCount   int      `json:"worn_count"`
 	LastWorn    string   `json:"last_worn,omitempty"`
 	Items       []item   `json:"items"`
@@ -282,8 +283,9 @@ func toNetCost(it service.Item) *netCost {
 type listOutfitsInput struct {
 	Tag       string `json:"tag,omitempty"`
 	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
-	Favourite bool   `json:"favourite,omitempty"`
-	Limit     int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+	Favourite      bool   `json:"favourite,omitempty"`
+	IncludeUnsaved bool   `json:"include_unsaved,omitempty" jsonschema:"also list unsaved outfits made from a day's pieces"`
+	Limit          int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
 }
 
 type outfitsOutput struct {
@@ -297,6 +299,9 @@ func (t *tools) listOutfits(ctx context.Context, _ *mcp.CallToolRequest, in list
 		return nil, outfitsOutput{}, err
 	}
 	filter := service.OutfitFilter{Season: season, Favourite: in.Favourite}
+	if in.IncludeUnsaved {
+		filter.Saved = service.OutfitsSavedAndUnsaved
+	}
 	if in.Tag != "" {
 		filter.Tags = []string{in.Tag}
 	}
@@ -968,7 +973,7 @@ func toArchive(it service.Item) *archive {
 func toOutfit(o service.Outfit) outfit {
 	out := outfit{
 		ID: o.ID.String(), Name: o.Name, Description: o.Description, Tags: o.Tags, Seasons: o.Seasons,
-		Favourite: o.Favourite, WornCount: o.WornCount, Items: make([]item, len(o.Items)),
+		Favourite: o.Favourite, Saved: !o.Unsaved, WornCount: o.WornCount, Items: make([]item, len(o.Items)),
 	}
 	if !o.LastWorn.IsZero() {
 		out.LastWorn = o.LastWorn.Format(time.DateOnly)

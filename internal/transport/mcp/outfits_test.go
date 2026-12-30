@@ -231,3 +231,68 @@ func TestUnitMCPDeleteOutfit(t *testing.T) {
 
 	runToolCases(t, userID, tests)
 }
+
+func TestUnitMCPListOutfitsUnsaved(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	saved := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Office"}
+	unsaved := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee + Chinos", Unsaved: true}
+
+	tests := []toolCase{
+		{
+			name: "lists saved outfits by default", tool: "list_outfits", args: `{}`,
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{}).Return([]service.Outfit{saved}, nil)
+			},
+			wantJSON: []string{`"name":"Office","saved":true`},
+			wantNot:  []string{"Grey Tee"},
+		},
+		{
+			name: "include_unsaved adds unsaved outfits", tool: "list_outfits", args: `{"include_unsaved":true}`,
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{Saved: service.OutfitsSavedAndUnsaved}).Return([]service.Outfit{saved, unsaved}, nil)
+			},
+			wantJSON: []string{`"name":"Office","saved":true`, `"name":"Grey Tee + Chinos","saved":false`},
+		},
+	}
+
+	runToolCases(t, userID, tests)
+}
+
+func TestUnitMCPSaveOutfit(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+
+	tests := []toolCase{
+		{name: "needs write scope", tool: "save_outfit", args: fmt.Sprintf(`{"id":%q}`, outfitID), wantError: "lacks the write scope"},
+		{
+			name: "saves and renames the outfit", scopes: writeScope, tool: "save_outfit", args: fmt.Sprintf(`{"id":%q,"name":"Chinos Friday"}`, outfitID),
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().SaveOutfit(mock.Anything, service.SaveOutfitInput{ID: outfitID, Name: "Chinos Friday"}).Return(service.Outfit{ID: outfitID, Name: "Chinos Friday"}, nil)
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Chinos Friday"}, nil)
+			},
+			wantJSON: []string{`"name":"Chinos Friday","saved":true`},
+		},
+		{
+			name: "keeps the name when none is sent", scopes: writeScope, tool: "save_outfit", args: fmt.Sprintf(`{"id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().SaveOutfit(mock.Anything, service.SaveOutfitInput{ID: outfitID}).Return(service.Outfit{ID: outfitID, Name: "Grey Tee + Chinos"}, nil)
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Grey Tee + Chinos"}, nil)
+			},
+			wantJSON: []string{`"name":"Grey Tee + Chinos","saved":true`},
+		},
+		{
+			name: "a missing outfit is not found", scopes: writeScope, tool: "save_outfit", args: fmt.Sprintf(`{"id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.outfits.EXPECT().SaveOutfit(mock.Anything, mock.Anything).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantError: "outfit not found",
+		},
+		{name: "bad id", scopes: writeScope, tool: "save_outfit", args: `{"id":"office"}`, wantError: `"office" is not a valid id`},
+	}
+
+	runToolCases(t, userID, tests)
+}

@@ -44,6 +44,7 @@ type OutfitService interface {
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
+	SaveOutfit(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error)
 }
 
 type CalendarService interface {
@@ -264,7 +265,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.getItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "list_outfits", Annotations: readOnly,
-		Description: "List saved outfits, optionally filtered by tag, season or favourites.",
+		Description: "List saved outfits, optionally filtered by tag, season or favourites. include_unsaved adds the unsaved outfits made from a day's pieces.",
 	}, t.listOutfits)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_outfit", Annotations: readOnly,
@@ -308,6 +309,10 @@ func (t *tools) register(srv *mcp.Server) {
 		Description: "Permanently delete an outfit that was never worn. This can't be undone. The outfit also comes off every calendar day it was planned on " +
 			"and out of trip plans, and its outfit photos and share links are deleted. Its items stay. Requires write access.",
 	}, t.deleteOutfit)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "save_outfit", Annotations: write("Save outfit", true),
+		Description: "Save an unsaved outfit (one made from a day's pieces) so it shows in Outfits, optionally renaming it. Its calendar days stay linked. Requires write access.",
+	}, t.saveOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
 		Description: "Add an outfit to a calendar day: future days are planned, today or earlier are marked worn. Outfits already on the day stay, and the day's main outfit stays main (is_main in the response says whether this outfit is the main one); adding an outfit that is already there changes nothing, except that a planned one for today or earlier is marked worn. " +

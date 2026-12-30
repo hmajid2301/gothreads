@@ -311,6 +311,72 @@ func (_c *MockOutfitService_GetOutfit_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// SaveOutfit provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) SaveOutfit(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveOutfit")
+	}
+
+	var r0 service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SaveOutfitInput) (service.Outfit, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SaveOutfitInput) service.Outfit); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SaveOutfitInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_SaveOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveOutfit'
+type MockOutfitService_SaveOutfit_Call struct {
+	*mock.Call
+}
+
+// SaveOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SaveOutfitInput
+func (_e *MockOutfitService_Expecter) SaveOutfit(ctx any, in any) *MockOutfitService_SaveOutfit_Call {
+	return &MockOutfitService_SaveOutfit_Call{Call: _e.mock.On("SaveOutfit", ctx, in)}
+}
+
+func (_c *MockOutfitService_SaveOutfit_Call) Run(run func(ctx context.Context, in service.SaveOutfitInput)) *MockOutfitService_SaveOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SaveOutfitInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SaveOutfitInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_SaveOutfit_Call) Return(outfit service.Outfit, err error) *MockOutfitService_SaveOutfit_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitService_SaveOutfit_Call) RunAndReturn(run func(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error)) *MockOutfitService_SaveOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetFavourite provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error) {
 	ret := _mock.Called(ctx, outfitID, favourite)

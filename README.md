@@ -80,7 +80,7 @@ Some features are optional and stay off until you set their variables:
 
 ## MCP server
 
-Set `GOTHREADS_MCP_ENABLED=true` and `GOTHREADS_MCP_RESOURCE_URL` to serve an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`. Claude Code, Cursor, pi and other clients can then search the wardrobe, plan outfits and log wears for the signed-in user. Each tool describes its inputs to the client.
+Set `GOTHREADS_MCP_ENABLED=true` and `GOTHREADS_MCP_RESOURCE_URL` to serve an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`. Claude Code, Cursor, pi and other clients can then search the wardrobe, plan outfits and trips, and log wears for the signed-in user. Each tool describes its inputs to the client.
 
 Image search and look-alike tools appear only when visual search is on. Some write tools delete permanently: outfits, wears, item photos, wishlist entries and collections. Items and repairs are never deleted; archiving hides an item.
 

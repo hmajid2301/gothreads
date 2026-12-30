@@ -21,7 +21,7 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	createItemViaAPI(t, page, "Modal Loafers", "Shoes")
 
 	tomorrow := pinNow(t, page).Truncate(24*time.Hour).AddDate(0, 0, 1)
-	calendarURL := fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, tomorrow.Format(time.DateOnly))
+	calendarURL := fmt.Sprintf("%s/calendar?date=%s", webappURL, tomorrow.Format(time.DateOnly))
 	gotoAndWait(t, page, calendarURL)
 	waitForAlpine(t, page)
 	waitForCalendarIdle(t, page)
@@ -54,7 +54,7 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 
 	toast := page.Locator("#toast-container")
 	require.NoError(t, expect.Locator(modal).Not().ToBeVisible())
-	require.NoError(t, expect.Locator(panel).Not().ToBeVisible())
+	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Modal Monday"))
 	require.NoError(t, expect.Locator(toast).ToContainText(fmt.Sprintf("Saved Modal Monday to Outfits and planned it for %s", tomorrow.Format("Mon 2 Jan"))))
 	require.NoError(t, expect.Locator(cell).ToContainText("Modal Monday"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Worn"))

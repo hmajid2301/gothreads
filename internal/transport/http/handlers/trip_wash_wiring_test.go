@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
@@ -59,9 +60,9 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 	trip := uuid.Must(uuid.NewV7())
 	cal := mocks.NewMockCalendarService(t)
 	trips := mocks.NewMockCalendarTrips(t)
-	from, to := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)
+	from, to := time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
 	cal.EXPECT().ListRange(mock.Anything, from, to).Return(nil, nil)
-	cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+	cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
 	trips.EXPECT().Spans(mock.Anything, userID, from, to).Return([]service.TripSpan{{
 		ID: trip, Destination: "Lisbon", Depart: time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC), Return: time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC),
 	}}, nil)
@@ -71,11 +72,12 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 	})
 
 	w := httptest.NewRecorder()
-	handler.ShowCalendar(w, authedRequest(t, http.MethodGet, "/calendar?month=2027-01", nil, userID))
+	req := authedRequest(t, http.MethodGet, "/calendar?date=2027-01-07", nil, userID)
+	handler.ShowCalendar(w, req.WithContext(clock.WithNow(req.Context(), time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))))
 
 	require.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
 	assert.Equal(t, 1, strings.Count(body, "✈ Lisbon"))
-	assert.Equal(t, 5, strings.Count(body, `title="Lisbon trip"`))
+	assert.Equal(t, 4, strings.Count(body, `title="Lisbon trip"`))
 	assert.Contains(t, body, `href="/trips/`+trip.String()+`"`)
 }

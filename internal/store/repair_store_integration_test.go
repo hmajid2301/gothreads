@@ -333,7 +333,7 @@ func TestIntegrationRepairConflicts(t *testing.T) {
 		{
 			name: "within range", until: toDate(2027, time.January, 6),
 			want: []service.RepairConflict{
-				{Date: toDate(2027, time.January, 2), Kind: "calendar", Label: "Sat 2 Jan · Office", URL: "/calendar?view=week&date=2027-01-02"},
+				{Date: toDate(2027, time.January, 2), Kind: "calendar", Label: "Sat 2 Jan · Office", URL: "/calendar?date=2027-01-02"},
 				{Date: toDate(2027, time.January, 5), Kind: "trip_day", Label: "Tue 5 Jan · Lisbon", URL: fmt.Sprintf("/trips/%s", lisbon)},
 				{Date: toDate(2027, time.January, 6), Kind: "trip_day", Label: "Wed 6 Jan · Lisbon", URL: fmt.Sprintf("/trips/%s", lisbon)},
 				{Kind: "trip_bag", Label: "Packed for Lisbon (4–9 Jan)", URL: fmt.Sprintf("/trips/%s", lisbon)},
@@ -342,7 +342,7 @@ func TestIntegrationRepairConflicts(t *testing.T) {
 		{
 			name: "open ended from a later day", from: toDate(2027, time.January, 10),
 			want: []service.RepairConflict{
-				{Date: toDate(2027, time.January, 20), Kind: "calendar", Label: "Wed 20 Jan · Weekend", URL: "/calendar?view=week&date=2027-01-20"},
+				{Date: toDate(2027, time.January, 20), Kind: "calendar", Label: "Wed 20 Jan · Weekend", URL: "/calendar?date=2027-01-20"},
 				{Kind: "trip_bag", Label: "Packed for Rome (25–27 Jan)", URL: fmt.Sprintf("/trips/%s", rome)},
 			},
 		},

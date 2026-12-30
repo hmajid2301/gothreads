@@ -46,7 +46,7 @@ func tripExtraData(category string) string {
 }
 
 func tripSwapURL(day time.Time) string {
-	return fmt.Sprintf("/calendar?view=week&date=%s", day.Format(time.DateOnly))
+	return CalendarWeekLink(day)
 }
 
 func tripLaundry(v TripView) templ.Component {

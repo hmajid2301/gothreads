@@ -35,7 +35,7 @@ func TestUnitDayCellNotConfirmed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.DayCell(pages.DayCellInput{Day: tt.entry.Day, Today: today, InMonth: true, Entries: []service.OutfitDay{tt.entry}}))
+			html := render(t, pages.DayCell(pages.DayCellInput{Day: tt.entry.Day, Today: today, Entries: []service.OutfitDay{tt.entry}}))
 
 			if tt.want {
 				assert.Contains(t, html, "Not confirmed")

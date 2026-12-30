@@ -505,7 +505,7 @@ func TestUnitRepairHandler(t *testing.T) {
 			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Conflicts },
 			setup: func(m repairMocks) {
 				m.repairs.EXPECT().RepairConflicts(mock.Anything, service.RepairConflictsInput{ItemID: itemID, From: &today}).Return([]service.RepairConflict{
-					{Date: &due, Kind: service.RepairConflictCalendar, Label: "Thu 17 Dec · Office", URL: "/calendar?view=week&date=2026-12-17"},
+					{Date: &due, Kind: service.RepairConflictCalendar, Label: "Thu 17 Dec · Office", URL: "/calendar?date=2026-12-17"},
 					{Kind: service.RepairConflictTripBag, Label: "Packed for Lisbon (4–9 Jan)", URL: "/trips/abc"},
 				}, nil)
 			},
@@ -516,7 +516,7 @@ func TestUnitRepairHandler(t *testing.T) {
 			call: func(h *handlers.RepairHandler) http.HandlerFunc { return h.Conflicts },
 			setup: func(m repairMocks) {
 				m.repairs.EXPECT().RepairConflicts(mock.Anything, service.RepairConflictsInput{ItemID: itemID, From: &today}).Return([]service.RepairConflict{
-					{Date: &due, Kind: service.RepairConflictCalendar, Label: "Thu 17 Dec · Office", URL: "/calendar?view=week&date=2026-12-17"},
+					{Date: &due, Kind: service.RepairConflictCalendar, Label: "Thu 17 Dec · Office", URL: "/calendar?date=2026-12-17"},
 				}, nil)
 			},
 			wantIn: []string{"Affected days", "Thu 17 Dec · Office"},
@@ -578,7 +578,7 @@ func TestUnitRepairHandler_List(t *testing.T) {
 	away := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemID: uuid.Must(uuid.NewV7()), ItemName: "Brown Work Boots", Kind: "shoe_repair", Description: "Resole", DroppedOn: &today, DueOn: &later}
 	done := service.Repair{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Heel tips", DoneOn: &today}
 	planned := today.AddDate(0, 0, 3)
-	conflicts := map[uuid.UUID][]service.RepairConflict{away.ID: {{Date: &planned, Kind: service.RepairConflictCalendar, Label: "Tue 15 Dec · Office", URL: "/calendar?view=week&date=2026-12-15"}}}
+	conflicts := map[uuid.UUID][]service.RepairConflict{away.ID: {{Date: &planned, Kind: service.RepairConflictCalendar, Label: "Tue 15 Dec · Office", URL: "/calendar?date=2026-12-15"}}}
 	gbp := func(minor int64) service.Money { return service.Money{Minor: minor, Currency: "GBP"} }
 	spend := service.RepairYearSpend{
 		Year: 2026, Currency: "GBP", Total: gbp(15700), Jobs: 5, Months: [12]int64{0: 3500, 5: 12200},

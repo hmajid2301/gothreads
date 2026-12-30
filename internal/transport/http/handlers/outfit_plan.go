@@ -195,7 +195,7 @@ func (h *OutfitHandler) finishCreate(w http.ResponseWriter, r *http.Request, out
 			}
 			message.Kind = flash.OutfitReusedPlanFailed
 		} else {
-			redirect = fmt.Sprintf("/calendar?month=%s", day.Format("2006-01"))
+			redirect = pages.CalendarWeekLink(day)
 			toast = fmt.Sprintf("%s outfit created and added to %s!", outfit.Name, day.Format("Mon 2 Jan"))
 			message = flash.Message{Kind: flash.OutfitReusedPlanned, IDs: []uuid.UUID{outfit.ID}}
 		}
@@ -243,7 +243,7 @@ func (h *OutfitHandler) finishInCalendar(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	// Closing the modal detaches the form, so the calendar events go first, before the swap.
-	setTrigger(ctx, w, triggerInput{header: "HX-Trigger", events: map[string]any{calendarDayChanged: true, calendarOutfitBuilt: true}})
+	setTrigger(ctx, w, triggerInput{header: "HX-Trigger", events: map[string]any{calendarDayChanged: true}})
 	setTrigger(ctx, w, triggerInput{header: "HX-Trigger-After-Settle", events: map[string]any{
 		"builder-modal-saved": map[string]string{"day": build.day.Format(time.DateOnly)},
 	}})

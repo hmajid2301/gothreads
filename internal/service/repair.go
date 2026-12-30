@@ -385,7 +385,7 @@ func repairConflict(row RepairConflictRow) RepairConflict {
 		if row.Name != "" {
 			label = fmt.Sprintf("%s · %s", label, row.Name)
 		}
-		return RepairConflict{Date: row.Date, Kind: row.Kind, Label: label, URL: fmt.Sprintf("/calendar?view=week&date=%s", row.Date.Format(time.DateOnly))}
+		return RepairConflict{Date: row.Date, Kind: row.Kind, Label: label, URL: fmt.Sprintf("/calendar?date=%s", row.Date.Format(time.DateOnly))}
 	case RepairConflictTripDay:
 		return RepairConflict{Date: row.Date, Kind: row.Kind, Label: fmt.Sprintf("%s · %s", row.Date.Format("Mon 2 Jan"), row.Name), URL: tripURL}
 	default:

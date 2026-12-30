@@ -1,0 +1,120 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+)
+
+templ calendarMonthCard(in CalendarMonthInput) {
+	<section
+		aria-labelledby="calendar-month-title"
+		x-data="{ open: true }"
+		class="rounded-card border-border bg-card shadow-card border-3 p-3 md:p-4"
+	>
+		@CalendarMonth(in)
+	</section>
+}
+
+templ CalendarMonth(in CalendarMonthInput) {
+	<div
+		id="calendar-month"
+		hx-get={ in.url(in.Month) }
+		hx-trigger="calendar-day-changed from:body, calendar-days-filled from:body"
+		hx-swap="outerHTML"
+		class="flex flex-col gap-2"
+	>
+		<div class="flex items-center gap-2">
+			<h2 id="calendar-month-title" class="text-foreground text-base font-bold">{ in.Month.Format("January 2006") }</h2>
+			<nav aria-label="Month" class="ml-auto flex items-center gap-1.5" :class="{ 'max-xl:hidden': !open }">
+				@monthStep(in, -1)
+				@monthStep(in, 1)
+			</nav>
+			<button
+				type="button"
+				@click="open = !open"
+				:aria-expanded="open.toString()"
+				aria-expanded="true"
+				aria-controls="calendar-month-body"
+				:class="{ 'ml-auto': !open }"
+				class="border-border bg-card text-foreground hover:bg-surface flex size-10 cursor-pointer items-center justify-center rounded-full border-2 font-bold shadow-sm md:size-8 xl:hidden"
+			>
+				<span class="sr-only">Show the month</span>
+				<span aria-hidden="true" :class="{ 'rotate-180': !open }" class="transition-transform">▴</span>
+			</button>
+		</div>
+		<div id="calendar-month-body" :class="{ 'max-xl:hidden': !open }" class="flex flex-col gap-1">
+			<div aria-hidden="true" class="text-muted-foreground text-2xs grid grid-cols-7 text-center font-semibold tracking-wider uppercase">
+				for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+					<span>{ wd[:1] }</span>
+				}
+			</div>
+			for _, week := range in.weeks() {
+				<div
+					class={ monthWeekClass(week.Shown) }
+					if week.Shown {
+						data-shown-week
+					}
+				>
+					for _, d := range week.Days {
+						@monthDayLink(d, week.Shown)
+					}
+				</div>
+			}
+			@calendarLegend()
+		</div>
+	</div>
+}
+
+templ monthStep(in CalendarMonthInput, dir int) {
+	{{ month := in.Month.AddDate(0, dir, 0) }}
+	<a
+		href={ templ.SafeURL(CalendarWeekLink(month)) }
+		hx-get={ in.url(month) }
+		hx-target="#calendar-month"
+		hx-swap="outerHTML"
+		if dir < 0 {
+			aria-label={ fmt.Sprintf("Previous month, %s", month.Format("January")) }
+		} else {
+			aria-label={ fmt.Sprintf("Next month, %s", month.Format("January")) }
+		}
+		class="border-border bg-card text-foreground hover:bg-surface flex size-10 items-center justify-center rounded-full border-2 font-bold shadow-sm md:size-8"
+	>
+		if dir < 0 {
+			←
+		} else {
+			→
+		}
+	</a>
+}
+
+templ monthDayLink(d monthDay, shown bool) {
+	{{ href := CalendarDayLink(d.Day) }}
+	<a
+		href={ templ.SafeURL(href) }
+		hx-get={ href }
+		hx-select="#calendar-page"
+		hx-target="#calendar-page"
+		hx-swap="outerHTML"
+		hx-push-url="true"
+		data-month-day={ d.Day.Format(time.DateOnly) }
+		aria-label={ monthDayLabel(d) }
+		if d.Today {
+			aria-current="date"
+		}
+		class="hover:bg-surface flex flex-col items-center gap-0.5 rounded-lg py-1 text-xs"
+	>
+		<span class={ monthDateClass(d, shown) }>{ d.Day.Format("2") }</span>
+		<span aria-hidden="true" data-day-status={ d.Status.label() } class={ d.Status.markClass(shown) }>{ d.Status.mark() }</span>
+	</a>
+}
+
+templ calendarLegend() {
+	<ul aria-label="Calendar key" class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs">
+		for _, s := range []monthStatus{monthWorn, monthPlanned, monthAttention} {
+			<li class="flex items-center gap-1.5">
+				<span aria-hidden="true" class={ s.markClass(false) }>{ s.mark() }</span>
+				{ s.label() }
+			</li>
+		}
+	</ul>
+}

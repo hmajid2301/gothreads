@@ -214,7 +214,7 @@ templ dayPaneSteps(in DayPaneInput) {
 templ dayPaneStep(in DayPaneInput, dir int) {
 	{{ day := in.Day.AddDate(0, 0, dir) }}
 	<a
-		href={ templ.SafeURL(CalendarDayLink(day, in.Week)) }
+		href={ templ.SafeURL(CalendarDayLink(day)) }
 		data-day-step={ fmt.Sprint(dir) }
 		if in.inView(day) {
 			hx-get={ CalendarDayEditorURL(day, in.Week) }

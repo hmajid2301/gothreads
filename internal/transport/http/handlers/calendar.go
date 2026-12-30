@@ -63,9 +63,8 @@ type CalendarOccasions interface {
 }
 
 const (
-	calendarDayChanged  = "calendar-day-changed"
-	calendarDaysFilled  = "calendar-days-filled"
-	calendarOutfitBuilt = "calendar-outfit-built"
+	calendarDayChanged = "calendar-day-changed"
+	calendarDaysFilled = "calendar-days-filled"
 )
 
 const forecastWindowDays = 7
@@ -140,16 +139,65 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 }
 
 func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if to, ok := weekURL(r.URL.Query(), clock.Today(ctx)); ok {
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
+		return
+	}
 	view, ok := h.calendarView(w, r)
 	if !ok {
 		return
 	}
-	view.Trips = h.tripSpans(r.Context(), view.Grid[0], view.Grid[len(view.Grid)-1])
-	if view.Week {
-		view.Glance, view.ShowGlance = h.glanceDays(r.Context(), view.Anchor)
-		view.Tries = h.weekTries(r.Context(), view)
-	}
+	view.Trips = h.tripSpans(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
+	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
+	view.Tries = h.weekTries(ctx, view)
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) ShowMonth(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today := clock.Today(ctx)
+	month, ok := h.parseMonth(w, r, firstOfMonth(today))
+	if !ok {
+		return
+	}
+	week, err := parseOptionalDate(r.URL.Query().Get("week"), today)
+	if err != nil {
+		http.Error(w, "Invalid date", http.StatusBadRequest)
+		return
+	}
+	in := h.calendarMonth(ctx, pages.CalendarMonthInput{Month: month, Week: pages.WeekGrid(week)[0], Today: today})
+	templ.Handler(pages.CalendarMonth(in)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) calendarMonth(ctx context.Context, in pages.CalendarMonthInput) pages.CalendarMonthInput {
+	grid := pages.MonthGrid(in.Month)
+	days, err := h.calendar.ListRange(ctx, grid[0], grid[len(grid)-1])
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days for the small month", slog.Any("error", err))
+	}
+	in.Days = days
+	return in
+}
+
+// weekURL maps links from before the calendar was week-only onto the week they point into.
+func weekURL(q url.Values, today time.Time) (string, bool) {
+	if !q.Has("view") && !q.Has("month") {
+		return "", false
+	}
+	week := url.Values{}
+	for _, key := range []string{"date", "day"} {
+		if v := q.Get(key); v != "" {
+			week.Set(key, v)
+		}
+	}
+	if month, err := time.Parse("2006-01", q.Get("month")); err == nil && len(week) == 0 && !month.Equal(firstOfMonth(today)) {
+		week.Set("date", month.Format(time.DateOnly))
+	}
+	if len(week) == 0 {
+		return "/calendar", true
+	}
+	return fmt.Sprintf("/calendar?%s", week.Encode()), true
 }
 
 func (h *CalendarHandler) weekTries(ctx context.Context, view pages.CalendarView) map[string]service.OutfitSuggestion {
@@ -174,16 +222,6 @@ func (h *CalendarHandler) weekTries(ctx context.Context, view pages.CalendarView
 	return tries
 }
 
-func (h *CalendarHandler) glanceDays(ctx context.Context, anchor time.Time) ([]service.OutfitDay, bool) {
-	grid := pages.MonthGrid(firstOfMonth(anchor))
-	days, err := h.calendar.ListRange(ctx, grid[0], grid[len(grid)-1])
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list calendar days for the month glance", slog.Any("error", err))
-		return nil, false
-	}
-	return days, true
-}
-
 func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
 	view, ok := h.calendarView(w, r)
 	if !ok {
@@ -196,41 +234,24 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 	ctx := r.Context()
 	today := clock.Today(ctx)
 
-	view := pages.CalendarView{Today: today, Week: weekRequested(r.URL.Query())}
-	focus := today
+	view := pages.CalendarView{Today: today}
 	picked, err := parseOptionalDate(r.URL.Query().Get("day"), time.Time{})
 	if err != nil {
 		http.Error(w, "Invalid date", http.StatusBadRequest)
 		return view, false
 	}
-	if view.Week {
-		fallback := today
-		if !picked.IsZero() {
-			fallback, focus = picked, picked
-		}
-		day, err := parseOptionalDate(r.URL.Query().Get("date"), fallback)
-		if err != nil {
-			http.Error(w, "Invalid date", http.StatusBadRequest)
-			return view, false
-		}
-		view.Anchor = day
-		view.Grid = pages.WeekGrid(day)
-	} else {
-		fallback := today
-		if !picked.IsZero() {
-			fallback = picked
-		}
-		month, ok := h.parseMonth(w, r, firstOfMonth(fallback))
-		if !ok {
-			return view, false
-		}
-		view.Anchor = month
-		view.Grid = pages.MonthGrid(month)
-		if !picked.IsZero() && picked.Year() == month.Year() && picked.Month() == month.Month() {
-			focus = picked
-		}
+	fallback := today
+	if !picked.IsZero() {
+		fallback = picked
 	}
-	view.Selected = selectedDay(view, focus)
+	anchor, err := parseOptionalDate(r.URL.Query().Get("date"), fallback)
+	if err != nil {
+		http.Error(w, "Invalid date", http.StatusBadRequest)
+		return view, false
+	}
+	view.Anchor = anchor
+	view.Grid = pages.WeekGrid(anchor)
+	view.Selected = selectedDay(view.Grid, picked, today)
 	view.Open = !picked.IsZero() && view.Selected.Equal(picked)
 
 	days, err := h.calendar.ListRange(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
@@ -358,7 +379,7 @@ func (h *CalendarHandler) ShowWarnings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.CalendarWarnings(pages.CalendarWarningsInput{
-		From: from, To: to, Today: clock.Today(ctx), Week: isWeekView(r), Days: days, Forecast: forecast,
+		From: from, To: to, Today: clock.Today(ctx), Days: days, Forecast: forecast,
 	})).ServeHTTP(w, r)
 }
 
@@ -382,26 +403,13 @@ func firstOfMonth(day time.Time) time.Time {
 	return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-func weekRequested(q url.Values) bool {
-	switch q.Get("view") {
-	case "week":
-		return true
-	case "month":
-		return false
-	}
-	return q.Get("month") == "" && q.Get("day") == ""
-}
-
-func selectedDay(view pages.CalendarView, today time.Time) time.Time {
-	for _, d := range view.Grid {
-		if d.Equal(today) {
-			return today
+func selectedDay(grid []time.Time, picked, today time.Time) time.Time {
+	for _, focus := range []time.Time{picked, today} {
+		if slices.ContainsFunc(grid, focus.Equal) {
+			return focus
 		}
 	}
-	if view.Week {
-		return view.Grid[0]
-	}
-	return view.Anchor
+	return grid[0]
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
@@ -513,7 +521,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	recordTaste(ctx, h.taste, signals...)
-	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}
+	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, OOB: true, Trip: h.tripOn(ctx, day)}
 	if entries, err := h.calendar.GetEntries(ctx, day); err == nil {
 		cell.Entries = entries
 	} else {
@@ -583,7 +591,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OutfitDay: &od, OOB: true, Trip: h.tripOn(ctx, day)}),
 		toast,
 	)).ServeHTTP(w, r)
 }
@@ -651,7 +659,7 @@ func (h *CalendarHandler) renderDayCellUpdate(w http.ResponseWriter, r *http.Req
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
 		return
 	}
-	cell := pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day), Entries: entries})
+	cell := pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OOB: true, Trip: h.tripOn(ctx, day), Entries: entries})
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(cell, components.Toast("Occasions updated", components.ToastSuccess))).ServeHTTP(w, r)
 }
@@ -703,7 +711,7 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OOB: true, Trip: h.tripOn(ctx, day)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

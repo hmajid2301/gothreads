@@ -171,7 +171,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 		notInBody   []string
 	}{
 		{
-			name:  "a month drawer swap redraws the drawer and the month cell",
+			name:  "a drawer swap from outside the calendar still redraws the week cell",
 			query: "?panel=1",
 			setupMock: func(deps conflictDeps) {
 				deps.cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{after}, nil)
@@ -182,10 +182,10 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			wantTrigger: "calendar-day-changed",
 			wantInBody: []string{
 				`id="day-editor" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
-				`id="day-2026-12-25" hx-swap-oob="true"`, "md:min-h-24", "Swapped · now Rainy Commute", ">Undo</button>",
+				`id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-56", "Swapped · now Rainy Commute", ">Undo</button>",
 				fmt.Sprintf(`/calendar/entries/%s/items?panel=1"`, entryID), undoVals,
 			},
-			notInBody: []string{"day-panel", "lg:min-h-64"},
+			notInBody: []string{"day-panel"},
 		},
 		{
 			name:  "a week drawer swap keeps the week cell and the week query",
@@ -198,10 +198,9 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			},
 			wantTrigger: "calendar-day-changed",
 			wantInBody: []string{
-				`id="day-editor" hx-swap-oob="innerHTML"`, `id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-64",
+				`id="day-editor" hx-swap-oob="innerHTML"`, `id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-56",
 				fmt.Sprintf(`/calendar/entries/%s/items?panel=1&amp;view=week`, entryID),
 			},
-			notInBody: []string{"md:min-h-24"},
 		},
 		{
 			name:        "drawer swap closes the drawer and leaves the panel out",

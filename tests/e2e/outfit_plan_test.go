@@ -30,11 +30,11 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 
 	require.NoError(t, expect.Locator(modal).Not().ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Saved Planned Ahead to Outfits and planned it for %s", day.Format("Mon 2 Jan"))))
-	require.NoError(t, expect.Locator(dayPanel(page)).Not().ToBeVisible())
+	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Planned Ahead"))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned Ahead"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?month=%s$`, day.Format("2006-01")))))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned]")).ToHaveCount(1))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?date=%s$`, day.Format(time.DateOnly)))))
 }
 
 func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {
@@ -52,9 +52,9 @@ func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#builder-reuse-notice")).ToContainText("Original Plan"))
 	submitNewOutfit(t, page)
 
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?month=%s$`, day.Format("2006-01")))))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?date=%s$`, day.Format(time.DateOnly)))))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText("Original Plan"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned]")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Added your existing outfit to the calendar"))
 }

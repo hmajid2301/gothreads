@@ -67,18 +67,18 @@ func TestUnitCalendarTripBand(t *testing.T) {
 	}{
 		{
 			name: "first trip day shows the chip",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon", First: true}},
+			in:   pages.DayCellInput{Day: day, Today: today, Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon", First: true}},
 			want: []string{"bg-info", "✈ Lisbon", `href="/trips/` + trip.String() + `"`},
 		},
 		{
 			name:    "later trip day has the band only",
-			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon"}},
+			in:      pages.DayCellInput{Day: day, Today: today, Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon"}},
 			want:    []string{"bg-info", `title="Lisbon trip"`},
 			missing: []string{"✈ Lisbon"},
 		},
 		{
 			name:    "day outside a trip",
-			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true},
+			in:      pages.DayCellInput{Day: day, Today: today},
 			missing: []string{"bg-info", "✈"},
 		},
 	} {

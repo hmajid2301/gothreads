@@ -20,7 +20,7 @@ func TestE2ECalendar_TryOnTheBoardPlansAndUndoes(t *testing.T) {
 
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	monday := today.AddDate(0, 0, 14-(int(today.Weekday())+6)%7)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, monday.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, monday.Format(time.DateOnly)))
 	waitForCalendarIdle(t, page)
 	tries := page.Locator("[data-try]")
 	require.NoError(t, expect.Locator(tries).ToHaveCount(2))

@@ -35,10 +35,7 @@ func UndoEntryURL(day time.Time, week bool, id uuid.UUID, suffix string) string 
 	return fmt.Sprintf("/calendar/days/%s/entries/%s%s%s&undo=1", day.Format(time.DateOnly), id, suffix, paneQuery(week, true))
 }
 
-func CalendarDayLink(day time.Time, week bool) string {
-	if week {
-		return fmt.Sprintf("/calendar?view=week&day=%s", day.Format(time.DateOnly))
-	}
+func CalendarDayLink(day time.Time) string {
 	return fmt.Sprintf("/calendar?day=%s", day.Format(time.DateOnly))
 }
 

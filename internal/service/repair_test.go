@@ -381,7 +381,7 @@ func TestUnitRepairService(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, got, 3)
 		assert.Equal(t, "Sun 20 Dec · Office", got[0].Label)
-		assert.Equal(t, "/calendar?view=week&date=2026-12-20", got[0].URL)
+		assert.Equal(t, "/calendar?date=2026-12-20", got[0].URL)
 		assert.Equal(t, "Sun 20 Dec · Lisbon", got[1].Label)
 		assert.Equal(t, "Packed for Lisbon (4–9 Jan)", got[2].Label)
 		assert.Nil(t, got[2].Date)

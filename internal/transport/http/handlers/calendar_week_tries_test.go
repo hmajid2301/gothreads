@@ -75,7 +75,7 @@ func TestUnitCalendarHandler_WeekTries(t *testing.T) {
 				})).Return(map[string]service.OutfitSuggestion{"2027-01-02": {Outfit: airport, Reason: "Last worn 63 days ago"}}, nil)
 			}
 
-			req := authedRequest(t, http.MethodGet, "/calendar?view=week&date=2026-12-29", nil, uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodGet, "/calendar?date=2026-12-29", nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
 			w := httptest.NewRecorder()
 			handler.ShowCalendar(w, req)

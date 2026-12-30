@@ -37,7 +37,7 @@ func TestUnitOutfitBuilderReuseSave(t *testing.T) {
 		wantFlash     flash.Kind
 	}{
 		{name: "create reuses", wantRedirect: fmt.Sprintf("/outfits/%s", originalID), wantFlash: "outfit_reused"},
-		{name: "publish reuses and plans", publish: true, day: "2030-10-12", wantRedirect: "/calendar?month=2030-10", wantFlash: "outfit_reused_planned"},
+		{name: "publish reuses and plans", publish: true, day: "2030-10-12", wantRedirect: "/calendar?date=2030-10-12", wantFlash: "outfit_reused_planned"},
 		{name: "failed plan still opens original", day: "2030-10-12", planningError: assert.AnError, wantRedirect: fmt.Sprintf("/outfits/%s", originalID), wantFlash: "outfit_reused_plan_failed"},
 		{name: "create explicitly allows copy", allow: "true", wantDuplicate: true, wantRedirect: fmt.Sprintf("/outfits/%s", newID)},
 		{name: "publish explicitly allows copy", publish: true, allow: "true", wantDuplicate: true, wantRedirect: fmt.Sprintf("/outfits/%s", newID)},

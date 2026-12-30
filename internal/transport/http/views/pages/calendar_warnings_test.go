@@ -25,7 +25,7 @@ func TestUnitDayWarnings(t *testing.T) {
 	}{
 		{
 			name: "week chip is pink when something blocks the plan and lists each problem on phones",
-			in:   pages.DayWarningsInput{Day: day, Week: true, Warnings: []service.DayWarning{washing, streak}},
+			in:   pages.DayWarningsInput{Day: day, Warnings: []service.DayWarning{washing, streak}},
 			want: []string{
 				`id="day-warnings-2026-12-30"`, "data-day-warnings", "border-border bg-accent text-ink", "⚠ 2",
 				"2 problems with this plan: White Crew Tee in the wash · Dark Jeans 3 days running", "lg:hidden", "💡", "Dark Jeans 3 days running",
@@ -34,21 +34,15 @@ func TestUnitDayWarnings(t *testing.T) {
 		},
 		{
 			name:    "advice alone is yellow",
-			in:      pages.DayWarningsInput{Day: day, Week: true, Warnings: []service.DayWarning{streak}, OOB: true},
+			in:      pages.DayWarningsInput{Day: day, Warnings: []service.DayWarning{streak}, OOB: true},
 			want:    []string{"border-border bg-highlight text-ink", "⚠ 1", "1 problem with this plan", `hx-swap-oob="true"`},
 			missing: []string{"bg-accent"},
 		},
 		{
 			name:    "a day with no problems keeps an empty slot to swap into",
-			in:      pages.DayWarningsInput{Day: day, Week: true},
+			in:      pages.DayWarningsInput{Day: day},
 			want:    []string{`id="day-warnings-2026-12-30"`, "empty:hidden"},
 			missing: []string{"data-day-warnings", "⚠"},
-		},
-		{
-			name:    "month chip is compact with a dot on phones",
-			in:      pages.DayWarningsInput{Day: day, Warnings: []service.DayWarning{streak}},
-			want:    []string{`class="contents"`, "md:inline-flex", "bg-highlight border-border absolute", "⚠ 1"},
-			missing: []string{"lg:hidden"},
 		},
 	}
 

@@ -33,7 +33,7 @@ func TestE2ECalendar_PickerFiltersByTagAndPicksOne(t *testing.T) {
 	}
 	monday := pages.WeekGrid(time.Now().UTC().AddDate(0, 0, 14))[0]
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&day=%s", webappURL, monday.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, monday.Format(time.DateOnly)))
 	panel := dayPanel(page)
 	require.NoError(t, expect.Locator(panel).ToContainText(monday.Format("Monday 2 January")))
 	count := panel.Locator("[data-picker-count]")

@@ -58,7 +58,7 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	cell := pages.DayCellInput{Day: change.day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
+	cell := pages.DayCellInput{Day: change.day, Today: clock.Today(ctx), OOB: true, Trip: pane.Trip, Entries: entries}
 	// An undo comes from the toast, which swaps nothing itself, so the drawer is refreshed out of band.
 	paneView := pages.DayPane(pane)
 	if isUndo(r) {

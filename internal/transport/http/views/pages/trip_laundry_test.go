@@ -40,7 +40,7 @@ func TestUnitTripLaundrySection(t *testing.T) {
 				`hx-post="/trips/` + trip.ID.String() + `/laundry/wash"`, `name="item_ids" value="` + chinos.ID.String() + `"`,
 				"White tee over limit on Sat 12 Jun", "3 wears, limit 2",
 				"+ Pack a second one", `/trips/` + trip.ID.String() + `?extra=Tops#trip-packing`,
-				"Swap on that day", `href="/calendar?view=week&amp;date=2027-06-12"`,
+				"Swap on that day", `href="/calendar?date=2027-06-12"`,
 				`hx-post="/trips/` + trip.ID.String() + `/laundry/ignore"`, `name="version" value="7"`, "Ignore",
 			},
 		},

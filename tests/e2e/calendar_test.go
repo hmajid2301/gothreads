@@ -123,7 +123,7 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	fill := page.Locator("#calendar-fill").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(`^(Fill \d+ empty days?|Nothing to fill)$`)})
 	today := time.Now().UTC()
 	tomorrow := today.AddDate(0, 0, 1)
-	empty := daysAheadInMonth(today, tomorrow)
+	empty := daysAheadInWeek(today, tomorrow)
 
 	cell := openCalendarDay(t, page, tomorrow)
 	pane := dayPanel(page)
@@ -135,13 +135,11 @@ func TestE2ECalendar_FillButtonFollowsDayEdits(t *testing.T) {
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty-1)))
 
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Fill Count Fit from this day"}).Click())
-	require.NoError(t, expect.Locator(cell).Not().ToContainText("Fill Count Fit"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-week-outfit]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty)))
 	require.NoError(t, expect.Locator(fill).ToBeEnabled())
 	require.NoError(t, expect.Locator(pane.Locator("[data-build-first]")).ToBeVisible())
 
-	require.NoError(t, page.Keyboard().Press("Escape"))
-	require.NoError(t, expect.Locator(pane).ToBeHidden())
 	require.NoError(t, fill.Click())
 	require.NoError(t, expect.Locator(calendarCell(page, tomorrow)).ToContainText("Fill Count Fit"))
 	require.NoError(t, expect.Locator(fill).ToHaveAccessibleName(fillButtonName(empty-1)))
@@ -173,7 +171,7 @@ func TestE2ECalendar_DrawerIsABottomSheetOnPhones(t *testing.T) {
 	tickOutfit(t, panel, "Phone Panel Fit")
 	require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Phone Panel Fit"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-planned-bar]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("[data-planned]")).ToHaveCount(1))
 }
 
 func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
@@ -219,17 +217,17 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 
 	now := time.Now().UTC()
 	month := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, month.Format("2006-01")))
-
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Week", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&date=%s", month.Format(time.DateOnly))))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=month&date=%s", webappURL, month.Format(time.DateOnly)))
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?date=%s", month.Format(time.DateOnly))))
 	cells := page.Locator("#calendar-grid > div[id^='day-']")
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+	require.NoError(t, expect.Locator(page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)})).ToHaveCount(0))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next week"}).Click())
 	next := month.AddDate(0, 0, 7-((int(month.Weekday())+6)%7))
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&date=%s", next.Format(time.DateOnly))))
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?date=%s", next.Format(time.DateOnly))))
 	waitForAlpine(t, page)
+	waitForCalendarIdle(t, page)
 
 	require.NoError(t, page.Locator("#"+dayButtonID(next)).Click())
 	pane := page.Locator("#day-editor")
@@ -242,14 +240,10 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, expect.Locator(cell.Locator("[data-try]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
-	require.NoError(t, page.Keyboard().Press("Escape"))
-
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?month=%s", next.Format("2006-01"))))
-	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))).ToContainText(outfitName))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status]", next.Format(time.DateOnly)))).ToHaveAttribute("data-day-status", "planned"))
 }
 
-func TestE2ECalendar_OpensOnWeekWithMonthGlance(t *testing.T) {
+func TestE2ECalendar_OpensOnWeekWithSmallMonth(t *testing.T) {
 	t.Parallel()
 
 	email := uniqueEmail("calendar-week-default@example.com")
@@ -261,66 +255,112 @@ func TestE2ECalendar_OpensOnWeekWithMonthGlance(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+"/calendar")
 	require.NoError(t, expect.Locator(page.Locator("#calendar-grid > div[id^='day-']")).ToHaveCount(7))
-	require.NoError(t, expect.Locator(page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Week", Exact: playwright.Bool(true)})).ToHaveAttribute("aria-current", "page"))
 	cell := page.Locator("#day-" + today.Format(time.DateOnly))
 	require.NoError(t, expect.Locator(cell).ToContainText("Glance Market Run"))
 	for _, slot := range []string{"outer layer", "top", "bottom", "shoes"} {
 		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("[data-slot='%s']", slot))).ToBeVisible())
 	}
-	require.NoError(t, expect.Locator(cell.Locator("[data-extras] img")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(dayPanel(page)).ToContainText(today.Format("Monday 2 January")))
 
-	glance := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("%s at a glance", today.Format("January"))})
-	require.NoError(t, expect.Locator(glance).ToBeVisible())
-	open := glance.Locator("a[aria-current='true']")
-	require.NoError(t, expect.Locator(open).ToContainText("This week"))
-	require.NoError(t, expect.Locator(open.Locator(fmt.Sprintf("[data-glance-piece][title^='%s · ']", today.Format("Mon 2")))).ToHaveCount(1))
+	month := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: today.Format("January 2006")})
+	require.NoError(t, expect.Locator(month).ToBeVisible())
+	require.NoError(t, expect.Locator(month.Locator("[data-shown-week] [data-month-day]")).ToHaveCount(7))
+	require.NoError(t, expect.Locator(month.Locator(fmt.Sprintf("[data-shown-week] [data-month-day='%s']", today.Format(time.DateOnly)))).ToHaveAttribute("aria-current", "date"))
+	require.NoError(t, expect.Locator(month.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status]", today.Format(time.DateOnly)))).ToHaveAttribute("data-day-status", "worn"))
+	require.NoError(t, expect.Locator(month.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 
-	first := glance.Locator("a[data-glance-week]").First()
-	href, err := first.GetAttribute("href")
-	require.NoError(t, err)
-	require.NoError(t, first.Click())
-	require.NoError(t, page.WaitForURL("**"+href))
-	require.NoError(t, expect.Locator(glance.Locator("a[data-glance-week]").First()).ToHaveAttribute("aria-current", "true"))
-
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.WaitForURL("**/calendar?month=*"))
-	require.NoError(t, expect.Locator(page.Locator("#calendar-grid")).ToBeVisible())
-	require.NoError(t, expect.Locator(dayPanel(page)).ToBeHidden())
-	require.NoError(t, expect.Locator(glance).ToHaveCount(0))
+	before := page.URL()
+	previous := today.AddDate(0, -1, 0)
+	require.NoError(t, month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Previous month, %s", previous.Format("January"))}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#calendar-month-title")).ToHaveText(previous.Format("January 2006")))
+	require.Equal(t, before, page.URL(), "paging the small month leaves the week alone")
+	require.NoError(t, expect.Locator(cell).ToContainText("Glance Market Run"))
 }
 
-func TestE2ECalendar_WeekDayPickerOnPhones(t *testing.T) {
+func TestE2ECalendar_SmallMonthOpensTheWeekOfADay(t *testing.T) {
 	t.Parallel()
 
-	email := uniqueEmail("calendar-week-picker@example.com")
+	email := uniqueEmail("calendar-small-month@example.com")
 	page := setupTestWithLogin(t, email)
-	seedOutfitWithItems(t, email, "Picker Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
-	logOutfitsToday(t, page, "Picker Market Run")
-	require.NoError(t, page.SetViewportSize(390, 844))
-	today := time.Now().UTC()
-	other := today.AddDate(0, 0, 1)
-	if today.Weekday() == time.Sunday {
-		other = today.AddDate(0, 0, -1)
+	seedOutfitWithItems(t, email, "Small Month Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	logOutfitsToday(t, page, "Small Month Run")
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	day := today.AddDate(0, 0, -14)
+	if day.Month() != today.Month() {
+		day = today.AddDate(0, 0, 14)
 	}
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, today.Format(time.DateOnly)))
+	gotoAndWait(t, page, webappURL+"/calendar")
 	waitForAlpine(t, page)
-	todayCell := page.Locator("#day-" + today.Format(time.DateOnly))
-	otherCell := page.Locator("#day-" + other.Format(time.DateOnly))
-	require.NoError(t, expect.Locator(todayCell).ToBeVisible())
-	require.NoError(t, expect.Locator(todayCell.Locator("[data-slot='top']")).ToBeVisible())
-	require.NoError(t, expect.Locator(otherCell).ToBeHidden())
+	waitForCalendarIdle(t, page)
+	require.NoError(t, expect.Locator(dayPanel(page)).ToContainText(today.Format("Monday 2 January")))
 
-	picker := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Pick a day"})
-	pick := picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: other.Format("Monday 2 January")})
-	require.NoError(t, pick.Click())
-	require.NoError(t, expect.Locator(pick).ToHaveAttribute("aria-pressed", "true"))
-	require.NoError(t, expect.Locator(otherCell).ToBeVisible())
-	require.NoError(t, expect.Locator(todayCell).ToBeHidden())
-
-	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
+	link := page.Locator(fmt.Sprintf("#calendar-month [data-month-day='%s']", day.Format(time.DateOnly)))
+	_, err := page.ExpectResponse(fmt.Sprintf("**/calendar/days/%s/edit**", day.Format(time.DateOnly)), func() error { return link.Click() })
 	require.NoError(t, err)
-	assert.Equal(t, true, fits, "the week should fit a phone")
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", day.Format(time.DateOnly))))
+	week := pages.WeekGrid(day)
+	require.NoError(t, expect.Locator(page.Locator("#calendar-grid > div[id^='day-']").First()).ToHaveAttribute("id", "day-"+week[0].Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(pages.WeekHeading(week)))
+	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(day))).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#calendar-month [data-shown-week] [data-month-day='%s']", day.Format(time.DateOnly)))).ToHaveCount(1))
+
+	_, err = page.GoBack()
+	require.NoError(t, err)
+	require.NoError(t, page.WaitForURL("**/calendar"))
+	require.NoError(t, expect.Locator(page.Locator("#day-"+today.Format(time.DateOnly))).ToContainText("Small Month Run"))
+}
+
+func TestE2ECalendar_WeekRowsOnPhones(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-week-rows@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Rows Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	logOutfitsToday(t, page, "Rows Market Run")
+	require.NoError(t, page.SetViewportSize(390, 844))
+	today := time.Now().UTC()
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, today.Format(time.DateOnly)))
+	waitForAlpine(t, page)
+	waitForCalendarIdle(t, page)
+	cells := page.Locator("#calendar-grid > div[id^='day-']")
+	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+	for i := range 7 {
+		require.NoError(t, expect.Locator(cells.Nth(i)).ToBeVisible())
+	}
+	todayCell := page.Locator("#day-" + today.Format(time.DateOnly))
+	require.NoError(t, expect.Locator(todayCell.Locator("[data-slot='top']")).ToBeVisible())
+
+	layout, err := page.Evaluate(`() => {
+		const rects = [...document.querySelectorAll("#calendar-grid > div[id^='day-']")].map(c => c.getBoundingClientRect());
+		const month = document.getElementById('calendar-month').getBoundingClientRect();
+		return {
+			stacked: new Set(rects.map(r => Math.round(r.left))).size === 1,
+			monthFirst: month.bottom <= rects[0].top,
+			fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+		};
+	}`)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"stacked": true, "monthFirst": true, "fits": true}, layout)
+
+	body := page.Locator("#calendar-month-body")
+	toggle := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Show the month"})
+	require.NoError(t, expect.Locator(body).ToBeVisible())
+	require.NoError(t, toggle.Click())
+	require.NoError(t, expect.Locator(toggle).ToHaveAttribute("aria-expanded", "false"))
+	require.NoError(t, expect.Locator(body).ToBeHidden())
+	require.NoError(t, toggle.Click())
+	require.NoError(t, expect.Locator(body).ToBeVisible())
+
+	_, err = page.ExpectResponse(fmt.Sprintf("**/calendar/days/%s/edit**", today.Format(time.DateOnly)), func() error {
+		return page.Locator("#" + dayButtonID(today)).Click()
+	})
+	require.NoError(t, err)
+	require.NoError(t, expect.Locator(page.Locator(`dialog[aria-labelledby="day-editor-title"]`)).ToBeVisible())
+	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Rows Market Run"))
 }
 
 func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
@@ -336,7 +376,7 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 
 	require.NoError(t, page.SetViewportSize(390, 844))
 	today := time.Now().UTC()
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, today.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, today.Format(time.DateOnly)))
 	cell := page.Locator("#day-" + today.Format(time.DateOnly))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 
@@ -354,25 +394,23 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	assert.Equal(t, true, layout["chipsInside"], "outfit chips extend past the day: %v", layout)
 }
 
-func TestE2ECalendar_QuietMonthOnMobile(t *testing.T) {
+func TestE2ECalendar_QuietWeekOnMobile(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("calendar-quiet-mobile@example.com"))
 	require.NoError(t, page.SetViewportSize(390, 844))
-	now := time.Now().UTC()
-	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+	nextWeek := pages.WeekGrid(time.Now().UTC().AddDate(0, 0, 7))[0]
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, nextMonth.Format("2006-01")))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, nextWeek.Format(time.DateOnly)))
 
-	cell := page.Locator(fmt.Sprintf("#day-%s", nextMonth.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(cell.GetByText("＋", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
-	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeHidden())
-	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(daysAheadInMonth(now, nextMonth))})).ToBeEnabled())
-	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("can't wear as planned"))
+	cell := page.Locator(fmt.Sprintf("#day-%s", nextWeek.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(7)})).ToBeEnabled())
+	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
 	require.NoError(t, err)
-	assert.Equal(t, true, fits, "month grid should fit a phone")
+	assert.Equal(t, true, fits, "the week should fit a phone")
 }
 
 func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
@@ -381,7 +419,7 @@ func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
 	page := setupTestWithLogin(t, uniqueEmail("calendar-week-columns@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 900))
 	nextWeek := time.Now().UTC().AddDate(0, 0, 7)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, nextWeek.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, nextWeek.Format(time.DateOnly)))
 	cells := page.Locator("#calendar-grid > div[id^='day-']")
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
 
@@ -405,12 +443,12 @@ func TestE2ECalendar_DrawerStepsBetweenDaysOnDesktop(t *testing.T) {
 
 	email := uniqueEmail("calendar-panel-desktop@example.com")
 	page := setupTestWithLogin(t, email)
-	require.NoError(t, page.SetViewportSize(1440, 900))
+	require.NoError(t, page.SetViewportSize(drawerWidth, 900))
 	seedOutfitWithItems(t, email, "Panel Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
 	today := time.Now().UTC()
 	logOutfitsToday(t, page, "Panel Market Run")
 	other := today.AddDate(0, 0, 1)
-	if other.Month() != today.Month() {
+	if today.Weekday() == time.Sunday {
 		other = today.AddDate(0, 0, -1)
 	}
 
@@ -431,17 +469,6 @@ func TestE2ECalendar_DrawerStepsBetweenDaysOnDesktop(t *testing.T) {
 	require.NoError(t, expect.Locator(panel).ToBeHidden())
 	_, err := page.WaitForFunction(`() => getComputedStyle(document.querySelector('[data-calendar-board]')).paddingRight === '0px'`, nil)
 	require.NoError(t, err)
-
-	last := time.Date(today.Year(), today.Month()+1, 0, 0, 0, 0, 0, time.UTC)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, last.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(panel).ToContainText(last.Format("Monday 2 January")))
-	expectDayLit(t, page, last)
-	require.NoError(t, page.Keyboard().Press("ArrowRight"))
-	next := last.AddDate(0, 0, 1)
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", next.Format(time.DateOnly))))
-	require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText(next.Format("January 2006")))
-	require.NoError(t, expect.Locator(panel).ToContainText(next.Format("Monday 2 January")))
-	expectDayLit(t, page, next)
 }
 
 func TestE2ECalendar_WeekDrawerCrossesIntoTheNextWeek(t *testing.T) {
@@ -449,12 +476,12 @@ func TestE2ECalendar_WeekDrawerCrossesIntoTheNextWeek(t *testing.T) {
 
 	email := uniqueEmail("calendar-week-step@example.com")
 	page := setupTestWithLogin(t, email)
-	require.NoError(t, page.SetViewportSize(1440, 900))
+	require.NoError(t, page.SetViewportSize(drawerWidth, 900))
 	seedOutfitWithItems(t, email, "Step Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
 	monday := pages.WeekGrid(time.Now().UTC().AddDate(0, 0, 14))[0]
 	sunday := monday.AddDate(0, 0, 6)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&day=%s", webappURL, sunday.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, sunday.Format(time.DateOnly)))
 	panel := dayPanel(page)
 	require.NoError(t, expect.Locator(panel).ToContainText(sunday.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(panel.Locator("[data-build-first]")).ToContainText("Build a new outfit"))
@@ -466,7 +493,7 @@ func TestE2ECalendar_WeekDrawerCrossesIntoTheNextWeek(t *testing.T) {
 
 	require.NoError(t, page.Keyboard().Press("ArrowRight"))
 	next := sunday.AddDate(0, 0, 1)
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&day=%s", next.Format(time.DateOnly))))
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?day=%s", next.Format(time.DateOnly))))
 	require.NoError(t, expect.Locator(page.Locator("#calendar-grid > div[id^='day-']").First()).ToHaveAttribute("id", "day-"+next.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(panel).ToContainText(next.Format("Monday 2 January")))
 	expectDayLit(t, page, next)
@@ -543,7 +570,7 @@ func TestE2ECalendar_WarnsAboutRepeatsAndSwapsFromTheList(t *testing.T) {
 	}
 
 	day := today.AddDate(0, 0, 2)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&day=%s", webappURL, day.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, day.Format(time.DateOnly)))
 	panel := dayPanel(page)
 	chip := page.Locator(fmt.Sprintf("#day-warnings-%s [data-day-warnings]", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(chip).ToContainText("⚠ 2"))
@@ -663,7 +690,7 @@ func logOutfitsOn(t *testing.T, page playwright.Page, day time.Time, names ...st
 func openCalendarDay(t *testing.T, page playwright.Page, day time.Time) playwright.Locator {
 	t.Helper()
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, day.Format(time.DateOnly)))
 	waitForAlpine(t, page)
 	id := dayButtonID(day)
 	// htmx binds the button after load and the forecast request re-swaps the grid; a click before both settle is dropped.
@@ -715,6 +742,9 @@ func expectDayLit(t *testing.T, page playwright.Page, day time.Time) {
 	require.NoError(t, err)
 }
 
+// Below the xl breakpoint the day pane is a drawer rather than a column beside the week.
+const drawerWidth = 1200
+
 func dayButtonID(day time.Time) string {
 	return fmt.Sprintf("day-edit-%s", day.Format(time.DateOnly))
 }
@@ -743,17 +773,14 @@ func dayEntries(scope playwright.Locator) playwright.Locator {
 	return scope.GetByRole("region", playwright.LocatorGetByRoleOptions{Name: "Outfits on this day"}).Locator("article")
 }
 
-func daysAheadInMonth(today, month time.Time) int {
-	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
-	last := first.AddDate(0, 1, -1)
-	start := time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, time.UTC)
-	if first.After(start) {
-		start = first
+func daysAheadInWeek(today, day time.Time) int {
+	n := 0
+	for _, d := range pages.WeekGrid(day) {
+		if d.After(today) {
+			n++
+		}
 	}
-	if start.After(last) {
-		return 0
-	}
-	return int(last.Sub(start).Hours()/24) + 1
+	return n
 }
 
 func fillButtonName(days int) string {

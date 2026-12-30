@@ -173,7 +173,7 @@ func builderBackURL(in OutfitBuilderInput) string {
 		return in.Trip.backURL()
 	}
 	if in.Plan != nil {
-		return fmt.Sprintf("/calendar?month=%s", in.Plan.Day.Format("2006-01"))
+		return CalendarWeekLink(in.Plan.Day)
 	}
 	switch in.mode() {
 	case builderModeDraft:

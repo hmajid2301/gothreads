@@ -46,7 +46,7 @@ func TestUnitOutfitBuilderPlan(t *testing.T) {
 				"Clear, 12–21°C",
 				"10% rain",
 				fmt.Sprintf(`value="%s" checked`, service.CurrentSeason(day, london.Latitude)),
-				fmt.Sprintf(`href="/calendar?month=%s"`, day.Format("2006-01")),
+				fmt.Sprintf(`href="/calendar?date=%s"`, day.Format(time.DateOnly)),
 				`aria-label="Back to calendar"`,
 			},
 			notWant: []string{`hx-get="/weather/today"`},
@@ -119,7 +119,7 @@ func TestUnitCreateOutfitPlansDay(t *testing.T) {
 	}{
 		{
 			name: "creates and plans the day", plannedOn: day.Format(time.DateOnly),
-			wantRedirect: fmt.Sprintf("/calendar?month=%s", day.Format("2006-01")),
+			wantRedirect: fmt.Sprintf("/calendar?date=%s", day.Format(time.DateOnly)),
 			wantToast:    fmt.Sprintf("Saturday outfit created and added to %s!", day.Format("Mon 2 Jan")),
 		},
 		{
@@ -325,7 +325,7 @@ func TestUnitCreateOutfitFromCalendarModal(t *testing.T) {
 				assert.Contains(t, w.Header().Get("HX-Trigger-After-Settle"), s)
 			}
 			if tt.wantRefresh {
-				assert.JSONEq(t, `{"calendar-day-changed":true,"calendar-outfit-built":true}`, w.Header().Get("HX-Trigger"))
+				assert.JSONEq(t, `{"calendar-day-changed":true}`, w.Header().Get("HX-Trigger"))
 			}
 			for _, s := range tt.wantBody {
 				assert.Contains(t, w.Body.String(), s)

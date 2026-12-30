@@ -167,7 +167,7 @@ func (h *CalendarHandler) renderPanelSwap(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), InMonth: true, OOB: true, Week: week, Trip: pane.Trip, Entries: entries}
+	cell := pages.DayCellInput{Day: day, Today: clock.Today(ctx), OOB: true, Trip: pane.Trip, Entries: entries}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(pages.DayEditorOOB(pane), pages.DayCell(cell), toast)).ServeHTTP(w, r)
 }

@@ -64,7 +64,7 @@ func TestE2ETripFillTheRest(t *testing.T) {
 	require.NoError(t, button("✓ Confirm selected").Click())
 	require.NoError(t, expect.Locator(second).ToContainText("Loafer stroll"))
 	require.NoError(t, expect.Locator(second).Not().ToContainText("✨ proposed"))
-	gotoAndWait(t, page, webappURL+"/calendar?view=week&date=2027-06-13")
+	gotoAndWait(t, page, webappURL+"/calendar?date=2027-06-13")
 	require.NoError(t, expect.Locator(page.Locator("#day-2027-06-13")).ToContainText("Loafer stroll"))
 }
 
@@ -204,7 +204,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, button(main, "Save settings").Click())
 	require.NoError(t, expect.Locator(day("14")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(packing).Not().ToContainText("Over shoe limit"))
-	gotoAndWait(t, owner, webappURL+"/calendar?view=week&date=2027-06-14")
+	gotoAndWait(t, owner, webappURL+"/calendar?date=2027-06-14")
 	require.NoError(t, expect.Locator(owner.Locator("#day-2027-06-14")).ToContainText("Loafer day"))
 	gotoAndWait(t, owner, tripURL)
 	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
@@ -291,7 +291,7 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.NoError(t, expect.Locator(day(today)).ToContainText("Dinner"))
 
 	// Picking for today saves through the calendar, so it is logged as worn.
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, today.Format(time.DateOnly)))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, today.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", today.Format(time.DateOnly)))).Not().ToContainText("Planned"))
 	gotoAndWait(t, page, tripURL)
 

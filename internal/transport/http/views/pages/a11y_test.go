@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"fmt"
 	"bytes"
 	"testing"
 	"time"
@@ -78,9 +79,10 @@ func TestUnitCalendarOutOfMonthDaysKeepContrast(t *testing.T) {
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 
 	var buf bytes.Buffer
-	require.NoError(t, pages.DayCell(pages.DayCellInput{Day: day, Today: today}).Render(t.Context(), &buf))
+	in := pages.CalendarMonthInput{Month: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Week: pages.WeekGrid(today)[0], Today: today}
+	require.NoError(t, pages.CalendarMonth(in).Render(t.Context(), &buf))
 	html := buf.String()
 
 	assert.NotContains(t, html, "opacity-40")
-	assert.Regexp(t, `<span class=[^>]*\btext-muted-foreground\b[^>]*>30</span>`, html)
+	assert.Regexp(t, fmt.Sprintf(`data-month-day="%s"[^>]*><span class="text-muted-foreground[^"]*">30</span>`, day.Format(time.DateOnly)), html)
 }

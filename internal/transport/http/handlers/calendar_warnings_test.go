@@ -46,7 +46,7 @@ func TestUnitCalendarHandler_ShowWarnings(t *testing.T) {
 	}{
 		{
 			name:  "fills every day from today with the full set of problems",
-			query: fmt.Sprintf("from=%s&to=%s&view=week", from.Format(time.DateOnly), to.Format(time.DateOnly)),
+			query: fmt.Sprintf("from=%s&to=%s", from.Format(time.DateOnly), to.Format(time.DateOnly)),
 			setupMock: func(cal *mocks.MockCalendarService, weather *mocks.MockCalendarForecaster) {
 				cal.EXPECT().ListRange(mock.Anything, from.AddDate(0, 0, -14), to).Return(days, nil)
 				weather.EXPECT().Forecast(mock.Anything).Return(forecast, nil)
@@ -60,15 +60,15 @@ func TestUnitCalendarHandler_ShowWarnings(t *testing.T) {
 			notInBody: []string{`id="day-warnings-2026-12-27"`},
 		},
 		{
-			name:  "month cells get the compact chip and still work without a forecast",
+			name:  "problems still show without a forecast",
 			query: fmt.Sprintf("from=%s&to=%s", from.Format(time.DateOnly), to.Format(time.DateOnly)),
 			setupMock: func(cal *mocks.MockCalendarService, weather *mocks.MockCalendarForecaster) {
 				cal.EXPECT().ListRange(mock.Anything, from.AddDate(0, 0, -14), to).Return(days, nil)
 				weather.EXPECT().Forecast(mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Grey Tee in the wash", "md:inline-flex", `class="contents"`},
-			notInBody:  []string{"no outer layer", "lg:hidden"},
+			wantInBody: []string{"Grey Tee in the wash"},
+			notInBody:  []string{"no outer layer"},
 		},
 		{
 			name:  "listing days fails",

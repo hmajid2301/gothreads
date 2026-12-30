@@ -16,15 +16,7 @@ const (
 	cellWorn
 	cellPlanned
 	cellToday
-	cellOutside
 )
-
-func monthCellState(in DayCellInput, entries []service.OutfitDay) cellState {
-	if !in.InMonth {
-		return cellOutside
-	}
-	return dayCellState(entries, in.Day, in.Today)
-}
 
 func weekCellState(in DayCellInput, entries []service.OutfitDay) cellState {
 	return dayCellState(entries, in.Day, in.Today)
@@ -55,21 +47,8 @@ func (s cellState) boxClass() string {
 		return "border-border bg-card border-2 border-dashed"
 	case cellEmptyFuture:
 		return "border-border-soft border-2 border-dashed"
-	case cellOutside:
-		return "border-2 border-transparent"
 	default:
 		return "border-border-soft border-2"
-	}
-}
-
-func monthDateClass(day, today time.Time, inMonth bool) string {
-	switch {
-	case day.Equal(today):
-		return "bg-primary text-ink border-border flex size-6 shrink-0 items-center justify-center rounded-full border-2 font-bold"
-	case !inMonth:
-		return "text-muted-foreground flex size-6 shrink-0 items-center justify-center font-medium"
-	default:
-		return "flex size-6 shrink-0 items-center justify-center font-bold"
 	}
 }
 
@@ -94,27 +73,6 @@ func anyWornEntry(entries []service.OutfitDay) bool {
 		}
 	}
 	return false
-}
-
-type MonthWeek struct {
-	Days    []time.Time
-	Current bool
-}
-
-func MonthWeeks(grid []time.Time, today time.Time) []MonthWeek {
-	weeks := make([]MonthWeek, 0, len(grid)/7)
-	for i := 0; i+7 <= len(grid); i += 7 {
-		days := grid[i : i+7]
-		weeks = append(weeks, MonthWeek{Days: days, Current: !today.Before(days[0]) && !today.After(days[6])})
-	}
-	return weeks
-}
-
-func monthWeekClass(current bool) string {
-	if current {
-		return "bg-surface ring-border-soft grid grid-cols-7 gap-1 rounded-xl p-1 ring-2 ring-inset md:gap-2 md:rounded-2xl md:p-1.5"
-	}
-	return "grid grid-cols-7 gap-1 rounded-xl p-1 md:gap-2 md:rounded-2xl md:p-1.5"
 }
 
 func forecastPending(day, today time.Time) bool {
@@ -244,7 +202,7 @@ func (v CalendarView) summary() calendarSummary {
 	}
 	s := calendarSummary{ahead: len(v.FillDates())}
 	for _, d := range v.Grid {
-		if !v.inRange(d) || d.After(v.Today) {
+		if d.After(v.Today) {
 			continue
 		}
 		s.elapsed++
@@ -272,7 +230,7 @@ func (v CalendarView) FillDates() []time.Time {
 func (v CalendarView) daysAhead() []time.Time {
 	var ahead []time.Time
 	for _, d := range v.Grid {
-		if v.inRange(d) && d.After(v.Today) {
+		if d.After(v.Today) {
 			ahead = append(ahead, d)
 		}
 	}
@@ -280,12 +238,9 @@ func (v CalendarView) daysAhead() []time.Time {
 }
 
 func (v CalendarView) fillWhy() string {
-	switch {
-	case len(v.daysAhead()) > 0:
+	if len(v.daysAhead()) > 0 {
 		return "Every day ahead has an outfit."
-	case v.Week:
-		return "No days left to plan this week."
-	default:
-		return "No days left to plan this month."
 	}
+	return "No days left to plan this week."
+
 }

@@ -40,13 +40,13 @@ func TestUnitRepairsPage(t *testing.T) {
 			name: "open rows say when they are back and how to act",
 			in: pages.RepairsPageInput{
 				Ledger:    service.BuildRepairLedger(service.RepairLedgerInput{Repairs: []service.Repair{late, tomorrow, dueToday, noDue}, Today: today}),
-				Conflicts: map[uuid.UUID][]service.RepairConflict{tomorrow.ID: {{Date: d(1), URL: "/calendar?view=week&date=2026-12-13"}, {Date: d(3)}, {Date: d(4)}}},
+				Conflicts: map[uuid.UUID][]service.RepairConflict{tomorrow.ID: {{Date: d(1), URL: "/calendar?date=2026-12-13"}, {Date: d(3)}, {Date: d(4)}}},
 			},
 			want: []string{
 				"Care", "4 away · 1 overdue", `data-log-repair="header"`, `hx-get="/repairs/new"`,
 				`id="repairs-overdue"`, "1 day late", "The Camden Cobbler · dropped 7 Dec · due 11 Dec · £85",
 				`id="repairs-away"`, "back tomorrow", "due back today", "no due date",
-				"⚠ Planned for Sun 13 Dec and 2 more days on your calendar", `href="/calendar?view=week&amp;date=2026-12-13"`,
+				"⚠ Planned for Sun 13 Dec and 2 more days on your calendar", `href="/calendar?date=2026-12-13"`,
 				fmt.Sprintf(`hx-get="/repairs/%s/collect?from=repairs"`, late.ID),
 				fmt.Sprintf(`hx-get="/repairs/%s/edit?from=repairs"`, late.ID),
 				fmt.Sprintf(`hx-delete="/repairs/%s?from=repairs"`, late.ID),
@@ -342,7 +342,7 @@ func TestUnitCalendarRepairWarnings(t *testing.T) {
 			t.Parallel()
 
 			entries := entry(tt.day, tt.st)
-			cell := render(t, pages.DayCell(pages.DayCellInput{Day: tt.day, Today: today, InMonth: true, Entries: entries}))
+			cell := render(t, pages.DayCell(pages.DayCellInput{Day: tt.day, Today: today, Entries: entries}))
 			pane := render(t, pages.DayPane(pages.DayPaneInput{Day: tt.day, Cutoff: today, Entries: entries, Conflicts: pages.DayConflicts(service.DayWarningsInput{Entries: entries, Day: tt.day, Today: today})}))
 
 			assert.Equal(t, tt.want, strings.Contains(cell, "problem with this plan: Blazer at repair"))

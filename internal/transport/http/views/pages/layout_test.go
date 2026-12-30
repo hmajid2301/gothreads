@@ -134,7 +134,7 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			name: "calendar cells drop the forecast temperature when narrow",
 			page: templ.Join(
 				pages.ForecastBadge(day, &weather, false, false),
-				pages.DayCell(pages.DayCellInput{Day: day, Today: day, InMonth: true}),
+				pages.DayCell(pages.DayCellInput{Day: day, Today: day}),
 			),
 			classes: [][]string{{"@max-day:hidden"}, {"hidden", "@max-day:inline"}, {"relative", "@container"}},
 		},
@@ -149,10 +149,11 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			},
 		},
 		{
-			name: "calendar view toggle and week drawer close are tappable on phones",
-			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Week: true, Grid: pages.WeekGrid(day)}),
+			name: "small month controls and week drawer close are tappable on phones",
+			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Grid: pages.WeekGrid(day), Month: pages.CalendarMonthInput{Month: day, Week: pages.WeekGrid(day)[0], Today: day}}),
 			classes: [][]string{
-				{"rounded-full", "px-4", "py-2.5", "md:py-1.5"},
+				{"rounded-full", "size-10", "md:size-8", "xl:hidden"},
+				{"rounded-full", "size-10", "md:size-8", "hover:bg-surface"},
 				{"absolute", "h-10", "w-10", "md:h-8", "md:w-8"},
 			},
 		},

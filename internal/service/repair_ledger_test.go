@@ -108,7 +108,7 @@ func TestUnitRepairServiceCalendarConflicts(t *testing.T) {
 	conflict := func(day time.Time, name string) service.RepairConflict {
 		return service.RepairConflict{
 			Date: &day, Kind: service.RepairConflictCalendar,
-			Label: fmt.Sprintf("%s · %s", day.Format("Mon 2 Jan"), name), URL: fmt.Sprintf("/calendar?view=week&date=%s", day.Format(time.DateOnly)),
+			Label: fmt.Sprintf("%s · %s", day.Format("Mon 2 Jan"), name), URL: fmt.Sprintf("/calendar?date=%s", day.Format(time.DateOnly)),
 		}
 	}
 

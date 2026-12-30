@@ -53,7 +53,7 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 	require.NoError(t, expect.Locator(grid.Locator("a")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(wardrobeCard(page, suit)).ToContainText("at repair"))
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, tomorrow.Format("2006-01")))
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, tomorrow.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(calendarCell(page, tomorrow)).ToContainText(fmt.Sprintf("1 problem with this plan: %s at repair", suit)))
 
 	gotoAndWait(t, page, webappURL+"/outfits/new")
@@ -67,20 +67,21 @@ func TestE2EItemRepairs_AwayAndCollect(t *testing.T) {
 
 	filled := map[string]bool{}
 	for i := 2; i <= 5; i++ {
-		month := today.AddDate(0, 0, i).Format("2006-01")
-		if filled[month] {
+		day := today.AddDate(0, 0, i)
+		week := day.AddDate(0, 0, -((int(day.Weekday())+6)%7)).Format(time.DateOnly)
+		if filled[week] {
 			continue
 		}
-		filled[month] = true
-		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, month))
+		filled[week] = true
+		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, week))
 		_, err = page.ExpectResponse("**/calendar/fill**", func() error {
 			return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: regexp.MustCompile(`^Fill \d+ empty days?$`)}).Click()
 		})
-		require.NoErrorf(t, err, "fill %s", month)
+		require.NoErrorf(t, err, "fill the week of %s", week)
 	}
 	for i := 2; i <= 5; i++ {
 		day := today.AddDate(0, 0, i)
-		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
+		gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, day.Format(time.DateOnly)))
 		require.NoErrorf(t, expect.Locator(calendarCell(page, day)).Not().ToContainText("Office Tuesday"), "day +%d was filled while the suit is away", i)
 	}
 

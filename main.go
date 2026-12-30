@@ -717,7 +717,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: calendarService,
 			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Taste: tasteProfileService, Visual: visualService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Taste: tasteProfileService, Trips: tripService, Visual: visualService,
 			Imports: importService, ProductImports: productImportService, Timezones: settingsStore, Images: productPageClient,
 		})
 		if err != nil {
@@ -837,6 +837,7 @@ type newMCPHandlerInput struct {
 	Gaps           transport_mcp.GapsService
 	Insights       transport_mcp.InsightsService
 	Taste          transport_mcp.TasteService
+	Trips          transport_mcp.TripService
 	Visual         *visual.Service
 	Imports        transport_mcp.ImportLock
 	ProductImports transport_mcp.ProductImportService
@@ -850,7 +851,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Taste: in.Taste, Imports: in.Imports, Timezones: in.Timezones,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Taste: in.Taste, Trips: in.Trips, Imports: in.Imports, Timezones: in.Timezones,
 		ProductImports: in.ProductImports, Images: in.Images,
 	}
 	if in.Visual != nil {

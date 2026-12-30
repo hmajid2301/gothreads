@@ -401,6 +401,7 @@ func newIntegrationEnvWith(t *testing.T, deps integrationDeps) *integrationEnv {
 		Wear:           service.NewWearService(wearStore),
 		WishlistReader: wishlistStore,
 		WishlistWriter: service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Logger: logger}),
+		Trips:          service.NewTripService(store.NewTripStore(pool)),
 		Images:         deps.images,
 		Now:            func() time.Time { return time.Now() },
 	})

@@ -261,6 +261,7 @@ packages:
       GapsService:
       InsightsService:
       TasteService:
+      TripService:
       VisualSearch:
       ImportLock:
       ProductImportService:

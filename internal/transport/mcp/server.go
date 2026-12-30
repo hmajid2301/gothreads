@@ -124,6 +124,7 @@ type NewServerInput struct {
 	Gaps           GapsService
 	Insights       InsightsService
 	Taste          TasteService
+	Trips          TripService
 	// Visual is nil when no embedding server is configured.
 	Visual         VisualSearch
 	Imports        ImportLock
@@ -157,6 +158,7 @@ type tools struct {
 	gaps           GapsService
 	insights       InsightsService
 	taste          TasteService
+	trips          TripService
 	visual         VisualSearch
 	imports        ImportLock
 	productImports ProductImportService
@@ -182,7 +184,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, images: input.Images, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, trips: input.Trips, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, images: input.Images, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -359,6 +361,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerInsights(srv, readOnly)
 	t.registerTaste(srv, readOnly, write)
 	t.registerVisual(srv, readOnly, write)
+	t.registerTrips(srv, readOnly, write)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -413,6 +416,12 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidCollection),
 		errors.Is(err, service.ErrImportNotRetryable),
 		errors.Is(err, service.ErrCollectionNameTaken),
+		errors.Is(err, service.ErrInvalidTripSettings),
+		errors.Is(err, service.ErrInvalidTripDay),
+		errors.Is(err, service.ErrTripConflict),
+		errors.Is(err, service.ErrTripOverlap),
+		errors.Is(err, service.ErrTripWouldDropLooks),
+		errors.Is(err, service.ErrEmptyTripOutfit),
 		errors.Is(err, errTooManyPhotos),
 		errors.Is(err, errPhotoTooLarge),
 		errors.Is(err, errPhotosTooLarge),

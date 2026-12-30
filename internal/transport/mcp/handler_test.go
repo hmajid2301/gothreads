@@ -1200,6 +1200,7 @@ type testEnv struct {
 	gaps        *mocks.MockGapsService
 	insights    *mocks.MockInsightsService
 	taste       *mocks.MockTasteService
+	trips       *mocks.MockTripService
 	visual      *mocks.MockVisualSearch
 	imports     *mocks.MockImportLock
 	timezones   *mocks.MockTimezoneReader
@@ -1240,6 +1241,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		gaps:        mocks.NewMockGapsService(t),
 		insights:    mocks.NewMockInsightsService(t),
 		taste:       mocks.NewMockTasteService(t),
+		trips:       mocks.NewMockTripService(t),
 		imports:     mocks.NewMockImportLock(t),
 		timezones:   mocks.NewMockTimezoneReader(t),
 		images:      mocks.NewMockImageFetcher(t),
@@ -1254,7 +1256,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Taste: env.taste, Imports: env.imports, Timezones: env.timezones,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Insights: env.insights, Taste: env.taste, Trips: env.trips, Imports: env.imports, Timezones: env.timezones,
 		ProductImports: env.productImports, Images: env.images,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}

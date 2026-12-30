@@ -158,7 +158,7 @@ templ SwapPicker(in SwapPickerInput) {
 			}
 			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName } · { swapWhen(in.Entry.Day, in.Today) }</p>
 			<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ in.heading() }</h3>
-			<p class="text-muted-foreground mt-1 text-sm">{ swapScope(in.Entry.Day, in.Today) } The saved outfit stays as it is.</p>
+			<p class="text-muted-foreground mt-1 text-sm">{ swapScope(in.Entry.Day, in.Today) } The day moves to an outfit with these pieces, and the saved outfit stays as it is.</p>
 		</header>
 		<div class="border-border-soft flex items-center gap-3.5 rounded-2xl border-2 p-3">
 			<span class="block w-20 shrink-0">

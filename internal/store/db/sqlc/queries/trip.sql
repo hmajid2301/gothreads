@@ -63,14 +63,7 @@ WITH plan AS MATERIALIZED (
     SELECT t.id, effective.item_id
     FROM trips t
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
-    CROSS JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.entry_id = od.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-    ) effective
+    JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY(ARRAY[sqlc.arg(trip_id)::uuid])
 )
@@ -155,14 +148,7 @@ SELECT od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
     COALESCE(array_agg(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}')::uuid[] AS item_ids
 FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
-LEFT JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective ON true
+LEFT JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN @from_day::date AND @to_day::date
 GROUP BY od.id, o.name
@@ -174,14 +160,7 @@ SELECT t.id AS trip_id, od.worn_on, od.outfit_id, o.name AS outfit_name, od.stat
 FROM trips t
 JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
 JOIN outfits o ON o.id = od.outfit_id
-LEFT JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective ON true
+LEFT JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE t.user_id = sqlc.arg(user_id) AND t.id = ANY(sqlc.arg(trip_ids)::uuid[])
 GROUP BY t.id, od.id, o.name
@@ -230,7 +209,6 @@ ORDER BY is_main DESC, created_at, id LIMIT 1;
 
 -- name: GetTripDayMoveDetails :one
 SELECT d.photo_url, d.label,
-    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id ORDER BY di.position, di.item_id)::uuid[] AS swaps,
     ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.entry_id = d.id)::uuid[] AS occasions
 FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2
 ORDER BY d.is_main DESC, d.created_at, d.id LIMIT 1;
@@ -249,14 +227,7 @@ WITH plan AS MATERIALIZED (
     SELECT t.id, effective.item_id
     FROM trips t
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
-    CROSS JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.entry_id = od.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-    ) effective
+    JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY(sqlc.arg(trip_ids)::uuid[])
 )
@@ -293,14 +264,7 @@ WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
 -- name: CountPlannedWears :many
 SELECT effective.item_id, count(*)::int AS wears
 FROM outfit_days od
-CROSS JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective
+JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 WHERE od.user_id = sqlc.arg(user_id) AND od.status = 'planned'
     AND od.worn_on BETWEEN @from_day::date AND @to_day::date
 GROUP BY effective.item_id;
@@ -311,14 +275,7 @@ SELECT t.id, t.destination,
 FROM trips t
 JOIN outfit_days od ON od.user_id = t.user_id AND od.status = 'worn'
     AND od.worn_on BETWEEN t.depart_on AND t.return_on
-CROSS JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective
+JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 JOIN items i ON i.id = effective.item_id AND i.user_id = t.user_id AND i.archived_at IS NULL
 WHERE t.user_id = sqlc.arg(user_id) AND NOT t.wash_prompt_dismissed
     AND t.return_on < @today::date AND t.return_on >= @since::date

@@ -248,8 +248,6 @@ func TestUnitDayCell(t *testing.T) {
 	planned := []service.OutfitDay{entry("Office", service.OutfitDayPlanned)}
 	withPhoto := entry("Photo day", service.OutfitDayWorn)
 	withPhoto.Cover = "/images/day.png"
-	swapped := entry("Swapped fit", service.OutfitDayWorn)
-	swapped.Swapped = true
 	occasions := entry("Night", service.OutfitDayWorn)
 	occasions.Occasions = []service.Occasion{{ID: uuid.Must(uuid.NewV7()), Name: "Date"}, {ID: uuid.Must(uuid.NewV7()), Name: "Prayer"}}
 	due := today.AddDate(0, 0, 5)

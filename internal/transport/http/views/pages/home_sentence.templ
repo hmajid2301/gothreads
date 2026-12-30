@@ -34,9 +34,6 @@ templ TodayCard(view HomeView) {
 						if view.WornCount > 0 {
 							<span>{ fmt.Sprintf("Worn %d×", view.WornCount) }</span>
 						}
-						if od.Swapped {
-							<span class="border-border bg-accent text-ink rounded-full border-2 px-2 text-xs">swapped</span>
-						}
 					</figcaption>
 				</figure>
 				<div class="min-w-0 sm:col-span-3">
@@ -93,15 +90,6 @@ templ todayActions(view HomeView) {
 					hx-disabled-elt="this"
 					class="text-foreground hover:text-muted-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"
 				>Undo log</button>
-			}
-			if od := view.Day; od != nil && od.Swapped && len(view.OutfitItemIDs) > 0 {
-				<button
-					type="button"
-					hx-put={ SwapItemsURL(od.ID) }
-					hx-vals={ templ.JSONString(SwapVals(od.Day, view.OutfitItemIDs)) }
-					hx-swap="none"
-					class="text-foreground hover:text-muted-foreground min-h-8 cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"
-				>Reset to outfit</button>
 			}
 		</div>
 	}

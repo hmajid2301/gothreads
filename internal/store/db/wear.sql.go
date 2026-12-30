@@ -63,21 +63,12 @@ WITH day AS (
     SET status = 'worn', logged_from_plan = true, updated_at = NOW()
     WHERE id = $1::uuid AND status = 'planned'
     RETURNING id, worn_on, outfit_id, status, label
-), kept AS (
-    SELECT EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.entry_id = day.id) AS swapped
 ), worn AS (
     INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
     SELECT i.user_id, i.id, day.worn_on, 'calendar', day.id
     FROM day
-    CROSS JOIN kept
-    JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE kept.swapped AND di.entry_id = day.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE NOT kept.swapped AND oi.outfit_id = day.outfit_id
-    ) effective ON true
-    JOIN items i ON i.id = effective.item_id
+    JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+    JOIN items i ON i.id = oi.item_id
     -- Acquire the counter-update locks in the same UUID order as trip draft apply.
     ORDER BY i.id FOR NO KEY UPDATE OF i
     RETURNING item_id
@@ -87,9 +78,8 @@ WITH day AS (
     WHERE id IN (SELECT item_id FROM worn)
         AND NOT EXISTS (SELECT 1 FROM wear_history w, day WHERE w.item_id = items.id AND w.worn_on = day.worn_on)
 )
-SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(kept.swapped, false)::bool AS swapped
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label
 FROM day
-CROSS JOIN kept
 JOIN outfits o ON o.id = day.outfit_id
 `
 
@@ -100,7 +90,6 @@ type ConfirmOutfitDayRow struct {
 	OutfitName string      `json:"outfit_name"`
 	Status     string      `json:"status"`
 	Label      *string     `json:"label"`
-	Swapped    bool        `json:"swapped"`
 }
 
 func (q *Queries) ConfirmOutfitDay(ctx context.Context, entryID uuid.UUID) (ConfirmOutfitDayRow, error) {
@@ -113,9 +102,19 @@ func (q *Queries) ConfirmOutfitDay(ctx context.Context, entryID uuid.UUID) (Conf
 		&i.OutfitName,
 		&i.Status,
 		&i.Label,
-		&i.Swapped,
 	)
 	return i, err
+}
+
+const countOwnItems = `-- name: CountOwnItems :one
+SELECT count(*)::int FROM items WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) CountOwnItems(ctx context.Context, itemIds []uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countOwnItems, itemIds)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createWearEvent = `-- name: CreateWearEvent :one
@@ -193,15 +192,6 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 	return i, err
 }
 
-const deleteOutfitDayWornItems = `-- name: DeleteOutfitDayWornItems :exec
-DELETE FROM outfit_day_worn_items WHERE entry_id = $1::uuid
-`
-
-func (q *Queries) DeleteOutfitDayWornItems(ctx context.Context, entryID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteOutfitDayWornItems, entryID)
-	return err
-}
-
 const deleteWearEvent = `-- name: DeleteWearEvent :one
 WITH deleted AS (
     DELETE FROM wear_history
@@ -263,8 +253,7 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 }
 
 const getCalendarEntryForOutfit = `-- name: GetCalendarEntryForOutfit :one
-SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.label,
-    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.label
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on = $1::date AND d.outfit_id = $2::uuid
@@ -283,7 +272,6 @@ type GetCalendarEntryForOutfitRow struct {
 	OutfitName string      `json:"outfit_name"`
 	Status     string      `json:"status"`
 	Label      *string     `json:"label"`
-	Swapped    bool        `json:"swapped"`
 }
 
 func (q *Queries) GetCalendarEntryForOutfit(ctx context.Context, arg GetCalendarEntryForOutfitParams) (GetCalendarEntryForOutfitRow, error) {
@@ -296,7 +284,31 @@ func (q *Queries) GetCalendarEntryForOutfit(ctx context.Context, arg GetCalendar
 		&i.OutfitName,
 		&i.Status,
 		&i.Label,
-		&i.Swapped,
+	)
+	return i, err
+}
+
+const getCalendarEntryOutfit = `-- name: GetCalendarEntryOutfit :one
+SELECT d.user_id, d.outfit_id, o.seasons, ARRAY(SELECT t.tag FROM outfit_tags t WHERE t.outfit_id = o.id ORDER BY t.tag)::text[] AS tags
+FROM outfit_days d JOIN outfits o ON o.id = d.outfit_id
+WHERE d.id = $1::uuid
+`
+
+type GetCalendarEntryOutfitRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+	Seasons  []string  `json:"seasons"`
+	Tags     []string  `json:"tags"`
+}
+
+func (q *Queries) GetCalendarEntryOutfit(ctx context.Context, entryID uuid.UUID) (GetCalendarEntryOutfitRow, error) {
+	row := q.db.QueryRow(ctx, getCalendarEntryOutfit, entryID)
+	var i GetCalendarEntryOutfitRow
+	err := row.Scan(
+		&i.UserID,
+		&i.OutfitID,
+		&i.Seasons,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -334,6 +346,49 @@ func (q *Queries) GetWearEventDay(ctx context.Context, arg GetWearEventDayParams
 	var worn_on pgtype.Date
 	err := row.Scan(&worn_on)
 	return worn_on, err
+}
+
+const listEntryWornItems = `-- name: ListEntryWornItems :many
+SELECT DISTINCT ON (i.id) i.id, i.name, i.category, i.accessory_type, i.outerwear_type, i.outdoor_layer
+FROM wear_history w JOIN items i ON i.id = w.item_id
+WHERE w.calendar_entry_id = $1::uuid
+ORDER BY i.id
+`
+
+type ListEntryWornItemsRow struct {
+	ID            uuid.UUID `json:"id"`
+	Name          string    `json:"name"`
+	Category      string    `json:"category"`
+	AccessoryType *string   `json:"accessory_type"`
+	OuterwearType *string   `json:"outerwear_type"`
+	OutdoorLayer  *bool     `json:"outdoor_layer"`
+}
+
+func (q *Queries) ListEntryWornItems(ctx context.Context, entryID uuid.UUID) ([]ListEntryWornItemsRow, error) {
+	rows, err := q.db.Query(ctx, listEntryWornItems, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntryWornItemsRow
+	for rows.Next() {
+		var i ListEntryWornItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.AccessoryType,
+			&i.OuterwearType,
+			&i.OutdoorLayer,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listItemCoWears = `-- name: ListItemCoWears :many
@@ -538,19 +593,7 @@ SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at
     COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold,
     (i.laundry_threshold IS NULL AND NOT EXISTS (SELECT 1 FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category))::bool AS laundry_inherited
 FROM outfit_days od
-JOIN LATERAL (
-    SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
-    WHERE wi.user_id = od.user_id AND wi.entry_id = od.id
-    UNION ALL
-    SELECT di.item_id, di.position FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
-    UNION ALL
-    SELECT oi.item_id, oi.position FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective ON true
+JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 JOIN items i ON i.id = effective.item_id
 JOIN users u ON u.id = i.user_id
 WHERE od.worn_on BETWEEN $1::date AND $2::date
@@ -622,8 +665,7 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 
 const listOutfitDays = `-- name: ListOutfitDays :many
 SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label, d.is_main,
-    coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover,
-    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
+    coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN $1::date AND $2::date
@@ -645,7 +687,6 @@ type ListOutfitDaysRow struct {
 	Label       *string     `json:"label"`
 	IsMain      bool        `json:"is_main"`
 	OutfitCover string      `json:"outfit_cover"`
-	Swapped     bool        `json:"swapped"`
 }
 
 func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) ([]ListOutfitDaysRow, error) {
@@ -667,11 +708,34 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 			&i.Label,
 			&i.IsMain,
 			&i.OutfitCover,
-			&i.Swapped,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutfitItemIDs = `-- name: ListOutfitItemIDs :many
+SELECT item_id FROM outfit_items WHERE outfit_id = $1::uuid ORDER BY position, item_id
+`
+
+func (q *Queries) ListOutfitItemIDs(ctx context.Context, outfitID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOutfitItemIDs, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var item_id uuid.UUID
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -765,6 +829,81 @@ func (q *Queries) MarkItemWashed(ctx context.Context, arg MarkItemWashedParams) 
 	return i, err
 }
 
+const repointCalendarEntry = `-- name: RepointCalendarEntry :one
+WITH day AS (
+    UPDATE outfit_days d
+    SET outfit_id = o.id, updated_at = NOW()
+    FROM outfits o
+    WHERE d.id = $1::uuid AND o.id = $2::uuid AND NOT o.is_draft
+    RETURNING d.id, d.user_id, d.worn_on, d.outfit_id, d.status, d.label
+), target AS (
+    SELECT oi.item_id FROM day JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+), unworn AS (
+    DELETE FROM wear_history w
+    USING day
+    WHERE day.status = 'worn' AND w.calendar_entry_id = day.id
+        AND w.item_id NOT IN (SELECT item_id FROM target)
+    RETURNING w.item_id
+), worn AS (
+    INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
+    SELECT day.user_id, target.item_id, day.worn_on, 'calendar', day.id
+    FROM day, target
+    WHERE day.status = 'worn'
+        AND NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.calendar_entry_id = day.id AND w.item_id = target.item_id)
+    RETURNING item_id
+), changes AS (
+    SELECT item_id, SUM(n)::int AS n
+    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) c
+    GROUP BY item_id
+), delta AS (
+    SELECT changes.item_id, (before.n + changes.n > 0)::int - (before.n > 0)::int AS n
+    FROM changes
+    CROSS JOIN LATERAL (
+        SELECT count(*)::int AS n FROM wear_history w, day WHERE w.item_id = changes.item_id AND w.worn_on = day.worn_on
+    ) before
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    WHERE delta.n <> 0
+    ORDER BY i.id FOR NO KEY UPDATE OF i
+), bumped AS (
+    UPDATE items i
+    SET wear_count = GREATEST(i.wear_count + locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + locked.n, 0)
+    FROM locked
+    WHERE i.id = locked.id
+)
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label
+FROM day
+JOIN outfits o ON o.id = day.outfit_id
+`
+
+type RepointCalendarEntryParams struct {
+	EntryID  uuid.UUID `json:"entry_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+}
+
+type RepointCalendarEntryRow struct {
+	ID         uuid.UUID   `json:"id"`
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
+	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
+	Label      *string     `json:"label"`
+}
+
+func (q *Queries) RepointCalendarEntry(ctx context.Context, arg RepointCalendarEntryParams) (RepointCalendarEntryRow, error) {
+	row := q.db.QueryRow(ctx, repointCalendarEntry, arg.EntryID, arg.OutfitID)
+	var i RepointCalendarEntryRow
+	err := row.Scan(
+		&i.ID,
+		&i.WornOn,
+		&i.OutfitID,
+		&i.OutfitName,
+		&i.Status,
+		&i.Label,
+	)
+	return i, err
+}
+
 const resolveCalendarEntry = `-- name: ResolveCalendarEntry :one
 SELECT id FROM outfit_days
 WHERE worn_on = $1::date
@@ -793,8 +932,6 @@ WITH day AS (
 ), unworn AS (
     DELETE FROM wear_history w USING day WHERE w.calendar_entry_id = day.id
     RETURNING w.item_id, w.worn_on
-), unsnapshot AS (
-    DELETE FROM outfit_day_worn_items wi USING day WHERE wi.entry_id = day.id
 ), delta AS (
     SELECT u.item_id, 1 AS n FROM unworn u GROUP BY u.item_id, u.worn_on
     HAVING count(*) = (SELECT count(*) FROM wear_history w WHERE w.item_id = u.item_id AND w.worn_on = u.worn_on)
@@ -840,26 +977,12 @@ WITH prev AS (
     ON CONFLICT (id) DO UPDATE
     SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, label = EXCLUDED.label, updated_at = NOW()
     RETURNING id, worn_on, outfit_id, status, label
-), kept AS (
-    SELECT EXISTS (SELECT 1 FROM prev, day WHERE prev.outfit_id = day.outfit_id)
-        AND EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.entry_id = day.id) AS swapped
-), unswapped AS (
-    DELETE FROM outfit_day_items di
-    USING day, kept
-    WHERE di.entry_id = day.id AND NOT kept.swapped
 ), worn AS (
     INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
     SELECT i.user_id, i.id, day.worn_on, 'calendar', day.id
     FROM day
-    CROSS JOIN kept
-    JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE kept.swapped AND di.entry_id = day.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE NOT kept.swapped AND oi.outfit_id = day.outfit_id
-    ) effective ON true
-    JOIN items i ON i.id = effective.item_id
+    JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+    JOIN items i ON i.id = oi.item_id
     WHERE day.status = 'worn'
         AND NOT EXISTS (SELECT 1 FROM prev WHERE prev.outfit_id = day.outfit_id AND prev.status = 'worn')
     RETURNING item_id
@@ -892,9 +1015,8 @@ WITH prev AS (
     FROM locked
     WHERE i.id = locked.id
 )
-SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(kept.swapped, false)::bool AS swapped
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label
 FROM day
-CROSS JOIN kept
 JOIN outfits o ON o.id = day.outfit_id
 `
 
@@ -914,7 +1036,6 @@ type SetOutfitDayRow struct {
 	OutfitName string      `json:"outfit_name"`
 	Status     string      `json:"status"`
 	Label      *string     `json:"label"`
-	Swapped    bool        `json:"swapped"`
 }
 
 func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (SetOutfitDayRow, error) {
@@ -934,108 +1055,6 @@ func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (Set
 		&i.OutfitName,
 		&i.Status,
 		&i.Label,
-		&i.Swapped,
-	)
-	return i, err
-}
-
-const setOutfitDayItems = `-- name: SetOutfitDayItems :one
-WITH req AS (
-    SELECT t.item_id, min(t.ord)::int AS position
-    FROM unnest($1::uuid[]) WITH ORDINALITY AS t(item_id, ord)
-    GROUP BY t.item_id
-), day AS (
-    SELECT d.id, d.user_id, d.worn_on, d.outfit_id, d.status, d.label
-    FROM outfit_days d
-    WHERE d.id = $2::uuid
-        AND (SELECT count(*) FROM items i WHERE i.id IN (SELECT item_id FROM req)) = (SELECT count(*) FROM req)
-), outfit_set AS (
-    SELECT oi.item_id, oi.position FROM day JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
-), target AS (
-    SELECT item_id, position FROM req
-    UNION ALL
-    SELECT item_id, position FROM outfit_set WHERE NOT EXISTS (SELECT 1 FROM req)
-), same AS (
-    SELECT NOT EXISTS (
-        (SELECT item_id FROM target EXCEPT SELECT item_id FROM outfit_set)
-        UNION ALL
-        (SELECT item_id FROM outfit_set EXCEPT SELECT item_id FROM target)
-    ) AS as_outfit
-), cleared AS (
-    DELETE FROM outfit_day_items di
-    USING day, same
-    WHERE di.entry_id = day.id AND (same.as_outfit OR di.item_id NOT IN (SELECT item_id FROM target))
-), saved AS (
-    INSERT INTO outfit_day_items (user_id, entry_id, item_id, position)
-    SELECT day.user_id, day.id, target.item_id, target.position
-    FROM day, same, target
-    WHERE NOT same.as_outfit
-    ON CONFLICT (user_id, entry_id, item_id) DO UPDATE SET position = EXCLUDED.position
-), unworn AS (
-    DELETE FROM wear_history w
-    USING day
-    WHERE day.status = 'worn' AND w.calendar_entry_id = day.id
-        AND w.item_id NOT IN (SELECT item_id FROM target)
-    RETURNING w.item_id
-), worn AS (
-    INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
-    SELECT day.user_id, target.item_id, day.worn_on, 'calendar', day.id
-    FROM day, target
-    WHERE day.status = 'worn'
-        AND NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.calendar_entry_id = day.id AND w.item_id = target.item_id)
-    RETURNING item_id
-), changes AS (
-    SELECT item_id, SUM(n)::int AS n
-    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) c
-    GROUP BY item_id
-), delta AS (
-    SELECT changes.item_id, (before.n + changes.n > 0)::int - (before.n > 0)::int AS n
-    FROM changes
-    CROSS JOIN LATERAL (
-        SELECT count(*)::int AS n FROM wear_history w, day WHERE w.item_id = changes.item_id AND w.worn_on = day.worn_on
-    ) before
-), locked AS MATERIALIZED (
-    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
-    WHERE delta.n <> 0
-    ORDER BY i.id FOR NO KEY UPDATE OF i
-), bumped AS (
-    UPDATE items i
-    SET wear_count = GREATEST(i.wear_count + locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + locked.n, 0)
-    FROM locked
-    WHERE i.id = locked.id
-)
-SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(NOT same.as_outfit, false)::bool AS swapped
-FROM day
-CROSS JOIN same
-JOIN outfits o ON o.id = day.outfit_id
-`
-
-type SetOutfitDayItemsParams struct {
-	ItemIds []uuid.UUID `json:"item_ids"`
-	EntryID uuid.UUID   `json:"entry_id"`
-}
-
-type SetOutfitDayItemsRow struct {
-	ID         uuid.UUID   `json:"id"`
-	WornOn     pgtype.Date `json:"worn_on"`
-	OutfitID   uuid.UUID   `json:"outfit_id"`
-	OutfitName string      `json:"outfit_name"`
-	Status     string      `json:"status"`
-	Label      *string     `json:"label"`
-	Swapped    bool        `json:"swapped"`
-}
-
-func (q *Queries) SetOutfitDayItems(ctx context.Context, arg SetOutfitDayItemsParams) (SetOutfitDayItemsRow, error) {
-	row := q.db.QueryRow(ctx, setOutfitDayItems, arg.ItemIds, arg.EntryID)
-	var i SetOutfitDayItemsRow
-	err := row.Scan(
-		&i.ID,
-		&i.WornOn,
-		&i.OutfitID,
-		&i.OutfitName,
-		&i.Status,
-		&i.Label,
-		&i.Swapped,
 	)
 	return i, err
 }
@@ -1069,23 +1088,4 @@ func (q *Queries) SetOutfitDayPhoto(ctx context.Context, arg SetOutfitDayPhotoPa
 		&i.PhotoUrl,
 	)
 	return i, err
-}
-
-const snapshotOutfitDayWornItems = `-- name: SnapshotOutfitDayWornItems :exec
-INSERT INTO outfit_day_worn_items (user_id, entry_id, item_id, position)
-SELECT DISTINCT ON (w.item_id) d.user_id, d.id, w.item_id,
-    coalesce(
-        (SELECT di.position FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = w.item_id),
-        (SELECT oi.position FROM outfit_items oi WHERE oi.outfit_id = d.outfit_id AND oi.item_id = w.item_id),
-        2147483647
-    )::int
-FROM outfit_days d
-JOIN wear_history w ON w.user_id = d.user_id AND w.calendar_entry_id = d.id
-WHERE d.id = $1::uuid AND d.status = 'worn'
-ORDER BY w.item_id
-`
-
-func (q *Queries) SnapshotOutfitDayWornItems(ctx context.Context, entryID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, snapshotOutfitDayWornItems, entryID)
-	return err
 }

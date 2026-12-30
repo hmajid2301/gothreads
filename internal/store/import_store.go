@@ -265,7 +265,7 @@ func (r *replacer) wipe(ctx context.Context) error {
 	}
 	r.tasteEnabled = current.Enabled
 	for _, wipe := range []func(context.Context) error{
-		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions, q.WipeUserOutfitDayItems,
+		q.WipeUserShareLinks, q.WipeUserWashEvents, q.WipeUserWearHistory, q.WipeUserOutfitDayOccasions,
 		q.WipeUserOutfitDays, q.WipeUserTrips, q.WipeUserWants, q.WipeUserCollectionItems, q.WipeUserCollections,
 		q.WipeUserColourOverrides, q.WipeUserInsightStates, q.WipeUserRepairPhotos, q.WipeUserRepairs, q.WipeUserFitEvents, q.WipeUserFitPhotos,
 		q.WipeUserFitRules, q.WipeUserFitChecks, q.WipeUserFitGuides, q.WipeUserItemPhotos, q.WipeUserOutfitPhotos,
@@ -547,11 +547,6 @@ func (r *replacer) calendar(ctx context.Context) error {
 		}
 		if err := r.q.ImportOutfitDay(ctx, params); err != nil {
 			return err
-		}
-		for pos, itemID := range d.ItemIDs {
-			if err := r.q.ImportOutfitDayItem(ctx, db.ImportOutfitDayItemParams{EntryID: d.ID, ItemID: itemID, Position: int32(pos)}); err != nil {
-				return err
-			}
 		}
 		for _, occasionID := range d.OccasionIDs {
 			if err := r.q.ImportOutfitDayOccasion(ctx, db.ImportOutfitDayOccasionParams{EntryID: d.ID, OccasionID: occasionID}); err != nil {

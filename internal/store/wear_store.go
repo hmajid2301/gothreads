@@ -120,7 +120,7 @@ func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWea
 		if !row.CalendarEntryID.Valid {
 			return nil
 		}
-		return snapshotWornItems(ctx, q, row.CalendarEntryID.UUID)
+		return followLoggedPieces(ctx, q, row.CalendarEntryID.UUID)
 	}})
 	if err != nil {
 		return service.WearTotals{}, fmt.Errorf("failed to delete wear event: %w", mapNotFound(err))
@@ -223,7 +223,6 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Status:      service.OutfitDayStatus(r.Status),
 			Items:       itemsByEntry[r.ID],
 			Cover:       ptrToString(r.PhotoUrl),
-			Swapped:     r.Swapped,
 			Occasions:   occasionsByEntry[r.ID],
 		}
 	}
@@ -251,7 +250,7 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 }
 
 func outfitEntryFromWrite(row db.SetOutfitDayRow) service.OutfitDay {
-	return service.OutfitDay{ID: row.ID, Label: ptrToString(row.Label), Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status), Swapped: row.Swapped}
+	return service.OutfitDay{ID: row.ID, Label: ptrToString(row.Label), Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}
 }
 
 func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOutfitDayParams) (db.SetOutfitDayRow, error) {
@@ -274,9 +273,6 @@ func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOut
 		AppendEntry: params.Append, EntryID: calendarNullableID(params.EntryID),
 	})
 	if err != nil {
-		return db.SetOutfitDayRow{}, err
-	}
-	if err := snapshotWornItems(ctx, q, row.ID); err != nil {
 		return db.SetOutfitDayRow{}, err
 	}
 	if first != uuid.Nil && first != row.ID {
@@ -304,43 +300,105 @@ func keepCalendarOutfit(ctx context.Context, q *db.Queries, in keptEntry) (db.Se
 	if err != nil {
 		return db.SetOutfitDayRow{}, err
 	}
-	return db.SetOutfitDayRow(row), snapshotWornItems(ctx, q, in.existing.ID)
+	return db.SetOutfitDayRow(row), nil
 }
 
-func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error) {
-	return s.SetCalendarEntryItems(ctx, service.SetCalendarEntryItemsInput{Ref: service.EntryRef{Day: day}, ItemIDs: itemIDs})
-}
-
-func (s *WearStore) SetCalendarEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error) {
-	var row db.SetOutfitDayItemsRow
+func (s *WearStore) SetCalendarEntryPieces(ctx context.Context, in service.SetCalendarEntryPiecesInput) (service.OutfitDay, error) {
+	var row db.RepointCalendarEntryRow
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: in.Ref, apply: func(q *db.Queries, id uuid.UUID) error {
-		var err error
-		row, err = setEntryItems(ctx, q, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: in.ItemIDs})
+		outfitID, err := outfitForPieces(ctx, q, entryPieces{entryID: id, itemIDs: in.ItemIDs, name: in.Name})
+		if err != nil {
+			return err
+		}
+		row, err = q.RepointCalendarEntry(ctx, db.RepointCalendarEntryParams{EntryID: id, OutfitID: outfitID})
 		return err
 	}})
 	if err != nil {
-		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day items: %w", err)
+		return service.OutfitDay{}, fmt.Errorf("failed to set calendar entry pieces: %w", err)
 	}
 	return outfitEntryFromWrite(db.SetOutfitDayRow(row)), nil
 }
 
-func setEntryItems(ctx context.Context, q *db.Queries, params db.SetOutfitDayItemsParams) (db.SetOutfitDayItemsRow, error) {
-	row, err := q.SetOutfitDayItems(ctx, params)
-	if err != nil {
-		return db.SetOutfitDayItemsRow{}, err
-	}
-	return row, snapshotWornItems(ctx, q, params.EntryID)
+type entryPieces struct {
+	entryID uuid.UUID
+	itemIDs []uuid.UUID
+	name    string
 }
 
-// The entry's calendar wear rows are what was logged, so the snapshot copies them.
-func snapshotWornItems(ctx context.Context, q *db.Queries, entryID uuid.UUID) error {
-	if err := q.DeleteOutfitDayWornItems(ctx, entryID); err != nil {
-		return fmt.Errorf("failed to clear worn items: %w", err)
+func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.UUID, error) {
+	current, err := q.GetCalendarEntryOutfit(ctx, in.entryID)
+	if err != nil {
+		return uuid.Nil, err
 	}
-	if err := q.SnapshotOutfitDayWornItems(ctx, entryID); err != nil {
-		return fmt.Errorf("failed to snapshot worn items: %w", err)
+	own, err := q.CountOwnItems(ctx, in.itemIDs)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to check pieces: %w", err)
 	}
-	return nil
+	if len(in.itemIDs) == 0 || int(own) != len(in.itemIDs) {
+		return uuid.Nil, service.ErrNotFound
+	}
+	currentIDs, err := q.ListOutfitItemIDs(ctx, current.OutfitID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to list outfit items: %w", err)
+	}
+	if sameIDSet(currentIDs, in.itemIDs) {
+		return current.OutfitID, nil
+	}
+	existing, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{ItemIds: in.itemIDs, UserID: current.UserID})
+	switch {
+	case err == nil:
+		return existing.ID, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, fmt.Errorf("failed to find outfit with pieces: %w", err)
+	}
+	created, err := q.CreateOutfit(ctx, db.CreateOutfitParams{
+		UserID: current.UserID, Name: in.name, Seasons: nonNil(current.Seasons), Tags: nonNil(current.Tags), ItemIds: in.itemIDs,
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to create outfit for pieces: %w", err)
+	}
+	return created.ID, nil
+}
+
+// A worn day must show what was logged, so it moves to the outfit of its remaining wears.
+func followLoggedPieces(ctx context.Context, q *db.Queries, entryID uuid.UUID) error {
+	rows, err := q.ListEntryWornItems(ctx, entryID)
+	if err != nil {
+		return fmt.Errorf("failed to list logged pieces: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	items := make([]service.Item, len(rows))
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+		items[i] = service.Item{
+			ID: r.ID, Name: r.Name, Category: r.Category, AccessoryType: ptrToString(r.AccessoryType),
+			OuterwearType: ptrToString(r.OuterwearType), OutdoorLayer: r.OutdoorLayer,
+		}
+	}
+	outfitID, err := outfitForPieces(ctx, q, entryPieces{entryID: entryID, itemIDs: ids, name: service.DefaultOutfitName(items)})
+	if err != nil {
+		return err
+	}
+	_, err = q.RepointCalendarEntry(ctx, db.RepointCalendarEntryParams{EntryID: entryID, OutfitID: outfitID})
+	return err
+}
+
+func sameIDSet(a, b []uuid.UUID) bool {
+	seen := make(map[uuid.UUID]bool, len(a))
+	for _, id := range a {
+		seen[id] = true
+	}
+	other := make(map[uuid.UUID]bool, len(b))
+	for _, id := range b {
+		if !seen[id] {
+			return false
+		}
+		other[id] = true
+	}
+	return len(other) == len(seen)
 }
 
 func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
@@ -351,10 +409,8 @@ func (s *WearStore) ConfirmCalendarEntry(ctx context.Context, in service.Confirm
 	var row db.ConfirmOutfitDayRow
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: in.Ref, key: in.IdempotencyKey, apply: func(q *db.Queries, id uuid.UUID) error {
 		var err error
-		if row, err = q.ConfirmOutfitDay(ctx, id); err != nil {
-			return err
-		}
-		return snapshotWornItems(ctx, q, id)
+		row, err = q.ConfirmOutfitDay(ctx, id)
+		return err
 	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", err)

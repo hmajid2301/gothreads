@@ -461,7 +461,7 @@ func TestIntegrationTripDayActions(t *testing.T) {
 				}
 			}
 			wear := store.NewWearStore(pool)
-			_, err = wear.SetOutfitDayItems(ctx, first, []uuid.UUID{spare.ID})
+			_, err = wear.SetCalendarEntryPieces(ctx, pieces(service.EntryRef{Day: first}, []uuid.UUID{spare.ID}...))
 			require.NoError(t, err)
 			require.NoError(t, wear.SetOutfitDayPhoto(ctx, first, "calendar-photo"))
 			trip, err = trips.MoveLook(ctx, service.MoveTripLookInput{TripPlanEdit: edit(), From: first, To: last, Today: today})
@@ -737,16 +737,16 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 	}
 	seedCalendar := func(t *testing.T, day time.Time, status string, swapped ...uuid.UUID) {
 		t.Helper()
-		_, err := pool.Exec(ctx, `INSERT INTO outfit_days (user_id, worn_on, outfit_id, status) VALUES ($1, $2, $3, $4)`, owner, day, dinner.ID, status)
+		outfitID := dinner.ID
+		if len(swapped) > 0 {
+			outfitID = swappedOutfit(t, pool, ctx, swapOf{owner: owner, base: dinner.ID, itemIDs: swapped})
+		}
+		_, err := pool.Exec(ctx, `INSERT INTO outfit_days (user_id, worn_on, outfit_id, status) VALUES ($1, $2, $3, $4)`, owner, day, outfitID, status)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_, err := pool.Exec(ctx, `DELETE FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day)
 			require.NoError(t, err)
 		})
-		for _, id := range swapped {
-			_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, entry_id, item_id) SELECT user_id, id, $3 FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day, id)
-			require.NoError(t, err)
-		}
 	}
 	assertLooks := func(t *testing.T, trip service.Trip, want []service.TripDay) {
 		t.Helper()
@@ -1349,6 +1349,8 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 	boots, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
 	require.NoError(t, err)
 	dinner := createOutfitWith(t, ctx, queries, owner, "Dinner", tee.ID, chinos.ID)
+	dinnerBoots := createOutfitWith(t, ctx, queries, owner, "Dinner", boots.ID)
+	dinnerTeeBoots := createOutfitWith(t, ctx, queries, owner, "Dinner", tee.ID, boots.ID)
 	depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
 	middle, end := depart.AddDate(0, 0, 1), depart.AddDate(0, 0, 2)
 	outside := end.AddDate(0, 0, 1)
@@ -1391,19 +1393,19 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 			wantPieceIDs: []uuid.UUID{boots.ID},
 		},
 		{
-			name:     "per-day swap replaces the outfit's items",
-			calendar: []calendarDay{{day: middle, status: service.OutfitDayPlanned, swapped: []uuid.UUID{boots.ID}}},
+			name:     "a swapped day shows its own outfit's items",
+			calendar: []calendarDay{{day: middle, status: service.OutfitDayPlanned, outfit: dinnerBoots.ID}},
 			want: []service.TripDay{
-				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{boots.ID}, OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
+				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{boots.ID}, OutfitID: dinnerBoots.ID, Status: service.OutfitDayPlanned},
 			},
 			wantPieceIDs: []uuid.UUID{boots.ID},
 		},
 		{
 			name:     "archived items drop out of days and pieces",
-			calendar: []calendarDay{{day: middle, status: service.OutfitDayPlanned, swapped: []uuid.UUID{tee.ID, boots.ID}}},
+			calendar: []calendarDay{{day: middle, status: service.OutfitDayPlanned, outfit: dinnerTeeBoots.ID}},
 			archive:  []uuid.UUID{boots.ID},
 			want: []service.TripDay{
-				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{tee.ID}, OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
+				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{tee.ID}, OutfitID: dinnerTeeBoots.ID, Status: service.OutfitDayPlanned},
 			},
 			wantPieceIDs: []uuid.UUID{tee.ID},
 		},
@@ -1727,22 +1729,42 @@ type calendarDay struct {
 	day     time.Time
 	status  service.OutfitDayStatus
 	swapped []uuid.UUID
+	outfit  uuid.UUID
 }
 
 func seedCalendarDay(t *testing.T, pool *pgxpool.Pool, owner, outfitID uuid.UUID, day calendarDay) {
 	t.Helper()
 
 	ctx := authContext(t.Context(), owner)
+	switch {
+	case day.outfit != uuid.Nil:
+		outfitID = day.outfit
+	case len(day.swapped) > 0:
+		outfitID = swappedOutfit(t, pool, ctx, swapOf{owner: owner, base: outfitID, itemIDs: day.swapped})
+	}
 	_, err := pool.Exec(ctx, `INSERT INTO outfit_days (user_id, worn_on, outfit_id, status) VALUES ($1, $2, $3, $4)`, owner, day.day, outfitID, string(day.status))
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := pool.Exec(authContext(context.WithoutCancel(ctx), owner), `DELETE FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day.day)
 		require.NoError(t, err)
 	})
-	for _, id := range day.swapped {
-		_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, entry_id, item_id) SELECT user_id, id, $3 FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day.day, id)
-		require.NoError(t, err)
-	}
+}
+
+type swapOf struct {
+	owner   uuid.UUID
+	base    uuid.UUID
+	itemIDs []uuid.UUID
+}
+
+func swappedOutfit(t *testing.T, pool *pgxpool.Pool, ctx context.Context, in swapOf) uuid.UUID {
+	t.Helper()
+
+	q := db.New(pool)
+	name, err := q.GetOutfitName(ctx, in.base)
+	require.NoError(t, err)
+	outfit, err := q.CreateOutfit(ctx, db.CreateOutfitParams{UserID: in.owner, Name: name, ItemIds: in.itemIDs, Tags: []string{}, Seasons: []string{}})
+	require.NoError(t, err)
+	return outfit.ID
 }
 
 func archiveItem(t *testing.T, pool *pgxpool.Pool, ctx context.Context, id uuid.UUID) {

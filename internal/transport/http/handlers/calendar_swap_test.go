@@ -216,33 +216,33 @@ func TestUnitCalendarHandler_SetEntryItems(t *testing.T) {
 			entry: entryID.String(), body: swapBody,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
-				cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{grey, jeans}}).
-					Return(service.OutfitDay{ID: entryID, Day: day, Swapped: true}, nil)
+				cal.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{Ref: ref, ItemIDs: []uuid.UUID{grey, jeans}}).
+					Return(service.OutfitDay{ID: entryID, Day: day, OutfitName: "Grey Everyday Tee + Dark Jeans"}, nil)
 			},
 			wantStatus:  http.StatusOK,
 			wantTrigger: "calendar-day-changed, day-editor-close",
 			wantInBody: []string{
-				"Swapped a piece for today", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), undo, ">Undo</button>", `id="toast-container"`,
+				"Swapped · now Grey Everyday Tee + Dark Jeans", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), undo, ">Undo</button>", `id="toast-container"`,
 			},
 		},
 		{
-			name:  "outfit's own pieces reset the day",
+			name:  "swapping back to an existing outfit's pieces",
 			entry: entryID.String(), body: fmt.Sprintf(`{"date":"2026-12-25","item_ids":[%q,%q]}`, tee, jeans),
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
-				cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{tee, jeans}}).
-					Return(service.OutfitDay{ID: entryID, Day: day}, nil)
+				cal.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{Ref: ref, ItemIDs: []uuid.UUID{tee, jeans}}).
+					Return(service.OutfitDay{ID: entryID, Day: day, OutfitName: "City Commute"}, nil)
 			},
 			wantStatus:  http.StatusOK,
 			wantTrigger: "calendar-day-changed, day-editor-close",
-			wantInBody:  []string{"Back to the outfit&#39;s own pieces", ">Undo</button>"},
+			wantInBody:  []string{"Swapped · now City Commute", ">Undo</button>"},
 		},
 		{
 			name:  "unknown piece",
 			entry: entryID.String(), body: swapBody,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
-				cal.EXPECT().SetEntryItems(mock.Anything, mock.Anything).Return(service.OutfitDay{}, service.ErrOutfitDayNotFound)
+				cal.EXPECT().SetEntryPieces(mock.Anything, mock.Anything).Return(service.OutfitDay{}, service.ErrOutfitDayNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantInBody: []string{"That outfit or piece is gone"},
@@ -261,7 +261,7 @@ func TestUnitCalendarHandler_SetEntryItems(t *testing.T) {
 			entry: entryID.String(), body: swapBody,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().GetEntry(mock.Anything, ref).Return(&entry, nil)
-				cal.EXPECT().SetEntryItems(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
+				cal.EXPECT().SetEntryPieces(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to swap"},

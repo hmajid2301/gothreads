@@ -159,7 +159,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 	ref := service.EntryRef{Day: day, ID: entryID}
 	boots, jeans, chelsea := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	before := service.OutfitDay{ID: entryID, Day: day, OutfitName: "Rainy Commute", Items: []service.Item{{ID: boots}, {ID: jeans}}}
-	after := service.OutfitDay{ID: entryID, Day: day, OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Swapped: true, Items: []service.Item{{ID: chelsea, Name: "Chelsea Boots", Category: "Shoes"}, {ID: jeans}}}
+	after := service.OutfitDay{ID: entryID, Day: day, OutfitName: "Rainy Commute", Status: service.OutfitDayPlanned, Items: []service.Item{{ID: chelsea, Name: "Chelsea Boots", Category: "Shoes"}, {ID: jeans}}}
 	undoVals := fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]`, boots, jeans)
 
 	tests := []struct {
@@ -182,7 +182,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			wantTrigger: "calendar-day-changed",
 			wantInBody: []string{
 				`id="day-editor" hx-swap-oob="innerHTML"`, "Rainy Commute", "Chelsea Boots",
-				`id="day-2026-12-25" hx-swap-oob="true"`, "md:min-h-24", "Swapped a piece for today", ">Undo</button>",
+				`id="day-2026-12-25" hx-swap-oob="true"`, "md:min-h-24", "Swapped · now Rainy Commute", ">Undo</button>",
 				fmt.Sprintf(`/calendar/entries/%s/items?panel=1"`, entryID), undoVals,
 			},
 			notInBody: []string{"day-panel", "lg:min-h-64"},
@@ -207,7 +207,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			name:        "drawer swap closes the drawer and leaves the panel out",
 			setupMock:   func(conflictDeps) {},
 			wantTrigger: "calendar-day-changed, day-editor-close",
-			wantInBody:  []string{"Swapped a piece for today", ">Undo</button>", undoVals},
+			wantInBody:  []string{"Swapped · now Rainy Commute", ">Undo</button>", undoVals},
 			notInBody:   []string{"day-panel", "hx-swap-oob=\"true\" id=\"day-", "panel=1"},
 		},
 	}
@@ -218,7 +218,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 
 			handler, deps := setupCalendarConflictTest(t)
 			deps.cal.EXPECT().GetEntry(mock.Anything, ref).Return(&before, nil)
-			deps.cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: []uuid.UUID{chelsea, jeans}}).Return(after, nil)
+			deps.cal.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{Ref: ref, ItemIDs: []uuid.UUID{chelsea, jeans}}).Return(after, nil)
 			tt.setupMock(deps)
 
 			body := fmt.Sprintf(`{"date":"2026-12-25","item_ids":[%q,%q]}`, chelsea, jeans)

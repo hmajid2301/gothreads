@@ -207,14 +207,7 @@ JOIN outfits o ON o.id = d.outfit_id
 WHERE d.status = 'planned'
   AND d.worn_on >= $1::date
   AND ($2::date IS NULL OR d.worn_on <= $2::date)
-  AND EXISTS (
-      SELECT 1 FROM outfit_day_items di
-      WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = $3
-      UNION ALL
-      SELECT 1 FROM outfit_items oi
-      WHERE oi.outfit_id = d.outfit_id AND oi.item_id = $3
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
-  )
+  AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = d.outfit_id AND oi.item_id = $3)
 ORDER BY d.worn_on, d.id
 `
 
@@ -253,16 +246,7 @@ const listRepairCalendarConflictsForItems = `-- name: ListRepairCalendarConflict
 SELECT m.item_id, d.worn_on, o.name AS outfit_name
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
-CROSS JOIN LATERAL (
-    SELECT di.item_id
-    FROM outfit_day_items di
-    WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = ANY($1::uuid[])
-    UNION
-    SELECT oi.item_id
-    FROM outfit_items oi
-    WHERE oi.outfit_id = d.outfit_id AND oi.item_id = ANY($1::uuid[])
-      AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
-) m
+JOIN outfit_items m ON m.outfit_id = d.outfit_id AND m.item_id = ANY($1::uuid[])
 WHERE d.status = 'planned'
   AND d.worn_on >= $2::date
 ORDER BY m.item_id, d.worn_on, d.id

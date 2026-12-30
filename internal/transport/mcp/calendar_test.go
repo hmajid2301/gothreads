@@ -164,7 +164,7 @@ func TestUnitMCPCalendarEntries(t *testing.T) {
 			setup: func(env *testEnv) {
 				ownItems(env)
 				listDay(env, before, after)
-				env.calendar.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{
+				env.calendar.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{
 					Ref: service.EntryRef{Day: day, ID: otherEntry}, ItemIDs: []uuid.UUID{shirt.ID, joggers.ID},
 				}).Return(service.OutfitDay{ID: otherEntry}, nil)
 			},
@@ -199,7 +199,7 @@ func TestUnitMCPCalendarEntries(t *testing.T) {
 			setup: func(env *testEnv) {
 				ownItems(env)
 				listDay(env, before)
-				env.calendar.EXPECT().SetEntryItems(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
+				env.calendar.EXPECT().SetEntryPieces(mock.Anything, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
 			},
 			wantError: "failed to run set_calendar_entry_items",
 		},

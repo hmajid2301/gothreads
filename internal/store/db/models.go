@@ -461,6 +461,12 @@ type Job struct {
 	FailureConfirmed bool               `json:"failure_confirmed"`
 }
 
+type MigratedPieceSet struct {
+	UserID   uuid.UUID   `json:"user_id"`
+	Ids      []uuid.UUID `json:"ids"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+}
+
 type MySize struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"user_id"`
@@ -506,24 +512,10 @@ type OutfitDay struct {
 	IsMain         bool               `json:"is_main"`
 }
 
-type OutfitDayItem struct {
-	UserID   uuid.UUID `json:"user_id"`
-	ItemID   uuid.UUID `json:"item_id"`
-	Position int32     `json:"position"`
-	EntryID  uuid.UUID `json:"entry_id"`
-}
-
 type OutfitDayOccasion struct {
 	UserID     uuid.UUID `json:"user_id"`
 	OccasionID uuid.UUID `json:"occasion_id"`
 	EntryID    uuid.UUID `json:"entry_id"`
-}
-
-type OutfitDayWornItem struct {
-	UserID   uuid.UUID `json:"user_id"`
-	EntryID  uuid.UUID `json:"entry_id"`
-	ItemID   uuid.UUID `json:"item_id"`
-	Position int32     `json:"position"`
 }
 
 type OutfitItem struct {

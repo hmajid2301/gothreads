@@ -511,9 +511,9 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 
 	require.NoError(t, conflict.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Swap for White Court Sneakers"}).Click())
 	toast := page.Locator("#toast-container")
-	require.NoError(t, expect.Locator(toast).ToContainText("Swapped a piece for today"))
+	require.NoError(t, expect.Locator(toast).ToContainText("Swapped · now Chambray Shirt + Dark Straight Jeans"))
 	require.NoError(t, expect.Locator(conflict).ToHaveCount(0))
-	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("swapped"))
+	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Chambray Shirt + Dark Straight Jeans"))
 	require.NoError(t, expect.Locator(cell.Locator("[data-day-warnings]")).ToHaveCount(0))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
@@ -561,7 +561,7 @@ func TestE2ECalendar_WarnsAboutRepeatsAndSwapsFromTheList(t *testing.T) {
 
 	require.NoError(t, jeans.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Other pieces"}).Click())
 	require.NoError(t, panel.GetByRole("button").Filter(playwright.LocatorFilterOptions{HasText: "Levi's 501 Stack"}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped a piece for today"))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped · now"))
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(streaks).ToHaveCount(1))
 	require.NoError(t, expect.Locator(streaks).ToContainText("White Crew Tee · 3 days running"))

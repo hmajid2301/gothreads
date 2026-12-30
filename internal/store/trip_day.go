@@ -143,7 +143,6 @@ func moveTripDays(ctx context.Context, q *db.Queries, input service.MoveTripLook
 			plans[i] = dayPlan{title: day.Title, ids: day.ItemIds}
 		}
 		ids = append(ids, plans[i].ids...)
-		ids = append(ids, plans[i].details.Swaps...)
 	}
 	if plans[0].outfitID == uuid.Nil && len(plans[0].ids) == 0 {
 		return service.ErrNotFound
@@ -190,11 +189,6 @@ func restoreTripDayDetails(ctx context.Context, q *db.Queries, input movedTripDa
 	id, err := q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: input.date})
 	if err != nil {
 		return err
-	}
-	if len(input.details.Swaps) != 0 {
-		if _, err := setEntryItems(ctx, q, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: input.details.Swaps}); err != nil {
-			return err
-		}
 	}
 	if input.details.PhotoUrl != nil {
 		if _, err := q.SetOutfitDayPhoto(ctx, db.SetOutfitDayPhotoParams{EntryID: id, PhotoUrl: *input.details.PhotoUrl}); err != nil {

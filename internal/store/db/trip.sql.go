@@ -156,14 +156,7 @@ func (q *Queries) ClosestOutfits(ctx context.Context, arg ClosestOutfitsParams) 
 const countPlannedWears = `-- name: CountPlannedWears :many
 SELECT effective.item_id, count(*)::int AS wears
 FROM outfit_days od
-CROSS JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective
+JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 WHERE od.user_id = $1 AND od.status = 'planned'
     AND od.worn_on BETWEEN $2::date AND $3::date
 GROUP BY effective.item_id
@@ -458,7 +451,6 @@ func (q *Queries) GetTripDayDraft(ctx context.Context, arg GetTripDayDraftParams
 
 const getTripDayMoveDetails = `-- name: GetTripDayMoveDetails :one
 SELECT d.photo_url, d.label,
-    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id ORDER BY di.position, di.item_id)::uuid[] AS swaps,
     ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.entry_id = d.id)::uuid[] AS occasions
 FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2
 ORDER BY d.is_main DESC, d.created_at, d.id LIMIT 1
@@ -472,19 +464,13 @@ type GetTripDayMoveDetailsParams struct {
 type GetTripDayMoveDetailsRow struct {
 	PhotoUrl  *string     `json:"photo_url"`
 	Label     *string     `json:"label"`
-	Swaps     []uuid.UUID `json:"swaps"`
 	Occasions []uuid.UUID `json:"occasions"`
 }
 
 func (q *Queries) GetTripDayMoveDetails(ctx context.Context, arg GetTripDayMoveDetailsParams) (GetTripDayMoveDetailsRow, error) {
 	row := q.db.QueryRow(ctx, getTripDayMoveDetails, arg.UserID, arg.WornOn)
 	var i GetTripDayMoveDetailsRow
-	err := row.Scan(
-		&i.PhotoUrl,
-		&i.Label,
-		&i.Swaps,
-		&i.Occasions,
-	)
+	err := row.Scan(&i.PhotoUrl, &i.Label, &i.Occasions)
 	return i, err
 }
 
@@ -548,14 +534,7 @@ SELECT od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
     COALESCE(array_agg(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}')::uuid[] AS item_ids
 FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
-LEFT JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective ON true
+LEFT JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN $1::date AND $2::date
 GROUP BY od.id, o.name
@@ -702,14 +681,7 @@ SELECT t.id AS trip_id, od.worn_on, od.outfit_id, o.name AS outfit_name, od.stat
 FROM trips t
 JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
 JOIN outfits o ON o.id = od.outfit_id
-LEFT JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective ON true
+LEFT JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE t.user_id = $1 AND t.id = ANY($2::uuid[])
 GROUP BY t.id, od.id, o.name
@@ -932,14 +904,7 @@ WITH plan AS MATERIALIZED (
     SELECT t.id, effective.item_id
     FROM trips t
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
-    CROSS JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.entry_id = od.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-    ) effective
+    JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY($1::uuid[])
 )
@@ -1246,14 +1211,7 @@ WITH plan AS MATERIALIZED (
     SELECT t.id, effective.item_id
     FROM trips t
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
-    CROSS JOIN LATERAL (
-        SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.entry_id = od.id
-        UNION ALL
-        SELECT oi.item_id FROM outfit_items oi
-        WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-    ) effective
+    JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY(ARRAY[$1::uuid])
 )
@@ -1440,14 +1398,7 @@ SELECT t.id, t.destination,
 FROM trips t
 JOIN outfit_days od ON od.user_id = t.user_id AND od.status = 'worn'
     AND od.worn_on BETWEEN t.depart_on AND t.return_on
-CROSS JOIN LATERAL (
-    SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.entry_id = od.id
-    UNION ALL
-    SELECT oi.item_id FROM outfit_items oi
-    WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
-) effective
+JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 JOIN items i ON i.id = effective.item_id AND i.user_id = t.user_id AND i.archived_at IS NULL
 WHERE t.user_id = $1 AND NOT t.wash_prompt_dismissed
     AND t.return_on < $2::date AND t.return_on >= $3::date

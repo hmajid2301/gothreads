@@ -244,7 +244,7 @@ func SwapPicker(in SwapPickerInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " The saved outfit stays as it is.</p></header><div class=\"border-border-soft flex items-center gap-3.5 rounded-2xl border-2 p-3\"><span class=\"block w-20 shrink-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " The day moves to an outfit with these pieces, and the saved outfit stays as it is.</p></header><div class=\"border-border-soft flex items-center gap-3.5 rounded-2xl border-2 p-3\"><span class=\"block w-20 shrink-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

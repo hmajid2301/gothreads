@@ -75,9 +75,6 @@ DELETE FROM wear_history WHERE user_id = app_current_user_id();
 -- name: WipeUserOutfitDayOccasions :exec
 DELETE FROM outfit_day_occasions WHERE user_id = app_current_user_id();
 
--- name: WipeUserOutfitDayItems :exec
-DELETE FROM outfit_day_items WHERE user_id = app_current_user_id();
-
 -- name: WipeUserOutfitDays :exec
 DELETE FROM outfit_days WHERE user_id = app_current_user_id();
 
@@ -247,9 +244,6 @@ INSERT INTO outfit_photos (id, user_id, outfit_id, image_url) VALUES (sqlc.arg(i
 -- name: ImportOutfitDay :exec
 INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, photo_url, label, is_main, created_at)
 VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(worn_on), sqlc.arg(outfit_id), sqlc.arg(status), sqlc.narg(photo_url), sqlc.narg(label), sqlc.arg(is_main), sqlc.arg(created_at));
-
--- name: ImportOutfitDayItem :exec
-INSERT INTO outfit_day_items (user_id, entry_id, item_id, position) VALUES (app_current_user_id(), sqlc.arg(entry_id), sqlc.arg(item_id), sqlc.arg(position));
 
 -- name: ImportOutfitDayOccasion :exec
 INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id) VALUES (app_current_user_id(), sqlc.arg(entry_id), sqlc.arg(occasion_id));

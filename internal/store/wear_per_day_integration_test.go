@@ -171,7 +171,7 @@ func (h *sharedWearFixture) swap(outfit string, names ...string) {
 	for i, n := range names {
 		ids[i] = h.items[n]
 	}
-	_, err := h.env.wear.SetCalendarEntryItems(h.ctx, service.SetCalendarEntryItemsInput{Ref: service.EntryRef{Day: h.day, ID: h.entries[outfit]}, ItemIDs: ids})
+	_, err := h.env.wear.SetCalendarEntryPieces(h.ctx, pieces(service.EntryRef{Day: h.day, ID: h.entries[outfit]}, ids...))
 	require.NoError(h.t, err)
 }
 

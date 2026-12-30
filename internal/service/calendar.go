@@ -36,7 +36,6 @@ type OutfitDay struct {
 	Status      OutfitDayStatus
 	Items       []Item
 	Cover       string
-	Swapped     bool
 	Occasions   []Occasion
 	Main        bool
 }
@@ -61,9 +60,15 @@ type ConfirmCalendarEntryInput struct {
 	IdempotencyKey uuid.UUID
 }
 
-type SetCalendarEntryItemsInput struct {
+type SetEntryPiecesInput struct {
 	Ref     EntryRef
 	ItemIDs []uuid.UUID
+}
+
+type SetCalendarEntryPiecesInput struct {
+	Ref     EntryRef
+	ItemIDs []uuid.UUID
+	Name    string
 }
 
 type SetCalendarEntryOccasionsInput struct {
@@ -81,14 +86,13 @@ type CalendarStore interface {
 	SetOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day time.Time) (OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
-	SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error)
 	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 	SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error
 	ConfirmCalendarEntry(ctx context.Context, in ConfirmCalendarEntryInput) (OutfitDay, error)
 	ClearCalendarEntry(ctx context.Context, ref EntryRef) error
 	UnlogCalendarEntry(ctx context.Context, ref EntryRef) (UnlogOutcome, error)
-	SetCalendarEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error)
+	SetCalendarEntryPieces(ctx context.Context, in SetCalendarEntryPiecesInput) (OutfitDay, error)
 	SetCalendarEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) error
 	SetCalendarEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error
 	ClearCalendarEntryPhoto(ctx context.Context, ref EntryRef) error
@@ -98,10 +102,16 @@ type CalendarStore interface {
 type CalendarService struct {
 	store  CalendarStore
 	photos ImageStorage
+	items  ItemLister
 }
 
 func NewCalendarService(store CalendarStore) *CalendarService {
 	return &CalendarService{store: store}
+}
+
+func (s *CalendarService) WithItems(items ItemLister) *CalendarService {
+	s.items = items
+	return s
 }
 
 func (s *CalendarService) WithPhotoStorage(photos ImageStorage) *CalendarService {
@@ -234,9 +244,19 @@ func (s *CalendarService) UnlogEntry(ctx context.Context, ref EntryRef) (UnlogOu
 	return outcome, calendarEntryError(err)
 }
 
-func (s *CalendarService) SetEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error) {
-	in.ItemIDs = nonNilUniqueIDs(in.ItemIDs)
-	od, err := s.store.SetCalendarEntryItems(ctx, in)
+func (s *CalendarService) SetEntryPieces(ctx context.Context, in SetEntryPiecesInput) (OutfitDay, error) {
+	ids := nonNilUniqueIDs(in.ItemIDs)
+	if len(ids) == 0 {
+		return OutfitDay{}, ErrInvalidOutfit
+	}
+	items, err := s.items.ListItemsByID(ctx, ids)
+	if err != nil {
+		return OutfitDay{}, fmt.Errorf("failed to list pieces: %w", err)
+	}
+	if len(items) != len(ids) {
+		return OutfitDay{}, ErrOutfitDayNotFound
+	}
+	od, err := s.store.SetCalendarEntryPieces(ctx, SetCalendarEntryPiecesInput{Ref: in.Ref, ItemIDs: ids, Name: DefaultOutfitName(items)})
 	return od, calendarEntryError(err)
 }
 
@@ -314,17 +334,6 @@ func (s *CalendarService) SetDayOccasions(ctx context.Context, day time.Time, oc
 		return OutfitDay{}, ErrOutfitDayNotFound
 	}
 	return *od, nil
-}
-
-func (s *CalendarService) SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error) {
-	od, err := s.store.SetOutfitDayItems(ctx, day, nonNilUniqueIDs(itemIDs))
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return OutfitDay{}, ErrOutfitDayNotFound
-		}
-		return OutfitDay{}, fmt.Errorf("failed to set day items: %w", err)
-	}
-	return od, nil
 }
 
 func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) error {

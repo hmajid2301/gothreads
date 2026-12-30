@@ -652,21 +652,6 @@ func (q *Queries) ImportOutfitDay(ctx context.Context, arg ImportOutfitDayParams
 	return err
 }
 
-const importOutfitDayItem = `-- name: ImportOutfitDayItem :exec
-INSERT INTO outfit_day_items (user_id, entry_id, item_id, position) VALUES (app_current_user_id(), $1, $2, $3)
-`
-
-type ImportOutfitDayItemParams struct {
-	EntryID  uuid.UUID `json:"entry_id"`
-	ItemID   uuid.UUID `json:"item_id"`
-	Position int32     `json:"position"`
-}
-
-func (q *Queries) ImportOutfitDayItem(ctx context.Context, arg ImportOutfitDayItemParams) error {
-	_, err := q.db.Exec(ctx, importOutfitDayItem, arg.EntryID, arg.ItemID, arg.Position)
-	return err
-}
-
 const importOutfitDayOccasion = `-- name: ImportOutfitDayOccasion :exec
 INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id) VALUES (app_current_user_id(), $1, $2)
 `
@@ -1478,15 +1463,6 @@ DELETE FROM occasions WHERE user_id = app_current_user_id()
 
 func (q *Queries) WipeUserOccasions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, wipeUserOccasions)
-	return err
-}
-
-const wipeUserOutfitDayItems = `-- name: WipeUserOutfitDayItems :exec
-DELETE FROM outfit_day_items WHERE user_id = app_current_user_id()
-`
-
-func (q *Queries) WipeUserOutfitDayItems(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, wipeUserOutfitDayItems)
 	return err
 }
 

@@ -75,30 +75,14 @@ JOIN outfits o ON o.id = d.outfit_id
 WHERE d.status = 'planned'
   AND d.worn_on >= sqlc.arg(from_on)::date
   AND (sqlc.narg(until_on)::date IS NULL OR d.worn_on <= sqlc.narg(until_on)::date)
-  AND EXISTS (
-      SELECT 1 FROM outfit_day_items di
-      WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = sqlc.arg(item_id)
-      UNION ALL
-      SELECT 1 FROM outfit_items oi
-      WHERE oi.outfit_id = d.outfit_id AND oi.item_id = sqlc.arg(item_id)
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
-  )
+  AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = d.outfit_id AND oi.item_id = sqlc.arg(item_id))
 ORDER BY d.worn_on, d.id;
 
 -- name: ListRepairCalendarConflictsForItems :many
 SELECT m.item_id, d.worn_on, o.name AS outfit_name
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
-CROSS JOIN LATERAL (
-    SELECT di.item_id
-    FROM outfit_day_items di
-    WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = ANY(sqlc.arg(item_ids)::uuid[])
-    UNION
-    SELECT oi.item_id
-    FROM outfit_items oi
-    WHERE oi.outfit_id = d.outfit_id AND oi.item_id = ANY(sqlc.arg(item_ids)::uuid[])
-      AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id)
-) m
+JOIN outfit_items m ON m.outfit_id = d.outfit_id AND m.item_id = ANY(sqlc.arg(item_ids)::uuid[])
 WHERE d.status = 'planned'
   AND d.worn_on >= sqlc.arg(from_on)::date
 ORDER BY m.item_id, d.worn_on, d.id;

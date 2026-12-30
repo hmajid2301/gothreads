@@ -927,12 +927,6 @@ templ weekTry(day time.Time, try service.OutfitSuggestion) {
 	</span>
 }
 
-templ swappedMark(od *service.OutfitDay) {
-	if od.Swapped {
-		<span class="border-border bg-accent text-ink text-2xs inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>
-	}
-}
-
 templ notConfirmedMark() {
 	<span class="border-border bg-highlight text-ink text-2xs inline-flex items-center rounded-full border-2 px-1.5 font-semibold whitespace-nowrap">Not confirmed</span>
 }

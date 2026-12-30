@@ -54,7 +54,7 @@ func newIntegrationWardrobeHandler(pool *pgxpool.Pool) *handlers.WardrobeHandler
 		Logger:   logger,
 		Service:  items,
 		Outfits:  service.NewOutfitService(logger, queries, items, nil, nil, nil, nil),
-		Calendar: service.NewCalendarService(wear),
+		Calendar: service.NewCalendarService(wear).WithItems(items),
 		LastWorn: wear,
 		Weather:  emptyWeather{},
 	})

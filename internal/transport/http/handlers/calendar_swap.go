@@ -126,7 +126,7 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 	for i, raw := range req.ItemIDs {
 		ids[i] = uuid.FromStringOrNil(raw)
 	}
-	od, err := h.calendar.SetEntryItems(ctx, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: ids})
+	od, err := h.calendar.SetEntryPieces(ctx, service.SetEntryPiecesInput{Ref: ref, ItemIDs: ids})
 	if errors.Is(err, service.ErrOutfitDayNotFound) {
 		response.ErrorWithToast(w, r, http.StatusNotFound, "That outfit or piece is gone")
 		return
@@ -143,10 +143,7 @@ func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) 
 	for i, item := range before.Items {
 		previous[i] = item.ID
 	}
-	toast := "Back to the outfit's own pieces"
-	if od.Swapped {
-		toast = "Swapped a piece for today"
-	}
+	toast := fmt.Sprintf("Swapped · now %s", od.OutfitName)
 	undo := components.ToastAction{Label: "Undo", PutURL: pages.SwapItemsURL(entryID), Vals: pages.SwapVals(day, previous)}
 	if isPanel(r) {
 		undo.PutURL = pages.PanelSwapItemsURL(entryID, isWeekView(r))

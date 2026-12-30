@@ -249,6 +249,7 @@ func mainLogic() error {
 		Jobs:    itemJobEnqueuer,
 		Objects: uploadObjectStore,
 	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries)).WithOGCards(ogCards)
+	calendarService.WithItems(itemService)
 
 	var webBotSigner *webbotauth.Signer
 	var webBotDirectory []byte

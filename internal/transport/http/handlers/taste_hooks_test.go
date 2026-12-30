@@ -55,7 +55,7 @@ func TestUnitTasteHooks_SetEntryItems(t *testing.T) {
 			cal, taste := mocks.NewMockCalendarService(t), mocks.NewMockTasteRecorder(t)
 			ref := service.EntryRef{Day: day, ID: entryID}
 			cal.EXPECT().GetEntry(mock.Anything, ref).Return(before, nil)
-			cal.EXPECT().SetEntryItems(mock.Anything, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: tt.itemIDs}).Return(service.OutfitDay{Swapped: true}, nil)
+			cal.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{Ref: ref, ItemIDs: tt.itemIDs}).Return(service.OutfitDay{}, nil)
 			if tt.want != nil {
 				taste.EXPECT().Record(mock.Anything, tt.want).Return()
 			}

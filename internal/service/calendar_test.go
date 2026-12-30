@@ -252,26 +252,30 @@ func TestUnitCalendarService_SetDayOccasions(t *testing.T) {
 	}
 }
 
-func TestUnitCalendarService_SetDayItems(t *testing.T) {
+func TestUnitCalendarService_SetEntryPieces(t *testing.T) {
 	t.Parallel()
 
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	tee, chinos := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	swapped := service.OutfitDay{Day: day, OutfitName: "Work", Swapped: true}
+	ref := service.EntryRef{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), ID: uuid.Must(uuid.NewV7())}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
+	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Chinos", Category: "Bottoms"}
+	entry := service.OutfitDay{ID: ref.ID, Day: ref.Day, OutfitName: "White Crew Tee + Stone Chinos"}
 
 	tests := []struct {
 		name      string
 		items     []uuid.UUID
+		listed    []service.Item
+		listErr   error
 		storeWith []uuid.UUID
 		storeErr  error
-		want      service.OutfitDay
 		wantErr   error
 	}{
-		{name: "stores the swapped set", items: []uuid.UUID{tee, chinos}, storeWith: []uuid.UUID{tee, chinos}, want: swapped},
-		{name: "drops duplicates and nil ids", items: []uuid.UUID{tee, uuid.Nil, tee, chinos}, storeWith: []uuid.UUID{tee, chinos}, want: swapped},
-		{name: "reset passes an empty set", items: nil, storeWith: []uuid.UUID{}, want: service.OutfitDay{Day: day, OutfitName: "Work"}},
-		{name: "a missing day is not found", items: []uuid.UUID{tee}, storeWith: []uuid.UUID{tee}, storeErr: service.ErrNotFound, wantErr: service.ErrOutfitDayNotFound},
-		{name: "wraps other store errors", items: []uuid.UUID{tee}, storeWith: []uuid.UUID{tee}, storeErr: assert.AnError, wantErr: assert.AnError},
+		{name: "names a new outfit after its pieces", items: []uuid.UUID{chinos.ID, tee.ID}, listed: []service.Item{chinos, tee}, storeWith: []uuid.UUID{chinos.ID, tee.ID}},
+		{name: "drops duplicates and nil ids", items: []uuid.UUID{tee.ID, uuid.Nil, tee.ID, chinos.ID}, listed: []service.Item{tee, chinos}, storeWith: []uuid.UUID{tee.ID, chinos.ID}},
+		{name: "no pieces is invalid", items: []uuid.UUID{uuid.Nil}, wantErr: service.ErrInvalidOutfit},
+		{name: "a missing piece is not found", items: []uuid.UUID{tee.ID, chinos.ID}, listed: []service.Item{tee}, wantErr: service.ErrOutfitDayNotFound},
+		{name: "listing failure", items: []uuid.UUID{tee.ID}, listErr: assert.AnError, wantErr: assert.AnError},
+		{name: "a missing day is not found", items: []uuid.UUID{tee.ID}, listed: []service.Item{tee}, storeWith: []uuid.UUID{tee.ID}, storeErr: service.ErrNotFound, wantErr: service.ErrOutfitDayNotFound},
+		{name: "other store errors pass through", items: []uuid.UUID{tee.ID}, listed: []service.Item{tee}, storeWith: []uuid.UUID{tee.ID}, storeErr: assert.AnError, wantErr: assert.AnError},
 	}
 
 	for _, tt := range tests {
@@ -279,15 +283,24 @@ func TestUnitCalendarService_SetDayItems(t *testing.T) {
 			t.Parallel()
 
 			store := mocks.NewMockCalendarStore(t)
-			store.EXPECT().SetOutfitDayItems(mock.Anything, day, tt.storeWith).Return(tt.want, tt.storeErr)
+			items := mocks.NewMockItemLister(t)
+			if tt.listed != nil || tt.listErr != nil {
+				items.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return(tt.listed, tt.listErr)
+			}
+			if tt.storeWith != nil {
+				store.EXPECT().SetCalendarEntryPieces(mock.Anything, service.SetCalendarEntryPiecesInput{
+					Ref: ref, ItemIDs: tt.storeWith, Name: service.DefaultOutfitName(tt.listed),
+				}).Return(entry, tt.storeErr)
+			}
 
-			got, err := service.NewCalendarService(store).SetDayItems(t.Context(), day, tt.items)
+			got, err := service.NewCalendarService(store).WithItems(items).SetEntryPieces(t.Context(), service.SetEntryPiecesInput{Ref: ref, ItemIDs: tt.items})
+
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, entry, got)
 		})
 	}
 }

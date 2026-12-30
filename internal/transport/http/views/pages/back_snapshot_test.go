@@ -57,7 +57,7 @@ func TestUnitBackSnapshotPagesHaveNoClassBindings(t *testing.T) {
 		},
 		{
 			name: "home sentence pills",
-			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, OutfitItemIDs: []uuid.UUID{tee.ID}, HasOutfits: true, Sentence: sentence}),
+			page: pages.Home(pages.HomeView{Today: today, Week: service.WeekOf(today, nil), Day: day, HasOutfits: true, Sentence: sentence}),
 			want: []string{`id="swap-chip-`},
 		},
 		{

@@ -50,7 +50,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	swapDay := day.AddDate(0, 0, 2)
 	plannedEntry, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: swapDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
 	require.NoError(t, err)
-	_, err = env.wear.SetOutfitDayItems(ctx, swapDay, []uuid.UUID{shirt.ID})
+	swapped, err := env.wear.SetCalendarEntryPieces(ctx, pieces(service.EntryRef{Day: swapDay}, shirt.ID))
 	require.NoError(t, err)
 	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: shirt.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual, Notes: "gym"})
 	require.NoError(t, err)
@@ -137,7 +137,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, "items/u/fit/back.png", got.Items[0].FitPhotos[0].Image.Key)
 	assert.Nil(t, got.Items[1].Fit)
 
-	require.Len(t, got.Outfits, 2)
+	require.Len(t, got.Outfits, 3)
 	assert.Equal(t, "Work", got.Outfits[0].Name)
 	assert.True(t, got.Outfits[0].Favourite)
 	assert.False(t, got.Outfits[0].IsDraft)
@@ -146,18 +146,19 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Empty(t, got.Outfits[0].ItemIDs)
 	require.Len(t, got.Outfits[0].Photos, 1)
 	assert.Equal(t, "outfit-photos/work.jpg", got.Outfits[0].Photos[0].Key)
-	assert.Equal(t, draft.ID, got.Outfits[1].ID)
-	assert.True(t, got.Outfits[1].IsDraft)
+	assert.Equal(t, swapped.OutfitID, got.Outfits[1].ID, "the swapped day's outfit is exported like any other")
+	assert.Equal(t, draft.ID, got.Outfits[2].ID)
+	assert.True(t, got.Outfits[2].IsDraft)
 	assert.Equal(t, ptr(0), got.Outfits[0].ManualRating)
-	assert.Nil(t, got.Outfits[1].ManualRating)
+	assert.Nil(t, got.Outfits[2].ManualRating)
 
 	for i := range got.Calendar {
 		assert.False(t, got.Calendar[i].CreatedAt.IsZero(), "entry times are exported")
 		got.Calendar[i].CreatedAt = time.Time{}
 	}
 	assert.Equal(t, []service.ExportCalendarDay{
-		{ID: wornEntry.ID, Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},
-		{ID: plannedEntry.ID, Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
+		{ID: wornEntry.ID, Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, ItemIDs: []uuid.UUID{shirt.ID, coat.ID}, OccasionIDs: []uuid.UUID{office.ID}},
+		{ID: plannedEntry.ID, Date: "2026-12-03", OutfitID: swapped.OutfitID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
 	}, got.Calendar)
 	assert.Equal(t, []service.ExportOccasion{{ID: oldJob.ID, Name: "Old job", Archived: true}, {ID: office.ID, Name: "Work"}}, got.Occasions)
 

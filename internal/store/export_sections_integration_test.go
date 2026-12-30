@@ -170,7 +170,6 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 
 	exec(`INSERT INTO occasions (user_id, name) VALUES ($1, 'Work')`, userID)
 	exec(`INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, photo_url, label, created_at, is_main) VALUES ($1, $3, '2026-12-01', $4, 'worn', '/images/outfit-days/a.jpg', 'Morning', now() - interval '1 hour', false), ($2, $3, '2026-12-01', $4, 'worn', '/images/outfit-days/b.jpg', 'Evening', now(), true)`, fx.entryIDs[0], fx.entryIDs[1], userID, fx.outfitID)
-	exec(`INSERT INTO outfit_day_items (user_id, entry_id, item_id, position) VALUES ($1, $2, $3, 0)`, userID, fx.entryIDs[1], fx.shirtID)
 	exec(`INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id) SELECT $1, $2, id FROM occasions WHERE user_id = $1`, userID, fx.entryIDs[0])
 	exec(`INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id, created_at) VALUES ($1, $2, '2026-12-01', 'calendar', $3, now() - interval '1 hour'), ($1, $4, '2026-12-01', 'calendar', $5, now())`, userID, fx.shirtID, fx.entryIDs[0], fx.coatID, fx.entryIDs[1])
 

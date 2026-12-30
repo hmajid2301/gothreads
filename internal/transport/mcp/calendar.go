@@ -20,11 +20,10 @@ func (t *tools) registerCalendar(srv *mcp.Server, write func(string, bool) *mcp.
 	}, t.setCalendarMain)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_entry_items", Annotations: write("Change a calendar outfit's items", true),
-		Description: "Replace the items of one outfit on a calendar day (1-30 item IDs), like editing the pieces in the web calendar's day pane. Only that day changes; the saved outfit doesn't. " +
-			"A day keeps the items it had when it was planned or logged, so editing the outfit later doesn't change the day: " +
-			"send exactly the outfit's current item_ids (from get_outfit) to bring the day back in line with it, instead of clearing and logging the day again. " +
+		Description: "Change the pieces of one outfit on a calendar day (1-30 item IDs), like swapping pieces in the web calendar's day pane. Every calendar day is exactly one saved outfit, so the day " +
+			"moves to the saved outfit with exactly those items, or to a new outfit (named after its pieces, and listed in outfits) when none exists. The original outfit doesn't change. " +
 			"On a worn day, added items get a wear and removed items lose that day's wear, so wear counts and wears since wash follow. " +
-			"Returns the day's entry for that outfit with its items. Requires write access.",
+			"Returns the day's entry with its new outfit_id and items. Requires write access.",
 	}, t.setCalendarEntryItems)
 }
 
@@ -82,14 +81,20 @@ func (t *tools) setCalendarEntryItems(ctx context.Context, _ *mcp.CallToolReques
 		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_entry_items", err)
 	}
 	ref := service.EntryRef{Day: day, ID: entry.ID}
-	if _, err := t.calendar.SetEntryItems(ctx, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: ids}); err != nil {
-		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_entry_items", err)
-	}
-	updated, err := t.calendarEntry(ctx, day, outfitID)
+	od, err := t.calendar.SetEntryPieces(ctx, service.SetEntryPiecesInput{Ref: ref, ItemIDs: ids})
 	if err != nil {
 		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_entry_items", err)
 	}
-	return nil, toCalendarDay(updated), nil
+	entries, err := t.calendar.ListRange(ctx, day, day)
+	if err != nil {
+		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_entry_items", err)
+	}
+	for _, e := range entries {
+		if e.ID == od.ID {
+			return nil, toCalendarDay(e), nil
+		}
+	}
+	return nil, calendarDay{}, t.toolError(ctx, "set_calendar_entry_items", service.ErrOutfitDayNotFound)
 }
 
 func parseCalendarEntry(in calendarEntryInput) (time.Time, uuid.UUID, error) {

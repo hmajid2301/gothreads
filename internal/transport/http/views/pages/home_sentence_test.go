@@ -22,7 +22,6 @@ func TestUnitTodayCardSentence(t *testing.T) {
 	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket", Category: "Outerwear", Color: "Orange", ImageURL: "/images/bomber.png"}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops"}
 	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
-	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stone Chinos", Category: "Bottoms"}
 	seven := make([]service.Item, 7)
 	for i := range seven {
 		seven[i] = service.Item{ID: uuid.Must(uuid.NewV7()), Name: string(rune('A' + i)), Category: "Accessories"}
@@ -31,14 +30,13 @@ func TestUnitTodayCardSentence(t *testing.T) {
 		Location: &service.Location{Name: "London, England", Latitude: 51.5},
 		Weather:  &service.Weather{Code: 3, TempMin: 11.6, TempMax: 14.2},
 	}
-	day := func(status service.OutfitDayStatus, swapped bool, items ...service.Item) *service.OutfitDay {
-		return &service.OutfitDay{ID: entryID, Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: status, Swapped: swapped, Items: items}
+	day := func(status service.OutfitDayStatus, items ...service.Item) *service.OutfitDay {
+		return &service.OutfitDay{ID: entryID, Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: status, Items: items}
 	}
 	view := func(d *service.OutfitDay, report service.WeatherReport) pages.HomeView {
 		return pages.HomeView{
 			Today: today, Day: d, WornCount: 3, HasOutfits: true, Weather: report,
-			OutfitItemIDs: []uuid.UUID{bomber.ID, tee.ID, jeans.ID},
-			Sentence:      service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: report, Day: d, HasOutfits: true}),
+			Sentence: service.BuildHomeSentence(service.HomeSentenceInput{Today: today, Weather: report, Day: d, HasOutfits: true}),
 		}
 	}
 	chip := func(item service.Item) string {
@@ -55,7 +53,7 @@ func TestUnitTodayCardSentence(t *testing.T) {
 	}{
 		{
 			name: "worn today reads as one sentence beside the collage",
-			view: view(day(service.OutfitDayWorn, false, bomber, tee, jeans), weather),
+			view: view(day(service.OutfitDayWorn, bomber, tee, jeans), weather),
 			want: []string{
 				"It&#39;s", "☁️ 12–14°C", "and grey out.", "Today you&#39;re", `wearing</span> your`,
 				chip(bomber), chip(tee), chip(jeans), fmt.Sprintf(`id="swap-chip-%s"`, bomber.ID), `data-day-editor-fallback="today-card"`,
@@ -71,7 +69,7 @@ func TestUnitTodayCardSentence(t *testing.T) {
 		},
 		{
 			name: "planned today offers to log it",
-			view: view(day(service.OutfitDayPlanned, false, bomber, tee), service.WeatherReport{}),
+			view: view(day(service.OutfitDayPlanned, bomber, tee), service.WeatherReport{}),
 			want: []string{
 				"Today you&#39;ve", `planned</span> your`, chip(bomber),
 				"✓ Log as worn", `hx-post="/calendar/days/2026-12-25/worn"`, "Change outfit", surprise,
@@ -79,15 +77,8 @@ func TestUnitTodayCardSentence(t *testing.T) {
 			missing: []string{"Undo log", undo, "It&#39;s", "wearing</span>"},
 		},
 		{
-			name: "swapped day offers a reset in the action row",
-			view: view(day(service.OutfitDayPlanned, true, bomber, chinos), service.WeatherReport{}),
-			want: []string{
-				chip(chinos), "Reset to outfit", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), ">swapped<",
-			},
-		},
-		{
 			name: "pieces past the fifth stay swappable behind a more toggle",
-			view: view(day(service.OutfitDayPlanned, false, seven...), service.WeatherReport{}),
+			view: view(day(service.OutfitDayPlanned, seven...), service.WeatherReport{}),
 			want: []string{
 				chip(seven[0]), chip(seven[4]), chip(seven[5]), chip(seven[6]),
 				"e</span></button> and ", `aria-expanded="false"`, `:aria-expanded="more.toString()"`, ">2 more</button>",
@@ -97,7 +88,7 @@ func TestUnitTodayCardSentence(t *testing.T) {
 		},
 		{
 			name:    "an entry without pieces names the outfit",
-			view:    view(day(service.OutfitDayPlanned, false), service.WeatherReport{}),
+			view:    view(day(service.OutfitDayPlanned), service.WeatherReport{}),
 			want:    []string{"Today you&#39;ve", "City Commute", "Change outfit"},
 			missing: []string{"/swap?"},
 		},

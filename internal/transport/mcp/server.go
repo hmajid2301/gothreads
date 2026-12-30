@@ -52,7 +52,7 @@ type CalendarService interface {
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 	ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error
 	MakeMain(ctx context.Context, ref service.EntryRef) error
-	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
+	SetEntryPieces(ctx context.Context, in service.SetEntryPiecesInput) (service.OutfitDay, error)
 }
 
 type WearService interface {

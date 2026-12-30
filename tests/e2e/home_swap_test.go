@@ -44,18 +44,14 @@ func TestE2EHomeSwapAPiece(t *testing.T) {
 	require.NoError(t, chip("White Crew Tee").Click())
 	require.NoError(t, expect.Locator(dialog.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Swap your White Crew Tee"})).ToBeVisible())
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Grey Everyday Tee"}).Click())
-	require.NoError(t, expect.Locator(toast).ToContainText("Swapped a piece for today"))
+	require.NoError(t, expect.Locator(toast).ToContainText("Swapped · now Grey Everyday Tee + Dark Straight Jeans"))
 	require.NoError(t, expect.Locator(dialog).ToBeHidden())
 	require.NoError(t, expect.Locator(chip("Grey Everyday Tee")).ToBeVisible())
-	require.NoError(t, expect.Locator(card.GetByText("swapped", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
-
-	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Reset to outfit"}).Click())
-	require.NoError(t, expect.Locator(toast).ToContainText("Back to the outfit's own pieces"))
-	require.NoError(t, expect.Locator(chip("White Crew Tee")).ToBeVisible())
-	require.NoError(t, expect.Locator(card.GetByText("swapped", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeHidden())
+	require.NoError(t, expect.Locator(card).ToContainText("Grey Everyday Tee + Dark Straight Jeans"))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(chip("Grey Everyday Tee")).ToBeVisible())
+	require.NoError(t, expect.Locator(chip("White Crew Tee")).ToBeVisible())
+	require.NoError(t, expect.Locator(card).ToContainText("Boxing Day"))
 }
 
 func TestE2EHomeSwapsPiecesPastTheFifth(t *testing.T) {

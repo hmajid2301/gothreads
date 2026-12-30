@@ -42,8 +42,9 @@ templ Home(view HomeView) {
 			<header class="flex items-end justify-between gap-3 sm:gap-6">
 				<div class="max-w-3xl min-w-0">
 					{{ location := view.shortLocation() }}
-					<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-						{ view.Today.Format("Monday 2 January") }
+					<p class="text-muted-foreground truncate text-sm font-semibold tracking-wider uppercase">
+						<span class="sm:hidden">{ view.Today.Format("Mon 2 Jan") }</span>
+						<span class="max-sm:hidden">{ view.Today.Format("Monday 2 January") }</span>
 						if location != "" {
 							· <a href="/settings" class="hover:text-foreground underline-offset-4 hover:underline">{ location }</a>
 						}

@@ -33,7 +33,7 @@ func TestUnitHomeHeadline(t *testing.T) {
 				Location: london,
 				Weather:  &service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45},
 			},
-			want:    []string{"Friday 11 December", "London", "🌧️ 7–10°C", "and wet out.", `href="/settings"`},
+			want:    []string{"Fri 11 Dec", "Friday 11 December", "London", "🌧️ 7–10°C", "and wet out.", `href="/settings"`},
 			missing: []string{"England", "United Kingdom", `id="weather-sticker"`, "chance of rain"},
 		},
 		{

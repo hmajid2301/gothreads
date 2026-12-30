@@ -24,6 +24,8 @@ type TripService interface {
 	ClearTripDay(ctx context.Context, input service.ClearTripDayInput) (service.Trip, error)
 	AddTripExtras(ctx context.Context, input service.AddTripExtrasInput) (service.Trip, error)
 	SetExtra(ctx context.Context, owner, tripID uuid.UUID, version int64, itemID uuid.UUID, extra bool) (service.Trip, error)
+	SetPacking(ctx context.Context, owner, tripID, itemID uuid.UUID, worn, packed bool) (service.Trip, error)
+	SetPacked(ctx context.Context, input service.SetTripPackedInput) (service.Trip, error)
 }
 
 const (
@@ -134,6 +136,13 @@ type addTripExtrasInput struct {
 	Packed  bool     `json:"packed,omitempty" jsonschema:"mark them as already packed"`
 }
 
+type setTripPackingInput struct {
+	TripID  string   `json:"trip_id" jsonschema:"trip UUID"`
+	ItemIDs []string `json:"item_ids" jsonschema:"UUIDs of items on the trip's packing list"`
+	Worn    *bool    `json:"worn,omitempty" jsonschema:"worn while travelling, so not packed"`
+	Packed  *bool    `json:"packed,omitempty" jsonschema:"in the bag; a worn piece can't be packed unless worn is false"`
+}
+
 type removeTripExtraInput struct {
 	TripID string `json:"trip_id" jsonschema:"trip UUID"`
 	ItemID string `json:"item_id" jsonschema:"item UUID"`
@@ -187,6 +196,11 @@ func (t *tools) registerTrips(srv *mcp.Server, readOnly *mcp.ToolAnnotations, wr
 		Name: "remove_trip_extra", Annotations: write("Remove trip extra", true),
 		Description: "Stop bringing an item as an extra. It stays on the packing list while a planned day uses it. Returns the updated trip. Requires write access.",
 	}, t.removeTripExtra)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_trip_packing", Annotations: write("Set trip packing", true),
+		Description: "Mark packing-list items as worn while travelling or packed. Only the flags you send change; a worn piece isn't packed. " +
+			"Items must already be on the list. Returns the updated trip. Requires write access.",
+	}, t.setTripPacking)
 }
 
 func (t *tools) listTrips(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, tripsOutput, error) {
@@ -380,6 +394,65 @@ func (t *tools) removeTripExtra(ctx context.Context, _ *mcp.CallToolRequest, in 
 	updated, err := t.trips.SetExtra(ctx, edit.Owner, edit.TripID, edit.ExpectedVersion, itemID, false)
 	if err != nil {
 		return nil, tripDetail{}, t.toolError(ctx, "remove_trip_extra", err)
+	}
+	return nil, toTripDetail(updated), nil
+}
+
+func (t *tools) setTripPacking(ctx context.Context, _ *mcp.CallToolRequest, in setTripPackingInput) (*mcp.CallToolResult, tripDetail, error) {
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, tripDetail{}, err
+	}
+	if in.Worn == nil && in.Packed == nil {
+		return nil, tripDetail{}, fmt.Errorf("%w: send worn, packed or both", errInvalidInput)
+	}
+	if in.Worn != nil && *in.Worn && in.Packed != nil && *in.Packed {
+		return nil, tripDetail{}, fmt.Errorf("%w: a worn piece isn't packed", errInvalidInput)
+	}
+	ids, err := parseIDs(in.ItemIDs)
+	if err != nil {
+		return nil, tripDetail{}, err
+	}
+	if len(ids) == 0 || len(ids) > service.MaxBulkItems {
+		return nil, tripDetail{}, fmt.Errorf("%w: item_ids needs 1 to %d ids", errInvalidInput, service.MaxBulkItems)
+	}
+	current, err := t.currentTrip(ctx, "set_trip_packing", in.TripID)
+	if err != nil {
+		return nil, tripDetail{}, err
+	}
+	pieces := make(map[uuid.UUID]service.TripPiece)
+	for _, row := range service.BuildPacking(current).Rows {
+		pieces[row.Piece.Item.ID] = row.Piece
+	}
+	for _, id := range ids {
+		piece, ok := pieces[id]
+		switch {
+		case !ok:
+			return nil, tripDetail{}, fmt.Errorf("%w: item %s isn't on the trip's packing list; plan it on a day or add it as an extra first", errInvalidInput, id)
+		case in.Worn == nil && piece.Worn && *in.Packed:
+			return nil, tripDetail{}, fmt.Errorf("%w: item %s is worn while travelling; send worn false to pack it", errInvalidInput, id)
+		}
+	}
+	owner := identity.MustGetFromContext(ctx).UserID
+	updated := current
+	done := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		piece := pieces[id]
+		if done[id] || (in.Worn == nil && piece.Worn) {
+			continue
+		}
+		done[id] = true
+		if in.Worn != nil {
+			packed := piece.Packed && !*in.Worn
+			if in.Packed != nil {
+				packed = *in.Packed
+			}
+			updated, err = t.trips.SetPacking(ctx, owner, current.ID, id, *in.Worn, packed)
+		} else {
+			updated, err = t.trips.SetPacked(ctx, service.SetTripPackedInput{Owner: owner, TripID: current.ID, ItemID: id, Packed: *in.Packed})
+		}
+		if err != nil {
+			return nil, tripDetail{}, t.toolError(ctx, "set_trip_packing", err)
+		}
 	}
 	return nil, toTripDetail(updated), nil
 }

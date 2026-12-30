@@ -611,6 +611,162 @@ func (_c *MockTripService_SetLookFromOutfit_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// SetPacked provides a mock function for the type MockTripService
+func (_mock *MockTripService) SetPacked(ctx context.Context, input service.SetTripPackedInput) (service.Trip, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPacked")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetTripPackedInput) (service.Trip, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetTripPackedInput) service.Trip); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SetTripPackedInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripService_SetPacked_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPacked'
+type MockTripService_SetPacked_Call struct {
+	*mock.Call
+}
+
+// SetPacked is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.SetTripPackedInput
+func (_e *MockTripService_Expecter) SetPacked(ctx any, input any) *MockTripService_SetPacked_Call {
+	return &MockTripService_SetPacked_Call{Call: _e.mock.On("SetPacked", ctx, input)}
+}
+
+func (_c *MockTripService_SetPacked_Call) Run(run func(ctx context.Context, input service.SetTripPackedInput)) *MockTripService_SetPacked_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetTripPackedInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SetTripPackedInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripService_SetPacked_Call) Return(trip service.Trip, err error) *MockTripService_SetPacked_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripService_SetPacked_Call) RunAndReturn(run func(ctx context.Context, input service.SetTripPackedInput) (service.Trip, error)) *MockTripService_SetPacked_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetPacking provides a mock function for the type MockTripService
+func (_mock *MockTripService) SetPacking(ctx context.Context, owner uuid.UUID, tripID uuid.UUID, itemID uuid.UUID, worn bool, packed bool) (service.Trip, error) {
+	ret := _mock.Called(ctx, owner, tripID, itemID, worn, packed)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPacking")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bool, bool) (service.Trip, error)); ok {
+		return returnFunc(ctx, owner, tripID, itemID, worn, packed)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bool, bool) service.Trip); ok {
+		r0 = returnFunc(ctx, owner, tripID, itemID, worn, packed)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bool, bool) error); ok {
+		r1 = returnFunc(ctx, owner, tripID, itemID, worn, packed)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripService_SetPacking_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPacking'
+type MockTripService_SetPacking_Call struct {
+	*mock.Call
+}
+
+// SetPacking is a helper method to define mock.On call
+//   - ctx context.Context
+//   - owner uuid.UUID
+//   - tripID uuid.UUID
+//   - itemID uuid.UUID
+//   - worn bool
+//   - packed bool
+func (_e *MockTripService_Expecter) SetPacking(ctx any, owner any, tripID any, itemID any, worn any, packed any) *MockTripService_SetPacking_Call {
+	return &MockTripService_SetPacking_Call{Call: _e.mock.On("SetPacking", ctx, owner, tripID, itemID, worn, packed)}
+}
+
+func (_c *MockTripService_SetPacking_Call) Run(run func(ctx context.Context, owner uuid.UUID, tripID uuid.UUID, itemID uuid.UUID, worn bool, packed bool)) *MockTripService_SetPacking_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 bool
+		if args[4] != nil {
+			arg4 = args[4].(bool)
+		}
+		var arg5 bool
+		if args[5] != nil {
+			arg5 = args[5].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripService_SetPacking_Call) Return(trip service.Trip, err error) *MockTripService_SetPacking_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripService_SetPacking_Call) RunAndReturn(run func(ctx context.Context, owner uuid.UUID, tripID uuid.UUID, itemID uuid.UUID, worn bool, packed bool) (service.Trip, error)) *MockTripService_SetPacking_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateSettings provides a mock function for the type MockTripService
 func (_mock *MockTripService) UpdateSettings(ctx context.Context, owner uuid.UUID, tripID uuid.UUID, expectedVersion int64, settings service.TripSettings, allowDrop bool) (service.Trip, error) {
 	ret := _mock.Called(ctx, owner, tripID, expectedVersion, settings, allowDrop)

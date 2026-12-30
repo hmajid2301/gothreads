@@ -46,6 +46,20 @@ func TestUnitMCPTrips(t *testing.T) {
 	getTrip := func(env *testEnv) {
 		env.trips.EXPECT().Get(mock.Anything, userID, tripID).Return(lisbon, nil)
 	}
+	packingArgs := func(flags string, ids ...uuid.UUID) string {
+		quoted := make([]string, len(ids))
+		for i, id := range ids {
+			quoted[i] = fmt.Sprintf("%q", id)
+		}
+		return fmt.Sprintf(`{"trip_id":%q,"item_ids":[%s]%s}`, tripID, strings.Join(quoted, ","), flags)
+	}
+	tooMany := make([]uuid.UUID, service.MaxBulkItems+1)
+	for i := range tooMany {
+		tooMany[i] = shirtID
+	}
+	wornShirt := lisbon
+	wornShirt.Pieces = []service.TripPiece{{Item: service.Item{ID: shirtID, Name: "Oxford shirt", Category: "Tops"}, Worn: true}, lisbon.Pieces[1]}
+	strangerID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name      string
@@ -218,6 +232,62 @@ func TestUnitMCPTrips(t *testing.T) {
 			wantJSON: []string{`"destination":"Lisbon"`},
 		},
 		{name: "remove extra needs write", tool: "remove_trip_extra", args: fmt.Sprintf(`{"trip_id":%q,"item_id":%q}`, tripID, shoesID), wantError: "lacks the write scope"},
+		{
+			name: "mark pieces worn", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":true`, shirtID, shoesID),
+			setup: func(env *testEnv) {
+				getTrip(env)
+				env.trips.EXPECT().SetPacking(mock.Anything, userID, tripID, shirtID, true, false).Return(lisbon, nil)
+				env.trips.EXPECT().SetPacking(mock.Anything, userID, tripID, shoesID, true, false).Return(wornShirt, nil)
+			},
+			wantJSON: []string{`"worn":true`, `"to_pack":0`},
+		},
+		{
+			name: "mark pieces packed", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"packed":true`, shirtID, shirtID),
+			setup: func(env *testEnv) {
+				getTrip(env)
+				env.trips.EXPECT().SetPacked(mock.Anything, service.SetTripPackedInput{Owner: userID, TripID: tripID, ItemID: shirtID, Packed: true}).Return(lisbon, nil).Once()
+			},
+			wantJSON: []string{`"destination":"Lisbon"`},
+		},
+		{
+			name: "move a worn piece into the bag", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":false,"packed":true`, shirtID),
+			setup: func(env *testEnv) {
+				env.trips.EXPECT().Get(mock.Anything, userID, tripID).Return(wornShirt, nil)
+				env.trips.EXPECT().SetPacking(mock.Anything, userID, tripID, shirtID, false, true).Return(lisbon, nil)
+			},
+			wantJSON: []string{`"destination":"Lisbon"`},
+		},
+		{
+			name: "unpacking a worn piece changes nothing", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"packed":false`, shirtID),
+			setup: func(env *testEnv) {
+				env.trips.EXPECT().Get(mock.Anything, userID, tripID).Return(wornShirt, nil)
+			},
+			wantJSON: []string{`"worn":1`},
+		},
+		{
+			name: "packing a worn piece", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"packed":true`, shirtID),
+			setup: func(env *testEnv) {
+				env.trips.EXPECT().Get(mock.Anything, userID, tripID).Return(wornShirt, nil)
+			},
+			wantError: "is worn while travelling; send worn false to pack it",
+		},
+		{name: "packing needs a flag", scopes: writeScope, tool: "set_trip_packing", args: packingArgs("", shirtID), wantError: "send worn, packed or both"},
+		{name: "packing a piece worn on the journey", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":true,"packed":true`, shirtID), wantError: "a worn piece isn't packed"},
+		{name: "packing needs items", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":true`), wantError: "item_ids needs 1 to"},
+		{name: "packing too many items", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":true`, tooMany...), wantError: "item_ids needs 1 to"},
+		{name: "packing needs write", tool: "set_trip_packing", args: packingArgs(`,"worn":true`, shirtID), wantError: "lacks the write scope"},
+		{
+			name: "packing an item not on the list", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"worn":true`, shirtID, strangerID), setup: getTrip,
+			wantError: fmt.Sprintf("item %s isn't on the trip's packing list", strangerID),
+		},
+		{
+			name: "packing on a changed trip", scopes: writeScope, tool: "set_trip_packing", args: packingArgs(`,"packed":true`, shirtID),
+			setup: func(env *testEnv) {
+				getTrip(env)
+				env.trips.EXPECT().SetPacked(mock.Anything, mock.Anything).Return(service.Trip{}, service.ErrTripConflict)
+			},
+			wantError: "trip plan has changed",
+		},
 		{name: "remove extra with a bad item id", scopes: writeScope, tool: "remove_trip_extra", args: fmt.Sprintf(`{"trip_id":%q,"item_id":"nope"}`, tripID), wantError: "not a valid id"},
 	}
 	for _, tt := range tests {

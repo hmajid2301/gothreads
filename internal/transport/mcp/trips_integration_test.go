@@ -51,6 +51,19 @@ func TestIntegrationMCPTrips(t *testing.T) {
 		packed[row.Name] = row.Extra
 	}
 	assert.Equal(t, map[string]bool{"Oxford shirt": false, "Navy chinos": false, "Wool scarf": true}, packed)
+	assert.Equal(t, 3, got.Packing.ToPack)
+
+	worn := env.callTool(t, owner, "set_trip_packing", fmt.Sprintf(`{"trip_id":%q,"item_ids":[%q,%q],"worn":true}`, lisbon.ID, shirt.ID, chinos.ID))
+
+	require.False(t, worn.IsError, textOf(worn))
+	got = decodeResult[tripResult](t, env.callTool(t, owner, "get_trip", fmt.Sprintf(`{"trip_id":%q}`, lisbon.ID)))
+	assert.Equal(t, 1, got.Packing.ToPack)
+	assert.Equal(t, 2, got.Packing.Worn)
+	wornRows := map[string]bool{}
+	for _, row := range got.Packing.Items {
+		wornRows[row.Name] = row.Worn
+	}
+	assert.Equal(t, map[string]bool{"Oxford shirt": true, "Navy chinos": true, "Wool scarf": false}, wornRows)
 
 	calendar := decodeResult[calendarEntries](t, env.callTool(t, owner, "get_calendar", fmt.Sprintf(`{"from":%q,"to":%q}`, departOn, returnOn)))
 	require.Len(t, calendar.Days, 1, "a planned trip day is on the calendar")
@@ -65,6 +78,8 @@ func TestIntegrationMCPTrips(t *testing.T) {
 	}{
 		{"another user's trip", intruder, "get_trip", fmt.Sprintf(`{"trip_id":%q}`, lisbon.ID), "not found"},
 		{"another user's trip day", intruder, "clear_trip_day", fmt.Sprintf(`{"trip_id":%q,"date":%q}`, lisbon.ID, secondDay), "not found"},
+		{"another user's trip packing", intruder, "set_trip_packing", fmt.Sprintf(`{"trip_id":%q,"item_ids":[%q],"packed":true}`, lisbon.ID, scarf.ID), "not found"},
+		{"an item not on the packing list", owner, "set_trip_packing", fmt.Sprintf(`{"trip_id":%q,"item_ids":[%q],"packed":true}`, lisbon.ID, samiCoat.ID), "isn't on the trip's packing list"},
 		{"another user's item", owner, "add_trip_extras", fmt.Sprintf(`{"trip_id":%q,"item_ids":[%q]}`, lisbon.ID, samiCoat.ID), "not found"},
 		{"an overlapping trip", owner, "create_trip", fmt.Sprintf(`{"destination":"Porto","depart":%q,"return":%q}`, secondDay, returnOn), "overlaps another trip: Lisbon"},
 	} {
@@ -105,6 +120,9 @@ type tripResult struct {
 		Items []struct {
 			Name  string `json:"name"`
 			Extra bool   `json:"extra"`
+			Worn  bool   `json:"worn"`
 		} `json:"items"`
+		ToPack int `json:"to_pack"`
+		Worn   int `json:"worn"`
 	} `json:"packing"`
 }

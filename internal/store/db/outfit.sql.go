@@ -730,8 +730,17 @@ const listOutfitsForItem = `-- name: ListOutfitsForItem :many
 SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating
 FROM outfits o
 JOIN outfit_items oi ON oi.outfit_id = o.id
+JOIN items self ON self.id = oi.item_id
 WHERE oi.item_id = $1
   AND NOT o.is_draft
+  AND (
+    self.archived_at IS NOT NULL
+    OR NOT EXISTS (
+      SELECT 1 FROM outfit_items other
+      JOIN items i ON i.id = other.item_id
+      WHERE other.outfit_id = o.id AND i.archived_at IS NOT NULL
+    )
+  )
 ORDER BY o.created_at DESC
 `
 

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -116,6 +117,45 @@ func TestIntegrationHasOutfits(t *testing.T) {
 	}
 }
 
+func TestIntegrationListOutfitsForItemArchived(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	shirt := createItem(t, ctx, env.items, userID)
+	jeans := createItem(t, ctx, env.items, userID)
+	boots := createItem(t, ctx, env.items, userID)
+	createOutfitWith(t, ctx, queries, userID, "Everyday", shirt.ID, jeans.ID)
+	createOutfitWith(t, ctx, queries, userID, "With old boots", shirt.ID, boots.ID)
+	createOutfitWith(t, ctx, queries, userID, "Boots and jeans", jeans.ID, boots.ID)
+	_, err := env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: boots.ID, Archived: true})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name   string
+		itemID uuid.UUID
+		want   []string
+	}{
+		{name: "active item hides outfits with an archived item", itemID: shirt.ID, want: []string{"Everyday"}},
+		{name: "archived item keeps all its outfits", itemID: boots.ID, want: []string{"Boots and jeans", "With old boots"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := newOutfitService(env.pool).ListOutfitsForItem(ctx, tt.itemID)
+			require.NoError(t, err)
+
+			names := make([]string, 0, len(got))
+			for _, o := range got {
+				names = append(names, o.Name)
+			}
+			assert.ElementsMatch(t, tt.want, names)
+		})
+	}
+}
+
 func TestIntegrationOutfitBatchHydration(t *testing.T) {
 	t.Parallel()
 
@@ -144,7 +184,7 @@ func TestIntegrationOutfitBatchHydration(t *testing.T) {
 				return outfits.ListOutfitsForItem(ctx, fx.sharedItem)
 			},
 			wantNames: append(append([]string{"ListOutfitsForItem"}, hydrate...), "ListOutfitWearStats"),
-			wantLen:   batchOutfitCount,
+			wantLen:   batchOutfitCount - fx.withArchived,
 		},
 		{
 			name:      "search outfits",
@@ -264,6 +304,7 @@ const batchOutfitCount = 40
 type batchFixture struct {
 	ownerCtx        context.Context
 	sharedItem      uuid.UUID
+	withArchived    int
 	draft           uuid.UUID
 	strangerOutfits []uuid.UUID
 }
@@ -289,11 +330,15 @@ func seedBatchFixture(t *testing.T, pool *pgxpool.Pool) batchFixture {
 	}
 
 	shared := owned[0]
+	withArchived := 0
 	day := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	for i := range batchOutfitCount {
 		ids := []uuid.UUID{owned[(i*7+3)%55+1], shared, owned[(i*3+11)%55+1], owned[(i*5+29)%55+1]}
 		if i < 2 {
 			ids[3] = owned[55+i]
+		}
+		if slices.ContainsFunc(ids, func(id uuid.UUID) bool { return slices.Contains(owned[55:], id) }) {
+			withArchived++
 		}
 		name := fmt.Sprintf("Outfit %02d", i)
 		if i < 3 {
@@ -339,7 +384,7 @@ func seedBatchFixture(t *testing.T, pool *pgxpool.Pool) batchFixture {
 		stranger[i] = outfit.ID
 	}
 
-	return batchFixture{ownerCtx: ownerCtx, sharedItem: shared, draft: draft.ID, strangerOutfits: stranger}
+	return batchFixture{ownerCtx: ownerCtx, sharedItem: shared, withArchived: withArchived, draft: draft.ID, strangerOutfits: stranger}
 }
 
 func dedupe(ids []uuid.UUID) []uuid.UUID {

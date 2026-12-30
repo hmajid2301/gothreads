@@ -214,16 +214,17 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 	days := make([]service.OutfitDay, len(rows))
 	for i, r := range rows {
 		days[i] = service.OutfitDay{
-			ID:          r.ID,
-			Label:       ptrToString(r.Label),
-			OutfitCover: r.OutfitCover,
-			Day:         r.WornOn.Time,
-			OutfitID:    r.OutfitID,
-			OutfitName:  r.OutfitName,
-			Status:      service.OutfitDayStatus(r.Status),
-			Items:       itemsByEntry[r.ID],
-			Cover:       ptrToString(r.PhotoUrl),
-			Occasions:   occasionsByEntry[r.ID],
+			ID:            r.ID,
+			Label:         ptrToString(r.Label),
+			OutfitCover:   r.OutfitCover,
+			Day:           r.WornOn.Time,
+			OutfitID:      r.OutfitID,
+			OutfitName:    r.OutfitName,
+			OutfitUnsaved: !r.OutfitSaved,
+			Status:        service.OutfitDayStatus(r.Status),
+			Items:         itemsByEntry[r.ID],
+			Cover:         ptrToString(r.PhotoUrl),
+			Occasions:     occasionsByEntry[r.ID],
 		}
 	}
 	return days, nil
@@ -344,7 +345,7 @@ func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.U
 	if sameIDSet(currentIDs, in.itemIDs) {
 		return current.OutfitID, nil
 	}
-	existing, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{ItemIds: in.itemIDs, UserID: current.UserID})
+	existing, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{ItemIds: in.itemIDs, UserID: current.UserID, IncludeUnsaved: true})
 	switch {
 	case err == nil:
 		return existing.ID, nil
@@ -352,7 +353,7 @@ func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.U
 		return uuid.Nil, fmt.Errorf("failed to find outfit with pieces: %w", err)
 	}
 	created, err := q.CreateOutfit(ctx, db.CreateOutfitParams{
-		UserID: current.UserID, Name: in.name, Seasons: nonNil(current.Seasons), Tags: nonNil(current.Tags), ItemIds: in.itemIDs,
+		UserID: current.UserID, Name: in.name, Seasons: nonNil(current.Seasons), Tags: nonNil(current.Tags), ItemIds: in.itemIDs, Unsaved: true,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to create outfit for pieces: %w", err)

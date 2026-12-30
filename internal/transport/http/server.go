@@ -453,6 +453,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("DELETE /calendar/days/{date}/entries/{entry}/worn", s.handlers.Calendar.UnlogDay)
 	authed.HandleFunc("PUT /calendar/days/{date}/entries/{entry}/occasions", s.handlers.Calendar.SetDayOccasions)
 	authed.HandleFunc("PUT /calendar/days/{date}/entries/{entry}/main", s.handlers.Calendar.MakeMain)
+	authed.HandleFunc("POST /calendar/days/{date}/entries/{entry}/save-outfit", s.handlers.Calendar.SaveEntryOutfit)
 	authed.HandleFunc("GET /calendar/entries/{entry}/swap", s.handlers.Calendar.ShowSwap)
 	authed.HandleFunc("PUT /calendar/entries/{entry}/items", s.handlers.Calendar.SetEntryItems)
 
@@ -511,6 +512,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits/{id}/edit", s.handlers.Outfit.ShowEditOutfit)
 	authed.HandleFunc("PUT /outfits/{id}", s.handlers.Outfit.UpdateOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
+	authed.HandleFunc("POST /outfits/{id}/save", s.handlers.Outfit.SaveOutfit)
+	authed.HandleFunc("POST /outfits/{id}/unsave", s.handlers.Outfit.RemoveFromSaved)
 	authed.HandleFunc("PUT /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
 	authed.HandleFunc("DELETE /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
 	authed.HandleFunc("POST /outfits/{id}/photos", s.handlers.Outfit.UploadPhoto)

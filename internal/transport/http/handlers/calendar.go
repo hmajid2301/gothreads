@@ -50,6 +50,7 @@ type CalendarOutfits interface {
 	NextSavedForDay(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error)
 	WeekTries(ctx context.Context, in service.WeekTriesInput) (map[string]service.OutfitSuggestion, error)
 	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
+	SaveOutfit(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error)
 }
 
 type CalendarRepairs interface {

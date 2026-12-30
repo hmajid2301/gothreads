@@ -952,6 +952,14 @@ func TestDeleteOutfit(t *testing.T) {
 			wantStatus: http.StatusNotFound,
 		},
 		{
+			name:   "an outfit with worn days is kept",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(service.ErrOutfitWorn)
+			},
+			wantStatus: http.StatusConflict,
+		},
+		{
 			name:   "internal error",
 			pathID: outfitID.String(),
 			setupMock: func(svc *mocks.MockOutfitService) {

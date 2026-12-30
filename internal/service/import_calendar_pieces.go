@@ -2,7 +2,6 @@ package service
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -30,7 +29,7 @@ func ConvertCalendarPieces(e *Export) {
 		if !ok || pieceKey(outfitItemIDs(*base)) == pieceKey(ids) {
 			continue
 		}
-		d.OutfitID = c.outfitFor(pieceSet{ids: ids, base: *base, date: d.Date})
+		d.OutfitID = c.outfitFor(pieceSet{ids: ids, base: *base})
 	}
 }
 
@@ -38,17 +37,22 @@ type pieceConverter struct {
 	e        *Export
 	outfits  map[uuid.UUID]*ExportOutfit
 	archived map[uuid.UUID]bool
+	items    map[uuid.UUID]Item
 	wears    map[uuid.UUID][]uuid.UUID
 	created  map[string]uuid.UUID
 }
 
 func newPieceConverter(e *Export) *pieceConverter {
-	c := &pieceConverter{e: e, outfits: map[uuid.UUID]*ExportOutfit{}, archived: map[uuid.UUID]bool{}, wears: map[uuid.UUID][]uuid.UUID{}, created: map[string]uuid.UUID{}}
+	c := &pieceConverter{e: e, outfits: map[uuid.UUID]*ExportOutfit{}, archived: map[uuid.UUID]bool{}, items: map[uuid.UUID]Item{}, wears: map[uuid.UUID][]uuid.UUID{}, created: map[string]uuid.UUID{}}
 	for i := range e.Outfits {
 		c.outfits[e.Outfits[i].ID] = &e.Outfits[i]
 	}
 	for _, item := range e.Items {
 		c.archived[item.ID] = item.ArchivedAt != nil
+		c.items[item.ID] = Item{
+			ID: item.ID, Name: item.Name, Category: item.Category, AccessoryType: item.AccessoryType,
+			OuterwearType: item.OuterwearType, OutdoorLayer: item.OutdoorLayer,
+		}
 	}
 	for _, w := range e.WearHistory {
 		if w.CalendarEntryID != nil && !slices.Contains(c.wears[*w.CalendarEntryID], w.ItemID) {
@@ -70,7 +74,6 @@ func (c *pieceConverter) dayPieces(d ExportCalendarDay) []uuid.UUID {
 type pieceSet struct {
 	ids  []uuid.UUID
 	base ExportOutfit
-	date string
 }
 
 func (c *pieceConverter) outfitFor(in pieceSet) uuid.UUID {
@@ -81,9 +84,14 @@ func (c *pieceConverter) outfitFor(in pieceSet) uuid.UUID {
 	if id, ok := c.reusable(key); ok {
 		return id
 	}
+	items := piecePositions(in.base, in.ids)
+	named := make([]Item, 0, len(items))
+	for _, it := range items {
+		named = append(named, c.items[it.ItemID])
+	}
 	outfit := ExportOutfit{
-		ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("%s (%s)", in.base.Name, dayMonth(in.date)),
-		Tags: slices.Clone(in.base.Tags), Seasons: slices.Clone(in.base.Seasons), Items: piecePositions(in.base, in.ids), CreatedAt: time.Now().UTC(),
+		ID: uuid.Must(uuid.NewV7()), Name: DefaultOutfitName(named), Unsaved: true,
+		Tags: slices.Clone(in.base.Tags), Seasons: slices.Clone(in.base.Seasons), Items: items, CreatedAt: time.Now().UTC(),
 	}
 	c.e.Outfits = append(c.e.Outfits, outfit)
 	c.outfits = map[uuid.UUID]*ExportOutfit{}
@@ -103,7 +111,7 @@ func (c *pieceConverter) reusable(key string) (uuid.UUID, bool) {
 			continue
 		}
 		worn := c.lastWorn(o.ID)
-		if best == nil || worn > bestWorn || (worn == bestWorn && o.CreatedAt.After(best.CreatedAt)) {
+		if best == nil || (!o.Unsaved && best.Unsaved) || (o.Unsaved == best.Unsaved && (worn > bestWorn || (worn == bestWorn && o.CreatedAt.After(best.CreatedAt)))) {
 			best, bestWorn = o, worn
 		}
 	}
@@ -156,12 +164,4 @@ func piecePositions(base ExportOutfit, ids []uuid.UUID) []ExportOutfitItem {
 		items[i] = ExportOutfitItem{ItemID: id, Position: i}
 	}
 	return items
-}
-
-func dayMonth(date string) string {
-	day, err := time.Parse(time.DateOnly, date)
-	if err != nil {
-		return date
-	}
-	return day.Format("2 Jan")
 }

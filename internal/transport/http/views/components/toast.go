@@ -52,6 +52,12 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	if m.Kind == flash.OutfitReused {
 		return flashToast{message: "You already had this outfit, so we opened it instead of making a copy", kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.OutfitSaved {
+		return flashToast{message: "Saved to Outfits", kind: ToastSuccess}, true
+	}
+	if m.Kind == flash.OutfitUnsaved {
+		return flashToast{message: "Removed from saved. Its worn days stay on your calendar", kind: ToastSuccess}, true
+	}
 	if m.Kind == flash.OutfitReusedPlanFailed {
 		return flashToast{message: "We opened your existing outfit, but couldn't add it to the calendar", kind: ToastWarning}, true
 	}

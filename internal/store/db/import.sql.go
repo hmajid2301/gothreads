@@ -593,8 +593,8 @@ func (q *Queries) ImportOccasion(ctx context.Context, arg ImportOccasionParams) 
 }
 
 const importOutfit = `-- name: ImportOutfit :exec
-INSERT INTO outfits (id, user_id, name, description, favourite, seasons, is_draft, manual_rating, created_at, updated_at)
-VALUES ($1, app_current_user_id(), $2, $3, $4, $5, $6, $7, $8, $8)
+INSERT INTO outfits (id, user_id, name, description, favourite, seasons, is_draft, manual_rating, created_at, updated_at, saved)
+VALUES ($1, app_current_user_id(), $2, $3, $4, $5, $6, $7, $8, $8, NOT $9::boolean)
 `
 
 type ImportOutfitParams struct {
@@ -606,6 +606,7 @@ type ImportOutfitParams struct {
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	Unsaved      bool               `json:"unsaved"`
 }
 
 func (q *Queries) ImportOutfit(ctx context.Context, arg ImportOutfitParams) error {
@@ -618,6 +619,7 @@ func (q *Queries) ImportOutfit(ctx context.Context, arg ImportOutfitParams) erro
 		arg.IsDraft,
 		arg.ManualRating,
 		arg.CreatedAt,
+		arg.Unsaved,
 	)
 	return err
 }

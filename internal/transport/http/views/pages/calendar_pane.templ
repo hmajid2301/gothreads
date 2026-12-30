@@ -435,6 +435,15 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 		<div class="min-w-0 flex-1">
 			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-foreground hover:text-primary-strong line-clamp-2 leading-tight font-semibold">{ entry.OutfitName }</a>
 			@entryStatus(in, entry)
+			if entry.OutfitUnsaved {
+				<div class="mt-1.5 flex flex-wrap items-center gap-2">
+					@components.UnsavedBadge()
+					@SaveOutfitDialog(SaveOutfitDialogInput{
+						ID: fmt.Sprintf("save-outfit-%s", entry.ID), Action: in.entryURL(entry.ID, "/save-outfit"), Name: entry.OutfitName, Compact: true,
+						Attrs: templ.Attributes{":hx-vals": todayVals, "hx-target": dayPaneTarget, "hx-swap": "innerHTML"},
+					})
+				</div>
+			}
 			if in.showMain() {
 				<div class="mt-1.5">
 					if entry.Main {

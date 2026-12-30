@@ -53,19 +53,33 @@ func TestUnitFilterOutfitsTagsAndQuery(t *testing.T) {
 		{
 			name:       "tags go to the store",
 			filter:     service.OutfitFilter{Tags: []string{"work", "date"}},
-			wantParams: db.ListOutfitsParams{Tags: []string{"work", "date"}},
+			wantParams: db.ListOutfitsParams{Saved: new(true), Tags: []string{"work", "date"}},
+			wantNames:  []string{"Weekend", "Navy night", "Office"},
+		},
+		{
+			name:       "the worn shelf asks the store for unsaved outfits",
+			filter:     service.OutfitFilter{Saved: service.OutfitsUnsaved},
+			wantParams: db.ListOutfitsParams{Saved: new(false)},
+			wantNames:  []string{"Weekend", "Navy night", "Office"},
+		},
+		{
+			name:       "insights ask for saved and unsaved outfits",
+			filter:     service.OutfitFilter{Saved: service.OutfitsSavedAndUnsaved},
+			wantParams: db.ListOutfitsParams{},
 			wantNames:  []string{"Weekend", "Navy night", "Office"},
 		},
 		{
 			name:        "q matches outfit name, item name or brand and records matched items",
 			filter:      service.OutfitFilter{Q: " NAVY "},
+			wantParams:  db.ListOutfitsParams{Saved: new(true)},
 			wantNames:   []string{"Weekend", "Navy night", "Office"},
 			wantMatched: map[string]int{"Weekend": 1, "Office": 2, "Navy night": 0},
 		},
 		{
-			name:        "best match puts outfit-name hits first, then most matching pieces",
-			filter:      service.OutfitFilter{Q: "navy", Sort: service.SortBestMatch},
-			wantNames:   []string{"Navy night", "Office", "Weekend"},
+			name:       "best match puts outfit-name hits first, then most matching pieces",
+			filter:     service.OutfitFilter{Q: "navy", Sort: service.SortBestMatch},
+			wantParams: db.ListOutfitsParams{Saved: new(true)},
+			wantNames:  []string{"Navy night", "Office", "Weekend"},
 		},
 	}
 	for _, tt := range tests {
@@ -99,7 +113,7 @@ func TestUnitBrowseOutfits(t *testing.T) {
 		svc, store, items, _, _ := newTestOutfitService(t)
 		svc.WithClock(func() time.Time { return facetToday })
 		f := newFacetFixture()
-		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(f.rows, nil)
 		f.expectHydrate(store)
 		store.EXPECT().ListOutfitCollections(mock.Anything).Return([]db.ListOutfitCollectionsRow{
 			{OutfitID: f.office.ID, CollectionID: f.capsule},
@@ -133,7 +147,7 @@ func TestUnitBrowseOutfits(t *testing.T) {
 		svc, store, _, _, _ := newTestOutfitService(t)
 		svc.WithClock(func() time.Time { return facetToday })
 		f := newFacetFixture()
-		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(f.rows, nil)
 		f.expectHydrate(store)
 		store.EXPECT().ListOutfitCollections(mock.Anything).Return(nil, nil)
 
@@ -211,7 +225,7 @@ func TestUnitBrowseOutfitsPickerSearch(t *testing.T) {
 			svc, store, items, _, _ := newTestOutfitService(t)
 			svc.WithClock(func() time.Time { return facetToday })
 			f := newFacetFixture()
-			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(f.rows, nil)
 			f.expectHydrate(store)
 			store.EXPECT().ListOutfitCollections(mock.Anything).Return(nil, nil)
 			items.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
@@ -233,7 +247,7 @@ func TestUnitBrowseOutfitsCollections(t *testing.T) {
 	svc, store, _, _, _ := newTestOutfitService(t)
 	svc.WithClock(func() time.Time { return facetToday })
 	f := newFacetFixture()
-	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(f.rows, nil)
+	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(f.rows, nil)
 	f.expectHydrate(store)
 	store.EXPECT().ListOutfitCollections(mock.Anything).Return([]db.ListOutfitCollectionsRow{
 		{OutfitID: f.office.ID, CollectionID: f.capsule},

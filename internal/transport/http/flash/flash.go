@@ -34,6 +34,8 @@ const (
 	OutfitReused           Kind = "outfit_reused"
 	OutfitReusedPlanned    Kind = "outfit_reused_planned"
 	OutfitReusedPlanFailed Kind = "outfit_reused_plan_failed"
+	OutfitSaved            Kind = "outfit_saved"
+	OutfitUnsaved          Kind = "outfit_unsaved"
 )
 
 const maxN = 400
@@ -65,6 +67,8 @@ var idCounts = map[Kind]int{
 	OutfitReused:           0,
 	OutfitReusedPlanned:    1,
 	OutfitReusedPlanFailed: 0,
+	OutfitSaved:            0,
+	OutfitUnsaved:          0,
 }
 
 type Message struct {

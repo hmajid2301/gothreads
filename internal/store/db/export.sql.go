@@ -655,7 +655,7 @@ func (q *Queries) ExportOutfitRatings(ctx context.Context) ([]ExportOutfitRating
 }
 
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, o.saved, coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 ORDER BY o.created_at, o.id
 `
@@ -671,6 +671,7 @@ type ExportOutfitsRow struct {
 	Seasons      []string           `json:"seasons"`
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
+	Saved        bool               `json:"saved"`
 	Tags         []string           `json:"tags"`
 }
 
@@ -694,6 +695,7 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
+			&i.Saved,
 			&i.Tags,
 		); err != nil {
 			return nil, err

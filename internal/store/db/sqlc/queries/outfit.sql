@@ -1,7 +1,7 @@
 -- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description, seasons, is_draft)
-    VALUES (@user_id, @name, @description, @seasons::text[], @is_draft::boolean)
+    INSERT INTO outfits (user_id, name, description, seasons, is_draft, saved)
+    VALUES (@user_id, @name, @description, @seasons::text[], @is_draft::boolean, NOT @unsaved::boolean)
     RETURNING *
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
@@ -26,19 +26,22 @@ WITH wanted AS (
 SELECT o.*
 FROM outfits o CROSS JOIN wanted w
 WHERE o.user_id = @user_id AND NOT o.is_draft AND o.id <> @exclude_id::uuid
+  AND (o.saved OR @include_unsaved::boolean)
   AND cardinality(w.ids) > 0
   AND w.ids = ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
   AND NOT EXISTS (
       SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
       WHERE oi.outfit_id = o.id AND i.archived_at IS NOT NULL
   )
-ORDER BY (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
+ORDER BY o.saved DESC,
+         (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
          o.created_at DESC, o.id DESC
 LIMIT 1;
 
 -- name: ListOutfits :many
 SELECT * FROM outfits
 WHERE NOT is_draft
+  AND (sqlc.narg(saved)::boolean IS NULL OR saved = sqlc.narg(saved)::boolean)
   AND (sqlc.narg(tags)::text[] IS NULL
     OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = ANY(sqlc.narg(tags)::text[])))
   AND (NOT sqlc.arg(favourite)::boolean OR favourite)
@@ -58,7 +61,7 @@ ORDER BY created_at DESC;
 SELECT o.id AS outfit_id, c.id AS collection_id
 FROM outfits o
 JOIN collections c ON c.user_id = o.user_id
-WHERE NOT o.is_draft
+WHERE NOT o.is_draft AND o.saved
   AND EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
               WHERE oi.outfit_id = o.id AND i.category <> 'Accessories')
   AND NOT EXISTS (
@@ -73,7 +76,7 @@ SELECT o.name, ARRAY(
     SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.position, oi.item_id
 )::uuid[] AS item_ids
 FROM outfits o
-WHERE o.user_id = sqlc.arg(owner)::uuid AND NOT o.is_draft
+WHERE o.user_id = sqlc.arg(owner)::uuid AND NOT o.is_draft AND o.saved
   AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = o.id)
   AND NOT EXISTS (
     SELECT 1 FROM outfit_items oi
@@ -85,7 +88,7 @@ ORDER BY (sqlc.arg(season)::text = '' OR COALESCE(cardinality(o.seasons), 0) = 0
 LIMIT 5;
 
 -- name: HasOutfits :one
-SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft);
+SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft AND saved);
 
 -- name: ListOutfitsForItem :many
 SELECT o.*
@@ -93,7 +96,7 @@ FROM outfits o
 JOIN outfit_items oi ON oi.outfit_id = o.id
 JOIN items self ON self.id = oi.item_id
 WHERE oi.item_id = $1
-  AND NOT o.is_draft
+  AND NOT o.is_draft AND o.saved
   AND (
     self.archived_at IS NOT NULL
     OR NOT EXISTS (
@@ -118,6 +121,31 @@ SELECT * FROM outfits WHERE id = $1;
 
 -- name: DeleteOutfit :execrows
 DELETE FROM outfits WHERE id = $1;
+
+-- name: DeleteUnwornOutfit :execrows
+DELETE FROM outfits o
+WHERE o.id = $1
+  AND NOT EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn');
+
+-- name: OutfitHasWornDays :one
+SELECT EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = $1 AND d.status = 'worn');
+
+-- name: SaveOutfit :one
+UPDATE outfits SET saved = true, name = sqlc.arg(name)::text, updated_at = now()
+WHERE id = sqlc.arg(id)::uuid AND NOT is_draft
+RETURNING *;
+
+-- name: UnsaveOutfit :one
+UPDATE outfits o SET saved = false, updated_at = now()
+WHERE o.id = sqlc.arg(id)::uuid AND NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn')
+RETURNING *;
+
+-- name: ListUnsavedOutfitDays :many
+SELECT d.outfit_id, d.worn_on, d.status
+FROM outfit_days d JOIN outfits o ON o.id = d.outfit_id
+WHERE NOT o.saved AND NOT o.is_draft
+ORDER BY d.worn_on DESC, d.id;
 
 -- name: AddItemToOutfit :exec
 INSERT INTO outfit_items (outfit_id, item_id, position)
@@ -244,7 +272,7 @@ LATERAL (
     SELECT lower(concat_ws(' ', o.name, o.description,
         (SELECT string_agg(t.tag, ' ') FROM outfit_tags t WHERE t.outfit_id = o.id))) AS haystack
 ) s
-WHERE NOT o.is_draft
+WHERE NOT o.is_draft AND o.saved
   AND cardinality(sqlc.arg(terms)::text[]) > 0
   AND NOT EXISTS (
     SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id

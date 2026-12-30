@@ -126,18 +126,18 @@ func TestIntegrationMCPDeleteOutfit(t *testing.T) {
 	pia := env.createUser(t, "pia")
 	env.createUser(t, "quin")
 	shirt := env.createItem(t, pia, "Linen shirt")
+	shorts := env.createItem(t, pia, "Navy shorts")
 	owner := env.provider.IssueToken(t, map[string]any{"sub": "pia", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
 	intruder := env.provider.IssueToken(t, map[string]any{"sub": "quin", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
 	today := time.Now().UTC().Format(time.DateOnly)
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
 
-	created := decodeResult[struct {
-		ID string `json:"id"`
-	}](t, env.callTool(t, owner, "create_outfit", fmt.Sprintf(`{"name":"Beach","item_ids":[%q]}`, shirt.ID)))
-	worn := env.callTool(t, owner, "set_calendar_day", fmt.Sprintf(`{"date":%q,"outfit_id":%q}`, today, created.ID))
-	require.False(t, worn.IsError, textOf(worn))
-	before := decodeResult[wearList](t, env.callTool(t, owner, "list_item_wears", fmt.Sprintf(`{"item_id":%q}`, shirt.ID)))
-	require.Len(t, before.Wears, 1)
-	assert.Equal(t, "Beach", before.Wears[0].OutfitName)
+	created := decodeResult[createdOutfit](t, env.callTool(t, owner, "create_outfit", fmt.Sprintf(`{"name":"Beach","item_ids":[%q]}`, shirt.ID)))
+	planned := env.callTool(t, owner, "set_calendar_day", fmt.Sprintf(`{"date":%q,"outfit_id":%q}`, tomorrow, created.ID))
+	require.False(t, planned.IsError, textOf(planned))
+	worn := decodeResult[createdOutfit](t, env.callTool(t, owner, "create_outfit", fmt.Sprintf(`{"name":"Harbour","item_ids":[%q, %q]}`, shirt.ID, shorts.ID)))
+	logged := env.callTool(t, owner, "set_calendar_day", fmt.Sprintf(`{"date":%q,"outfit_id":%q}`, today, worn.ID))
+	require.False(t, logged.IsError, textOf(logged))
 
 	foreign := env.callTool(t, intruder, "delete_outfit", fmt.Sprintf(`{"id":%q}`, created.ID))
 	require.True(t, foreign.IsError)
@@ -151,15 +151,18 @@ func TestIntegrationMCPDeleteOutfit(t *testing.T) {
 	assert.Contains(t, textOf(gone), "outfit not found")
 	calendar := decodeResult[struct {
 		Days []struct{} `json:"days"`
-	}](t, env.callTool(t, owner, "get_calendar", fmt.Sprintf(`{"from":%q,"to":%q}`, today, today)))
+	}](t, env.callTool(t, owner, "get_calendar", fmt.Sprintf(`{"from":%q,"to":%q}`, tomorrow, tomorrow)))
 	assert.Empty(t, calendar.Days)
-	after := decodeResult[wearList](t, env.callTool(t, owner, "list_item_wears", fmt.Sprintf(`{"item_id":%q}`, shirt.ID)))
-	require.Len(t, after.Wears, 1, "wears outlive the outfit")
-	assert.Equal(t, before.Wears[0].ID, after.Wears[0].ID)
-	assert.Empty(t, after.Wears[0].OutfitName)
 	again := env.callTool(t, owner, "delete_outfit", fmt.Sprintf(`{"id":%q}`, created.ID))
 	require.True(t, again.IsError)
 	assert.Contains(t, textOf(again), "outfit not found")
+
+	kept := env.callTool(t, owner, "delete_outfit", fmt.Sprintf(`{"id":%q}`, worn.ID))
+
+	require.True(t, kept.IsError)
+	assert.Contains(t, textOf(kept), "worn days")
+	still := env.callTool(t, owner, "get_outfit", fmt.Sprintf(`{"id":%q}`, worn.ID))
+	require.False(t, still.IsError, textOf(still))
 }
 
 type photoEntry struct {

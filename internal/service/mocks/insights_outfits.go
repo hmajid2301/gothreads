@@ -47,12 +47,12 @@ func (_m *MockInsightsOutfits) EXPECT() *MockInsightsOutfits_Expecter {
 	return &MockInsightsOutfits_Expecter{mock: &_m.Mock}
 }
 
-// ListOutfits provides a mock function for the type MockInsightsOutfits
-func (_mock *MockInsightsOutfits) ListOutfits(ctx context.Context) ([]service.Outfit, error) {
+// ListAllOutfits provides a mock function for the type MockInsightsOutfits
+func (_mock *MockInsightsOutfits) ListAllOutfits(ctx context.Context) ([]service.Outfit, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListOutfits")
+		panic("no return value specified for ListAllOutfits")
 	}
 
 	var r0 []service.Outfit
@@ -75,18 +75,18 @@ func (_mock *MockInsightsOutfits) ListOutfits(ctx context.Context) ([]service.Ou
 	return r0, r1
 }
 
-// MockInsightsOutfits_ListOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfits'
-type MockInsightsOutfits_ListOutfits_Call struct {
+// MockInsightsOutfits_ListAllOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAllOutfits'
+type MockInsightsOutfits_ListAllOutfits_Call struct {
 	*mock.Call
 }
 
-// ListOutfits is a helper method to define mock.On call
+// ListAllOutfits is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockInsightsOutfits_Expecter) ListOutfits(ctx any) *MockInsightsOutfits_ListOutfits_Call {
-	return &MockInsightsOutfits_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx)}
+func (_e *MockInsightsOutfits_Expecter) ListAllOutfits(ctx any) *MockInsightsOutfits_ListAllOutfits_Call {
+	return &MockInsightsOutfits_ListAllOutfits_Call{Call: _e.mock.On("ListAllOutfits", ctx)}
 }
 
-func (_c *MockInsightsOutfits_ListOutfits_Call) Run(run func(ctx context.Context)) *MockInsightsOutfits_ListOutfits_Call {
+func (_c *MockInsightsOutfits_ListAllOutfits_Call) Run(run func(ctx context.Context)) *MockInsightsOutfits_ListAllOutfits_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -99,12 +99,12 @@ func (_c *MockInsightsOutfits_ListOutfits_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockInsightsOutfits_ListOutfits_Call) Return(outfits []service.Outfit, err error) *MockInsightsOutfits_ListOutfits_Call {
+func (_c *MockInsightsOutfits_ListAllOutfits_Call) Return(outfits []service.Outfit, err error) *MockInsightsOutfits_ListAllOutfits_Call {
 	_c.Call.Return(outfits, err)
 	return _c
 }
 
-func (_c *MockInsightsOutfits_ListOutfits_Call) RunAndReturn(run func(ctx context.Context) ([]service.Outfit, error)) *MockInsightsOutfits_ListOutfits_Call {
+func (_c *MockInsightsOutfits_ListAllOutfits_Call) RunAndReturn(run func(ctx context.Context) ([]service.Outfit, error)) *MockInsightsOutfits_ListAllOutfits_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -687,7 +687,7 @@ type InsightsStore interface {
 }
 
 type InsightsOutfits interface {
-	ListOutfits(ctx context.Context) ([]Outfit, error)
+	ListAllOutfits(ctx context.Context) ([]Outfit, error)
 }
 
 type InsightsArchived interface {
@@ -851,7 +851,7 @@ func (s *InsightsService) loadWardrobe(ctx context.Context) (wardrobeData, error
 }
 
 func (s *InsightsService) buildPage(ctx context.Context, data wardrobeData, r InsightsRange) (Insights, error) {
-	outfits, err := s.outfits.ListOutfits(ctx)
+	outfits, err := s.outfits.ListAllOutfits(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list outfits: %w", err)
 	}

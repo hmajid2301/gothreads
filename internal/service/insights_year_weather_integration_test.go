@@ -78,7 +78,7 @@ func TestIntegrationInsightsYearWeather(t *testing.T) {
 	})))
 
 	outfits := mocks.NewMockInsightsOutfits(t)
-	outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+	outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 	svc := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wears, Items: items, Archived: items, Outfits: outfits, Costs: items,
 		History: service.NewRecordedWeatherWithColdWear(weather), Settings: settings,

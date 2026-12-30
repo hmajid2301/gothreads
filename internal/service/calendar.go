@@ -27,17 +27,18 @@ const (
 )
 
 type OutfitDay struct {
-	ID          uuid.UUID
-	Label       string
-	OutfitCover string
-	Day         time.Time
-	OutfitID    uuid.UUID
-	OutfitName  string
-	Status      OutfitDayStatus
-	Items       []Item
-	Cover       string
-	Occasions   []Occasion
-	Main        bool
+	ID            uuid.UUID
+	Label         string
+	OutfitCover   string
+	Day           time.Time
+	OutfitID      uuid.UUID
+	OutfitName    string
+	OutfitUnsaved bool
+	Status        OutfitDayStatus
+	Items         []Item
+	Cover         string
+	Occasions     []Occasion
+	Main          bool
 }
 
 type EntryRef struct {

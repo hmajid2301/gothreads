@@ -217,7 +217,7 @@ func TestUnitInsightsServiceYearWeather(t *testing.T) {
 			}
 			m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 			m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-			m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+			m.outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 			m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(tt.wears, nil)
 			m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 			if tt.setup != nil {

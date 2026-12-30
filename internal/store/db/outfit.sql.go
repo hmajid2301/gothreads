@@ -55,24 +55,24 @@ func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfit
 
 const createOutfit = `-- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description, seasons, is_draft)
-    VALUES ($1, $2, $3, $4::text[], $5::boolean)
-    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating
+    INSERT INTO outfits (user_id, name, description, seasons, is_draft, saved)
+    VALUES ($1, $2, $3, $4::text[], $5::boolean, NOT $6::boolean)
+    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT created.user_id, created.id, t.tag
-    FROM created, unnest($6::text[]) AS t(tag)
+    FROM created, unnest($7::text[]) AS t(tag)
 ), added AS (
     INSERT INTO outfit_items (outfit_id, item_id, position)
     SELECT created.id, selected.item_id, selected.position
     FROM created
     CROSS JOIN (
         SELECT item_id, (max(ord) - 1)::int AS position
-        FROM unnest($7::uuid[]) WITH ORDINALITY AS t(item_id, ord)
+        FROM unnest($8::uuid[]) WITH ORDINALITY AS t(item_id, ord)
         GROUP BY item_id
     ) selected
 )
-SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM created
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved FROM created
 `
 
 type CreateOutfitParams struct {
@@ -81,6 +81,7 @@ type CreateOutfitParams struct {
 	Description *string     `json:"description"`
 	Seasons     []string    `json:"seasons"`
 	IsDraft     bool        `json:"is_draft"`
+	Unsaved     bool        `json:"unsaved"`
 	Tags        []string    `json:"tags"`
 	ItemIds     []uuid.UUID `json:"item_ids"`
 }
@@ -96,6 +97,7 @@ type CreateOutfitRow struct {
 	Seasons      []string           `json:"seasons"`
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
+	Saved        bool               `json:"saved"`
 }
 
 func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (CreateOutfitRow, error) {
@@ -105,6 +107,7 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		arg.Description,
 		arg.Seasons,
 		arg.IsDraft,
+		arg.Unsaved,
 		arg.Tags,
 		arg.ItemIds,
 	)
@@ -120,6 +123,7 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }
@@ -148,32 +152,54 @@ func (q *Queries) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const deleteUnwornOutfit = `-- name: DeleteUnwornOutfit :execrows
+DELETE FROM outfits o
+WHERE o.id = $1
+  AND NOT EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn')
+`
+
+func (q *Queries) DeleteUnwornOutfit(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnwornOutfit, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findOutfitWithItems = `-- name: FindOutfitWithItems :one
 WITH wanted AS (
     SELECT ARRAY(SELECT DISTINCT id FROM unnest($1::uuid[]) AS t(id) ORDER BY id) AS ids
 )
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, o.saved
 FROM outfits o CROSS JOIN wanted w
 WHERE o.user_id = $2 AND NOT o.is_draft AND o.id <> $3::uuid
+  AND (o.saved OR $4::boolean)
   AND cardinality(w.ids) > 0
   AND w.ids = ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
   AND NOT EXISTS (
       SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
       WHERE oi.outfit_id = o.id AND i.archived_at IS NOT NULL
   )
-ORDER BY (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
+ORDER BY o.saved DESC,
+         (SELECT max(d.worn_on) FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn') DESC NULLS LAST,
          o.created_at DESC, o.id DESC
 LIMIT 1
 `
 
 type FindOutfitWithItemsParams struct {
-	ItemIds   []uuid.UUID `json:"item_ids"`
-	UserID    uuid.UUID   `json:"user_id"`
-	ExcludeID uuid.UUID   `json:"exclude_id"`
+	ItemIds        []uuid.UUID `json:"item_ids"`
+	UserID         uuid.UUID   `json:"user_id"`
+	ExcludeID      uuid.UUID   `json:"exclude_id"`
+	IncludeUnsaved bool        `json:"include_unsaved"`
 }
 
 func (q *Queries) FindOutfitWithItems(ctx context.Context, arg FindOutfitWithItemsParams) (Outfit, error) {
-	row := q.db.QueryRow(ctx, findOutfitWithItems, arg.ItemIds, arg.UserID, arg.ExcludeID)
+	row := q.db.QueryRow(ctx, findOutfitWithItems,
+		arg.ItemIds,
+		arg.UserID,
+		arg.ExcludeID,
+		arg.IncludeUnsaved,
+	)
 	var i Outfit
 	err := row.Scan(
 		&i.ID,
@@ -186,12 +212,13 @@ func (q *Queries) FindOutfitWithItems(ctx context.Context, arg FindOutfitWithIte
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }
 
 const getOutfit = `-- name: GetOutfit :one
-SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits WHERE id = $1
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved FROM outfits WHERE id = $1
 `
 
 func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
@@ -208,6 +235,7 @@ func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }
@@ -330,7 +358,7 @@ func (q *Queries) GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (G
 }
 
 const hasOutfits = `-- name: HasOutfits :one
-SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft)
+SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft AND saved)
 `
 
 func (q *Queries) HasOutfits(ctx context.Context) (bool, error) {
@@ -394,7 +422,7 @@ func (q *Queries) ListBuilderGopherItems(ctx context.Context, arg ListBuilderGop
 }
 
 const listDraftOutfits = `-- name: ListDraftOutfits :many
-SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved FROM outfits
 WHERE is_draft
   AND NOT EXISTS (SELECT 1 FROM trip_day_drafts d WHERE d.outfit_id = outfits.id)
 ORDER BY updated_at DESC
@@ -421,6 +449,7 @@ func (q *Queries) ListDraftOutfits(ctx context.Context, rowLimit int32) ([]Outfi
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
+			&i.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -436,7 +465,7 @@ const listOutfitCollections = `-- name: ListOutfitCollections :many
 SELECT o.id AS outfit_id, c.id AS collection_id
 FROM outfits o
 JOIN collections c ON c.user_id = o.user_id
-WHERE NOT o.is_draft
+WHERE NOT o.is_draft AND o.saved
   AND EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
               WHERE oi.outfit_id = o.id AND i.category <> 'Accessories')
   AND NOT EXISTS (
@@ -665,25 +694,27 @@ func (q *Queries) ListOutfitWornDates(ctx context.Context, outfitID uuid.UUID) (
 }
 
 const listOutfits = `-- name: ListOutfits :many
-SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM outfits
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved FROM outfits
 WHERE NOT is_draft
-  AND ($1::text[] IS NULL
-    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = ANY($1::text[])))
-  AND (NOT $2::boolean OR favourite)
-  AND ($3::text IS NULL OR $3::text = ANY(seasons))
-  AND ($4::uuid IS NULL OR (
+  AND ($1::boolean IS NULL OR saved = $1::boolean)
+  AND ($2::text[] IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = ANY($2::text[])))
+  AND (NOT $3::boolean OR favourite)
+  AND ($4::text IS NULL OR $4::text = ANY(seasons))
+  AND ($5::uuid IS NULL OR (
     EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
             WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories')
     AND NOT EXISTS (
         SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
         WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories'
-          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $4::uuid AND ci.item_id = i.id)
+          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $5::uuid AND ci.item_id = i.id)
     )
   ))
 ORDER BY created_at DESC
 `
 
 type ListOutfitsParams struct {
+	Saved        *bool         `json:"saved"`
 	Tags         []string      `json:"tags"`
 	Favourite    bool          `json:"favourite"`
 	Season       *string       `json:"season"`
@@ -692,6 +723,7 @@ type ListOutfitsParams struct {
 
 func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Outfit, error) {
 	rows, err := q.db.Query(ctx, listOutfits,
+		arg.Saved,
 		arg.Tags,
 		arg.Favourite,
 		arg.Season,
@@ -715,6 +747,7 @@ func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Out
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
+			&i.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -727,12 +760,12 @@ func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Out
 }
 
 const listOutfitsForItem = `-- name: ListOutfitsForItem :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, o.saved
 FROM outfits o
 JOIN outfit_items oi ON oi.outfit_id = o.id
 JOIN items self ON self.id = oi.item_id
 WHERE oi.item_id = $1
-  AND NOT o.is_draft
+  AND NOT o.is_draft AND o.saved
   AND (
     self.archived_at IS NOT NULL
     OR NOT EXISTS (
@@ -764,6 +797,7 @@ func (q *Queries) ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]O
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
+			&i.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -780,7 +814,7 @@ SELECT o.name, ARRAY(
     SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.position, oi.item_id
 )::uuid[] AS item_ids
 FROM outfits o
-WHERE o.user_id = $1::uuid AND NOT o.is_draft
+WHERE o.user_id = $1::uuid AND NOT o.is_draft AND o.saved
   AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = o.id)
   AND NOT EXISTS (
     SELECT 1 FROM outfit_items oi
@@ -860,6 +894,39 @@ func (q *Queries) ListTagCounts(ctx context.Context) ([]ListTagCountsRow, error)
 	return items, nil
 }
 
+const listUnsavedOutfitDays = `-- name: ListUnsavedOutfitDays :many
+SELECT d.outfit_id, d.worn_on, d.status
+FROM outfit_days d JOIN outfits o ON o.id = d.outfit_id
+WHERE NOT o.saved AND NOT o.is_draft
+ORDER BY d.worn_on DESC, d.id
+`
+
+type ListUnsavedOutfitDaysRow struct {
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	WornOn   pgtype.Date `json:"worn_on"`
+	Status   string      `json:"status"`
+}
+
+func (q *Queries) ListUnsavedOutfitDays(ctx context.Context) ([]ListUnsavedOutfitDaysRow, error) {
+	rows, err := q.db.Query(ctx, listUnsavedOutfitDays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnsavedOutfitDaysRow
+	for rows.Next() {
+		var i ListUnsavedOutfitDaysRow
+		if err := rows.Scan(&i.OutfitID, &i.WornOn, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOutfitDraft = `-- name: LockOutfitDraft :one
 SELECT id FROM outfits WHERE id = $1 AND is_draft FOR NO KEY UPDATE
 `
@@ -882,14 +949,55 @@ func (q *Queries) OutfitExists(ctx context.Context, id uuid.UUID) (bool, error) 
 	return exists, err
 }
 
+const outfitHasWornDays = `-- name: OutfitHasWornDays :one
+SELECT EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = $1 AND d.status = 'worn')
+`
+
+func (q *Queries) OutfitHasWornDays(ctx context.Context, outfitID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, outfitHasWornDays, outfitID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const saveOutfit = `-- name: SaveOutfit :one
+UPDATE outfits SET saved = true, name = $1::text, updated_at = now()
+WHERE id = $2::uuid AND NOT is_draft
+RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
+`
+
+type SaveOutfitParams struct {
+	Name string    `json:"name"`
+	ID   uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SaveOutfit(ctx context.Context, arg SaveOutfitParams) (Outfit, error) {
+	row := q.db.QueryRow(ctx, saveOutfit, arg.Name, arg.ID)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
+		&i.IsDraft,
+		&i.ManualRating,
+		&i.Saved,
+	)
+	return i, err
+}
+
 const searchOutfits = `-- name: SearchOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, o.saved
 FROM outfits o,
 LATERAL (
     SELECT lower(concat_ws(' ', o.name, o.description,
         (SELECT string_agg(t.tag, ' ') FROM outfit_tags t WHERE t.outfit_id = o.id))) AS haystack
 ) s
-WHERE NOT o.is_draft
+WHERE NOT o.is_draft AND o.saved
   AND cardinality($1::text[]) > 0
   AND NOT EXISTS (
     SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
@@ -929,6 +1037,7 @@ func (q *Queries) SearchOutfits(ctx context.Context, arg SearchOutfitsParams) ([
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
+			&i.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -943,7 +1052,7 @@ func (q *Queries) SearchOutfits(ctx context.Context, arg SearchOutfitsParams) ([
 const setOutfitDraft = `-- name: SetOutfitDraft :one
 UPDATE outfits SET is_draft = $1::boolean, updated_at = now()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating
+RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
 `
 
 type SetOutfitDraftParams struct {
@@ -965,6 +1074,7 @@ func (q *Queries) SetOutfitDraft(ctx context.Context, arg SetOutfitDraftParams) 
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }
@@ -972,7 +1082,7 @@ func (q *Queries) SetOutfitDraft(ctx context.Context, arg SetOutfitDraftParams) 
 const setOutfitFavourite = `-- name: SetOutfitFavourite :one
 UPDATE outfits SET favourite = $1::boolean, updated_at = now()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating
+RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
 `
 
 type SetOutfitFavouriteParams struct {
@@ -994,6 +1104,7 @@ func (q *Queries) SetOutfitFavourite(ctx context.Context, arg SetOutfitFavourite
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }
@@ -1017,12 +1128,38 @@ func (q *Queries) SetOutfitManualRating(ctx context.Context, arg SetOutfitManual
 	return result.RowsAffected(), nil
 }
 
+const unsaveOutfit = `-- name: UnsaveOutfit :one
+UPDATE outfits o SET saved = false, updated_at = now()
+WHERE o.id = $1::uuid AND NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_days d WHERE d.outfit_id = o.id AND d.status = 'worn')
+RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
+`
+
+func (q *Queries) UnsaveOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
+	row := q.db.QueryRow(ctx, unsaveOutfit, id)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
+		&i.IsDraft,
+		&i.ManualRating,
+		&i.Saved,
+	)
+	return i, err
+}
+
 const updateOutfit = `-- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
     SET name = $1, description = $2, seasons = $3::text[], is_draft = is_draft AND NOT $4::boolean, updated_at = now()
     WHERE id = $5 AND (NOT $6::boolean OR is_draft)
-    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating
+    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved
 ), removed AS (
     DELETE FROM outfit_items oi
     USING updated
@@ -1043,7 +1180,7 @@ WITH updated AS (
     FROM updated, unnest($9::text[]) AS t(tag)
     ON CONFLICT (outfit_id, tag) DO NOTHING
 )
-SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating FROM updated
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft, manual_rating, saved FROM updated
 `
 
 type UpdateOutfitParams struct {
@@ -1069,6 +1206,7 @@ type UpdateOutfitRow struct {
 	Seasons      []string           `json:"seasons"`
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
+	Saved        bool               `json:"saved"`
 }
 
 func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (UpdateOutfitRow, error) {
@@ -1095,6 +1233,7 @@ func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (Upd
 		&i.Seasons,
 		&i.IsDraft,
 		&i.ManualRating,
+		&i.Saved,
 	)
 	return i, err
 }

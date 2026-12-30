@@ -273,7 +273,7 @@ func (t *tools) register(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_calendar", Annotations: readOnly,
 		Description: "List worn and planned outfits between two dates (inclusive, max 92 days). A day can hold several outfits; is_main marks the one the calendar shows first and entry_id identifies each outfit's entry on its day. " +
-			"Each day lists the items it was planned or logged with, which can differ from the saved outfit's current items. " +
+			"Each day lists its outfit's items. " +
 			"Planned outfits from today on carry warnings, the same ones the web calendar shows: kind (in_wash, at_repair, cold, wash_due, rain, streak), " +
 			"a short message, the item_ids involved and blocking when the outfit can't be worn as planned. Cold and rain need a forecast, so only the next few days get them.",
 	}, t.getCalendar)
@@ -305,9 +305,8 @@ func (t *tools) register(srv *mcp.Server) {
 		Annotations: &mcp.ToolAnnotations{
 			Title: "Delete outfit", IdempotentHint: true, DestructiveHint: new(true), OpenWorldHint: new(false),
 		},
-		Description: "Permanently delete a saved outfit. This can't be undone. The outfit also comes off every calendar day it was planned or worn on " +
-			"and out of trip plans, and its outfit photos and share links are deleted. Its items stay, and so do their wears: " +
-			"wear counts don't change, the wears just lose their link to the outfit. Requires write access.",
+		Description: "Permanently delete an outfit that was never worn. This can't be undone. The outfit also comes off every calendar day it was planned on " +
+			"and out of trip plans, and its outfit photos and share links are deleted. Its items stay. Requires write access.",
 	}, t.deleteOutfit)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
@@ -370,6 +369,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, errInvalidInput),
 		errors.Is(err, service.ErrItemNotFound),
 		errors.Is(err, service.ErrOutfitNotFound),
+		errors.Is(err, service.ErrOutfitWorn),
 		errors.Is(err, service.ErrOutfitDayNotFound),
 		errors.Is(err, service.ErrWearNotFound),
 		errors.Is(err, service.ErrNotFound),

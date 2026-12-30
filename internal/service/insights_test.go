@@ -659,7 +659,7 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 				m.store.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
@@ -676,7 +676,7 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
 				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{withRepairCost(tee, 900)}, nil)
 				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{gone}).Return([]service.Item{withRepairCost(gone, 1100)}, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}, {ItemID: tee.ID, WornOn: today.AddDate(0, 0, -40)}}, nil)
 				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 				m.store.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, nil)
@@ -767,7 +767,7 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 		m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
 		m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{withRepairCost(tee, 500)}, nil)
 		m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{gone}).Return([]service.Item{gone}, nil)
-		m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+		m.outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 		m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(wears, nil)
 		m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 	}
@@ -825,7 +825,7 @@ func TestUnitInsightsServiceYear(t *testing.T) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, dbErr)
 			},
 			wantErr: dbErr, wantText: "failed to list item wears",

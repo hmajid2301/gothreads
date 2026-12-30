@@ -203,6 +203,7 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 			ManualRating: optionalInt(row.ManualRating),
 			Seasons:      service.NormalizeSeasons(row.Seasons),
 			IsDraft:      row.IsDraft,
+			Unsaved:      !row.Saved,
 			CreatedAt:    timeFromTimestamptz(row.CreatedAt),
 		}
 	}

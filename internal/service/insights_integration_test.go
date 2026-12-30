@@ -52,7 +52,7 @@ func TestIntegrationInsightsPage(t *testing.T) {
 	require.NoError(t, err)
 
 	outfits := mocks.NewMockInsightsOutfits(t)
-	outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+	outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil)
 	svc := service.NewInsightsService(service.NewInsightsServiceInput{
 		Store: wears, Items: items, Archived: items, Outfits: outfits, Costs: items, Repairs: service.NewRepairService(service.NewRepairServiceInput{Store: repairs}),
 		Now: func() time.Time { return today.Add(12 * time.Hour) },

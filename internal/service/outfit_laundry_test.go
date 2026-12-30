@@ -59,7 +59,7 @@ func TestUnitOutfitItemLaundryThreshold(t *testing.T) {
 				t.Parallel()
 
 				svc, store, _, _, _ := newTestOutfitService(t)
-				store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{{ID: outfitID, Name: "Look"}}, nil)
+				store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return([]db.Outfit{{ID: outfitID, Name: "Look"}}, nil)
 				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{outfitID}).Return([]db.ListOutfitItemsByOutfitRow{
 					{OutfitID: outfitID, Item: tt.item, LaundryThreshold: tt.threshold, LaundryInherited: tt.inherited},
 				}, nil)

@@ -563,7 +563,7 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 			return YearReview{}, fmt.Errorf("failed to attach archived repair costs: %w", err)
 		}
 	}
-	outfits, err := s.outfits.ListOutfits(ctx)
+	outfits, err := s.outfits.ListAllOutfits(ctx)
 	if err != nil {
 		return YearReview{}, fmt.Errorf("failed to list outfits: %w", err)
 	}

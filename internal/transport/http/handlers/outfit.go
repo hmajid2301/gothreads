@@ -35,6 +35,9 @@ type OutfitService interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	FindOutfitWithItems(ctx context.Context, input service.FindOutfitWithItemsInput) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
+	SaveOutfit(ctx context.Context, in service.SaveOutfitInput) (service.Outfit, error)
+	RemoveFromSaved(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+	ListWornOutfits(ctx context.Context) ([]service.WornOutfit, error)
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 	ListBuilderGopherItems(ctx context.Context, ids []uuid.UUID) ([]service.Item, error)
@@ -135,8 +138,12 @@ func (h *OutfitHandler) WithShares(shares OutfitShareReader) *OutfitHandler {
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	if r.URL.Query().Get("tab") == "drafts" {
+	switch r.URL.Query().Get("tab") {
+	case "drafts":
 		h.showDrafts(w, r)
+		return
+	case "worn":
+		h.showWorn(w, r)
 		return
 	}
 
@@ -597,6 +604,10 @@ func (h *OutfitHandler) DeleteOutfit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, service.ErrOutfitNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		if errors.Is(err, service.ErrOutfitWorn) {
+			response.ErrorWithToast(w, r, http.StatusConflict, "You've worn this outfit, so remove it from saved instead")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to delete outfit", slog.Any("error", err))

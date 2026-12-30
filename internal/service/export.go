@@ -170,6 +170,7 @@ type ExportOutfit struct {
 	ItemIDs      []uuid.UUID        `json:"item_ids,omitempty"`
 	Photos       []ExportImage      `json:"photos,omitempty"`
 	IsDraft      bool               `json:"is_draft,omitempty"`
+	Unsaved      bool               `json:"unsaved,omitempty"`
 	AIRating     json.RawMessage    `json:"ai_rating,omitempty"`
 	CreatedAt    time.Time          `json:"created_at"`
 	Occasion     string             `json:"occasion,omitempty"`

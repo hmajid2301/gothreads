@@ -77,6 +77,26 @@ type OutfitFilter struct {
 	Collection    *uuid.UUID
 	SearchTags    bool
 	AllTags       bool
+	Saved         OutfitSaved
+}
+
+type OutfitSaved int
+
+const (
+	OutfitsSaved OutfitSaved = iota
+	OutfitsUnsaved
+	OutfitsSavedAndUnsaved
+)
+
+func savedParam(saved OutfitSaved) *bool {
+	switch saved {
+	case OutfitsUnsaved:
+		return new(false)
+	case OutfitsSavedAndUnsaved:
+		return nil
+	default:
+		return new(true)
+	}
 }
 
 func (f OutfitFilter) Active() bool {
@@ -206,6 +226,7 @@ type Outfit struct {
 	Tags             []string
 	Favourite        bool
 	IsDraft          bool
+	Unsaved          bool
 	Reused           bool
 	Archived         bool
 	Seasons          []string
@@ -457,6 +478,10 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 	return s.FilterOutfits(ctx, OutfitFilter{})
 }
 
+func (s *OutfitService) ListAllOutfits(ctx context.Context) ([]Outfit, error) {
+	return s.FilterOutfits(ctx, OutfitFilter{Saved: OutfitsSavedAndUnsaved})
+}
+
 func (s *OutfitService) HasOutfits(ctx context.Context) (bool, error) {
 	has, err := s.queries.HasOutfits(ctx)
 	if err != nil {
@@ -484,7 +509,7 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 	}
 	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{
 		Tags: tags, Favourite: filter.Favourite, Season: optionalStringParam(filter.Season),
-		CollectionID: nullableUUID(filter.Collection),
+		CollectionID: nullableUUID(filter.Collection), Saved: savedParam(filter.Saved),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfits: %w", err)
@@ -943,11 +968,18 @@ func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID
 }
 
 func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
-	n, err := s.queries.DeleteOutfit(ctx, outfitID)
+	n, err := s.queries.DeleteUnwornOutfit(ctx, outfitID)
 	if err != nil {
 		return fmt.Errorf("failed to delete outfit: %w", err)
 	}
 	if n == 0 {
+		worn, err := s.queries.OutfitHasWornDays(ctx, outfitID)
+		if err != nil {
+			return fmt.Errorf("failed to check outfit wears: %w", err)
+		}
+		if worn {
+			return ErrOutfitWorn
+		}
 		return ErrOutfitNotFound
 	}
 	purgeOGCards(ctx, s.logger, s.ogCards, identity.GetFromContext(ctx).UserID)

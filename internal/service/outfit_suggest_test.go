@@ -237,7 +237,7 @@ func TestUnitOutfitService_SuggestForDaySeasons(t *testing.T) {
 			wool := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Wool Layers", Seasons: []string{service.SeasonAutumn, service.SeasonWinter}}
 			ids := []uuid.UUID{surf.ID, untagged.ID, wool.ID}
 
-			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{surf, untagged, wool}, nil)
+			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return([]db.Outfit{surf, untagged, wool}, nil)
 			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
 			store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil)
 			store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil)
@@ -268,7 +268,7 @@ func TestUnitOutfitService_SuggestForDay(t *testing.T) {
 		never := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Never"}
 		old := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Old"}
 
-		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{never, old}, nil)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return([]db.Outfit{never, old}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
 		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
 		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
@@ -302,7 +302,7 @@ func TestUnitOutfitService_SuggestForDay(t *testing.T) {
 		collectionID := uuid.Must(uuid.NewV7())
 		capsule := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Capsule look"}
 
-		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{CollectionID: uuid.NullUUID{UUID: collectionID, Valid: true}}).Return([]db.Outfit{capsule}, nil)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true), CollectionID: uuid.NullUUID{UUID: collectionID, Valid: true}}).Return([]db.Outfit{capsule}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)
 		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)
 		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)

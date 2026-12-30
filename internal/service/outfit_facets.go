@@ -61,7 +61,7 @@ const (
 )
 
 func (s *OutfitService) BrowseOutfits(ctx context.Context, filter OutfitFilter) (OutfitBrowse, error) {
-	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{})
+	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{Saved: savedParam(filter.Saved)})
 	if err != nil {
 		return OutfitBrowse{}, fmt.Errorf("failed to list outfits: %w", err)
 	}

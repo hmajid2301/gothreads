@@ -83,7 +83,7 @@ func wornToday(worn bool, current uuid.UUID) uuid.UUID {
 }
 
 func expectRanking(store *mocks.MockOutfitQueries, in rankingInput) {
-	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(in.outfits, nil)
+	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(in.outfits, nil)
 	store.EXPECT().ListOutfitWearStats(mock.Anything).Return(wearStats(in), nil)
 	if len(in.outfits) == 0 {
 		return

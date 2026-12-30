@@ -362,7 +362,7 @@ func TestUnitInsightsServiceOverview(t *testing.T) {
 			m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: inboxToday}}, nil).Once()
 			m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil).Once()
 			m.store.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Once()
-			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Once()
+			outfits.EXPECT().ListAllOutfits(mock.Anything).Return(nil, nil).Once()
 			tt.states(m)
 			svc := service.NewInsightsService(service.NewInsightsServiceInput{
 				Store: m.store, Items: m.items, Costs: m.costs, Calendar: m.calendar, States: m.states, Outfits: outfits, Now: now,

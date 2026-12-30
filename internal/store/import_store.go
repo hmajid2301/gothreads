@@ -509,7 +509,7 @@ func (r *replacer) outfits(ctx context.Context) error {
 		}
 		if err := r.q.ImportOutfit(ctx, db.ImportOutfitParams{
 			ID: o.ID, Name: o.Name, Description: firstNonEmptyPtr(o.Description), Favourite: o.Favourite,
-			Seasons: nonNil(o.Seasons), IsDraft: o.IsDraft, ManualRating: rating, CreatedAt: tsOrNow(o.CreatedAt),
+			Seasons: nonNil(o.Seasons), IsDraft: o.IsDraft, ManualRating: rating, CreatedAt: tsOrNow(o.CreatedAt), Unsaved: o.Unsaved,
 		}); err != nil {
 			return err
 		}

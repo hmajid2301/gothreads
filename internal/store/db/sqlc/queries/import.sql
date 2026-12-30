@@ -229,8 +229,8 @@ VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(item_id), sqlc.arg(kind), 
 INSERT INTO item_repair_photos (id, user_id, repair_id, stage, image_url) VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(repair_id), sqlc.arg(stage), sqlc.arg(image_url));
 
 -- name: ImportOutfit :exec
-INSERT INTO outfits (id, user_id, name, description, favourite, seasons, is_draft, manual_rating, created_at, updated_at)
-VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(name), sqlc.narg(description), sqlc.arg(favourite), sqlc.arg(seasons), sqlc.arg(is_draft), sqlc.narg(manual_rating), sqlc.arg(created_at), sqlc.arg(created_at));
+INSERT INTO outfits (id, user_id, name, description, favourite, seasons, is_draft, manual_rating, created_at, updated_at, saved)
+VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(name), sqlc.narg(description), sqlc.arg(favourite), sqlc.arg(seasons), sqlc.arg(is_draft), sqlc.narg(manual_rating), sqlc.arg(created_at), sqlc.arg(created_at), NOT sqlc.arg(unsaved)::boolean);
 
 -- name: ImportOutfitItem :exec
 INSERT INTO outfit_items (outfit_id, item_id, position) VALUES (sqlc.arg(outfit_id), sqlc.arg(item_id), sqlc.arg(position));

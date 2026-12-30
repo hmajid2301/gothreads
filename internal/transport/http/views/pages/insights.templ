@@ -248,12 +248,18 @@ type rankedLabelInput struct {
 	Href     string
 	LastWorn time.Time
 	Wears    int
+	Unsaved  bool
 }
 
 templ rankedLabel(in rankedLabelInput) {
 	<span class="min-w-0 flex-1">
 		<a href={ templ.SafeURL(in.Href) } class="text-foreground block truncate font-semibold hover:underline">{ in.Name }</a>
-		<span class="text-muted-foreground block text-xs">{ fmt.Sprintf("last worn %s", in.LastWorn.Format("2 Jan")) }</span>
+		<span class="text-muted-foreground flex items-center gap-1.5 text-xs">
+			{ fmt.Sprintf("last worn %s", in.LastWorn.Format("2 Jan")) }
+			if in.Unsaved {
+				@components.UnsavedBadge()
+			}
+		</span>
 	</span>
 	<b class="text-foreground shrink-0 text-sm whitespace-nowrap">{ plural(in.Wears, "wear") }</b>
 }
@@ -299,7 +305,7 @@ templ mostWornOutfits(in service.Insights) {
 						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", row.Outfit.ID)) } tabindex="-1" aria-hidden="true">
 							@outfitCollage(row.Outfit.Items)
 						</a>
-						@rankedLabel(rankedLabelInput{Name: row.Outfit.Name, Href: fmt.Sprintf("/outfits/%s", row.Outfit.ID), LastWorn: row.LastWorn, Wears: row.Wears})
+						@rankedLabel(rankedLabelInput{Name: row.Outfit.Name, Href: fmt.Sprintf("/outfits/%s", row.Outfit.ID), LastWorn: row.LastWorn, Wears: row.Wears, Unsaved: row.Outfit.Unsaved})
 					}
 				}
 			</ol>
@@ -354,6 +360,9 @@ templ seasonFavourites(in service.Insights) {
 										<span class="text-muted-foreground block">Go-to outfit</span>
 										<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", s.Outfit.Outfit.ID)) } class="text-foreground font-bold hover:underline">{ s.Outfit.Outfit.Name }</a>
 										<span class="text-muted-foreground">{ fmt.Sprintf("· %d×", s.Outfit.Wears) }</span>
+										if s.Outfit.Outfit.Unsaved {
+											@components.UnsavedBadge()
+										}
 									</p>
 								}
 							}

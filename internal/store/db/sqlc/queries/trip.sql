@@ -169,7 +169,7 @@ ORDER BY t.id, od.worn_on, od.created_at, od.id;
 -- name: ClosestOutfits :many
 SELECT o.id, o.name, count(*)::int AS shared, cardinality(@item_ids::uuid[])::int AS total
 FROM outfits o JOIN outfit_items oi ON oi.outfit_id = o.id
-WHERE o.user_id = @user_id AND NOT o.is_draft AND oi.item_id = ANY(@item_ids::uuid[])
+WHERE o.user_id = @user_id AND NOT o.is_draft AND o.saved AND oi.item_id = ANY(@item_ids::uuid[])
 GROUP BY o.id
 HAVING count(*) >= 2 AND count(*) * 2 >= cardinality(@item_ids::uuid[])
 ORDER BY shared DESC, o.updated_at DESC, o.id

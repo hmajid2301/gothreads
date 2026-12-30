@@ -13,7 +13,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 	@layouts.Base(draftOutfitName(in.Outfit), "outfits") {
 		<div hx-history="false" x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(in.ShareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})" class="pb-24 md:pb-0">
 			<div class="mb-4 flex items-center gap-3">
-				<a href="/outfits" aria-label="Back to outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 shadow-sm">
+				<a href={ templ.SafeURL(outfitBackURL(in.Outfit)) } aria-label="Back to outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 shadow-sm">
 					←
 				</a>
 				if in.Outfit.IsDraft {
@@ -40,6 +40,9 @@ templ OutfitDetail(in OutfitDetailInput) {
 				</div>
 				<div class="space-y-5">
 					@outfitTitle(in.Outfit, in.Today)
+					if in.Outfit.Unsaved && !in.Outfit.IsDraft {
+						@outfitUnsavedCallout(in.Outfit)
+					}
 					@outfitWearActions(in)
 					@outfitRatings(in.Outfit)
 					@outfitDetailItems(in.Outfit, in.Today)
@@ -424,13 +427,34 @@ templ outfitMoreMenu(outfit service.Outfit) {
 				class="text-foreground hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
 			>Make a collection</button>
 		}
-		<button
-			type="button"
-			role="menuitem"
-			hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
-			hx-confirm="Delete this outfit?"
-			@click="open = false"
-			class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
-		>Delete</button>
+		if outfit.WornCount == 0 {
+			<button
+				type="button"
+				role="menuitem"
+				hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+				hx-confirm="Delete this outfit?"
+				@click="open = false"
+				class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+			>Delete</button>
+		} else if !outfit.Unsaved && !outfit.IsDraft {
+			<button
+				type="button"
+				role="menuitem"
+				hx-post={ fmt.Sprintf("/outfits/%s/unsave", outfit.ID.String()) }
+				hx-confirm="Remove this outfit from saved? The days you wore it stay on your calendar."
+				@click="open = false"
+				class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+			>Remove from saved</button>
+		}
 	</div>
+}
+
+templ outfitUnsavedCallout(outfit service.Outfit) {
+	<section aria-label="Unsaved outfit" class="border-border bg-surface rounded-card flex flex-wrap items-center gap-3 border-2 border-dashed p-3">
+		<p class="text-foreground min-w-0 flex-1 text-sm">
+			<span class="font-semibold">Not in your saved outfits.</span>
+			You made it by changing a day's pieces.
+		</p>
+		@SaveOutfitDialog(SaveOutfitDialogInput{ID: "save-outfit", Action: fmt.Sprintf("/outfits/%s/save", outfit.ID), Name: outfit.Name})
+	</section>
 }

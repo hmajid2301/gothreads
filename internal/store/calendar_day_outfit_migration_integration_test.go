@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -76,6 +77,15 @@ func TestIntegrationCalendarDayIsAnOutfitMigration(t *testing.T) {
 	var tables int
 	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM pg_tables WHERE tablename IN ('outfit_day_items', 'outfit_day_worn_items')").Scan(&tables))
 	assert.Zero(t, tables)
+
+	gothreadstest.MigrateUpToAsOwner(t, pool, 20261230000200)
+
+	var unsaved []string
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT coalesce(array_agg(name ORDER BY name), '{}') FROM outfits WHERE user_id = $1 AND NOT saved`, f.user).Scan(&unsaved))
+	assert.Equal(t, []string{"jeans + tee copy", "tee + boots"}, unsaved, "the outfits the conversion made are unsaved and named from their pieces")
+	var savedExisting int
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM outfits WHERE id = ANY($1) AND saved`, slices.Collect(maps.Values(f.outfits))).Scan(&savedExisting))
+	assert.Equal(t, len(f.outfits), savedExisting, "every existing outfit stays saved")
 
 	gothreadstest.MigrateDownTo(t, pool, 20261227150200)
 	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM pg_tables WHERE tablename IN ('outfit_day_items', 'outfit_day_worn_items')").Scan(&tables))

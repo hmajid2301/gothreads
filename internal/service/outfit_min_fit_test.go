@@ -125,7 +125,7 @@ func expectOutfits(store *mocks.MockOutfitQueries, fixtures []minFitFixture) {
 			items = append(items, db.ListOutfitItemsByOutfitRow{OutfitID: f.outfit.ID, Item: item})
 		}
 	}
-	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(rows, nil)
+	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Saved: new(true)}).Return(rows, nil)
 	store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
 	store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(items, nil)
 	store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil)

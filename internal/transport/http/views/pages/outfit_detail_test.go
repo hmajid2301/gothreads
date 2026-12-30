@@ -639,3 +639,53 @@ func TestUnitOutfitDetailReceipt(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitOutfitDetailSavedState(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	id := uuid.Must(uuid.NewV7())
+	saveURL := `hx-post="/outfits/` + id.String() + `/save"`
+	unsaveURL := `hx-post="/outfits/` + id.String() + `/unsave"`
+	deleteURL := `hx-delete="/outfits/` + id.String() + `"`
+
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "an unsaved outfit offers Save outfit with its name filled in",
+			outfit:  service.Outfit{ID: id, Name: "Grey Tee + Chinos", Unsaved: true, WornCount: 2},
+			want:    []string{saveURL, `name="name" value="Grey Tee + Chinos"`, "Not in your saved outfits."},
+			missing: []string{unsaveURL, deleteURL},
+		},
+		{
+			name:    "a saved outfit you wore is removed from saved instead of deleted",
+			outfit:  service.Outfit{ID: id, Name: "Airport", WornCount: 3},
+			want:    []string{unsaveURL, ">Remove from saved<"},
+			missing: []string{saveURL, deleteURL},
+		},
+		{
+			name:    "a saved outfit never worn can be deleted",
+			outfit:  service.Outfit{ID: id, Name: "Airport"},
+			want:    []string{deleteURL},
+			missing: []string{saveURL, unsaveURL},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(pages.OutfitDetailInput{Outfit: tt.outfit, Today: today}))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}

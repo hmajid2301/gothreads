@@ -25,7 +25,12 @@ type OutfitQueries interface {
 	ListOutfitTags(context.Context, []uuid.UUID) ([]db.ListOutfitTagsRow, error)
 	GetOutfit(context.Context, uuid.UUID) (db.Outfit, error)
 	SetOutfitManualRating(context.Context, db.SetOutfitManualRatingParams) (int64, error)
-	DeleteOutfit(context.Context, uuid.UUID) (int64, error)
+	DeleteUnwornOutfit(context.Context, uuid.UUID) (int64, error)
+	OutfitHasWornDays(context.Context, uuid.UUID) (bool, error)
+	OutfitExists(context.Context, uuid.UUID) (bool, error)
+	SaveOutfit(context.Context, db.SaveOutfitParams) (db.Outfit, error)
+	UnsaveOutfit(context.Context, uuid.UUID) (db.Outfit, error)
+	ListUnsavedOutfitDays(context.Context) ([]db.ListUnsavedOutfitDaysRow, error)
 	ListDraftOutfits(context.Context, int32) ([]db.Outfit, error)
 	DeleteOutfitDraft(context.Context, uuid.UUID) (int64, error)
 	UpdateOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
@@ -91,6 +96,7 @@ func outfitFromRow(row db.Outfit) Outfit {
 		Description: rowString(row.Description),
 		Favourite:   row.Favourite,
 		IsDraft:     row.IsDraft,
+		Unsaved:     !row.Saved,
 		Seasons:     NormalizeSeasons(row.Seasons),
 		CreatedAt:   rowTimestamp(row.CreatedAt),
 	}

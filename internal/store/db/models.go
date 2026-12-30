@@ -496,6 +496,7 @@ type Outfit struct {
 	Seasons      []string           `json:"seasons"`
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
+	Saved        bool               `json:"saved"`
 }
 
 type OutfitDay struct {

@@ -97,7 +97,7 @@ SELECT wears_since_wash, laundry_threshold, laundry_inherited, category, materia
 
 
 -- name: ListOutfitDays :many
-SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label, d.is_main,
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, o.saved AS outfit_saved, d.status, d.photo_url, d.label, d.is_main,
     coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id

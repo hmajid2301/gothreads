@@ -289,3 +289,10 @@ func movePlanURL(outfit service.Outfit) string {
 func movePlanVals(entry service.OutfitDay, date string) map[string]string {
 	return map[string]string{"entry_id": entry.ID.String(), "from": entry.Day.Format(time.DateOnly), "date": date}
 }
+
+func outfitBackURL(outfit service.Outfit) string {
+	if outfit.Unsaved {
+		return "/outfits?tab=worn"
+	}
+	return "/outfits"
+}

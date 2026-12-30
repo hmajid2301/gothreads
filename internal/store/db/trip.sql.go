@@ -109,7 +109,7 @@ func (q *Queries) BumpTripPlanVersion(ctx context.Context, arg BumpTripPlanVersi
 const closestOutfits = `-- name: ClosestOutfits :many
 SELECT o.id, o.name, count(*)::int AS shared, cardinality($1::uuid[])::int AS total
 FROM outfits o JOIN outfit_items oi ON oi.outfit_id = o.id
-WHERE o.user_id = $2 AND NOT o.is_draft AND oi.item_id = ANY($1::uuid[])
+WHERE o.user_id = $2 AND NOT o.is_draft AND o.saved AND oi.item_id = ANY($1::uuid[])
 GROUP BY o.id
 HAVING count(*) >= 2 AND count(*) * 2 >= cardinality($1::uuid[])
 ORDER BY shared DESC, o.updated_at DESC, o.id

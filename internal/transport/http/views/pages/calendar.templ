@@ -22,6 +22,7 @@ type CalendarView struct {
 
 	Tries           map[string]service.OutfitSuggestion
 	SelectedWeather *service.Weather
+	PlanAhead       CalendarPlanAheadInput
 }
 
 func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
@@ -116,6 +117,9 @@ templ Calendar(view CalendarView) {
 						@CalendarGopher(view.gopher(false))
 						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
 							@calendarMonthCard(view.Month)
+						</div>
+						<div class="min-w-0 lg:w-sm lg:shrink-0">
+							@CalendarPlanAhead(view.planAhead(false))
 						</div>
 					</aside>
 				</div>
@@ -264,6 +268,7 @@ templ CalendarSummary(view CalendarView) {
 	@CalendarFill(view, true)
 	@CalendarSummaryLine(view, true)
 	@CalendarGopher(view.gopher(true))
+	@CalendarPlanAhead(view.planAhead(true))
 }
 
 const drawerXData = `{

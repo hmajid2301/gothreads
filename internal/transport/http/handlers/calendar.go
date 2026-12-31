@@ -156,6 +156,7 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
 	view.SelectedWeather = h.selectedWeather(ctx, view)
+	view.PlanAhead = h.planAhead(ctx, view)
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
 
@@ -232,8 +233,32 @@ func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view.SelectedWeather = h.selectedWeather(r.Context(), view)
+	ctx := r.Context()
+	view.SelectedWeather = h.selectedWeather(ctx, view)
+	if overlapsPlanAhead(view) {
+		view.Tries = h.weekTries(ctx, view)
+	}
+	view.PlanAhead = h.planAhead(ctx, view)
 	templ.Handler(pages.CalendarSummary(view)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) planAhead(ctx context.Context, view pages.CalendarView) pages.CalendarPlanAheadInput {
+	in := pages.CalendarPlanAheadInput{Today: view.Today, Tries: view.Tries}
+	horizon := view.Today.AddDate(0, 0, service.ForecastDays-1)
+	days, err := h.calendar.ListRange(ctx, view.Today, horizon)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list upcoming calendar days for plan ahead", slog.Any("error", err))
+		in.Unavailable = true
+		return in
+	}
+	in.Days = days
+	in.Trips = h.tripSpans(ctx, view.Today, horizon)
+	return in
+}
+
+func overlapsPlanAhead(view pages.CalendarView) bool {
+	horizon := view.Today.AddDate(0, 0, service.ForecastDays-1)
+	return !view.Grid[len(view.Grid)-1].Before(view.Today) && !view.Grid[0].After(horizon)
 }
 
 // The portrait reads the full forecast map by exact date, unlike dayForecast's editor window.

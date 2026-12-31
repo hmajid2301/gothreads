@@ -63,6 +63,9 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 	from, to := time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
 	cal.EXPECT().ListRange(mock.Anything, from, to).Return(nil, nil)
 	cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
+	upcoming, horizon := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 2, 16, 0, 0, 0, 0, time.UTC)
+	cal.EXPECT().ListRange(mock.Anything, upcoming, horizon).Return(nil, nil)
+	trips.EXPECT().Spans(mock.Anything, userID, upcoming, horizon).Return(nil, nil)
 	trips.EXPECT().Spans(mock.Anything, userID, from, to).Return([]service.TripSpan{{
 		ID: trip, Destination: "Lisbon", Depart: time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC), Return: time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC),
 	}}, nil)

@@ -298,6 +298,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			wantInBody: []string{
 				`id="calendar-fill" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-fill"`, "Fill 1 empty day",
 				`id="calendar-summary" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-summary"`, ">1 of 5</b> days logged", ">1</b> empty day ahead",
+				`id="calendar-plan-ahead" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-plan-ahead"`,
 			},
 			wantNotInBody: []string{`id="calendar-grid"`, `id="calendar-month"`},
 		},
@@ -329,10 +330,11 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, cal, _, _ := setupCalendarTest(t)
+			handler, cal, outfits, weather := setupCalendarTest(t)
 			if tt.setupMock != nil {
 				tt.setupMock(cal)
 			}
+			allowWeekTries(cal, outfits, weather)
 
 			req := authedRequest(t, http.MethodGet, "/calendar/summary"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))

@@ -1,0 +1,60 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+)
+
+templ CalendarPlanAhead(in CalendarPlanAheadInput) {
+	<section
+		id="calendar-plan-ahead"
+		if in.OOB {
+			hx-swap-oob={ in.oobSwap() }
+		}
+		if !in.Unavailable {
+			aria-labelledby="calendar-plan-ahead-title"
+		}
+		class={ "rounded-card border-border bg-card shadow-card flex min-w-0 flex-col gap-3 border-3 p-3 md:p-4", templ.KV("hidden", in.Unavailable) }
+	>
+		if !in.Unavailable {
+			<h2 id="calendar-plan-ahead-title" class="text-foreground text-lg font-bold">Plan ahead</h2>
+			if dates := in.dates(); len(dates) > 0 {
+				<ul class="flex min-w-0 flex-col gap-2">
+					for _, day := range dates {
+						@planAheadRow(in, day)
+					}
+				</ul>
+			} else {
+				<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Every day through %s has an outfit.", in.horizon().Format("Monday 2 January")) }</p>
+			}
+		}
+	</section>
+}
+
+templ planAheadRow(in CalendarPlanAheadInput, day time.Time) {
+	<li data-plan-ahead-date={ day.Format(time.DateOnly) } class="border-border flex min-w-0 flex-col gap-1 rounded-xl border-2 border-dashed p-2">
+		<a
+			href={ templ.SafeURL(CalendarDayLink(day)) }
+			{ calendarSelectionAttrs(CalendarDayLink(day))... }
+			class="text-foreground focus-visible:ring-primary-strong flex min-w-0 flex-wrap items-center gap-2 rounded-lg text-sm font-semibold hover:underline focus-visible:ring-3 focus-visible:outline-none"
+		>
+			if day.Equal(in.Today) {
+				<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 text-xs font-semibold">Today</span>
+			}
+			{ day.Format("Monday 2 January") }
+		</a>
+		if try := in.tryOn(day); try != nil {
+			<p data-plan-ahead-try class="text-muted-foreground flex min-w-0 flex-col text-xs">
+				<span>Try <b class="text-foreground font-semibold">{ try.Outfit.Name }</b></span>
+				if try.Reason != "" {
+					<span class="truncate">{ try.Reason }</span>
+				}
+			</p>
+		}
+		if trip := CalendarTripOn(in.Trips, day); trip != nil {
+			<span>
+				@calendarTripChip(trip)
+			</span>
+		}
+	</li>
+}

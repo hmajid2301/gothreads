@@ -270,7 +270,7 @@ func TestE2ECalendar_OpensOnWeekWithSmallMonth(t *testing.T) {
 	require.NoError(t, expect.Locator(month.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 
 	before := page.URL()
-	previous := today.AddDate(0, -1, 0)
+	previous := time.Date(today.Year(), today.Month()-1, 1, 0, 0, 0, 0, time.UTC)
 	require.NoError(t, month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Previous month, %s", previous.Format("January"))}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#calendar-month-title")).ToHaveText(previous.Format("January 2006")))
 	require.Equal(t, before, page.URL(), "paging the small month leaves the week alone")

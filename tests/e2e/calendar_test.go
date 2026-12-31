@@ -461,6 +461,64 @@ func TestE2ECalendar_OverviewFollowsEditorOnPhones(t *testing.T) {
 	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Rows Market Run"))
 }
 
+func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name          string
+		width, height int
+	}{
+		{name: "phone", width: 390, height: 844},
+		{name: "narrow desktop", width: 1024, height: 900},
+		{name: "laptop", width: 1280, height: 900},
+		{name: "desktop", width: 1440, height: 900},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			email := uniqueEmail("calendar-overview-gopher@example.com")
+			page := setupTestWithLogin(t, email)
+			seedOutfitWithItems(t, email, "Overview Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+			logOutfitsToday(t, page, "Overview Market Run")
+			require.NoError(t, page.SetViewportSize(tt.width, tt.height))
+
+			gotoAndWait(t, page, webappURL+"/calendar")
+			waitForAlpine(t, page)
+			waitForCalendarIdle(t, page)
+			gopher := page.Locator("#calendar-gopher")
+			require.NoError(t, expect.Locator(gopher.Locator("figcaption")).ToContainText("Overview Market Run"))
+			require.NoError(t, expect.Locator(page.Locator("#calendar-plan-ahead")).ToBeVisible())
+
+			result, err := gopher.Evaluate(`async figure => {
+				await document.fonts.ready;
+				const box = figure.getBoundingClientRect();
+				const image = figure.firstElementChild.getBoundingClientRect();
+				const caption = figure.querySelector('figcaption').getBoundingClientRect();
+				const style = getComputedStyle(figure);
+				const content = figure.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+				const { scrollWidth, clientWidth } = document.documentElement;
+				return {
+					figure: Math.round(box.width),
+					content: Math.round(content),
+					image: Math.round(image.width),
+					imageInside: image.left >= box.left && image.right <= box.right,
+					caption: Math.round(caption.width),
+					fitsImage: content >= image.width,
+					captionRoom: caption.width > 80,
+					captionInside: caption.right <= box.right,
+					fitsViewport: scrollWidth <= clientWidth,
+				};
+			}`, nil)
+			require.NoError(t, err)
+			layout, ok := result.(map[string]any)
+			require.True(t, ok, "unexpected layout result: %v", result)
+			assert.Equal(t, true, layout["fitsImage"], "the gopher card is narrower than its image: %v", layout)
+			assert.Equal(t, true, layout["imageInside"], "the gopher image spills out of its card: %v", layout)
+			assert.Equal(t, true, layout["captionRoom"], "the gopher caption is squeezed: %v", layout)
+			assert.Equal(t, true, layout["captionInside"], "the gopher caption spills out of its card: %v", layout)
+			assert.Equal(t, true, layout["fitsViewport"], "the page scrolls sideways: %v", layout)
+		})
+	}
+}
+
 func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	t.Parallel()
 

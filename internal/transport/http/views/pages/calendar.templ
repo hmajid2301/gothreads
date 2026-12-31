@@ -113,12 +113,12 @@ templ Calendar(view CalendarView) {
 				@calendarHeader(view)
 				<div class="flex min-w-0 flex-col gap-4">
 					@calendarRail(view)
-					<aside aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:items-start">
+					<aside aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:flex-wrap lg:items-start">
 						@CalendarGopher(view.gopher(false))
 						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
 							@calendarMonthCard(view.Month)
 						</div>
-						<div class="min-w-0 lg:w-sm lg:shrink-0">
+						<div class="min-w-0 lg:basis-full xl:w-sm xl:shrink-0 xl:basis-auto">
 							@CalendarPlanAhead(view.planAhead(false))
 						</div>
 					</aside>

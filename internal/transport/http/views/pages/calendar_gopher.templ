@@ -54,7 +54,7 @@ templ CalendarGopher(in CalendarGopherInput) {
 		if in.OOB {
 			hx-swap-oob={ in.oobSwap() }
 		}
-		class="rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4"
+		class="rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1"
 	>
 		<div class="w-20 shrink-0 md:w-24">
 			@components.DressedGopher(components.DressedGopherInput{Items: in.items(), Variant: gopherVariant(in.Entry != nil, in.Weather)})

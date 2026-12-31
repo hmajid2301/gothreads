@@ -109,7 +109,7 @@ func CalendarGopher(in CalendarGopherInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4\"><div class=\"w-20 shrink-0 md:w-24\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1\"><div class=\"w-20 shrink-0 md:w-24\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

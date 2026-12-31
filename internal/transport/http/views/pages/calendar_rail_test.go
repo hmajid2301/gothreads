@@ -72,6 +72,49 @@ func TestUnitCalendarWeekRail(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarOverviewOrder(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		name      string
+		planAhead pages.CalendarPlanAheadInput
+	}{
+		{name: "dates to plan", planAhead: pages.CalendarPlanAheadInput{Today: today}},
+		{name: "coverage unavailable", planAhead: pages.CalendarPlanAheadInput{Today: today, Unavailable: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			view := pages.CalendarView{Anchor: today, Selected: today, Today: today, Grid: pages.WeekGrid(today), PlanAhead: tt.planAhead}
+			view.Month = pages.CalendarMonthInput{Month: today.AddDate(0, 0, -9), Week: view.Grid[0], Today: today}
+			doc, err := html.Parse(strings.NewReader(render(t, pages.Calendar(view))))
+			require.NoError(t, err)
+
+			var asides []*html.Node
+			planAheads := 0
+			for n := range doc.Descendants() {
+				if n.Data == "aside" && railTestAttr(n, "aria-label") == "Calendar overview" {
+					asides = append(asides, n)
+				}
+				if railTestAttr(n, "id") == "calendar-plan-ahead" {
+					planAheads++
+				}
+			}
+			require.Len(t, asides, 1)
+			assert.Equal(t, 1, planAheads)
+
+			var order []string
+			for n := range asides[0].Descendants() {
+				if id := railTestAttr(n, "id"); id == "calendar-month" || id == "calendar-plan-ahead" {
+					order = append(order, id)
+				}
+			}
+			assert.Equal(t, []string{"calendar-month", "calendar-plan-ahead"}, order)
+		})
+	}
+}
+
 func railTestAttr(n *html.Node, key string) string {
 	for _, attr := range n.Attr {
 		if attr.Key == key {

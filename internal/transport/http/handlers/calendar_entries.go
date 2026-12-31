@@ -53,15 +53,15 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
 		return
 	}
-	week := isWeekView(r)
-	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: change.day, Cutoff: change.cutoff, Week: week, Panel: isPanel(r), Entries: entries})
+	week, panel := isWeekView(r), isPanel(r)
+	pane, ok := h.completeDayPane(w, r, pages.DayPaneInput{Day: change.day, Cutoff: change.cutoff, Week: week, Panel: panel || week, Entries: entries})
 	if !ok {
 		return
 	}
-	cell := pages.DayCellInput{Day: change.day, Today: clock.Today(ctx), OOB: true, Trip: pane.Trip, Entries: entries}
-	// An undo comes from the toast, which swaps nothing itself, so the drawer is refreshed out of band.
+	cell := pages.DayCellInput{Day: change.day, Today: change.cutoff, OOB: true, Trip: pane.Trip, Entries: entries}
 	paneView := pages.DayPane(pane)
-	if isUndo(r) {
+	// Toast undo and rail suggestions have no editor swap target of their own.
+	if isUndo(r) || (week && !panel) {
 		paneView = pages.DayEditorOOB(pane)
 	}
 	toast := components.Toast(change.toast, components.ToastSuccess)

@@ -147,7 +147,7 @@ func (in DayPaneInput) addTitle() string {
 
 templ DayPane(in DayPaneInput) {
 	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-4">
-		<header class="flex items-start gap-3 pr-10">
+		<header class={ "flex items-start gap-3", templ.KV("pr-10", !in.Week) }>
 			<div class="min-w-0 flex-1">
 				@dayPaneHeading(in)
 			</div>
@@ -175,7 +175,7 @@ templ DayPane(in DayPaneInput) {
 			@dayPaneDeck(in, deck)
 		}
 		@dayPaneAdd(in)
-		if in.Panel {
+		if in.Panel && !in.Week {
 			<p class="border-border-soft text-muted-foreground hidden items-center gap-1.5 border-t-2 pt-3 text-xs lg:flex">
 				<kbd class="border-border-soft rounded border-2 px-1.5 font-semibold">←</kbd>
 				<kbd class="border-border-soft rounded border-2 px-1.5 font-semibold">→</kbd>
@@ -205,7 +205,7 @@ templ dayPaneHeading(in DayPaneInput) {
 }
 
 templ dayPaneSteps(in DayPaneInput) {
-	<nav aria-label="Move between days" class="hidden shrink-0 gap-1.5 md:flex">
+	<nav aria-label="Move between days" class={ "shrink-0 gap-1.5 md:flex", templ.KV("flex", in.Week), templ.KV("hidden", !in.Week) }>
 		@dayPaneStep(in, -1)
 		@dayPaneStep(in, 1)
 	</nav>
@@ -216,13 +216,17 @@ templ dayPaneStep(in DayPaneInput, dir int) {
 	<a
 		href={ templ.SafeURL(CalendarDayLink(day)) }
 		data-day-step={ fmt.Sprint(dir) }
-		if in.inView(day) {
-			hx-get={ CalendarDayEditorURL(day, in.Week) }
-			:hx-vals={ dayEditorVals }
-			hx-target="#day-editor"
-			hx-sync="#day-editor:replace"
-			hx-swap="innerHTML"
-			@click={ fmt.Sprintf("selected = %q", day.Format(time.DateOnly)) }
+		if in.Week {
+			{ calendarSelectionAttrs(CalendarDayLink(day))... }
+		} else {
+			if in.inView(day) {
+				hx-get={ CalendarDayEditorURL(day, in.Week) }
+				:hx-vals={ dayEditorVals }
+				hx-target="#day-editor"
+				hx-sync="#day-editor:replace"
+				hx-swap="innerHTML"
+				@click={ fmt.Sprintf("selected = %q", day.Format(time.DateOnly)) }
+			}
 		}
 		aria-label={ stepLabel(day, dir) }
 		class="border-border bg-card text-foreground hover:bg-surface flex size-8 items-center justify-center rounded-full border-2 font-bold shadow-sm"
@@ -405,15 +409,15 @@ func (in DayPaneInput) showMain() bool {
 	return len(in.Entries) > 1
 }
 
-templ entryStatus(in DayPaneInput, entry service.OutfitDay) {
+templ entryStatus(entry service.OutfitDay, cutoff time.Time) {
 	<p class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
-		if entry.Unconfirmed(in.Cutoff) {
+		if entry.Unconfirmed(cutoff) {
 			@notConfirmedMark()
 		} else {
 			if entry.Status == service.OutfitDayWorn {
 				@wornMark("flex")
 			}
-			{ entryStatusLabel(entry, in.Cutoff) }
+			{ entryStatusLabel(entry, cutoff) }
 		}
 	</p>
 }
@@ -434,7 +438,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 		</span>
 		<div class="min-w-0 flex-1">
 			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-foreground hover:text-primary-strong line-clamp-2 leading-tight font-semibold">{ entry.OutfitName }</a>
-			@entryStatus(in, entry)
+			@entryStatus(entry, in.Cutoff)
 			if entry.OutfitUnsaved {
 				<div class="mt-1.5 flex flex-wrap items-center gap-2">
 					@components.UnsavedBadge()

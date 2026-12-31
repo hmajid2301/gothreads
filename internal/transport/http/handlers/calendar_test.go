@@ -33,6 +33,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 		setupMock     func(*mocks.MockCalendarService)
 		wantStatus    int
 		wantLocation  string
+		target        string
 		wantInBody    []string
 		wantNotInBody []string
 	}{
@@ -48,7 +49,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
-				`href="/calendar?date=2026-12-21" aria-label="Previous week"`, `href="/calendar?date=2027-01-04" aria-label="Next week"`,
+				`href="/calendar?date=2026-12-21"`, `aria-label="Previous week"`, `href="/calendar?date=2027-01-04"`, `aria-label="Next week"`,
 				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?panel=1&amp;view=week"`, `id="calendar-grid"`,
 				`hx-get="/calendar/summary?date=2026-12-31"`, `hx-post="/calendar/fill?date=2026-12-31"`, "Fill 6 empty days",
 				`>December 2026</h2>`, `hx-get="/calendar/month?month=2026-12&amp;week=2026-12-28"`, `hx-get="/calendar?day=2027-01-02"`,
@@ -67,7 +68,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				">16 – 22 November</h1>", ">This week</span>", `>November 2026</h2>`, `aria-labelledby="day-editor-title"`,
+				">16 – 22 November</h1>", ">This week</span>", `>November 2026</h2>`, `data-calendar-editor="2026-11-20"`,
 				`aria-label="Show Tuesday 3 November, worn"`, `aria-label="Show Wednesday 25 November, planned"`,
 				`aria-label="Show Friday 20 November" aria-current="date"`, "data-shown-week",
 			},
@@ -109,7 +110,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			query:         "?date=2026-10-07",
 			setupMock:     anyRange,
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Nothing to fill", "No days left to plan this week.", `<a href="/calendar" class="border-border`},
+			wantInBody:    []string{"Nothing to fill", "No days left to plan this week.", `>Today</a>`},
 			wantNotInBody: []string{"Every day ahead has an outfit."},
 		},
 		{
@@ -120,15 +121,15 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{">4 – 10 January</h1>", `selected: &#34;2027-01-06&#34;`, `>January 2027</h2>`, `hx-get="/calendar/days/2027-01-06/edit?panel=1&amp;view=week" hx-trigger="load"`},
+			wantInBody: []string{">4 – 10 January</h1>", `data-calendar-editor="2027-01-06"`, `>January 2027</h2>`, `hx-get="/calendar/days/2027-01-06/edit?panel=1&amp;view=week" hx-trigger="load,`},
 		},
 		{
-			name:          "a day outside the requested week does not open the pane",
+			name:          "a day outside the requested week falls back to today in that week",
 			query:         "?date=2026-11-20&day=2026-12-25",
 			setupMock:     anyRange,
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{">16 – 22 November</h1>", `selected: &#34;2026-11-20&#34;`, `hx-trigger="load[matchMedia(`},
-			wantNotInBody: []string{`hx-trigger="load" :hx-vals`},
+			wantInBody:    []string{">16 – 22 November</h1>", `data-calendar-editor="2026-11-20"`},
+			wantNotInBody: []string{`data-calendar-editor="2026-12-25"`},
 		},
 		{
 			name:          "the small month follows the picked day across a month end",
@@ -137,6 +138,17 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantStatus:    http.StatusOK,
 			wantInBody:    []string{">30 Nov – 6 Dec</h1>", `>December 2026</h2>`, `aria-label="Previous month, November"`, `aria-label="Next month, January"`},
 			wantNotInBody: []string{`>November 2026</h2>`},
+		},
+		{
+			name:   "a background grid refresh contains previews but no editor or overview",
+			query:  "?date=2026-11-18&day=2026-11-21",
+			target: "calendar-grid",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return(nil, nil).Once()
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{`id="calendar-grid"`, `id="day-2026-11-21"`},
+			wantNotInBody: []string{`id="day-editor"`, `id="calendar-month"`, `id="calendar-page"`},
 		},
 		{name: "old month links go to the week of their date", query: "?view=month&date=2026-12-02", wantStatus: http.StatusMovedPermanently, wantLocation: "/calendar?date=2026-12-02"},
 		{name: "old month links keep the picked day", query: "?view=month&day=2026-12-02", wantStatus: http.StatusMovedPermanently, wantLocation: "/calendar?day=2026-12-02"},
@@ -168,6 +180,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 
 			req := authedRequest(t, http.MethodGet, "/calendar"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
+			req.Header.Set("HX-Target", tt.target)
 
 			w := httptest.NewRecorder()
 			handler.ShowCalendar(w, req)
@@ -553,7 +566,7 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 				}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Gym Kit", "+1 more", "Logged Office Fit as worn"},
+			wantInBody: []string{"Gym Kit", "Office Fit", "Logged Office Fit as worn"},
 		},
 		{
 			name: "replace swaps the main outfit",
@@ -578,7 +591,7 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 				cal.EXPECT().GetEntries(mock.Anything, future).Return([]service.OutfitDay{saved}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit", "/calendar/days/2030-01-01/edit"},
+			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit", `id="forecast-2030-01-01"`},
 		},
 		{
 			name: "outfit not found",
@@ -864,8 +877,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "the drawer keeps the week query", query: "?view=week", want: []string{"/edit?panel=1&amp;view=week", "lg:min-h-56 lg:flex-col"}},
-		{name: "cells are week cards without it", query: "", want: []string{"/edit?panel=1&amp;view=week", "lg:min-h-56 lg:flex-col"}},
+		{name: "week editor keeps the week query", query: "?view=week", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`}, missing: []string{"day-edit-", "hx-target"}},
+		{name: "preview IDs are still stable for non-week callers", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`}, missing: []string{"day-edit-", "hx-target"}},
 	}
 
 	for _, tt := range tests {

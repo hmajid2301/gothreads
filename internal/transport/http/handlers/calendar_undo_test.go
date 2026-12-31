@@ -116,7 +116,7 @@ func TestUnitCalendarHandler_UndoToasts(t *testing.T) {
 				cal.EXPECT().GetEntries(mock.Anything, future).Return(nil, nil)
 			},
 			call:    func(h *handlers.CalendarHandler) http.HandlerFunc { return h.ClearDay },
-			want:    []string{`<div id="day-editor" hx-swap-oob="innerHTML">`, fmt.Sprintf(`id="day-%s" hx-swap-oob="true"`, date(future)), "Outfit removed"},
+			want:    []string{fmt.Sprintf(`id="day-editor" hx-swap-oob="innerHTML:#day-editor[data-calendar-editor=&#39;%s&#39;]"`, date(future)), fmt.Sprintf(`id="day-%s" hx-swap-oob="true"`, date(future)), "Outfit removed"},
 			missing: []string{">Undo</button>"},
 		},
 		{
@@ -129,7 +129,7 @@ func TestUnitCalendarHandler_UndoToasts(t *testing.T) {
 				cal.EXPECT().GetEntries(mock.Anything, today).Return([]service.OutfitDay{entry(today, work, service.OutfitDayPlanned)}, nil)
 			},
 			call: func(h *handlers.CalendarHandler) http.HandlerFunc { return h.UnlogDay },
-			want: []string{`<div id="day-editor" hx-swap-oob="innerHTML">`, fmt.Sprintf(`id="day-%s" hx-swap-oob="true"`, date(today)), "Back to planned"},
+			want: []string{fmt.Sprintf(`id="day-editor" hx-swap-oob="innerHTML:#day-editor[data-calendar-editor=&#39;%s&#39;]"`, date(today)), fmt.Sprintf(`id="day-%s" hx-swap-oob="true"`, date(today)), "Back to planned"},
 		},
 	}
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -30,13 +31,31 @@ func PanelSwapItemsURL(entryID uuid.UUID, week bool) string {
 	return fmt.Sprintf("%s%s", SwapItemsURL(entryID), paneQuery(week, true))
 }
 
-// The pane query keeps panel=1 because an undo re-renders the drawer, even when the change came from the board.
+// The pane query keeps panel=1 so undo can refresh the editor even for a change made from the rail preview.
 func UndoEntryURL(day time.Time, week bool, id uuid.UUID, suffix string) string {
 	return fmt.Sprintf("/calendar/days/%s/entries/%s%s%s&undo=1", day.Format(time.DateOnly), id, suffix, paneQuery(week, true))
 }
 
 func CalendarDayLink(day time.Time) string {
 	return fmt.Sprintf("/calendar?day=%s", day.Format(time.DateOnly))
+}
+
+func calendarSelectionURL(anchor, day time.Time) string {
+	return fmt.Sprintf("%s&day=%s", CalendarWeekLink(anchor), day.Format(time.DateOnly))
+}
+
+func calendarSelectionAttrs(href string) templ.Attributes {
+	return templ.Attributes{
+		"hx-get": href, "hx-select": "#calendar-page", "hx-target": "#calendar-page",
+		"hx-swap": "outerHTML", "hx-push-url": "true", "hx-sync": "#calendar-page:replace",
+	}
+}
+
+func dayEditorOOBSwap(in DayPaneInput) string {
+	if !in.Week {
+		return "innerHTML"
+	}
+	return fmt.Sprintf(`innerHTML:#day-editor[data-calendar-editor='%s']`, in.Day.Format(time.DateOnly))
 }
 
 func entryMutationURL(day time.Time, week bool, id uuid.UUID, suffix string) string {

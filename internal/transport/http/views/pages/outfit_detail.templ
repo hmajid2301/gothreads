@@ -57,7 +57,7 @@ templ OutfitDetail(in OutfitDetailInput) {
 				@outfitShareModal(in.Outfit)
 			}
 			@components.PhotoLightbox()
-			@dayEditorDrawer("outfit-wear-actions", false)
+			@dayEditorDrawer("outfit-wear-actions")
 			if !in.Outfit.IsDraft {
 				@CollectionCreateModal()
 			}

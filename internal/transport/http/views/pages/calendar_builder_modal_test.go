@@ -85,7 +85,7 @@ func TestUnitCalendarBuilderModal(t *testing.T) {
 			},
 			want: []string{
 				`id="builder-modal-body"`, `@builder-modal-saved.window="saved($event.detail.day)"`, `@builder-modal-close.window="close()"`,
-				`aria-label="New outfit"`, "savedDay: &#34;&#34;",
+				`aria-label="New outfit"`, "savedDay: ''",
 				`savedDay === &#34;2026-12-10&#34;`,
 			},
 		},

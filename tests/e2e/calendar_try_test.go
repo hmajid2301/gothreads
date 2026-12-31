@@ -35,6 +35,7 @@ func TestE2ECalendar_TryOnTheBoardPlansAndUndoes(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Planned "+name))
 	require.NoError(t, expect.Locator(mondayCell.Locator("[data-try]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(mondayCell).ToContainText(name))
+	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText(name))
 	require.NoError(t, expect.Locator(tuesdayCell.Locator("[data-try]")).Not().ToContainText(name))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
@@ -43,7 +44,7 @@ func TestE2ECalendar_TryOnTheBoardPlansAndUndoes(t *testing.T) {
 	require.NoError(t, expect.Locator(tries).ToHaveCount(2))
 
 	waitForCalendarIdle(t, page)
-	require.NoError(t, tuesdayCell.Locator("button[id^=day-edit-]").Click())
+	require.NoError(t, page.Locator("#"+dayButtonID(monday.AddDate(0, 0, 1))).Click())
 	panel := dayPanel(page)
 	require.NoError(t, expect.Locator(panel.Locator("[data-build-first]")).ToBeVisible())
 	tickOutfit(t, panel, "Spare Denim")

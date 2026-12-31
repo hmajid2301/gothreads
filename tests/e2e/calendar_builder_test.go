@@ -8,6 +8,8 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/transport/http/views/pages"
 )
 
 func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
@@ -21,12 +23,8 @@ func TestE2ECalendar_BuilderModalPlansTomorrowAndGoesBack(t *testing.T) {
 	createItemViaAPI(t, page, "Modal Loafers", "Shoes")
 
 	tomorrow := pinNow(t, page).Truncate(24*time.Hour).AddDate(0, 0, 1)
-	calendarURL := fmt.Sprintf("%s/calendar?date=%s", webappURL, tomorrow.Format(time.DateOnly))
-	gotoAndWait(t, page, calendarURL)
-	waitForAlpine(t, page)
-	waitForCalendarIdle(t, page)
-	cell := page.Locator(fmt.Sprintf("#day-%s", tomorrow.Format(time.DateOnly)))
-	require.NoError(t, cell.Locator("button[id^=day-edit-]").Click())
+	calendarURL := webappURL + pages.CalendarDayLink(tomorrow)
+	cell := openCalendarDay(t, page, tomorrow)
 	panel := dayPanel(page)
 	build := panel.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build a new outfit"})
 	modal := builderModal(page)

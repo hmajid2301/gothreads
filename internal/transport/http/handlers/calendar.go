@@ -149,8 +149,12 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Trips = h.tripSpans(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
-	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
 	view.Tries = h.weekTries(ctx, view)
+	if r.Header.Get("HX-Target") == "calendar-grid" {
+		templ.Handler(pages.CalendarRailPreviews(view)).ServeHTTP(w, r)
+		return
+	}
+	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
 
@@ -252,7 +256,6 @@ func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (
 	view.Anchor = anchor
 	view.Grid = pages.WeekGrid(anchor)
 	view.Selected = selectedDay(view.Grid, picked, today)
-	view.Open = !picked.IsZero() && view.Selected.Equal(picked)
 
 	days, err := h.calendar.ListRange(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 	if err != nil {

@@ -151,7 +151,7 @@ func TestUnitDayPickerForm(t *testing.T) {
 		`id="day-picker-filters" role="search" hx-get="/calendar/days/2026-12-30/outfits?panel=1&amp;view=week" hx-target="#day-picker-results"`,
 		`hx-trigger="input changed delay:250ms from:#day-picker-q, change from:#day-picker-results, submit"`,
 		`name="q" value="suit" x-ref="search" placeholder="Search names, pieces or #tags" aria-label="Search outfits"`,
-		`$dispatch(&#39;picker-filters&#39;`, `id="day-picker-results"`, `:hx-vals="JSON.stringify({ ...pickerFilters, today })"`,
+		`$dispatch(&#39;picker-filters&#39;`, `id="day-picker-results"`,
 	} {
 		assert.Contains(t, html, s)
 	}

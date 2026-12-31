@@ -52,27 +52,11 @@ func (s cellState) boxClass() string {
 	}
 }
 
-func weekDateClass(day, today time.Time) string {
-	if day.Equal(today) {
-		return "bg-primary text-ink border-border flex size-7 items-center justify-center rounded-full border-2 text-base font-bold"
-	}
-	return "text-foreground flex size-7 items-center justify-center text-base font-bold"
-}
-
 func weekSlotClass(day, today time.Time) string {
 	if day.After(today) {
-		return "border-border text-foreground pointer-events-none relative flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold"
+		return "border-border text-foreground"
 	}
-	return "border-border-soft text-muted-foreground pointer-events-none relative flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold"
-}
-
-func anyWornEntry(entries []service.OutfitDay) bool {
-	for _, e := range entries {
-		if e.Status != service.OutfitDayPlanned {
-			return true
-		}
-	}
-	return false
+	return "border-border-soft text-muted-foreground"
 }
 
 func forecastPending(day, today time.Time) bool {
@@ -242,5 +226,4 @@ func (v CalendarView) fillWhy() string {
 		return "Every day ahead has an outfit."
 	}
 	return "No days left to plan this week."
-
 }

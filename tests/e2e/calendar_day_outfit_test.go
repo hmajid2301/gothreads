@@ -57,8 +57,10 @@ func TestE2ECalendar_SaveOutfitFromADay(t *testing.T) {
 	swapTodayCard(t, page, "Brown Work Boots", "White Court Sneakers")
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped · now"))
 
-	openCalendarDay(t, page, utcDay(0))
+	cell := openCalendarDay(t, page, utcDay(0))
 	panel := dayPanel(page)
+	_, err := panel.Evaluate(`el => { el.dataset.testEditor = 'original'; }`, nil)
+	require.NoError(t, err)
 	require.NoError(t, panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save outfit"}).Click())
 	dialog := panel.GetByRole("dialog", playwright.LocatorGetByRoleOptions{Name: "Save outfit"})
 	name := dialog.GetByLabel("Name")
@@ -68,6 +70,9 @@ func TestE2ECalendar_SaveOutfitFromADay(t *testing.T) {
 
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Saved to Outfits"))
 	require.NoError(t, expect.Locator(panel).ToContainText("Sneaker Friday"))
+	require.NoError(t, expect.Locator(cell).ToContainText("Sneaker Friday"))
+	waitForCalendarIdle(t, page)
+	require.NoError(t, expect.Locator(panel).ToHaveAttribute("data-test-editor", "original"))
 	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save outfit"})).ToHaveCount(0))
 	gotoAndWait(t, page, webappURL+"/outfits")
 	require.NoError(t, expect.Locator(page.Locator("main").GetByText("Sneaker Friday", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())

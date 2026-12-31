@@ -30,20 +30,18 @@ func TestUnitCalendarPage(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "the week lays days out in columns, with the small month and the day pane beside it",
+			name: "the week rail and month have separate refresh targets",
 			view: pages.CalendarView{Anchor: today, Today: today, Selected: today, Grid: week, Month: pages.CalendarMonthInput{Month: month, Week: week[0], Today: today}},
 			want: []string{
-				`id="calendar-grid" class="grid grid-cols-1 gap-2 lg:grid-cols-7"`, `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`,
-				`aria-labelledby="day-editor-title"`, `id="day-editor"`, "data-day-pane", "data-day-spotlight", "shadow-spotlight",
-				`@day-editor-toggle="drawerOpen = $event.detail.open"`, `:class="drawerOpen && 'lg:pr-116'"`,
-				`aside aria-label="Month and day"`, "xl:order-last xl:w-88", `id="calendar-month"`, `>December 2026</h2>`, `aria-label="Calendar key"`,
-				"xl:static xl:block xl:h-auto", "xl:rounded-card xl:shadow-card",
-				`hx-get="/calendar?date=2026-12-10" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body" :hx-vals="JSON.stringify({ day: selected })"`,
-				`hx-get="/calendar/warnings?from=2026-12-07&amp;to=2026-12-13"`, `selected: &#34;2026-12-10&#34;`,
+				`id="calendar-grid" class="contents"`, `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`,
+				`id="day-editor" data-day-pane data-calendar-editor="2026-12-10"`,
+				`aside aria-label="Calendar overview"`, `id="calendar-month"`, `>December 2026</h2>`, `aria-label="Calendar key"`,
+				`hx-get="/calendar?date=2026-12-10&amp;day=2026-12-10" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body"`,
+				`hx-get="/calendar/warnings?from=2026-12-07&amp;to=2026-12-13"`,
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `href="/calendar?date=2026-12-14"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
-				`hx-trigger="load[matchMedia(&#39;(min-width: 1280px)&#39;).matches]"`, `data-day-editor-fallback="day-edit-2026-12-10"`,
+				`hx-sync="#calendar-page:replace"`,
 			},
-			missing: []string{"Calendar view", ">Month</a>", ">Week</a>", "at a glance", `aria-label="Pick a day"`, "max-lg:hidden", ">Today</a>", "view=month"},
+			missing: []string{"Calendar view", ">Month</a>", ">Week</a>", ">Today</a>", "view=month", "data-day-spotlight"},
 		},
 		{
 			name:    "nothing to fill says why",
@@ -60,14 +58,14 @@ func TestUnitCalendarPage(t *testing.T) {
 		{
 			name:    "another week links back to today",
 			view:    pages.CalendarView{Anchor: today.AddDate(0, 0, 7), Today: today, Selected: today.AddDate(0, 0, 7), Grid: pages.WeekGrid(today.AddDate(0, 0, 7))},
-			want:    []string{`>14 – 20 December</h1>`, `<a href="/calendar" class="border-border bg-card text-foreground hover:bg-surface rounded-xl border-2 px-3 py-1 text-sm font-semibold shadow-sm">Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?date=2026-12-17"`, "Fill 7 empty days"},
+			want:    []string{`>14 – 20 December</h1>`, `>Today</a>`, `<b class="text-foreground font-semibold">7</b> empty days to plan`, `hx-post="/calendar/fill?date=2026-12-17"`, "Fill 7 empty days"},
 			missing: []string{">This week</span>"},
 		},
 		{
-			name: "a picked day opens the pane on load at every width",
-			view: pages.CalendarView{Anchor: today, Today: today, Selected: today.AddDate(0, 0, 2), Open: true, Grid: week},
+			name: "a picked day loads the editor at every width",
+			view: pages.CalendarView{Anchor: today, Today: today, Selected: today.AddDate(0, 0, 2), Grid: week},
 			want: []string{
-				`hx-get="/calendar/days/2026-12-12/edit?panel=1&amp;view=week" hx-trigger="load"`, `data-day-editor-fallback="day-edit-2026-12-12"`,
+				`hx-get="/calendar/days/2026-12-12/edit?panel=1&amp;view=week" hx-trigger="load,`, `data-calendar-editor="2026-12-12"`,
 			},
 		},
 	}
@@ -110,7 +108,7 @@ func TestUnitCalendarMonth(t *testing.T) {
 		`id="calendar-month" hx-get="/calendar/month?month=2026-12&amp;week=2026-12-14" hx-trigger="calendar-day-changed from:body, calendar-days-filled from:body" hx-swap="outerHTML"`,
 		`>December 2026</h2>`, `aria-label="Previous month, November"`, `href="/calendar?date=2026-11-01"`, `hx-get="/calendar/month?month=2027-01&amp;week=2026-12-14"`,
 		`<div class="bg-highlight ring-border grid grid-cols-7 rounded-xl ring-2" data-shown-week><a href="/calendar?day=2026-12-14"`,
-		`hx-get="/calendar?day=2026-12-14" hx-select="#calendar-page" hx-target="#calendar-page" hx-swap="outerHTML" hx-push-url="true"`,
+		`hx-get="/calendar?day=2026-12-14"`, `hx-select="#calendar-page"`, `hx-target="#calendar-page"`, `hx-push-url="true"`,
 		`aria-label="Show Tuesday 8 December, worn"`, `data-day-status="worn" class="bg-secondary text-ink`,
 		`aria-label="Show Wednesday 9 December, needs attention"`, `aria-label="Show Monday 14 December, planned"`,
 		`data-day-status="planned" class="border-ink size-3.5 rounded-full border-2 border-dashed"`,
@@ -262,18 +260,15 @@ func TestUnitDayCell(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "empty past day selects itself and offers to log",
-			in:   pages.DayCellInput{Day: day, Today: today},
-			want: []string{
-				`aria-label="Show Tuesday 1 December"`, `hx-get="/calendar/days/2026-12-01/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`, `@click="selected = &#34;2026-12-01&#34;"`,
-				"border-border-soft border-2", "＋ Log",
-			},
-			missing: []string{"data-week-outfit", "＋ Plan", "data-worn-mark", "hx-push-url", "max-lg:hidden"},
+			name:    "empty past preview indicates it can be logged",
+			in:      pages.DayCellInput{Day: day, Today: today},
+			want:    []string{`id="day-2026-12-01"`, "border-border-soft border-2", "＋ Log", `href="/calendar?day=2026-12-01"`, `aria-label="Log outfit for Tuesday 1 December"`},
+			missing: []string{"data-week-outfit", "＋ Plan", "data-worn-mark", "day-edit-"},
 		},
 		{
 			name:    "empty future day offers to plan with a forecast skeleton",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today},
-			want:    []string{"＋ Plan", "border-border text-foreground", "border-border-soft border-2 border-dashed", `hx-get="/calendar/days/2026-12-13/edit?panel=1&amp;view=week"`, "data-forecast-loading"},
+			want:    []string{"＋ Plan", "border-border text-foreground", "border-border-soft border-2 border-dashed", `id="forecast-2026-12-13"`, "data-forecast-loading"},
 			missing: []string{"data-worn-mark", "data-day-warnings", "＋ Log"},
 		},
 		{
@@ -283,9 +278,9 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"data-forecast-loading"},
 		},
 		{
-			name:    "today gets the orange date disc and a heavier border",
+			name:    "today gets a heavier border",
 			in:      pages.DayCellInput{Day: today, Today: today, Entries: []service.OutfitDay{entry("Today fit", service.OutfitDayWorn)}},
-			want:    []string{"bg-primary text-ink border-border flex size-7", "shadow-sm border-3", "data-worn-mark", `id="forecast-2026-12-10"`},
+			want:    []string{"shadow-sm border-3", "data-worn-mark", `id="forecast-2026-12-10"`},
 			missing: []string{"data-more"},
 		},
 		{
@@ -295,12 +290,10 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"data-worn-mark"},
 		},
 		{
-			name: "only the main outfit shows, the rest fold into a chip",
-			in:   pages.DayCellInput{Day: day, Today: today, Entries: three},
-			want: []string{
-				`data-outfit-name class="text-foreground line-clamp-2`, ">Going out</span>", "+2 more", `aria-label="Show Tuesday 1 December, 3 outfits"`,
-			},
-			missing: []string{"Lounging", "Sleep", "/outfits/", `role="tooltip"`},
+			name:    "each persisted outfit has its own preview",
+			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
+			want:    []string{">Going out</span>", ">Lounging</span>", ">Sleep</span>"},
+			missing: []string{"+2 more", "/outfits/", `role="tooltip"`},
 		},
 		{
 			name:    "planned day is dashed with the forecast slot",
@@ -330,24 +323,14 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"＋ Log", "＋ Plan"},
 		},
 		{
-			name: "phones get a row with the collage beside the name",
-			in:   pages.DayCellInput{Day: day, Today: today, Entries: three[:1]},
-			want: []string{"flex h-full gap-3 rounded-2xl p-2.5 text-xs transition-all duration-150 lg:min-h-56 lg:flex-col", "flex w-24 shrink-0 flex-col gap-1 lg:w-auto"},
-		},
-		{
-			name: "the picked day is outlined beside the inline pane",
-			in:   pages.DayCellInput{Day: day, Today: today},
-			want: []string{`&#39;xl:outline-primary xl:outline-4 xl:outline-offset-4&#39;: selected === &#34;2026-12-01&#34;`},
-		},
-		{
 			name: "the first occasion shows under the name with a count",
 			in:   pages.DayCellInput{Day: day, Today: today, Entries: []service.OutfitDay{occasions}},
 			want: []string{">Date +1</span>", `title="Night · Date · Prayer"`},
 		},
 		{
-			name: "an unconfirmed past day gets a question mark pill",
+			name: "a past planned outfit is labelled not confirmed",
 			in:   pages.DayCellInput{Day: day, Today: today, Entries: []service.OutfitDay{{Day: day, OutfitName: "Going out", Status: service.OutfitDayPlanned}}},
-			want: []string{"data-not-confirmed", "lg:ml-auto", "whitespace-nowrap", `<span class="sr-only">Not confirmed</span>`, `<span aria-hidden="true">?</span>`},
+			want: []string{"data-not-confirmed", `>Not confirmed</span>`},
 		},
 	}
 
@@ -476,8 +459,8 @@ func TestUnitDayPane(t *testing.T) {
 			name: "a week pane crosses into the next week by link",
 			in:   pages.DayPaneInput{Day: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Cutoff: today, Week: true, Panel: true, Outfits: []service.Outfit{work}},
 			want: []string{
-				`hx-post="/calendar/entries?panel=1&amp;view=week"`, `hx-get="/calendar/days/2026-12-12/edit?panel=1&amp;view=week"`,
-				`href="/calendar?day=2026-12-14" data-day-step="1" aria-label`,
+				`hx-post="/calendar/entries?panel=1&amp;view=week"`, `hx-get="/calendar?day=2026-12-12"`, `hx-sync="#calendar-page:replace"`,
+				`href="/calendar?day=2026-12-14" data-day-step="1" hx-get="/calendar?day=2026-12-14"`,
 			},
 		},
 		{

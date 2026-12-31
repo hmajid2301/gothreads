@@ -198,7 +198,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			},
 			wantTrigger: "calendar-day-changed",
 			wantInBody: []string{
-				`id="day-editor" hx-swap-oob="innerHTML"`, `id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-56",
+				`id="day-editor" hx-swap-oob="innerHTML:#day-editor[data-calendar-editor=&#39;2026-12-25&#39;]"`, `id="day-2026-12-25" hx-swap-oob="true"`, "lg:min-h-56",
 				fmt.Sprintf(`/calendar/entries/%s/items?panel=1&amp;view=week`, entryID),
 			},
 		},

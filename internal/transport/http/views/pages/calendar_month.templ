@@ -91,11 +91,7 @@ templ monthDayLink(d monthDay, shown bool) {
 	{{ href := CalendarDayLink(d.Day) }}
 	<a
 		href={ templ.SafeURL(href) }
-		hx-get={ href }
-		hx-select="#calendar-page"
-		hx-target="#calendar-page"
-		hx-swap="outerHTML"
-		hx-push-url="true"
+		{ calendarSelectionAttrs(href)... }
 		data-month-day={ d.Day.Format(time.DateOnly) }
 		aria-label={ monthDayLabel(d) }
 		if d.Today {

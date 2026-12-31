@@ -149,12 +149,12 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			},
 		},
 		{
-			name: "small month controls and week drawer close are tappable on phones",
+			name: "small month controls and week rail links are reachable on phones",
 			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Grid: pages.WeekGrid(day), Month: pages.CalendarMonthInput{Month: day, Week: pages.WeekGrid(day)[0], Today: day}}),
 			classes: [][]string{
 				{"rounded-full", "size-10", "md:size-8", "xl:hidden"},
 				{"rounded-full", "size-10", "md:size-8", "hover:bg-surface"},
-				{"absolute", "h-10", "w-10", "md:h-8", "md:w-8"},
+				{"grid-cols-7", "lg:grid-cols-10", "col-span-full"},
 			},
 		},
 	}

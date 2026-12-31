@@ -746,7 +746,7 @@ func mergeTripDays(confirmed []db.ListCalendarDaysInRangeRow, proposed []service
 		}
 		taken[date] = len(merged)
 		merged = append(merged, service.TripDay{
-			Date: date, Title: row.OutfitName, ItemIDs: slices.Clone(row.ItemIds),
+			Date: date, Title: row.OutfitName, ItemIDs: slices.Clone(row.ItemIds), OutfitItemIDs: slices.Clone(row.ItemIds),
 			OutfitID: row.OutfitID, Status: service.OutfitDayStatus(row.Status),
 		})
 	}

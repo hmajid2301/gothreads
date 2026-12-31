@@ -46,6 +46,7 @@ func TestE2EOutfits_EditingUpdatesEveryWornDay(t *testing.T) {
 
 	edit(func() {
 		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove White Crew Tee"}).Click())
+		require.NoError(t, expect.Locator(builderSlot(page, "Tops").Locator("button[data-open-slot]:visible")).ToHaveAttribute("x-ref", "slot-empty-Tops"))
 		pickBuilderItem(t, page, "Tops", "Grey Everyday Tee")
 	})
 	require.NoError(t, expect.Locator(toast).ToContainText("Also updated 2 days you wore it"))

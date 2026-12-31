@@ -71,12 +71,13 @@ func tripDate(date time.Time) time.Time {
 }
 
 type TripDay struct {
-	Date     time.Time
-	Title    string
-	ItemIDs  []uuid.UUID
-	Proposed bool
-	OutfitID uuid.UUID
-	Status   OutfitDayStatus
+	Date          time.Time
+	Title         string
+	ItemIDs       []uuid.UUID
+	OutfitItemIDs []uuid.UUID
+	Proposed      bool
+	OutfitID      uuid.UUID
+	Status        OutfitDayStatus
 }
 
 type TripPiece struct {

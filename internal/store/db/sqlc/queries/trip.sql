@@ -164,7 +164,7 @@ LEFT JOIN outfit_items effective ON effective.outfit_id = od.outfit_id
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE t.user_id = sqlc.arg(user_id) AND t.id = ANY(sqlc.arg(trip_ids)::uuid[])
 GROUP BY t.id, od.id, o.name
-ORDER BY t.id, od.worn_on, od.created_at, od.id;
+ORDER BY t.id, od.worn_on, od.is_main DESC, od.created_at, od.id;
 
 -- name: ClosestOutfits :many
 SELECT o.id, o.name, count(*)::int AS shared, cardinality(@item_ids::uuid[])::int AS total

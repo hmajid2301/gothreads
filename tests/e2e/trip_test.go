@@ -115,7 +115,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 		require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: outfit}).Click())
 	}
 	pick("13", "Loafer day")
-	require.NoError(t, expect.Locator(day("13")).ToContainText("Loafers"))
+	require.NoError(t, expect.Locator(day("13").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Loafer day →", Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, day("13").GetByText("Day options").Click())
 	selectLabel(day("13").GetByLabel("Move to"), "Mon, 14 Jun")
 	require.NoError(t, day("13").GetByLabel("Move to").Press("Tab"))
@@ -123,7 +123,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, expect.Locator(day("14")).ToContainText("Loafer day"))
 	require.NoError(t, expect.Locator(day("13")).ToContainText("No look planned"))
 	pick("12", "Dinner")
-	require.NoError(t, expect.Locator(day("12")).ToContainText("Linen shirt"))
+	require.NoError(t, expect.Locator(day("12").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Dinner →", Exact: playwright.Bool(true)})).ToBeVisible())
 
 	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	picker := packing.Locator("#trip-extra-form")

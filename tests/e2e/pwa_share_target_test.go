@@ -69,10 +69,14 @@ func TestE2EPWAShareTargetWithServiceWorker(t *testing.T) {
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-share-sw@example.com"))
 	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
 	waitForTrue(t, page, trueWait{
-		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`,
+		Expression: `() => 'serviceWorker' in navigator && navigator.serviceWorker.ready.then(() => true)`,
 		Timeout:    15000,
-		Message:    "service worker did not take control",
+		Message:    "service worker did not become ready",
 	})
+	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
+	controlled, err := page.Evaluate(`() => !!navigator.serviceWorker.controller`)
+	require.NoError(t, err)
+	require.Equal(t, true, controlled, "page is controlled before sharing")
 
 	submitShare(t, page, shareSubmission{
 		files: []playwright.InputFile{{Name: "shared-overshirt.png", MimeType: "image/png", Buffer: testUploadPNGBytes()}},
@@ -81,7 +85,7 @@ func TestE2EPWAShareTargetWithServiceWorker(t *testing.T) {
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/items/new\?shared=1$`)))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("1 photo shared · analysing now"))
 	require.NoError(t, expect.Locator(page.Locator("#item-upload-queue-card")).ToContainText("shared-overshirt.png"))
-	controlled, err := page.Evaluate(`() => !!navigator.serviceWorker.controller`)
+	controlled, err = page.Evaluate(`() => !!navigator.serviceWorker.controller`)
 	require.NoError(t, err)
 	require.Equal(t, true, controlled, "landing page is still controlled by the service worker")
 }

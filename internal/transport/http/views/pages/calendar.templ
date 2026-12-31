@@ -23,6 +23,7 @@ type CalendarView struct {
 	Tries           map[string]service.OutfitSuggestion
 	SelectedWeather *service.Weather
 	PlanAhead       CalendarPlanAheadInput
+	TripForecast    CalendarTripForecastInput
 }
 
 func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
@@ -118,8 +119,9 @@ templ Calendar(view CalendarView) {
 						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
 							@calendarMonthCard(view.Month)
 						</div>
-						<div class="min-w-0 lg:basis-full xl:w-sm xl:shrink-0 xl:basis-auto">
+						<div class="flex min-w-0 flex-col gap-4 lg:basis-full xl:w-sm xl:shrink-0 xl:basis-auto">
 							@CalendarPlanAhead(view.planAhead(false))
+							@CalendarTripForecast(view.TripForecast)
 						</div>
 					</aside>
 				</div>

@@ -469,16 +469,28 @@ func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status 
 }
 
 func (h *TripHandler) tripForecast(ctx context.Context, trip service.Trip, today time.Time) map[string]service.Weather {
-	loc := trip.Settings.Location
-	if h.weather == nil || loc == nil {
+	return destinationForecast(ctx, destinationForecastInput{Weather: h.weather, Logger: h.logger, Trip: trip, Today: today})
+}
+
+type destinationForecastInput struct {
+	Weather TripForecaster
+	Logger  *slog.Logger
+	Trip    service.Trip
+	Today   time.Time
+}
+
+func destinationForecast(ctx context.Context, in destinationForecastInput) map[string]service.Weather {
+	settings := in.Trip.Settings
+	loc := settings.Location
+	if in.Weather == nil || loc == nil {
 		return nil
 	}
-	if trip.Settings.Return.Before(today) || !trip.Settings.Depart.Before(today.AddDate(0, 0, tripForecastDays)) {
+	if settings.Return.Before(in.Today) || !settings.Depart.Before(in.Today.AddDate(0, 0, tripForecastDays)) {
 		return nil
 	}
-	forecast, err := h.weather.ForecastAt(ctx, loc.Latitude, loc.Longitude)
+	forecast, err := in.Weather.ForecastAt(ctx, loc.Latitude, loc.Longitude)
 	if err != nil {
-		h.logger.WarnContext(ctx, "trip forecast unavailable", slog.Any("error", err))
+		in.Logger.WarnContext(ctx, "trip forecast unavailable", slog.Any("error", err))
 		return nil
 	}
 	return forecast

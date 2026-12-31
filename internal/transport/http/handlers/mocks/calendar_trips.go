@@ -49,6 +49,78 @@ func (_m *MockCalendarTrips) EXPECT() *MockCalendarTrips_Expecter {
 	return &MockCalendarTrips_Expecter{mock: &_m.Mock}
 }
 
+// Get provides a mock function for the type MockCalendarTrips
+func (_mock *MockCalendarTrips) Get(ctx context.Context, owner uuid.UUID, tripID uuid.UUID) (service.Trip, error) {
+	ret := _mock.Called(ctx, owner, tripID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Get")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (service.Trip, error)); ok {
+		return returnFunc(ctx, owner, tripID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) service.Trip); ok {
+		r0 = returnFunc(ctx, owner, tripID)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, owner, tripID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarTrips_Get_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Get'
+type MockCalendarTrips_Get_Call struct {
+	*mock.Call
+}
+
+// Get is a helper method to define mock.On call
+//   - ctx context.Context
+//   - owner uuid.UUID
+//   - tripID uuid.UUID
+func (_e *MockCalendarTrips_Expecter) Get(ctx any, owner any, tripID any) *MockCalendarTrips_Get_Call {
+	return &MockCalendarTrips_Get_Call{Call: _e.mock.On("Get", ctx, owner, tripID)}
+}
+
+func (_c *MockCalendarTrips_Get_Call) Run(run func(ctx context.Context, owner uuid.UUID, tripID uuid.UUID)) *MockCalendarTrips_Get_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarTrips_Get_Call) Return(trip service.Trip, err error) *MockCalendarTrips_Get_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockCalendarTrips_Get_Call) RunAndReturn(run func(ctx context.Context, owner uuid.UUID, tripID uuid.UUID) (service.Trip, error)) *MockCalendarTrips_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Spans provides a mock function for the type MockCalendarTrips
 func (_mock *MockCalendarTrips) Spans(ctx context.Context, owner uuid.UUID, from time.Time, to time.Time) ([]service.TripSpan, error) {
 	ret := _mock.Called(ctx, owner, from, to)

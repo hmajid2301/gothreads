@@ -1,0 +1,65 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+)
+
+type CalendarTripForecastInput struct {
+	Trip     *service.Trip
+	Today    time.Time
+	Forecast map[string]service.Weather
+}
+
+type tripForecastDay struct {
+	Day     time.Time
+	Weather service.Weather
+}
+
+func (in CalendarTripForecastInput) days() []tripForecastDay {
+	settings := in.Trip.Settings
+	from := settings.Depart
+	if from.Before(in.Today) {
+		from = in.Today
+	}
+	horizon := in.Today.AddDate(0, 0, service.ForecastDays)
+	var days []tripForecastDay
+	for day := from; !day.After(settings.Return) && day.Before(horizon); day = day.AddDate(0, 0, 1) {
+		if w, ok := in.Forecast[day.Format(time.DateOnly)]; ok {
+			days = append(days, tripForecastDay{Day: day, Weather: w})
+		}
+	}
+	return days
+}
+
+templ CalendarTripForecast(in CalendarTripForecastInput) {
+	if in.Trip != nil {
+		{{ settings := in.Trip.Settings }}
+		<section id="calendar-trip-forecast" aria-labelledby="calendar-trip-forecast-title" class="rounded-card border-border bg-card shadow-card flex min-w-0 flex-col gap-3 border-3 p-3 md:p-4">
+			<header class="flex min-w-0 flex-col gap-1">
+				<p class="text-muted-foreground text-xs font-bold tracking-wider uppercase">Trip forecast</p>
+				<h2 id="calendar-trip-forecast-title" class="text-foreground text-lg font-bold break-words">{ fmt.Sprintf("✈ %s", settings.Destination) }</h2>
+				<p class="text-muted-foreground text-sm">{ tripDates(settings) }</p>
+			</header>
+			if days := in.days(); len(days) > 0 {
+				<ul class="flex min-w-0 flex-col gap-1">
+					for _, d := range days {
+						<li data-trip-forecast-date={ d.Day.Format(time.DateOnly) } class="flex min-w-0 items-center justify-between gap-2">
+							<a
+								href={ templ.SafeURL(CalendarDayLink(d.Day)) }
+								{ calendarSelectionAttrs(CalendarDayLink(d.Day))... }
+								class="text-foreground focus-visible:ring-primary-strong rounded-lg text-sm font-semibold hover:underline focus-visible:ring-3 focus-visible:outline-none"
+							>{ d.Day.Format("Monday 2 January") }</a>
+							<span class="text-foreground shrink-0 text-sm font-semibold" title={ d.Weather.Summary() }>{ d.Weather.Badge() }</span>
+						</li>
+					}
+				</ul>
+			} else {
+				<p class="text-muted-foreground text-sm">{ fmt.Sprintf("No forecast for %s yet.", settings.Destination) }</p>
+			}
+			<a href={ templ.SafeURL(TripURL(in.Trip.ID)) } class="text-foreground w-fit text-sm font-semibold underline underline-offset-4">Open trip</a>
+		</section>
+	}
+}

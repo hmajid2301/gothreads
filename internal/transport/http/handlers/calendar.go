@@ -74,6 +74,7 @@ const maxForecastRangeDays = 42
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 	Today(ctx context.Context) (service.WeatherReport, error)
+	ForecastAt(ctx context.Context, lat, lon float64) (map[string]service.Weather, error)
 }
 
 type setOutfitDayRequest struct {
@@ -161,6 +162,7 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
 	view.SelectedWeather = selectedWeather(view, forecast)
 	view.PlanAhead = h.planAhead(ctx, view)
+	view.TripForecast = h.tripForecast(ctx, view)
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
 
@@ -279,6 +281,25 @@ func (h *CalendarHandler) planAhead(ctx context.Context, view pages.CalendarView
 	}
 	in.Days = days
 	in.Trips = h.tripSpans(ctx, view.Today, horizon)
+	return in
+}
+
+func (h *CalendarHandler) tripForecast(ctx context.Context, view pages.CalendarView) pages.CalendarTripForecastInput {
+	in := pages.CalendarTripForecastInput{Today: view.Today}
+	horizon := view.Today.AddDate(0, 0, service.ForecastDays-1)
+	i := slices.IndexFunc(view.Trips, func(s service.TripSpan) bool {
+		return !s.Return.Before(view.Today) && !s.Depart.After(horizon)
+	})
+	if i < 0 {
+		return in
+	}
+	trip, err := h.trips.Get(ctx, auth.GetFromContext(ctx).UserID, view.Trips[i].ID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to load the trip for the calendar forecast", slog.Any("error", err))
+		return in
+	}
+	in.Trip = &trip
+	in.Forecast = destinationForecast(ctx, destinationForecastInput{Weather: h.weather, Logger: h.logger, Trip: trip, Today: view.Today})
 	return in
 }
 

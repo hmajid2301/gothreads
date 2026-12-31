@@ -18,6 +18,7 @@ type HomeTrips interface {
 
 type CalendarTrips interface {
 	Spans(ctx context.Context, owner uuid.UUID, from, to time.Time) ([]service.TripSpan, error)
+	Get(ctx context.Context, owner, tripID uuid.UUID) (service.Trip, error)
 }
 
 func (h *TripHandler) WashPrompt(w http.ResponseWriter, r *http.Request) {

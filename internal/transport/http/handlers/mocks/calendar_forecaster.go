@@ -109,6 +109,80 @@ func (_c *MockCalendarForecaster_Forecast_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ForecastAt provides a mock function for the type MockCalendarForecaster
+func (_mock *MockCalendarForecaster) ForecastAt(ctx context.Context, lat float64, lon float64) (map[string]service.Weather, error) {
+	ret := _mock.Called(ctx, lat, lon)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ForecastAt")
+	}
+
+	var r0 map[string]service.Weather
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) (map[string]service.Weather, error)); ok {
+		return returnFunc(ctx, lat, lon)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) map[string]service.Weather); ok {
+		r0 = returnFunc(ctx, lat, lon)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]service.Weather)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, float64, float64) error); ok {
+		r1 = returnFunc(ctx, lat, lon)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarForecaster_ForecastAt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ForecastAt'
+type MockCalendarForecaster_ForecastAt_Call struct {
+	*mock.Call
+}
+
+// ForecastAt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - lat float64
+//   - lon float64
+func (_e *MockCalendarForecaster_Expecter) ForecastAt(ctx any, lat any, lon any) *MockCalendarForecaster_ForecastAt_Call {
+	return &MockCalendarForecaster_ForecastAt_Call{Call: _e.mock.On("ForecastAt", ctx, lat, lon)}
+}
+
+func (_c *MockCalendarForecaster_ForecastAt_Call) Run(run func(ctx context.Context, lat float64, lon float64)) *MockCalendarForecaster_ForecastAt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 float64
+		if args[1] != nil {
+			arg1 = args[1].(float64)
+		}
+		var arg2 float64
+		if args[2] != nil {
+			arg2 = args[2].(float64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarForecaster_ForecastAt_Call) Return(stringToWeather map[string]service.Weather, err error) *MockCalendarForecaster_ForecastAt_Call {
+	_c.Call.Return(stringToWeather, err)
+	return _c
+}
+
+func (_c *MockCalendarForecaster_ForecastAt_Call) RunAndReturn(run func(ctx context.Context, lat float64, lon float64) (map[string]service.Weather, error)) *MockCalendarForecaster_ForecastAt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Today provides a mock function for the type MockCalendarForecaster
 func (_mock *MockCalendarForecaster) Today(ctx context.Context) (service.WeatherReport, error) {
 	ret := _mock.Called(ctx)

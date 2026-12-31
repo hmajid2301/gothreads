@@ -1,12 +1,14 @@
 package pages
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/net/html"
 
 	"gothreads/internal/service"
 )
@@ -32,19 +34,112 @@ func TestUnitCalendarMonthWeeks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			weeks := CalendarMonthInput{Month: december, Week: tt.week, Today: day(12, 10)}.weeks()
+			in := CalendarMonthInput{Month: december, Week: tt.week, Today: day(12, 10)}
+			doc := renderTestMonth(t, in)
 
-			require.Len(t, weeks, 5)
-			var shown []time.Time
-			for _, w := range weeks {
-				assert.Len(t, w.Days, 7)
-				if w.Shown {
-					shown = append(shown, w.Days[0].Day)
+			var dates, shown []time.Time
+			for n := range doc.Descendants() {
+				if date := monthTestAttr(n, "data-month-day"); date != "" {
+					d, err := time.Parse(time.DateOnly, date)
+					require.NoError(t, err)
+					dates = append(dates, d)
+					assert.Equal(t, "a", n.Data)
+					assert.Equal(t, CalendarDayLink(d), monthTestAttr(n, "href"))
+					assert.Equal(t, "Show "+d.Format("Monday 2 January"), monthTestAttr(n, "aria-label"))
+					assert.Equal(t, d.Equal(in.Today), monthTestAttr(n, "aria-current") == "date")
+					assert.Equal(t, d.Equal(in.Today), strings.Contains(monthTestAttr(n.FirstChild, "class"), "bg-primary"))
+					if strings.Contains(monthTestAttr(n.Parent, "class"), "bg-highlight") {
+						shown = append(shown, d)
+					}
 				}
 			}
-			assert.Equal(t, tt.wantShown, shown)
-			assert.False(t, weeks[0].Days[0].InMonth, "30 November leads the grid")
-			assert.True(t, weeks[1].Days[3].Today)
+			require.Len(t, dates, 35)
+			for i, d := range dates {
+				assert.Equal(t, day(11, 30).AddDate(0, 0, i), d)
+			}
+			if len(tt.wantShown) == 0 {
+				assert.Empty(t, shown)
+			} else {
+				require.Len(t, shown, 7)
+				for i, d := range shown {
+					assert.Equal(t, tt.wantShown[0].AddDate(0, 0, i), d)
+				}
+			}
+		})
+	}
+}
+
+func TestUnitCalendarMonthStatusMarkers(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	worn, planned, attention := today.AddDate(0, 0, -1), today.AddDate(0, 0, 5), today.AddDate(0, 0, -2)
+	doc := renderTestMonth(t, CalendarMonthInput{
+		Month: today.AddDate(0, 0, -9),
+		Week:  today.AddDate(0, 0, -3),
+		Today: today,
+		Days: []service.OutfitDay{
+			{Day: worn, Status: service.OutfitDayWorn},
+			{Day: planned, Status: service.OutfitDayPlanned},
+			{Day: attention, Status: service.OutfitDayPlanned},
+		},
+	})
+
+	dates := map[string]*html.Node{}
+	legend := map[string]*html.Node{}
+	for n := range doc.Descendants() {
+		if date := monthTestAttr(n, "data-month-day"); date != "" {
+			dates[date] = n
+		}
+		if n.Data == "li" && monthTestAttr(n.Parent, "aria-label") == "Calendar key" {
+			legend[strings.TrimSpace(n.LastChild.Data)] = n.FirstChild
+		}
+	}
+	require.Len(t, legend, 3)
+
+	for _, tt := range []struct {
+		day   time.Time
+		label string
+		glyph string
+		style string
+	}{
+		{day: worn, label: "worn", glyph: "✓", style: "bg-secondary"},
+		{day: planned, label: "planned", style: "border-dashed"},
+		{day: attention, label: "needs attention", glyph: "!", style: "bg-highlight"},
+		{day: today},
+	} {
+		t.Run(tt.day.Format(time.DateOnly)+" "+tt.label, func(t *testing.T) {
+			link := dates[tt.day.Format(time.DateOnly)]
+			require.NotNil(t, link)
+			box := link.LastChild
+			assert.Equal(t, tt.label, monthTestAttr(box, "data-day-status"))
+			assert.Equal(t, "true", monthTestAttr(box, "aria-hidden"))
+			assert.Contains(t, strings.Fields(monthTestAttr(box, "class")), "size-3.5")
+
+			label := "Show " + tt.day.Format("Monday 2 January")
+			if tt.label == "" {
+				assert.Equal(t, label, monthTestAttr(link, "aria-label"))
+				assert.Nil(t, box.FirstChild, "empty has a reserved box but no visible mark")
+				return
+			}
+			assert.Equal(t, label+", "+tt.label, monthTestAttr(link, "aria-label"))
+			legendBox := legend[tt.label]
+			require.NotNil(t, legendBox)
+			assert.Equal(t, "true", monthTestAttr(legendBox, "aria-hidden"))
+			assert.Equal(t, monthTestAttr(box, "class"), monthTestAttr(legendBox, "class"))
+			for _, marker := range []*html.Node{box, legendBox} {
+				mark := marker.FirstChild
+				require.NotNil(t, mark)
+				classes := strings.Fields(monthTestAttr(mark, "class"))
+				assert.Contains(t, classes, "size-3")
+				assert.Contains(t, classes, tt.style)
+				if tt.glyph == "" {
+					assert.Nil(t, mark.FirstChild)
+				} else {
+					require.NotNil(t, mark.FirstChild)
+					assert.Equal(t, tt.glyph, mark.FirstChild.Data)
+				}
+			}
 		})
 	}
 }
@@ -88,4 +183,23 @@ func TestUnitCalendarMonthDayStatus(t *testing.T) {
 			assert.Equal(t, tt.label, got.label())
 		})
 	}
+}
+
+func renderTestMonth(t *testing.T, in CalendarMonthInput) *html.Node {
+	t.Helper()
+
+	var buf strings.Builder
+	require.NoError(t, CalendarMonth(in).Render(t.Context(), &buf))
+	doc, err := html.Parse(strings.NewReader(buf.String()))
+	require.NoError(t, err)
+	return doc
+}
+
+func monthTestAttr(n *html.Node, key string) string {
+	for _, attr := range n.Attr {
+		if attr.Key == key {
+			return attr.Val
+		}
+	}
+	return ""
 }

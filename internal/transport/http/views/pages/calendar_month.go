@@ -83,15 +83,15 @@ func (s monthStatus) label() string {
 func (s monthStatus) markClass(shown bool) string {
 	switch {
 	case s == monthPlanned && shown:
-		return "border-ink size-3.5 rounded-full border-2 border-dashed"
+		return "border-ink size-3 rounded-full border-2 border-dashed"
 	case s == monthPlanned:
-		return "border-border size-3.5 rounded-full border-2 border-dashed"
+		return "border-foreground size-3 rounded-full border-2 border-dashed"
 	case s == monthWorn:
-		return "bg-secondary text-ink border-border text-3xs flex size-3.5 items-center justify-center rounded-full border-2 font-bold"
+		return "bg-secondary text-ink border-ink flex size-3 items-center justify-center rounded-full border text-xs leading-none font-bold"
 	case s == monthAttention:
-		return "bg-highlight text-ink border-border text-3xs flex size-3.5 items-center justify-center rounded-full border-2 font-bold"
+		return "bg-highlight text-ink border-ink flex size-3 items-center justify-center rounded-sm border text-xs leading-none font-bold"
 	default:
-		return "size-3.5"
+		return ""
 	}
 }
 

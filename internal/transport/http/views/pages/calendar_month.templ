@@ -100,15 +100,35 @@ templ monthDayLink(d monthDay, shown bool) {
 		class="hover:bg-surface flex flex-col items-center gap-0.5 rounded-lg py-1 text-xs"
 	>
 		<span class={ monthDateClass(d, shown) }>{ d.Day.Format("2") }</span>
-		<span aria-hidden="true" data-day-status={ d.Status.label() } class={ d.Status.markClass(shown) }>{ d.Status.mark() }</span>
+		@monthMarker(monthMarkerInput{Status: d.Status, Shown: shown, DateCell: true})
 	</a>
+}
+
+type monthMarkerInput struct {
+	Status   monthStatus
+	Shown    bool
+	DateCell bool
+}
+
+templ monthMarker(in monthMarkerInput) {
+	<span
+		aria-hidden="true"
+		if in.DateCell {
+			data-day-status={ in.Status.label() }
+		}
+		class="grid size-3.5 place-items-center"
+	>
+		if in.Status != monthEmpty {
+			<span class={ in.Status.markClass(in.Shown) }>{ in.Status.mark() }</span>
+		}
+	</span>
 }
 
 templ calendarLegend() {
 	<ul aria-label="Calendar key" class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs">
 		for _, s := range []monthStatus{monthWorn, monthPlanned, monthAttention} {
 			<li class="flex items-center gap-1.5">
-				<span aria-hidden="true" class={ s.markClass(false) }>{ s.mark() }</span>
+				@monthMarker(monthMarkerInput{Status: s})
 				{ s.label() }
 			</li>
 		}

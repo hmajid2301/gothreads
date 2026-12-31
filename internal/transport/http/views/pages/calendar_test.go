@@ -109,12 +109,12 @@ func TestUnitCalendarMonth(t *testing.T) {
 		`>December 2026</h2>`, `aria-label="Previous month, November"`, `href="/calendar?date=2026-11-01"`, `hx-get="/calendar/month?month=2027-01&amp;week=2026-12-14"`,
 		`<div class="bg-highlight ring-border grid grid-cols-7 rounded-xl ring-2" data-shown-week><a href="/calendar?day=2026-12-14"`,
 		`hx-get="/calendar?day=2026-12-14"`, `hx-select="#calendar-page"`, `hx-target="#calendar-page"`, `hx-push-url="true"`,
-		`aria-label="Show Tuesday 8 December, worn"`, `data-day-status="worn" class="bg-secondary text-ink`,
+		`aria-label="Show Tuesday 8 December, worn"`, `data-day-status="worn"`,
 		`aria-label="Show Wednesday 9 December, needs attention"`, `aria-label="Show Monday 14 December, planned"`,
-		`data-day-status="planned" class="border-ink size-3.5 rounded-full border-2 border-dashed"`,
-		`aria-label="Show Tuesday 15 December, needs attention"`, `data-day-status="needs attention" class="bg-highlight text-ink`,
+		`class="border-ink size-3 rounded-full border-2 border-dashed"`,
+		`aria-label="Show Tuesday 15 December, needs attention"`, `data-day-status="needs attention"`,
 		`aria-label="Show Thursday 10 December" aria-current="date"`, `class="bg-primary text-ink border-border flex size-6`,
-		`aria-label="Calendar key"`, ">✓</span> worn</li>", "planned</li>", ">!</span> needs attention</li>",
+		`aria-label="Calendar key"`,
 		`@click="open = !open"`, `:class="{ 'max-xl:hidden': !open }"`, `aria-controls="calendar-month-body"`,
 	} {
 		assert.Contains(t, html, s)

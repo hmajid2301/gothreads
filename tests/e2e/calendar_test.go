@@ -328,7 +328,12 @@ func TestE2ECalendar_OpensOnWeekWithSmallMonth(t *testing.T) {
 	require.NoError(t, expect.Locator(month).ToBeVisible())
 	require.NoError(t, expect.Locator(month.Locator("[data-shown-week] [data-month-day]")).ToHaveCount(7))
 	require.NoError(t, expect.Locator(month.Locator(fmt.Sprintf("[data-shown-week] [data-month-day='%s']", today.Format(time.DateOnly)))).ToHaveAttribute("aria-current", "date"))
-	require.NoError(t, expect.Locator(month.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status]", today.Format(time.DateOnly)))).ToHaveAttribute("data-day-status", "worn"))
+	worn := month.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status='worn']", today.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(worn).ToHaveCSS("width", "14px"))
+	require.NoError(t, expect.Locator(worn.Locator("> span")).ToHaveCSS("width", "12px"))
+	empty := month.Locator("[data-month-day] [data-day-status='']").First()
+	require.NoError(t, expect.Locator(empty).ToHaveCSS("height", "14px"))
+	require.NoError(t, expect.Locator(empty.Locator("> span")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(month.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 
 	before := page.URL()
@@ -371,6 +376,52 @@ func TestE2ECalendar_SmallMonthOpensTheWeekOfADay(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, page.WaitForURL("**/calendar"))
 	require.NoError(t, expect.Locator(page.Locator("#day-"+today.Format(time.DateOnly))).ToContainText("Small Month Run"))
+}
+
+func TestE2ECalendar_SmallMonthKeyboard(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name          string
+		width, height int
+		showToggle    bool
+	}{
+		{name: "desktop", width: 1440, height: 900},
+		{name: "phone", width: 390, height: 844, showToggle: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			page := setupTestWithLogin(t, uniqueEmail("calendar-month-keyboard@example.com"))
+			require.NoError(t, page.SetViewportSize(tt.width, tt.height))
+			day := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+			gotoAndWait(t, page, webappURL+pages.CalendarDayLink(day))
+			waitForAlpine(t, page)
+			waitForCalendarIdle(t, page)
+
+			month := page.Locator("#calendar-month")
+			previous := month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Previous month, November"})
+			next := month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Next month, January"})
+			keyboard := page.Keyboard()
+			require.NoError(t, previous.Focus())
+			require.NoError(t, keyboard.Press("Tab"))
+			require.NoError(t, expect.Locator(next).ToBeFocused())
+			require.NoError(t, keyboard.Press("Shift+Tab"))
+			require.NoError(t, expect.Locator(previous).ToBeFocused())
+			require.NoError(t, keyboard.Press("Enter"))
+			require.NoError(t, expect.Locator(month.GetByRole("heading")).ToHaveText("November 2026"))
+			require.Equal(t, webappURL+pages.CalendarDayLink(day), page.URL())
+
+			require.NoError(t, month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Next month, December"}).Focus())
+			require.NoError(t, keyboard.Press("Tab"))
+			if tt.showToggle {
+				require.NoError(t, expect.Locator(month.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Show the month"})).ToBeFocused())
+				require.NoError(t, keyboard.Press("Tab"))
+			}
+			first := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
+			link := month.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Show Monday 26 October"})
+			require.NoError(t, expect.Locator(link).ToBeFocused())
+			stepTo(t, page, func() error { return keyboard.Press("Enter") }, first)
+		})
+	}
 }
 
 func TestE2ECalendar_OverviewFollowsEditorOnPhones(t *testing.T) {

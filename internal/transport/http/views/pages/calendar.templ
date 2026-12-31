@@ -29,7 +29,9 @@ func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
 	return nil
 }
 
-const gridRefreshTrigger = "calendar-days-filled from:body, calendar-day-changed from:body"
+const weekReconcileTrigger = "calendar-selection-reconcile[detail.week] from:body"
+
+const gridRefreshTrigger = "calendar-days-filled from:body, calendar-day-changed from:body, " + weekReconcileTrigger
 
 func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
 	return CalendarTripOn(v.Trips, day)
@@ -62,6 +64,14 @@ func (v CalendarView) summaryURL() string {
 	return fmt.Sprintf("/calendar/summary?date=%s", v.Anchor.Format(time.DateOnly))
 }
 
+func (v CalendarView) weekKey() string {
+	return v.Grid[0].Format(time.DateOnly)
+}
+
+func (v CalendarView) summarySwap(id string) string {
+	return fmt.Sprintf("outerHTML:#calendar-page[data-calendar-week='%s'] #%s", v.weekKey(), id)
+}
+
 func (v CalendarView) current() bool {
 	return !v.Today.Before(v.Grid[0]) && !v.Today.After(v.Grid[len(v.Grid)-1])
 }
@@ -74,10 +84,29 @@ const skippedVals = "JSON.stringify({ today, skipped: true })"
 
 const calendarNavClass = "border-border bg-card text-foreground hover:bg-surface flex size-9 shrink-0 items-center justify-center rounded-full border-3 font-bold shadow-sm md:size-10"
 
+// Fill can invalidate the incoming snapshot even if its refreshes updated the outgoing page.
+const calendarPageXData = `{
+	today: new Date().toLocaleDateString('en-CA'), pickerFilters: {}, savedDay: '', selectionFills: null,
+	reconcileSelection(page) {
+		const dates = this.selectionFills;
+		this.selectionFills = null;
+		if (!dates?.length) return;
+		const week = dates.some(date => page.querySelector('#calendar-grid #day-' + date));
+		const month = dates.some(date => page.querySelector('[data-month-day="' + date + '"]'));
+		if (week || month) this.$dispatch('calendar-selection-reconcile', { week, month });
+	}
+}`
+
 templ Calendar(view CalendarView) {
 	@layouts.Base("Calendar", "calendar") {
-		<div x-data="{ today: new Date().toLocaleDateString('en-CA'), pickerFilters: {}, savedDay: '' }" @picker-filters="pickerFilters = $event.detail">
-			<div id="calendar-page" hx-history="false" class="mx-auto max-w-344">
+		<div
+			x-data={ calendarPageXData }
+			@picker-filters="pickerFilters = $event.detail"
+			@htmx:before-request="if ($event.detail.target?.id === 'calendar-page') selectionFills = []"
+			@calendar-days-filled.window="selectionFills?.push(...$event.detail.dates)"
+			@htmx:after-settle="if ($event.target.id === 'calendar-page') reconcileSelection($event.target)"
+		>
+			<div id="calendar-page" data-calendar-week={ view.weekKey() } hx-history="false" class="mx-auto max-w-344">
 				@calendarHeader(view)
 				<div class="flex min-w-0 flex-col gap-4">
 					@calendarRail(view)
@@ -109,7 +138,7 @@ templ Calendar(view CalendarView) {
 				<div
 					hidden
 					hx-get={ view.summaryURL() }
-					hx-trigger="calendar-day-changed from:body"
+					hx-trigger={ "calendar-day-changed from:body, " + weekReconcileTrigger }
 					hx-sync="this:replace"
 					hx-swap="none"
 					@htmx:before-cleanup-element.self="$dispatch('htmx:abort')"
@@ -154,7 +183,7 @@ templ CalendarSummaryLine(view CalendarView, oob bool) {
 	<p
 		id="calendar-summary"
 		if oob {
-			hx-swap-oob="true"
+			hx-swap-oob={ view.summarySwap("calendar-summary") }
 		}
 		class="text-muted-foreground mt-1.5 text-sm empty:hidden"
 	>
@@ -208,7 +237,7 @@ templ CalendarFill(view CalendarView, oob bool) {
 	<div
 		id="calendar-fill"
 		if oob {
-			hx-swap-oob="true"
+			hx-swap-oob={ view.summarySwap("calendar-fill") }
 		}
 		class="flex flex-col items-end gap-1"
 	>

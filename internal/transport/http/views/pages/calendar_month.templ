@@ -19,7 +19,7 @@ templ CalendarMonth(in CalendarMonthInput) {
 	<div
 		id="calendar-month"
 		hx-get={ in.url(in.Month) }
-		hx-trigger="calendar-day-changed from:body, calendar-days-filled from:body"
+		hx-trigger="calendar-day-changed from:body, calendar-days-filled from:body, calendar-selection-reconcile[detail.month] from:body"
 		hx-swap="outerHTML"
 		class="flex flex-col gap-2"
 	>

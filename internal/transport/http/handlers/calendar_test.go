@@ -296,8 +296,8 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				`id="calendar-fill" hx-swap-oob="true"`, "Fill 1 empty day",
-				`id="calendar-summary" hx-swap-oob="true"`, ">1 of 5</b> days logged", ">1</b> empty day ahead",
+				`id="calendar-fill" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-fill"`, "Fill 1 empty day",
+				`id="calendar-summary" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-summary"`, ">1 of 5</b> days logged", ">1</b> empty day ahead",
 			},
 			wantNotInBody: []string{`id="calendar-grid"`, `id="calendar-month"`},
 		},
@@ -309,7 +309,10 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 					Return(plannedDays(time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 7), nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="calendar-fill" hx-swap-oob="true"`, "Nothing to fill", `id="calendar-summary" hx-swap-oob="true"`},
+			wantInBody: []string{
+				`id="calendar-fill" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-12-28&#39;] #calendar-fill"`, "Nothing to fill",
+				`id="calendar-summary" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-12-28&#39;] #calendar-summary"`,
+			},
 		},
 		{name: "invalid date", query: "?date=nope", wantStatus: http.StatusBadRequest},
 		{

@@ -77,7 +77,7 @@ func CalendarMonth(in CalendarMonthInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" hx-trigger=\"calendar-day-changed from:body, calendar-days-filled from:body\" hx-swap=\"outerHTML\" class=\"flex flex-col gap-2\"><div class=\"flex items-center gap-2\"><h2 id=\"calendar-month-title\" class=\"text-foreground text-base font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" hx-trigger=\"calendar-day-changed from:body, calendar-days-filled from:body, calendar-selection-reconcile[detail.month] from:body\" hx-swap=\"outerHTML\" class=\"flex flex-col gap-2\"><div class=\"flex items-center gap-2\"><h2 id=\"calendar-month-title\" class=\"text-foreground text-base font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -50,7 +50,7 @@ func TestUnitCalendarHandler_WeekTries(t *testing.T) {
 				"data-try", ">Try</span>", "Airport Comfy", "Last worn 63 days ago", `hx-post="/calendar/entries?view=week"`,
 				`:hx-vals="JSON.stringify({ date: &#34;2027-01-02&#34;, outfit_ids: [&#34;` + airport.ID.String() + `&#34;], today })"`,
 				`aria-label="Plan Airport Comfy for Saturday 2 January"`, ">Plan it</button>",
-				`hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body"`,
+				`hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body, calendar-selection-reconcile[detail.week] from:body"`,
 			},
 		},
 		{

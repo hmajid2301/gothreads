@@ -45,9 +45,10 @@ func calendarSelectionURL(anchor, day time.Time) string {
 }
 
 func calendarSelectionAttrs(href string) templ.Attributes {
+	// Initialize the new page's Fill listeners in the same turn that removes the old page.
 	return templ.Attributes{
 		"hx-get": href, "hx-select": "#calendar-page", "hx-target": "#calendar-page",
-		"hx-swap": "outerHTML", "hx-push-url": "true", "hx-sync": "#calendar-page:replace",
+		"hx-swap": "outerHTML settle:0ms", "hx-push-url": "true", "hx-sync": "#calendar-page:replace",
 	}
 }
 

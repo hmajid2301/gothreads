@@ -110,7 +110,9 @@ templ Calendar(view CalendarView) {
 					hidden
 					hx-get={ view.summaryURL() }
 					hx-trigger="calendar-day-changed from:body"
+					hx-sync="this:replace"
 					hx-swap="none"
+					@htmx:before-cleanup-element.self="$dispatch('htmx:abort')"
 				></div>
 				@builderModal()
 			</div>

@@ -444,7 +444,7 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 
 	home := h.homeLocation(ctx)
 	used := map[uuid.UUID]bool{}
-	filled := 0
+	filled := make([]string, 0, len(dates))
 	for _, d := range dates {
 		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: view.Today.AddDate(0, 0, -service.NotWornDays), Season: service.SeasonAt(d, home), Day: d})
 		if err != nil {
@@ -461,15 +461,18 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 			h.logger.ErrorContext(ctx, "failed to fill calendar day", slog.Any("error", err))
 			continue
 		}
-		filled++
+		filled = append(filled, d.Format(time.DateOnly))
 	}
 	if len(used) == 0 {
 		response.WarningWithToast(w, r, "No outfits to fill with")
 		return
 	}
 
-	w.Header().Set("HX-Trigger", fmt.Sprintf("%s, %s", calendarDayChanged, calendarDaysFilled))
-	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", filled), components.ToastSuccess)).ServeHTTP(w, r)
+	setTrigger(ctx, w, triggerInput{header: "HX-Trigger", events: map[string]any{
+		calendarDayChanged: map[string]string{"target": "body"},
+		calendarDaysFilled: map[string]any{"target": "body", "dates": filled},
+	}})
+	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", len(filled)), components.ToastSuccess)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) homeLocation(ctx context.Context) *service.Location {

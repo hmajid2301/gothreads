@@ -31,7 +31,7 @@ templ calendarRail(view CalendarView) {
 				<div
 					hidden
 					hx-get={ CalendarDayEditorURL(day, true) }
-					hx-trigger="load, day-editor-close from:body, calendar-days-filled from:body"
+					hx-trigger={ fmt.Sprintf("load, day-editor-close from:body, calendar-days-filled[detail.dates.includes('%s')] from:body", day.Format(time.DateOnly)) }
 					:hx-vals={ dayEditorVals }
 					hx-target="#day-editor"
 					hx-sync="this:replace"

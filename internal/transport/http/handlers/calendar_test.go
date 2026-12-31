@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -1273,18 +1274,21 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 			name:   "asks for each day of the week so an away outfit waits for a later day",
 			target: "/calendar/fill?date=2026-12-28",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
-				cal.EXPECT().ListRange(mock.Anything, weekStart, weekEnd).Return(planned(3, 4, 5, 6, 7), nil)
+				cal.EXPECT().ListRange(mock.Anything, weekStart, weekEnd).Return(planned(4, 5, 6, 7), nil)
 				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
-				away, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+				away, other, failed := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool { return in.Day.Equal(day(1)) })).
 					Return([]service.Outfit{{ID: other}}, nil)
 				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool { return in.Day.Equal(day(2)) })).
 					Return([]service.Outfit{{ID: other}, {ID: away}}, nil)
 				cal.EXPECT().SetOutfitDay(mock.Anything, day(1), today, other).Return(service.OutfitDay{}, nil)
 				cal.EXPECT().SetOutfitDay(mock.Anything, day(2), today, away).Return(service.OutfitDay{}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool { return in.Day.Equal(day(3)) })).
+					Return([]service.Outfit{{ID: failed}}, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, day(3), today, failed).Return(service.OutfitDay{}, errors.New("write failed"))
 			},
 			wantStatus: http.StatusOK,
-			wantHeader: "calendar-day-changed, calendar-days-filled",
+			wantHeader: `{"calendar-day-changed":{"target":"body"},"calendar-days-filled":{"target":"body","dates":["2026-12-28","2026-12-29"]}}`,
 			wantInBody: []string{"Planned 2 empty days"},
 		},
 		{
@@ -1331,7 +1335,11 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 			handler.FillEmptyDays(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
-			assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Trigger"))
+			if tt.wantHeader == "" {
+				assert.Empty(t, w.Header().Get("HX-Trigger"))
+			} else {
+				assert.JSONEq(t, tt.wantHeader, w.Header().Get("HX-Trigger"))
+			}
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}

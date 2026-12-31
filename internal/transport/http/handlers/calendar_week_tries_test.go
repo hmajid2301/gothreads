@@ -73,6 +73,8 @@ func TestUnitCalendarHandler_WeekTries(t *testing.T) {
 				outfits.EXPECT().WeekTries(mock.Anything, mock.MatchedBy(func(in service.WeekTriesInput) bool {
 					return len(in.Days) == 7 && in.Days[0].Equal(monday) && in.Today.Equal(today) && len(in.Entries) == 7 && in.Entries[0].OutfitName == "Cosy Sunday"
 				})).Return(map[string]service.OutfitSuggestion{"2027-01-02": {Outfit: airport, Reason: "Last worn 63 days ago"}}, nil)
+			} else {
+				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			}
 
 			req := authedRequest(t, http.MethodGet, "/calendar?date=2026-12-29", nil, uuid.Must(uuid.NewV7()))

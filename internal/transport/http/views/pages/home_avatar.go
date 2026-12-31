@@ -49,9 +49,12 @@ func homeGopherFor(v HomeView) homeGopher {
 }
 
 func homeGopherVariant(v HomeView) components.DressedGopherVariant {
-	w := v.Weather.Weather
+	return gopherVariant(v.Day != nil, v.Weather.Weather)
+}
+
+func gopherVariant(dressed bool, w *service.Weather) components.DressedGopherVariant {
 	switch {
-	case v.Day == nil:
+	case !dressed:
 		return components.DressedGopherHanger
 	case w == nil:
 		return components.DressedGopherDressed

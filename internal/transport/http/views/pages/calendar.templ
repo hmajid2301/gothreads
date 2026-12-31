@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -19,7 +20,8 @@ type CalendarView struct {
 	Trips    []service.TripSpan
 	Month    CalendarMonthInput
 
-	Tries map[string]service.OutfitSuggestion
+	Tries           map[string]service.OutfitSuggestion
+	SelectedWeather *service.Weather
 }
 
 func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
@@ -61,7 +63,7 @@ func (v CalendarView) fillURL() string {
 }
 
 func (v CalendarView) summaryURL() string {
-	return fmt.Sprintf("/calendar/summary?date=%s", v.Anchor.Format(time.DateOnly))
+	return fmt.Sprintf("/calendar/summary?%s", url.Values{"date": {v.Anchor.Format(time.DateOnly)}, "day": {v.Selected.Format(time.DateOnly)}}.Encode())
 }
 
 func (v CalendarView) weekKey() string {
@@ -110,8 +112,11 @@ templ Calendar(view CalendarView) {
 				@calendarHeader(view)
 				<div class="flex min-w-0 flex-col gap-4">
 					@calendarRail(view)
-					<aside aria-label="Calendar overview" class="min-w-0 md:max-w-md lg:order-first">
-						@calendarMonthCard(view.Month)
+					<aside aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:items-start">
+						@CalendarGopher(view.gopher(false))
+						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
+							@calendarMonthCard(view.Month)
+						</div>
 					</aside>
 				</div>
 				<div
@@ -258,6 +263,7 @@ templ CalendarFill(view CalendarView, oob bool) {
 templ CalendarSummary(view CalendarView) {
 	@CalendarFill(view, true)
 	@CalendarSummaryLine(view, true)
+	@CalendarGopher(view.gopher(true))
 }
 
 const drawerXData = `{

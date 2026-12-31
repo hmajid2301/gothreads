@@ -52,7 +52,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?date=2026-12-21"`, `aria-label="Previous week"`, `href="/calendar?date=2027-01-04"`, `aria-label="Next week"`,
 				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?panel=1&amp;view=week"`, `id="calendar-grid"`,
-				`hx-get="/calendar/summary?date=2026-12-31"`, `hx-post="/calendar/fill?date=2026-12-31"`, "Fill 6 empty days",
+				`hx-get="/calendar/summary?date=2026-12-31&amp;day=2026-12-28"`, `hx-post="/calendar/fill?date=2026-12-31"`, "Fill 6 empty days",
 				`>December 2026</h2>`, `hx-get="/calendar/month?month=2026-12&amp;week=2026-12-28"`, `hx-get="/calendar?day=2027-01-02"`,
 			},
 			wantNotInBody: []string{"Calendar view", "view=month", "at a glance", `aria-label="Pick a day"`},
@@ -346,6 +346,96 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			}
 			for _, s := range tt.wantNotInBody {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_Gopher(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	wed := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
+	shell := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: wed, OutfitName: "Rainy commute", Items: []service.Item{{Name: "Yellow Shell", Category: "Outerwear"}}}
+	knit := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: wed, OutfitName: "Cosy desk", Items: []service.Item{{Name: "Oat Jumper", Category: "Outerwear", OuterwearType: "Jumper"}}}
+	main := func(first, second service.OutfitDay) []service.OutfitDay {
+		first.Main = true
+		return []service.OutfitDay{first, second}
+	}
+
+	tests := []struct {
+		name     string
+		path     string
+		days     []service.OutfitDay
+		forecast map[string]service.Weather
+		tries    map[string]service.OutfitSuggestion
+		wantDay  string
+		want     []string
+		absent   []string
+	}{
+		{
+			name: "the summary dresses the selected day in its main outfit", path: "/calendar/summary?date=2026-11-20&day=2026-11-18",
+			days: main(shell, knit), wantDay: "2026-11-18",
+			want:   []string{`hx-swap-oob="outerHTML:#calendar-gopher[data-calendar-day=&#39;2026-11-18&#39;]"`, `aria-label="Gopher wearing Yellow Shell"`, "Rainy commute"},
+			absent: []string{"Oat Jumper"},
+		},
+		{
+			name: "make main changes the garments for the same date", path: "/calendar/summary?date=2026-11-20&day=2026-11-18",
+			days: main(knit, shell), wantDay: "2026-11-18",
+			want:   []string{`aria-label="Gopher wearing Oat Jumper"`, "Cosy desk"},
+			absent: []string{"Yellow Shell"},
+		},
+		{
+			name: "selecting another date moves the portrait with it", path: "/calendar/summary?date=2026-11-20&day=2026-11-19",
+			days: main(shell, knit), wantDay: "2026-11-19",
+			want:   []string{`aria-label="Gopher holding an empty hanger"`, "Thursday 19 November", "No outfit on this day"},
+			absent: []string{"Yellow Shell", "Oat Jumper"},
+		},
+		{
+			name: "the page portrait uses the exact date's forecast past the editor's week", path: "/calendar?date=2026-11-30&day=2026-11-30",
+			days:     []service.OutfitDay{{Day: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), OutfitName: "Wet Monday", Main: true, Items: shell.Items}},
+			forecast: map[string]service.Weather{"2026-11-29": {Code: 0}, "2026-11-30": {Code: 61}},
+			wantDay:  "2026-11-30",
+			want:     []string{`aria-label="Gopher under an umbrella, wearing Yellow Shell"`},
+			absent:   []string{"hx-swap-oob"},
+		},
+		{
+			name: "a suggestion alone does not dress the gopher", path: "/calendar?date=2026-11-20&day=2026-11-21",
+			tries:   map[string]service.OutfitSuggestion{"2026-11-21": {Outfit: service.Outfit{Name: "Try this", Items: []service.Item{{Name: "Suggested Chinos", Category: "Bottoms"}}}}},
+			wantDay: "2026-11-21",
+			want:    []string{`aria-label="Gopher holding an empty hanger"`, "Saturday 21 November", "No outfit on this day"},
+			absent:  []string{"Suggested Chinos", "Try this"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			week := pagesWeek(tt.wantDay)
+			cal.EXPECT().ListRange(mock.Anything, week, week.AddDate(0, 0, 6)).Return(tt.days, nil)
+			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, nil).Maybe()
+			outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(tt.tries, nil).Maybe()
+
+			req := authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7()))
+			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
+			w := httptest.NewRecorder()
+			if strings.HasPrefix(tt.path, "/calendar/summary") {
+				handler.ShowSummary(w, req)
+			} else {
+				handler.ShowCalendar(w, req)
+			}
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			portrait := gopherMarkup(t, w.Body.String())
+			assert.Contains(t, portrait, fmt.Sprintf(`id="calendar-gopher" data-calendar-day=%q`, tt.wantDay))
+			for _, s := range tt.want {
+				assert.Contains(t, portrait, s)
+			}
+			for _, s := range tt.absent {
+				assert.NotContains(t, portrait, s)
 			}
 		})
 	}
@@ -1436,6 +1526,26 @@ func plannedDays(today time.Time, n int) []service.OutfitDay {
 		days[i] = service.OutfitDay{Day: today.AddDate(0, 0, i+1), OutfitName: "Work"}
 	}
 	return days
+}
+
+func pagesWeek(day string) time.Time {
+	d, _ := time.Parse(time.DateOnly, day)
+	return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7))
+}
+
+func gopherMarkup(t *testing.T, body string) string {
+	t.Helper()
+
+	start := strings.Index(body, `id="calendar-gopher"`)
+	if start < 0 {
+		t.Fatalf("no #calendar-gopher in %s", body)
+	}
+	start = strings.LastIndex(body[:start], "<")
+	end := strings.Index(body[start:], "</figure>")
+	if end < 0 {
+		t.Fatal("unterminated #calendar-gopher")
+	}
+	return body[start : start+end]
 }
 
 func anyRange(cal *mocks.MockCalendarService) {

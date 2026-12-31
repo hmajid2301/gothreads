@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 	"time"
 
@@ -35,6 +36,9 @@ func TestE2ECalendar_LoggingTodayAddsAndKeepsMain(t *testing.T) {
 	previews := cell.Locator("[data-week-outfit]")
 	require.NoError(t, expect.Locator(previews.First()).ToContainText(first))
 	require.NoError(t, expect.Locator(previews.Nth(1)).ToContainText(second))
+	gopher := page.Locator("#calendar-gopher")
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", today.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(gopher.GetByRole("img")).ToHaveAccessibleName(regexp.MustCompile(`wearing Commute Shirt `+suffix+`$`)))
 
 	makeMain := entries.Nth(1).GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Make %s the main outfit", second)})
 	require.NoError(t, makeMain.Click())
@@ -43,6 +47,9 @@ func TestE2ECalendar_LoggingTodayAddsAndKeepsMain(t *testing.T) {
 	require.NoError(t, expect.Locator(entries.First().Locator("[data-main-badge]")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(previews.First()).ToContainText(second))
 	require.NoError(t, expect.Locator(previews.Nth(1)).ToContainText(first))
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", today.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(gopher.GetByRole("img")).ToHaveAccessibleName(regexp.MustCompile(`wearing Gym Shorts `+suffix+`$`)))
+	require.NoError(t, expect.Locator(gopher).ToContainText(second))
 
 	_, err := page.Reload()
 	require.NoError(t, err)

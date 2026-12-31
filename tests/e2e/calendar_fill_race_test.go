@@ -26,7 +26,7 @@ func TestE2ECalendar_LateSummaryDoesNotReplaceNewWeek(t *testing.T) {
 	newFill := fmt.Sprintf("/calendar/fill?date=%s", next.Format(time.DateOnly))
 	require.NoError(t, expect.Locator(fill).ToHaveAttribute("hx-post", oldFill))
 
-	requested := holdCalendarRequest(t, page, "**/calendar/summary?date="+week.Format(time.DateOnly))
+	requested := holdCalendarRequest(t, page, fmt.Sprintf("**/calendar/summary?date=%s&day=%s", week.Format(time.DateOnly), week.Format(time.DateOnly)))
 	_, err := page.Evaluate(`() => {
 		document.body.addEventListener('htmx:beforeRequest', ({detail}) => {
 			if (detail.pathInfo.requestPath.startsWith('/calendar/summary?')) {
@@ -44,7 +44,10 @@ func TestE2ECalendar_LateSummaryDoesNotReplaceNewWeek(t *testing.T) {
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next week"}).Click())
 	require.NoError(t, expect.Locator(fill).ToHaveAttribute("hx-post", newFill))
 	waitForCalendarIdle(t, page)
-	_, err = page.Evaluate(`() => { window.liveSummary = document.getElementById('calendar-summary'); }`)
+	_, err = page.Evaluate(`() => {
+		window.liveSummary = document.getElementById('calendar-summary');
+		window.liveGopher = document.getElementById('calendar-gopher');
+	}`)
 	require.NoError(t, err)
 
 	// Playwright may reject fulfillment if HTMX already canceled the request.
@@ -56,6 +59,10 @@ func TestE2ECalendar_LateSummaryDoesNotReplaceNewWeek(t *testing.T) {
 	sameSummary, err := page.Evaluate(`() => window.liveSummary === document.getElementById('calendar-summary')`)
 	require.NoError(t, err)
 	assert.Equal(t, true, sameSummary, "late response replaced the live summary")
+	sameGopher, err := page.Evaluate(`() => window.liveGopher === document.getElementById('calendar-gopher')`)
+	require.NoError(t, err)
+	assert.Equal(t, true, sameGopher, "late response replaced the live gopher")
+	require.NoError(t, expect.Locator(page.Locator("#calendar-gopher")).ToHaveAttribute("data-calendar-day", next.Format(time.DateOnly)))
 	post, err := fill.GetAttribute("hx-post")
 	require.NoError(t, err)
 	assert.Equal(t, newFill, post, "late response restored the previous week's Fill action")

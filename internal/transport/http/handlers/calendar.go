@@ -155,6 +155,7 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
+	view.SelectedWeather = h.selectedWeather(ctx, view)
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
 
@@ -231,7 +232,26 @@ func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	view.SelectedWeather = h.selectedWeather(r.Context(), view)
 	templ.Handler(pages.CalendarSummary(view)).ServeHTTP(w, r)
+}
+
+// The portrait reads the full forecast map by exact date, unlike dayForecast's editor window.
+func (h *CalendarHandler) selectedWeather(ctx context.Context, view pages.CalendarView) *service.Weather {
+	day := view.Selected
+	occupied := slices.ContainsFunc(view.Days, func(d service.OutfitDay) bool { return d.Day.Equal(day) })
+	if !occupied || day.Before(view.Today.AddDate(0, 0, -1)) || !day.Before(view.Today.AddDate(0, 0, service.ForecastDays)) {
+		return nil
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get the forecast for the calendar gopher", slog.Any("error", err))
+		return nil
+	}
+	if w, ok := forecast[day.Format(time.DateOnly)]; ok {
+		return &w
+	}
+	return nil
 }
 
 func (h *CalendarHandler) calendarView(w http.ResponseWriter, r *http.Request) (pages.CalendarView, bool) {

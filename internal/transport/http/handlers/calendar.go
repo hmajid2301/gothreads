@@ -149,13 +149,17 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Trips = h.tripSpans(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
-	view.Tries = h.weekTries(ctx, view)
-	if r.Header.Get("HX-Target") == "calendar-grid" {
+	railOnly := r.Header.Get("HX-Target") == "calendar-grid"
+	forecast := h.viewForecast(ctx, viewForecastInput{
+		View: view, Tries: len(view.FillDates()) > 0, Portrait: !railOnly,
+	})
+	view.Tries = h.weekTries(ctx, weekTriesInput{View: view, Forecast: forecast})
+	if railOnly {
 		templ.Handler(pages.CalendarRailPreviews(view)).ServeHTTP(w, r)
 		return
 	}
 	view.Month = h.calendarMonth(ctx, pages.CalendarMonthInput{Month: firstOfMonth(view.Selected), Week: view.Grid[0], Today: view.Today})
-	view.SelectedWeather = h.selectedWeather(ctx, view)
+	view.SelectedWeather = selectedWeather(view, forecast)
 	view.PlanAhead = h.planAhead(ctx, view)
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
@@ -206,7 +210,31 @@ func weekURL(q url.Values, today time.Time) (string, bool) {
 	return fmt.Sprintf("/calendar?%s", week.Encode()), true
 }
 
-func (h *CalendarHandler) weekTries(ctx context.Context, view pages.CalendarView) map[string]service.OutfitSuggestion {
+type viewForecastInput struct {
+	View     pages.CalendarView
+	Tries    bool
+	Portrait bool
+}
+
+type weekTriesInput struct {
+	View     pages.CalendarView
+	Forecast map[string]service.Weather
+}
+
+func (h *CalendarHandler) viewForecast(ctx context.Context, in viewForecastInput) map[string]service.Weather {
+	if !in.Tries && (!in.Portrait || !portraitHasWeather(in.View)) {
+		return nil
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get the forecast for the calendar", slog.Any("error", err))
+		return nil
+	}
+	return forecast
+}
+
+func (h *CalendarHandler) weekTries(ctx context.Context, in weekTriesInput) map[string]service.OutfitSuggestion {
+	view := in.View
 	if len(view.FillDates()) == 0 {
 		return nil
 	}
@@ -215,12 +243,8 @@ func (h *CalendarHandler) weekTries(ctx context.Context, view pages.CalendarView
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list the day before the week for tries", slog.Any("error", err))
 	}
-	forecast, err := h.weather.Forecast(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to get the forecast for week tries", slog.Any("error", err))
-	}
 	tries, err := h.outfits.WeekTries(ctx, service.WeekTriesInput{
-		Days: view.Grid, Today: view.Today, Entries: append(earlier, view.Days...), Forecast: forecast,
+		Days: view.Grid, Today: view.Today, Entries: append(earlier, view.Days...), Forecast: in.Forecast,
 	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to suggest outfits for the week", slog.Any("error", err))
@@ -234,9 +258,11 @@ func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	view.SelectedWeather = h.selectedWeather(ctx, view)
-	if overlapsPlanAhead(view) {
-		view.Tries = h.weekTries(ctx, view)
+	tries := overlapsPlanAhead(view) && len(view.FillDates()) > 0
+	forecast := h.viewForecast(ctx, viewForecastInput{View: view, Tries: tries, Portrait: true})
+	view.SelectedWeather = selectedWeather(view, forecast)
+	if tries {
+		view.Tries = h.weekTries(ctx, weekTriesInput{View: view, Forecast: forecast})
 	}
 	view.PlanAhead = h.planAhead(ctx, view)
 	templ.Handler(pages.CalendarSummary(view)).ServeHTTP(w, r)
@@ -262,18 +288,17 @@ func overlapsPlanAhead(view pages.CalendarView) bool {
 }
 
 // The portrait reads the full forecast map by exact date, unlike dayForecast's editor window.
-func (h *CalendarHandler) selectedWeather(ctx context.Context, view pages.CalendarView) *service.Weather {
+func portraitHasWeather(view pages.CalendarView) bool {
 	day := view.Selected
 	occupied := slices.ContainsFunc(view.Days, func(d service.OutfitDay) bool { return d.Day.Equal(day) })
-	if !occupied || day.Before(view.Today.AddDate(0, 0, -1)) || !day.Before(view.Today.AddDate(0, 0, service.ForecastDays)) {
+	return occupied && !day.Before(view.Today.AddDate(0, 0, -1)) && day.Before(view.Today.AddDate(0, 0, service.ForecastDays))
+}
+
+func selectedWeather(view pages.CalendarView, forecast map[string]service.Weather) *service.Weather {
+	if !portraitHasWeather(view) {
 		return nil
 	}
-	forecast, err := h.weather.Forecast(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to get the forecast for the calendar gopher", slog.Any("error", err))
-		return nil
-	}
-	if w, ok := forecast[day.Format(time.DateOnly)]; ok {
+	if w, ok := forecast[view.Selected.Format(time.DateOnly)]; ok {
 		return &w
 	}
 	return nil

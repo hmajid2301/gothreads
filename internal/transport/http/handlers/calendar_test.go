@@ -279,14 +279,16 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 	tests := []struct {
 		name          string
 		query         string
+		inPlanAhead   bool
 		setupMock     func(*mocks.MockCalendarService)
 		wantStatus    int
 		wantInBody    []string
 		wantNotInBody []string
 	}{
 		{
-			name:  "the week refreshes the fill button and the summary line",
-			query: "?date=2026-11-20",
+			name:        "the week refreshes the fill button and the summary line",
+			query:       "?date=2026-11-20",
+			inPlanAhead: true,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return([]service.OutfitDay{
 					{Day: time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayWorn},
@@ -308,6 +310,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)).
 					Return(plannedDays(time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 7), nil)
+				cal.EXPECT().ListRange(mock.Anything, today, today.AddDate(0, 0, 15)).Return(nil, nil).Once()
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
@@ -334,7 +337,9 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			if tt.setupMock != nil {
 				tt.setupMock(cal)
 			}
-			allowWeekTries(cal, outfits, weather)
+			if tt.inPlanAhead {
+				allowWeekTries(cal, outfits, weather)
+			}
 
 			req := authedRequest(t, http.MethodGet, "/calendar/summary"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
@@ -439,6 +444,48 @@ func TestUnitCalendarHandler_Gopher(t *testing.T) {
 			for _, s := range tt.absent {
 				assert.NotContains(t, portrait, s)
 			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_ForecastReadOnce(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	forecast := map[string]service.Weather{"2026-11-20": {Code: 61}}
+	worn := []service.OutfitDay{{Day: today, OutfitName: "Wet Friday", Main: true, Items: []service.Item{{Name: "Yellow Shell", Category: "Outerwear"}}}}
+
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "the summary shares one forecast between the portrait and week tries", path: "/calendar/summary?date=2026-11-20&day=2026-11-20"},
+		{name: "the page shares one forecast between the portrait and week tries", path: "/calendar?date=2026-11-20&day=2026-11-20"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			cal.EXPECT().ListRange(mock.Anything, pagesWeek("2026-11-20"), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return(worn, nil)
+			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			weather.EXPECT().Forecast(mock.Anything).Return(forecast, nil).Once()
+			outfits.EXPECT().WeekTries(mock.Anything, mock.MatchedBy(func(in service.WeekTriesInput) bool {
+				return in.Forecast["2026-11-20"].Code == 61
+			})).Return(nil, nil).Once()
+
+			req := authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7()))
+			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
+			w := httptest.NewRecorder()
+			if strings.HasPrefix(tt.path, "/calendar/summary") {
+				handler.ShowSummary(w, req)
+			} else {
+				handler.ShowCalendar(w, req)
+			}
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, gopherMarkup(t, w.Body.String()), `aria-label="Gopher under an umbrella, wearing Yellow Shell"`)
 		})
 	}
 }

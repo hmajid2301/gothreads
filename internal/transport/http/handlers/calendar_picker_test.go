@@ -138,6 +138,89 @@ func TestUnitCalendarHandler_ShowDayOutfits(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_PlanAheadPicker(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	outfit := func(name string) service.Outfit { return service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: name} }
+	office, gym, sofa, linen := outfit("Office"), outfit("Gym"), outfit("Sofa"), outfit("Linen")
+	all := service.OutfitBrowse{Outfits: []service.Outfit{office, gym, sofa, linen}}
+
+	tests := []struct {
+		name       string
+		query      string
+		hxTarget   string
+		wantFilter func(f service.OutfitFilter) bool
+		want       []string
+		missing    []string
+	}{
+		{
+			name:       "opening the modal confirms the date and starts on the suggestion",
+			query:      fmt.Sprintf("?plan_ahead=1&try=%s", gym.ID),
+			hxTarget:   "calendar-plan-picker",
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want: []string{
+				"Pick an outfit for Wednesday 30 December", "data-plan-ahead-suggestion", fmt.Sprintf("picked: [&#34;%s&#34;]", gym.ID),
+				`id="plan-picker-filters"`, `id="plan-picker-q"`, `id="plan-picker-results"`, `id="plan-picker-errors"`,
+				`hx-get="/calendar/days/2026-12-30/outfits?plan_ahead=1"`, `hx-post="/calendar/entries?plan_ahead=1"`, "data-plan-submit",
+			},
+			missing: []string{`id="day-picker-`, "picker-filters&#39;", "data-day-pane", "day-pane-errors", "closest [data-day-pane]"},
+		},
+		{
+			name:       "a suggestion that isn't offered opens on the plain picker",
+			query:      fmt.Sprintf("?plan_ahead=1&try=%s", uuid.Must(uuid.NewV7())),
+			hxTarget:   "calendar-plan-picker",
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want:       []string{"Pick an outfit for Wednesday 30 December", "picked: []"},
+			missing:    []string{"data-plan-ahead-suggestion"},
+		},
+		{
+			name:       "filters keep the mode and the target date",
+			query:      "?plan_ahead=1&q=o&fav=1",
+			hxTarget:   "plan-picker-results",
+			wantFilter: func(f service.OutfitFilter) bool { return f.Q == "o" && f.Favourite },
+			want: []string{
+				`form="plan-picker-filters"`, `hx-get="/calendar/days/2026-12-30/outfits?plan_ahead=1"`, `hx-target="#plan-picker-results"`,
+				"data-pick-one", `hx-post="/calendar/entries?plan_ahead=1"`, "data-plan-submit",
+			},
+			missing: []string{"day-picker-", "closest [data-day-pane]", "Pick an outfit for"},
+		},
+		{
+			name:       "the editor picker keeps its own ids",
+			query:      "?panel=1&view=week&q=o&fav=1",
+			hxTarget:   "calendar-plan-picker",
+			wantFilter: func(f service.OutfitFilter) bool { return f.Q == "o" },
+			want:       []string{`form="day-picker-filters"`, `hx-target="#day-picker-results"`, `hx-post="/calendar/entries?panel=1&amp;view=week"`},
+			missing:    []string{"plan-picker", "plan_ahead", "data-plan-submit", "Pick an outfit for"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, collections := setupCalendarPickerTest(t)
+			cal.EXPECT().GetEntries(mock.Anything, day).Return(nil, nil)
+			collections.EXPECT().List(mock.Anything, "").Return(nil, nil)
+			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.MatchedBy(tt.wantFilter)).Return(all, nil)
+
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/calendar/days/2026-12-30/outfits%s", tt.query), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-30")
+			req.Header.Set("HX-Target", tt.hxTarget)
+			w := httptest.NewRecorder()
+
+			handler.ShowDayOutfits(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func setupCalendarPickerTest(t *testing.T) (*handlers.CalendarHandler, *mocks.MockCalendarService, *mocks.MockOutfitService, *mocks.MockCollectionLister) {
 	t.Helper()
 

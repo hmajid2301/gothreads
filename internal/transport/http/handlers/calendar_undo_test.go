@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,11 +13,154 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitCalendarHandler_PlanAheadEntryChange(t *testing.T) {
+	t.Parallel()
+
+	today := utcToday()
+	offWeek := today.AddDate(0, 0, 10)
+	date := offWeek.Format(time.DateOnly)
+	work := uuid.Must(uuid.NewV7())
+	entryID := uuid.Must(uuid.NewV7())
+	planned := service.OutfitDay{ID: entryID, Day: offWeek, OutfitID: work, OutfitName: "Work", Status: service.OutfitDayPlanned}
+	planEvents := map[string]map[string]string{
+		"calendar-day-changed":        {"target": "body"},
+		"calendar-plan-ahead-changed": {"target": "body", "date": date},
+	}
+
+	tests := []struct {
+		name         string
+		method       string
+		target       string
+		path         map[string]string
+		body         string
+		setupMock    func(*mocks.MockCalendarService)
+		call         func(*handlers.CalendarHandler) http.HandlerFunc
+		wantStatus   int
+		wantEvents   map[string]map[string]string
+		wantTrigger  string
+		wantRetarget string
+		want         []string
+		missing      []string
+	}{
+		{
+			name:   "planning the exact date returns the toast and events without an editor swap",
+			method: http.MethodPost,
+			target: "/calendar/entries?plan_ahead=1",
+			body:   fmt.Sprintf(`{"date":%q,"outfit_ids":[%q]}`, date, work),
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().GetEntries(mock.Anything, offWeek).Return(nil, nil).Once()
+				cal.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
+					return in.Append && in.Ref == service.EntryRef{Day: offWeek} && in.OutfitID == work
+				})).Return(planned, nil).Once()
+			},
+			call:       func(h *handlers.CalendarHandler) http.HandlerFunc { return h.AddEntries },
+			wantStatus: http.StatusOK,
+			wantEvents: planEvents,
+			want: []string{
+				"Planned Work", ">Undo</button>",
+				fmt.Sprintf(`hx-delete="/calendar/days/%s/entries/%s?panel=1&amp;undo=1&amp;plan_ahead=1"`, date, entryID),
+			},
+			missing: []string{"day-editor", fmt.Sprintf(`id="day-%s"`, date), "data-day-pane"},
+		},
+		{
+			name:   "undoing the plan removes its exact entry without an editor swap",
+			method: http.MethodDelete,
+			target: fmt.Sprintf("/calendar/days/%s/entries/%s?panel=1&undo=1&plan_ahead=1", date, entryID),
+			path:   map[string]string{"date": date, "entry": entryID.String()},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: offWeek, ID: entryID}).Return(nil).Once()
+			},
+			call:       func(h *handlers.CalendarHandler) http.HandlerFunc { return h.ClearDay },
+			wantStatus: http.StatusOK,
+			wantEvents: planEvents,
+			want:       []string{"Outfit removed"},
+			missing:    []string{"day-editor", fmt.Sprintf(`id="day-%s"`, date), ">Undo</button>"},
+		},
+		{
+			name:   "the editor's own undo still refreshes the editor",
+			method: http.MethodDelete,
+			target: fmt.Sprintf("/calendar/days/%s/entries/%s?panel=1&view=week&undo=1", date, entryID),
+			path:   map[string]string{"date": date, "entry": entryID.String()},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: offWeek, ID: entryID}).Return(nil).Once()
+				cal.EXPECT().GetEntries(mock.Anything, offWeek).Return(nil, nil)
+			},
+			call:        func(h *handlers.CalendarHandler) http.HandlerFunc { return h.ClearDay },
+			wantStatus:  http.StatusOK,
+			wantTrigger: "calendar-day-changed",
+			want:        []string{fmt.Sprintf(`id="day-editor" hx-swap-oob="innerHTML:#day-editor[data-calendar-editor=&#39;%s&#39;]"`, date), "Outfit removed"},
+			missing:     []string{"plan_ahead"},
+		},
+		{
+			name:         "plan ahead validation errors stay in the modal",
+			method:       http.MethodPost,
+			target:       "/calendar/entries?plan_ahead=1",
+			body:         fmt.Sprintf(`{"date":%q,"outfit_ids":[]}`, date),
+			call:         func(h *handlers.CalendarHandler) http.HandlerFunc { return h.AddEntries },
+			wantStatus:   http.StatusBadRequest,
+			wantRetarget: "#plan-picker-errors",
+			want:         []string{`role="alert"`, "outfit_ids"},
+		},
+		{
+			name:         "editor validation errors stay in the editor",
+			method:       http.MethodPost,
+			target:       "/calendar/entries?panel=1&view=week",
+			body:         fmt.Sprintf(`{"date":%q,"outfit_ids":[]}`, date),
+			call:         func(h *handlers.CalendarHandler) http.HandlerFunc { return h.AddEntries },
+			wantStatus:   http.StatusBadRequest,
+			wantRetarget: "#day-pane-errors",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(cal)
+			}
+			if tt.wantEvents == nil {
+				allowDayPane(outfits, weather)
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			}
+
+			var body io.Reader
+			if tt.body != "" {
+				body = strings.NewReader(tt.body)
+			}
+			req := authedRequest(t, tt.method, tt.target, body, uuid.Must(uuid.NewV7()))
+			for k, v := range tt.path {
+				req.SetPathValue(k, v)
+			}
+			w := httptest.NewRecorder()
+			tt.call(handler)(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRetarget, w.Header().Get("HX-Retarget"))
+			if tt.wantEvents != nil {
+				var events map[string]map[string]string
+				require.NoError(t, json.Unmarshal([]byte(w.Header().Get("HX-Trigger")), &events))
+				assert.Equal(t, tt.wantEvents, events)
+			} else {
+				assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
+			}
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
 
 func TestUnitCalendarHandler_UndoToasts(t *testing.T) {
 	t.Parallel()

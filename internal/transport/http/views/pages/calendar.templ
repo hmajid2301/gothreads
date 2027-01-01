@@ -155,6 +155,7 @@ templ Calendar(view CalendarView) {
 					@htmx:before-cleanup-element.self="$dispatch('htmx:abort')"
 				></div>
 				@builderModal()
+				@planAheadModal()
 			</div>
 		</div>
 	}

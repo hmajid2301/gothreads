@@ -47,6 +47,10 @@ func isUndo(r *http.Request) bool {
 
 func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Request, change entryChange) {
 	ctx := r.Context()
+	if isPlanAhead(r) {
+		h.renderPlanAheadChange(w, r, change)
+		return
+	}
 	entries, err := h.calendar.GetEntries(ctx, change.day)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to reload calendar entries", slog.Any("error", err))
@@ -72,6 +76,19 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 	templ.Handler(templ.Join(paneView, pages.DayCell(cell), toast)).ServeHTTP(w, r)
 }
 
+// Plan ahead changes can target any date, so the editor only reloads itself when the event names its date.
+func (h *CalendarHandler) renderPlanAheadChange(w http.ResponseWriter, r *http.Request, change entryChange) {
+	setTrigger(r.Context(), w, triggerInput{header: "HX-Trigger", events: map[string]any{
+		calendarDayChanged:       map[string]string{"target": "body"},
+		calendarPlanAheadChanged: map[string]string{"target": "body", "date": change.day.Format(time.DateOnly)},
+	}})
+	toast := components.Toast(change.toast, components.ToastSuccess)
+	if change.undo != nil {
+		toast = components.ToastWithAction(change.toast, components.ToastSuccess, *change.undo)
+	}
+	templ.Handler(toast).ServeHTTP(w, r)
+}
+
 func undoAction(url string) *components.ToastAction {
 	return &components.ToastAction{Label: "Undo", DeleteURL: url}
 }
@@ -95,7 +112,11 @@ func (h *CalendarHandler) AddEntries(w http.ResponseWriter, r *http.Request) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 			return
 		}
-		w.Header().Set("HX-Retarget", "#day-pane-errors")
+		target := "#day-pane-errors"
+		if isPlanAhead(r) {
+			target = "#plan-picker-errors"
+		}
+		w.Header().Set("HX-Retarget", target)
 		w.Header().Set("HX-Reswap", "innerHTML")
 		templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
 		return
@@ -147,7 +168,11 @@ func (h *CalendarHandler) AddEntries(w http.ResponseWriter, r *http.Request) {
 	}
 	change := entryChange{day: day, cutoff: cutoff, toast: addEntriesToast(added, skipped)}
 	if len(added) == 1 {
-		change.undo = undoAction(pages.UndoEntryURL(day, isWeekView(r), added[0].ID, ""))
+		undo := pages.UndoEntryURL(day, isWeekView(r), added[0].ID, "")
+		if isPlanAhead(r) {
+			undo = pages.PlanAheadUndoURL(undo)
+		}
+		change.undo = undoAction(undo)
 	}
 	h.renderEntryChange(w, r, change)
 }

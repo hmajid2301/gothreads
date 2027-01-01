@@ -29,11 +29,16 @@ func (h *CalendarHandler) ShowDayOutfits(w http.ResponseWriter, r *http.Request)
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
 		return
 	}
-	in := pages.DayPaneInput{Day: day, Week: isWeekView(r), Panel: isPanel(r), Entries: entries}
+	in := pages.DayPaneInput{Day: day, Week: isWeekView(r), Panel: isPanel(r), PlanAhead: isPlanAhead(r), Entries: entries}
 	in, err = h.dayPicker(ctx, r.URL.Query(), in)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to browse outfits for the day picker", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
+		return
+	}
+	if in.PlanAhead && r.Header.Get("HX-Target") == pages.PlanPickerID {
+		try := uuid.FromStringOrNil(r.URL.Query().Get("try"))
+		templ.Handler(pages.PlanAheadPicker(pages.PlanAheadPickerInput{Pane: in, Try: try})).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(pages.DayPickerResults(in)).ServeHTTP(w, r)

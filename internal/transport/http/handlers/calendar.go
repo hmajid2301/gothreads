@@ -63,8 +63,9 @@ type CalendarOccasions interface {
 }
 
 const (
-	calendarDayChanged = "calendar-day-changed"
-	calendarDaysFilled = "calendar-days-filled"
+	calendarDayChanged       = "calendar-day-changed"
+	calendarDaysFilled       = "calendar-days-filled"
+	calendarPlanAheadChanged = "calendar-plan-ahead-changed"
 )
 
 const forecastWindowDays = 7
@@ -944,6 +945,10 @@ func isWeekView(r *http.Request) bool {
 
 func isPanel(r *http.Request) bool {
 	return r.URL.Query().Get("panel") == "1"
+}
+
+func isPlanAhead(r *http.Request) bool {
+	return r.URL.Query().Get("plan_ahead") == "1"
 }
 
 func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {

@@ -67,7 +67,22 @@ func entryMutationURL(day time.Time, week bool, id uuid.UUID, suffix string) str
 }
 
 func (in DayPaneInput) query() string {
+	if in.PlanAhead {
+		return "?plan_ahead=1"
+	}
 	return paneQuery(in.Week, in.Panel)
+}
+
+func PlanAheadUndoURL(undo string) string {
+	return fmt.Sprintf("%s&plan_ahead=1", undo)
+}
+
+func planAheadPickerURL(day time.Time, try uuid.UUID) string {
+	u := fmt.Sprintf("/calendar/days/%s/outfits?plan_ahead=1", day.Format(time.DateOnly))
+	if try == uuid.Nil {
+		return u
+	}
+	return fmt.Sprintf("%s&try=%s", u, try)
 }
 
 func (in DayPaneInput) entryURL(id uuid.UUID, suffix string) string {

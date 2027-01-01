@@ -32,19 +32,39 @@ const (
 	pickerPickFrom = 3
 )
 
-const pickerFormID = "day-picker-filters"
+const PlanPickerID = "calendar-plan-picker"
 
-const pickerResultsID = "day-picker-results"
+func (in DayPaneInput) pickerPrefix() string {
+	if in.PlanAhead {
+		return "plan-picker"
+	}
+	return "day-picker"
+}
+
+func (in DayPaneInput) pickerFormID() string {
+	return fmt.Sprintf("%s-filters", in.pickerPrefix())
+}
+
+func (in DayPaneInput) pickerResultsID() string {
+	return fmt.Sprintf("%s-results", in.pickerPrefix())
+}
+
+func (in DayPaneInput) pickerSearchID() string {
+	return fmt.Sprintf("%s-q", in.pickerPrefix())
+}
+
+func (in DayPaneInput) entryPostAttrs() templ.Attributes {
+	if in.PlanAhead {
+		return templ.Attributes{"hx-swap": "none", "data-plan-submit": true}
+	}
+	return templ.Attributes{"hx-target": dayPaneTarget, "hx-swap": "innerHTML"}
+}
 
 // htmx sends every filter value; repeated keys (tags) become arrays so the calendar can resend them.
 const pickerFiltersEvent = "if ($event.detail.verb === 'get') $dispatch('picker-filters', Object.fromEntries([...new Set($event.detail.formData.keys())].map(k => [k, $event.detail.formData.getAll(k)])))"
 
-func CalendarDayOutfitsURL(day time.Time, week, panel bool) string {
-	return fmt.Sprintf("/calendar/days/%s/outfits%s", day.Format(time.DateOnly), paneQuery(week, panel))
-}
-
 func (in DayPaneInput) outfitsURL() string {
-	return CalendarDayOutfitsURL(in.Day, in.Week, in.Panel)
+	return fmt.Sprintf("/calendar/days/%s/outfits%s", in.Day.Format(time.DateOnly), in.query())
 }
 
 func (in DayPaneInput) options() []service.Outfit {
@@ -213,18 +233,24 @@ func lastWornTone(o service.Outfit, day time.Time) string {
 const dayFilterChipClass = "border-border bg-card text-foreground hover:bg-surface has-checked:bg-secondary has-checked:text-ink has-focus-visible:ring-primary-strong inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-xs font-semibold has-focus-visible:ring-2 md:py-1"
 
 templ dayPicker(in DayPaneInput) {
-	<div data-day-picker @htmx:config-request={ pickerFiltersEvent } class="flex flex-col gap-2">
+	<div
+		data-day-picker
+		if !in.PlanAhead {
+			@htmx:config-request={ pickerFiltersEvent }
+		}
+		class="flex flex-col gap-2"
+	>
 		<form
-			id={ pickerFormID }
+			id={ in.pickerFormID() }
 			role="search"
 			hx-get={ in.outfitsURL() }
-			hx-target={ fmt.Sprintf("#%s", pickerResultsID) }
+			hx-target={ fmt.Sprintf("#%s", in.pickerResultsID()) }
 			hx-swap="innerHTML"
 			hx-sync="this:replace"
-			hx-trigger={ fmt.Sprintf("input changed delay:250ms from:#day-picker-q, change from:#%s, submit", pickerResultsID) }
+			hx-trigger={ fmt.Sprintf("input changed delay:250ms from:#%s, change from:#%s, submit", in.pickerSearchID(), in.pickerResultsID()) }
 		>
 			<input
-				id="day-picker-q"
+				id={ in.pickerSearchID() }
 				type="search"
 				name="q"
 				value={ in.Picker.Filter.Q }
@@ -235,7 +261,7 @@ templ dayPicker(in DayPaneInput) {
 				class="border-border bg-card text-foreground shadow-inset focus:ring-primary-strong w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 			/>
 		</form>
-		<div id={ pickerResultsID } aria-live="polite">
+		<div id={ in.pickerResultsID() } aria-live="polite">
 			@DayPickerResults(in)
 		</div>
 	</div>
@@ -247,7 +273,7 @@ templ DayPickerResults(in DayPaneInput) {
 	<div x-data="{ more: false }" class="flex flex-col gap-2">
 		if hint, ok := p.tagHint(); ok {
 			<label data-tag-hint class="border-border bg-highlight text-ink has-focus-visible:ring-primary-strong flex cursor-pointer items-center gap-2 rounded-xl border-2 border-dashed px-3 py-1.5 text-sm font-semibold has-focus-visible:ring-2">
-				<input type="checkbox" form={ pickerFormID } name="tag" value={ hint.Tag } @change="$refs.search.value = ''" class="sr-only"/>
+				<input type="checkbox" form={ in.pickerFormID() } name="tag" value={ hint.Tag } @change="$refs.search.value = ''" class="sr-only"/>
 				Filter by
 				<span class="border-border bg-card text-foreground rounded-full border-2 px-2 text-xs">{ fmt.Sprintf("#%s", hint.Tag) }</span>
 				<span class="ml-auto text-xs font-medium">{ outfitCount(hint.N) }</span>
@@ -256,14 +282,14 @@ templ DayPickerResults(in DayPaneInput) {
 		<div role="group" aria-label="Filter outfits" class="flex flex-wrap gap-1.5">
 			if c := p.activeCollection(); c != nil {
 				<label class={ dayFilterChipClass }>
-					<input type="checkbox" form={ pickerFormID } name="collection" value={ c.ID.String() } checked class="sr-only"/>
+					<input type="checkbox" form={ in.pickerFormID() } name="collection" value={ c.ID.String() } checked class="sr-only"/>
 					<span aria-hidden="true">▤</span> { c.Name } <span aria-hidden="true">✕</span>
 				</label>
 			}
-			@dayFilterChip(dayFilterChipInput{Name: "fav", Value: "1", Label: "★ Favourites", N: p.Counts.Favourites, On: p.Filter.Favourite})
-			@dayFilterChip(dayFilterChipInput{Name: "notworn", Value: "1", Label: "Not worn lately", N: p.Counts.NotWornLately, On: p.Filter.NotWornLately})
+			@dayFilterChip(dayFilterChipInput{Form: in.pickerFormID(), Name: "fav", Value: "1", Label: "★ Favourites", N: p.Counts.Favourites, On: p.Filter.Favourite})
+			@dayFilterChip(dayFilterChipInput{Form: in.pickerFormID(), Name: "notworn", Value: "1", Label: "Not worn lately", N: p.Counts.NotWornLately, On: p.Filter.NotWornLately})
 			for _, tag := range p.shownTags() {
-				@dayFilterChip(dayFilterChipInput{Name: "tag", Value: tag, Label: tagLabel(tag), N: p.tagCount(tag), On: slices.Contains(p.Filter.Tags, tag)})
+				@dayFilterChip(dayFilterChipInput{Form: in.pickerFormID(), Name: "tag", Value: tag, Label: tagLabel(tag), N: p.tagCount(tag), On: slices.Contains(p.Filter.Tags, tag)})
 			}
 			if more := p.moreTags(); len(more) > 0 {
 				<button
@@ -279,7 +305,7 @@ templ DayPickerResults(in DayPaneInput) {
 		if more := p.moreTags(); len(more) > 0 {
 			<div data-more-tags x-show="more" x-cloak class="bg-surface flex flex-wrap gap-1.5 rounded-xl p-2">
 				for _, tc := range more {
-					@dayFilterChip(dayFilterChipInput{Name: "tag", Value: tc.Tag, Label: tagLabel(tc.Tag), N: tc.N})
+					@dayFilterChip(dayFilterChipInput{Form: in.pickerFormID(), Name: "tag", Value: tc.Tag, Label: tagLabel(tc.Tag), N: tc.N})
 				}
 			</div>
 		}
@@ -291,7 +317,7 @@ templ DayPickerResults(in DayPaneInput) {
 				<button
 					type="button"
 					hx-get={ in.outfitsURL() }
-					hx-target={ fmt.Sprintf("#%s", pickerResultsID) }
+					hx-target={ fmt.Sprintf("#%s", in.pickerResultsID()) }
 					hx-swap="innerHTML"
 					@click="$refs.search.value = ''"
 					class="text-foreground ml-auto cursor-pointer font-semibold underline underline-offset-2"
@@ -304,8 +330,7 @@ templ DayPickerResults(in DayPaneInput) {
 				data-pick-one
 				hx-post={ in.entriesURL() }
 				:hx-vals={ pickedVals(in.Day, pick.ID) }
-				hx-target={ dayPaneTarget }
-				hx-swap="innerHTML"
+				{ in.entryPostAttrs()... }
 				class="border-border bg-accent-light text-ink hover:bg-accent flex w-full cursor-pointer items-center gap-3 rounded-2xl border-3 px-3 py-2 text-left shadow-sm"
 			>
 				<span aria-hidden="true" class="text-xl">🎲</span>
@@ -322,7 +347,7 @@ templ DayPickerResults(in DayPaneInput) {
 			for k, row := range rows {
 				if row.Collection != nil {
 					<li x-show={ fmt.Sprintf("all || %d < %d", k, pickerShown) } x-cloak data-collection={ row.Collection.Name }>
-						@dayPickerStack(row)
+						@dayPickerStack(in, row)
 					</li>
 				} else {
 					<li x-show={ fmt.Sprintf("all || %d < %d", k, pickerShown) } x-cloak data-name={ row.Outfit.Name }>
@@ -338,6 +363,7 @@ templ DayPickerResults(in DayPaneInput) {
 }
 
 type dayFilterChipInput struct {
+	Form  string
 	Name  string
 	Value string
 	Label string
@@ -347,7 +373,7 @@ type dayFilterChipInput struct {
 
 templ dayFilterChip(in dayFilterChipInput) {
 	<label class={ dayFilterChipClass }>
-		<input type="checkbox" form={ pickerFormID } name={ in.Name } value={ in.Value } checked?={ in.On } class="sr-only"/>
+		<input type="checkbox" form={ in.Form } name={ in.Name } value={ in.Value } checked?={ in.On } class="sr-only"/>
 		{ in.Label }
 		<span class="font-medium opacity-70">{ fmt.Sprint(in.N) }</span>
 	</label>
@@ -374,9 +400,9 @@ templ dayPickerCard(in DayPaneInput, o service.Outfit) {
 	</button>
 }
 
-templ dayPickerStack(row dayPickerRow) {
+templ dayPickerStack(in DayPaneInput, row dayPickerRow) {
 	<label class="border-border bg-surface text-foreground shadow-stack has-focus-visible:ring-primary-strong relative flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-xl border-2 p-1.5 text-left has-focus-visible:ring-2">
-		<input type="checkbox" form={ pickerFormID } name="collection" value={ row.Collection.ID.String() } class="sr-only"/>
+		<input type="checkbox" form={ in.pickerFormID() } name="collection" value={ row.Collection.ID.String() } class="sr-only"/>
 		@components.OutfitCollage(components.OutfitCollageInput{Items: row.Members[0].Items, Compact: true})
 		<span class="text-2xs w-full truncate leading-tight font-bold">{ row.Collection.Name }</span>
 		<span class="text-muted-foreground text-3xs truncate font-semibold">{ fmt.Sprintf("%s ›", outfitCount(len(row.Members))) }</span>

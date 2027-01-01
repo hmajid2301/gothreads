@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -59,7 +60,7 @@ func TestUnitCalendarPlanAhead(t *testing.T) {
 
 	today := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 	trip := uuid.Must(uuid.NewV7())
-	try := service.OutfitSuggestion{Outfit: service.Outfit{Name: "Airport Comfy"}, Reason: "Last worn 63 days ago"}
+	try := service.OutfitSuggestion{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Airport Comfy"}, Reason: "Last worn 63 days ago"}
 
 	tests := []struct {
 		name   string
@@ -75,8 +76,10 @@ func TestUnitCalendarPlanAhead(t *testing.T) {
 				`data-plan-ahead-date="2026-12-31"`, `data-plan-ahead-date="2027-01-01"`, `data-plan-ahead-date="2027-01-02"`,
 				`href="/calendar?day=2027-01-01"`, `hx-get="/calendar?day=2027-01-01"`, `hx-target="#calendar-page"`, `hx-push-url="true"`,
 				">Today</span>", "Friday 1 January",
+				`id="plan-ahead-pick-2027-01-01"`, "data-plan-ahead-open", `hx-get="/calendar/days/2027-01-01/outfits?plan_ahead=1"`,
+				`hx-target="#calendar-plan-picker"`, `aria-label="Pick outfit for Friday 1 January"`, ">Pick outfit</button>",
 			},
-			absent: []string{"hx-swap-oob", "data-plan-ahead-try", "hx-post", "<button"},
+			absent: []string{"hx-swap-oob", "data-plan-ahead-try", "hx-post", "try="},
 		},
 		{
 			name: "only a date with an exact try shows it",
@@ -84,7 +87,11 @@ func TestUnitCalendarPlanAhead(t *testing.T) {
 				"2027-01-01": try,
 				"2027-01-02": {Outfit: service.Outfit{Name: "Covered Day"}},
 			}},
-			want:   []string{"data-plan-ahead-try", "Airport Comfy", "Last worn 63 days ago", `data-plan-ahead-date="2027-01-03"`},
+			want: []string{
+				"data-plan-ahead-try", "Airport Comfy", "Last worn 63 days ago", `data-plan-ahead-date="2027-01-03"`,
+				`id="plan-ahead-try-2027-01-01"`, fmt.Sprintf(`hx-get="/calendar/days/2027-01-01/outfits?plan_ahead=1&amp;try=%s"`, try.Outfit.ID),
+				`aria-label="Plan Airport Comfy for Friday 1 January"`, `aria-label="Pick outfit for Friday 1 January"`,
+			},
 			absent: []string{"Covered Day", `data-plan-ahead-date="2027-01-02"`},
 		},
 		{
@@ -136,6 +143,26 @@ func TestUnitCalendarPlanAheadOOB(t *testing.T) {
 
 	assert.NotContains(t, page, "hx-swap-oob")
 	assert.Contains(t, summary, `hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-12-28&#39;] #calendar-plan-ahead"`)
+}
+
+func TestUnitCalendarPlanAheadModal(t *testing.T) {
+	t.Parallel()
+
+	monday := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	selected := monday.AddDate(0, 0, 3)
+	view := CalendarView{Anchor: monday, Selected: selected, Today: selected, Grid: WeekGrid(monday)}
+	view.Month = CalendarMonthInput{Month: monday, Week: monday, Today: selected}
+	view.PlanAhead = CalendarPlanAheadInput{Today: selected}
+
+	var buf strings.Builder
+	require.NoError(t, Calendar(view).Render(t.Context(), &buf))
+	page := buf.String()
+
+	assert.Equal(t, 1, strings.Count(page, `id="calendar-plan-picker"`))
+	assert.Equal(t, 1, strings.Count(page, `id="day-editor"`))
+	assert.Equal(t, 1, strings.Count(page, `aria-labelledby="calendar-plan-picker-title"`), "one planning dialog, named by its date heading")
+	assert.True(t, strings.Contains(page, "calendar-plan-ahead-changed[detail.date === &#39;2026-12-31&#39;] from:body"), "the editor reloads only for its own date")
+	assert.False(t, strings.Contains(page, "calendar-plan-ahead-changed from:body"), "no unfiltered plan ahead listener")
 }
 
 func renderPlanAhead(t *testing.T, in CalendarPlanAheadInput) string {

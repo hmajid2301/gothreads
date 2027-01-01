@@ -5,6 +5,11 @@ import (
 	"time"
 )
 
+func editorReloadTrigger(day time.Time) string {
+	date := day.Format(time.DateOnly)
+	return fmt.Sprintf("load, day-editor-close from:body, calendar-days-filled[detail.dates.includes('%s')] from:body, calendar-plan-ahead-changed[detail.date === '%s'] from:body", date, date)
+}
+
 func railEditorColumn(index int) string {
 	return [...]string{"lg:col-start-1", "lg:col-start-2", "lg:col-start-3", "lg:col-start-4", "lg:col-start-5", "lg:col-start-6", "lg:col-start-7"}[index]
 }
@@ -31,7 +36,7 @@ templ calendarRail(view CalendarView) {
 				<div
 					hidden
 					hx-get={ CalendarDayEditorURL(day, true) }
-					hx-trigger={ fmt.Sprintf("load, day-editor-close from:body, calendar-days-filled[detail.dates.includes('%s')] from:body", day.Format(time.DateOnly)) }
+					hx-trigger={ editorReloadTrigger(day) }
 					:hx-vals={ dayEditorVals }
 					hx-target="#day-editor"
 					hx-sync="this:replace"

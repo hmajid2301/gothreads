@@ -1,9 +1,85 @@
 package pages
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
 )
+
+func planAheadOpenAttrs(day time.Time, try uuid.UUID) templ.Attributes {
+	return templ.Attributes{
+		"hx-get":    planAheadPickerURL(day, try),
+		"hx-target": fmt.Sprintf("#%s", PlanPickerID),
+		"hx-swap":   "innerHTML",
+		"hx-sync":   fmt.Sprintf("#%s:replace", PlanPickerID),
+	}
+}
+
+type PlanAheadPickerInput struct {
+	Pane DayPaneInput
+	Try  uuid.UUID
+}
+
+func (in PlanAheadPickerInput) suggestion() *service.Outfit {
+	if in.Try == uuid.Nil {
+		return nil
+	}
+	for _, o := range in.Pane.options() {
+		if o.ID == in.Try {
+			return &o
+		}
+	}
+	return nil
+}
+
+func (in PlanAheadPickerInput) xData() string {
+	picked := []string{}
+	if s := in.suggestion(); s != nil {
+		picked = append(picked, s.ID.String())
+	}
+	b, _ := json.Marshal(picked)
+	return fmt.Sprintf("{ picked: %s, all: false }", b)
+}
+
+const planAheadModalXData = `{
+	launcher: '',
+	returnedTo: null,
+	toastHome: null,
+	afterSwap(event) {
+		const dialog = this.$refs.dialog;
+		if (event.detail.target !== this.$refs.body || event.detail.xhr.status >= 400 || dialog.open) return;
+		this.launcher = event.detail.requestConfig.elt.id;
+		const toast = dialog.ownerDocument.getElementById('toast-container');
+		this.toastHome = toast?.parentElement ?? null;
+		dialog.showModal();
+		if (toast) dialog.append(toast);
+	},
+	afterRequest(event) {
+		if (event.detail.successful && event.detail.elt.hasAttribute('data-plan-submit')) this.close();
+	},
+	close() {
+		if (this.$refs.dialog.open) this.$refs.dialog.close();
+	},
+	closed() {
+		const toast = this.$root.ownerDocument.getElementById('toast-container');
+		if (toast && this.toastHome?.isConnected) this.toastHome.append(toast);
+		this.$refs.body.replaceChildren();
+		this.restoreFocus();
+	},
+	restoreFocus() {
+		const page = this.$root.ownerDocument;
+		this.returnedTo = page.getElementById(this.launcher) || page.querySelector('#calendar-plan-ahead [data-plan-ahead-open]');
+		this.returnedTo?.focus();
+	},
+	afterSettle() {
+		const page = this.$root.ownerDocument;
+		if (this.returnedTo && !this.returnedTo.isConnected && page.activeElement === page.body) this.restoreFocus();
+	},
+}`
 
 templ CalendarPlanAhead(in CalendarPlanAheadInput) {
 	<section
@@ -56,5 +132,84 @@ templ planAheadRow(in CalendarPlanAheadInput, day time.Time) {
 				@calendarTripChip(trip)
 			</span>
 		}
+		<div class="flex flex-wrap gap-2">
+			if try := in.tryOn(day); try != nil {
+				<button
+					type="button"
+					id={ fmt.Sprintf("plan-ahead-try-%s", day.Format(time.DateOnly)) }
+					data-plan-ahead-open
+					{ planAheadOpenAttrs(day, try.Outfit.ID)... }
+					aria-label={ fmt.Sprintf("Plan %s for %s", try.Outfit.Name, day.Format("Monday 2 January")) }
+					class="bg-primary text-ink border-border hover:bg-primary-hover cursor-pointer rounded-full border-2 px-3 py-1.5 text-xs font-bold shadow-sm"
+				>Plan it</button>
+			}
+			<button
+				type="button"
+				id={ fmt.Sprintf("plan-ahead-pick-%s", day.Format(time.DateOnly)) }
+				data-plan-ahead-open
+				{ planAheadOpenAttrs(day, uuid.Nil)... }
+				aria-label={ fmt.Sprintf("Pick outfit for %s", day.Format("Monday 2 January")) }
+				class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1.5 text-xs font-semibold shadow-sm"
+			>Pick outfit</button>
+		</div>
 	</li>
+}
+
+templ planAheadModal() {
+	<div
+		x-data={ planAheadModalXData }
+		@htmx:after-swap.window="afterSwap($event)"
+		@htmx:after-settle.window="afterSettle()"
+		@focusin.window="if (returnedTo && $event.target !== returnedTo) returnedTo = null"
+	>
+		<dialog
+			x-ref="dialog"
+			aria-labelledby="calendar-plan-picker-title"
+			@close="closed()"
+			@click.self="close()"
+			@htmx:after-request="afterRequest($event)"
+			class="backdrop:bg-scrim fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+		>
+			<div class="border-border bg-card shadow-raised md:rounded-card fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto overscroll-contain rounded-t-card border-3 p-5 md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-full md:max-w-xl md:-translate-x-1/2 md:-translate-y-1/2">
+				<button type="button" @click="close()" aria-label="Close" class="text-muted-foreground hover:text-foreground hover:bg-surface absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg md:h-8 md:w-8">✕</button>
+				<div id={ PlanPickerID } x-ref="body"></div>
+			</div>
+		</dialog>
+	</div>
+}
+
+templ PlanAheadPicker(in PlanAheadPickerInput) {
+	{{ pane := in.Pane }}
+	{{ choosable := len(pane.Outfits) > 0 || pane.Picker.filtered() }}
+	<div x-data={ in.xData() } class="flex flex-col gap-3">
+		<header class="pr-10">
+			<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">Plan ahead</p>
+			<h2 id="calendar-plan-picker-title" class="text-foreground text-2xl leading-tight font-bold">{ fmt.Sprintf("Pick an outfit for %s", pane.Day.Format("Monday 2 January")) }</h2>
+		</header>
+		if s := in.suggestion(); s != nil {
+			<p data-plan-ahead-suggestion class="border-border bg-highlight text-ink rounded-xl border-2 px-3 py-2 text-sm">
+				Suggested: <b class="font-semibold">{ s.Name }</b> is ticked. Pick a different outfit if you like.
+			</p>
+		}
+		if choosable {
+			@dayPicker(pane)
+		} else {
+			<p class="text-muted-foreground text-sm">You have no outfits yet.</p>
+		}
+		<div id="plan-picker-errors" aria-live="polite"></div>
+		<div class="flex gap-2">
+			<button type="button" @click="close()" class="border-border bg-card text-foreground hover:bg-surface rounded-btn shadow-btn cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold">Cancel</button>
+			if choosable {
+				<button
+					type="button"
+					hx-post={ pane.entriesURL() }
+					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: picked, today })", pane.Day.Format(time.DateOnly)) }
+					{ pane.entryPostAttrs()... }
+					:disabled="picked.length === 0"
+					x-text={ fmt.Sprintf("%q + (picked.length ? ' (' + picked.length + ')' : '')", pane.submitLabel()) }
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover flex-1 cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+				>{ pane.submitLabel() }</button>
+			}
+		</div>
+	</div>
 }

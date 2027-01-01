@@ -265,6 +265,7 @@ func TestUnitItemTabs(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear", Fit: service.ItemFit{Level: service.FitWell}}
 	check := service.FitCheck{ID: uuid.Must(uuid.NewV7()), Tip: "Sleeves a touch long", CreatedAt: time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)}
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name         string
@@ -306,9 +307,9 @@ func TestUnitItemTabs(t *testing.T) {
 			notInBody:  []string{"<!doctype html>", `id="fit"`},
 		},
 		{
-			name: "history keeps a month of this year", target: fmt.Sprintf("/items/x?tab=history&month=%s", clock.Today(t.Context()).Format("2006-01")),
+			name: "history keeps a month of this year", target: fmt.Sprintf("/items/x?tab=history&month=%s", now.Format("2006-01")),
 			htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
-			wantInBody: []string{fmt.Sprintf(`name="month" value="%s"`, clock.Today(t.Context()).Format("2006-01"))},
+			wantInBody: []string{fmt.Sprintf(`name="month" value="%s"`, now.Format("2006-01"))},
 		},
 		{
 			name: "history drops a month outside this year", target: "/items/x?tab=history&month=2020-01", htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
@@ -337,6 +338,7 @@ func TestUnitItemTabs(t *testing.T) {
 			h := handlers.NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), items).WithFit(fit)
 
 			req := authedRequest(t, http.MethodGet, tt.target, nil, userID)
+			req = req.WithContext(clock.WithNow(req.Context(), now))
 			req.SetPathValue("id", itemID.String())
 			if tt.htmxTarget != "" {
 				req.Header.Set("HX-Request", "true")

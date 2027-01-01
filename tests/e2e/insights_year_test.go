@@ -126,7 +126,7 @@ func TestE2EInsightsYear_LinkFromInsights(t *testing.T) {
 
 func TestE2EInsightsYear_WeatherChapter(t *testing.T) {
 	t.Parallel()
-	year := time.Now().UTC().Year() - 1
+	year := weatherReviewYear()
 
 	email := uniqueEmail("insights-year-weather@example.com")
 	page := setupTestWithLogin(t, email)
@@ -161,7 +161,7 @@ func TestE2EInsightsYear_WeatherChapter(t *testing.T) {
 
 func TestE2EInsightsYear_WeatherNeedsThreeDays(t *testing.T) {
 	t.Parallel()
-	year := time.Now().UTC().Year() - 1
+	year := weatherReviewYear()
 
 	email := uniqueEmail("insights-year-weather-sparse@example.com")
 	page := setupTestWithLogin(t, email)
@@ -182,6 +182,11 @@ func TestE2EInsightsYear_WeatherNeedsThreeDays(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("[data-chapter-bar] a[href=\"#weather\"]")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(page.Locator("[data-weather-line]")).ToHaveText("You’re a 9° man."))
 	require.NoError(t, expect.Locator(page.Locator("[data-weather-coverage]")).ToHaveText("Weather for 3 of 4 logged days."))
+}
+
+// seedUser logs wears up to 75 days back, which land in last year during the first months of a year.
+func weatherReviewYear() int {
+	return time.Now().UTC().Year() - 2
 }
 
 func reviewWeatherDays(year int) []time.Time {

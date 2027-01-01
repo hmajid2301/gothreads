@@ -86,8 +86,12 @@ func TestE2EPWALogoutClearsOfflineQueue(t *testing.T) {
 
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("pwa-queue-logout@example.com"))
 	gotoAndWait(t, page, webappURL+"/quick")
-	waitForPromise(t, page, `() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`, "service worker did not take control")
-	_, err := page.Evaluate(`() => new Promise((resolve, reject) => {
+	waitForPromise(t, page, `() => navigator.serviceWorker.ready.then(() => true)`, "service worker did not become ready")
+	gotoAndWait(t, page, webappURL+"/quick")
+	controlled, err := page.Evaluate(`() => !!navigator.serviceWorker.controller`)
+	require.NoError(t, err)
+	require.Equal(t, true, controlled, "page is controlled before queueing")
+	_, err = page.Evaluate(`() => new Promise((resolve, reject) => {
 		const open = indexedDB.open("gothreads-offline", 1);
 		open.onupgradeneeded = () => open.result.createObjectStore("quick-wear", { keyPath: "key" });
 		open.onerror = () => reject(open.error);

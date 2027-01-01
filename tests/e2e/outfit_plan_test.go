@@ -8,6 +8,8 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/transport/http/views/pages"
 )
 
 func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
@@ -34,7 +36,7 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned Ahead"))
 	require.NoError(t, expect.Locator(cell.Locator("[data-planned]")).ToHaveCount(1))
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/calendar\?date=%s$`, day.Format(time.DateOnly)))))
+	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+pages.CalendarDayLink(day)))
 }
 
 func TestE2EOutfitBuilderReuseForFutureDay(t *testing.T) {

@@ -96,5 +96,9 @@ func TestE2EItemHistoryWearGridFitsPhone(t *testing.T) {
 }
 
 func gridDayLabel(offset int) *regexp.Regexp {
-	return regexp.MustCompile(fmt.Sprintf(`^%s,`, regexp.QuoteMeta(utcDay(offset).Format("Mon 2 Jan"))))
+	day, layout := utcDay(offset), "Mon 2 Jan"
+	if day.Year() != utcDay(0).Year() {
+		layout = "Mon 2 Jan 2006"
+	}
+	return regexp.MustCompile(fmt.Sprintf(`^%s,`, regexp.QuoteMeta(day.Format(layout))))
 }

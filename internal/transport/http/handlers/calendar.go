@@ -807,6 +807,10 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 		h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.Context(), r.FormValue("today")), toast: toast})
 		return
 	}
+	if isPlanAhead(r) {
+		h.renderPlanAheadChange(w, r, entryChange{day: day, toast: "Day cleared"})
+		return
+	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: clock.Today(ctx), OOB: true, Trip: h.tripOn(ctx, day)}),

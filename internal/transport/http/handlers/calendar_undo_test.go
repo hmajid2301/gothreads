@@ -84,6 +84,20 @@ func TestUnitCalendarHandler_PlanAheadEntryChange(t *testing.T) {
 			missing:    []string{"day-editor", fmt.Sprintf(`id="day-%s"`, date), ">Undo</button>"},
 		},
 		{
+			name:   "clearing the whole date in plan ahead returns the toast and events without a cell swap",
+			method: http.MethodDelete,
+			target: fmt.Sprintf("/calendar/days/%s?plan_ahead=1", date),
+			path:   map[string]string{"date": date},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearOutfitDay(mock.Anything, offWeek).Return(nil).Once()
+			},
+			call:       func(h *handlers.CalendarHandler) http.HandlerFunc { return h.ClearDay },
+			wantStatus: http.StatusOK,
+			wantEvents: planEvents,
+			want:       []string{"Day cleared"},
+			missing:    []string{"day-editor", fmt.Sprintf(`id="day-%s"`, date), "hx-swap-oob=\"outerHTML"},
+		},
+		{
 			name:   "the editor's own undo still refreshes the editor",
 			method: http.MethodDelete,
 			target: fmt.Sprintf("/calendar/days/%s/entries/%s?panel=1&view=week&undo=1", date, entryID),

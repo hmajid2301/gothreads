@@ -164,6 +164,7 @@ func TestUnitCalendarPlanAheadModal(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(page, `aria-labelledby="calendar-plan-picker-title"`), "one planning dialog, named by its date heading")
 	assert.True(t, strings.Contains(page, "calendar-plan-ahead-changed[detail.date === &#39;2026-12-31&#39;] from:body"), "the editor reloads only for its own date")
 	assert.False(t, strings.Contains(page, "calendar-plan-ahead-changed from:body"), "no unfiltered plan ahead listener")
+	assert.Contains(t, page, "htmx.trigger(filters, &#39;htmx:abort&#39;);\n\t\tthis.$refs.body.replaceChildren()", "closing aborts a pending filter request before clearing the picker")
 }
 
 func renderPlanAhead(t *testing.T, in CalendarPlanAheadInput) string {

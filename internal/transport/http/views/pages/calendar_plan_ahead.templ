@@ -68,6 +68,8 @@ const planAheadModalXData = `{
 	closed() {
 		const toast = this.$root.ownerDocument.getElementById('toast-container');
 		if (toast && this.toastHome?.isConnected) this.toastHome.append(toast);
+		const filters = this.$root.ownerDocument.getElementById('plan-picker-filters');
+		if (filters) htmx.trigger(filters, 'htmx:abort');
 		this.$refs.body.replaceChildren();
 		this.restoreFocus();
 	},

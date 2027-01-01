@@ -34,6 +34,12 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 	markEditor(t, page)
 	row := page.Locator(fmt.Sprintf(`#calendar-plan-ahead [data-plan-ahead-date=%q]`, targetDate))
 	require.NoError(t, expect.Locator(row).ToHaveCount(1))
+	showMonth(t, page, target)
+	marker := page.Locator(fmt.Sprintf(`#calendar-month a[data-month-day=%q]`, targetDate))
+	targetLabel := "Show " + target.Format("Monday 2 January")
+	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel))
+	gopher := page.Locator("#calendar-gopher")
+	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(target))).ToHaveCount(0))
 
 	launcher := page.Locator("#plan-ahead-pick-" + targetDate)
 	require.NoError(t, launcher.Click())
@@ -56,6 +62,9 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 	waitForCalendarIdle(t, page)
 	requireEditorKept(t, page, "Harbour")
 	require.Equal(t, selectedURL, page.URL())
+	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel+", planned"))
+	require.NoError(t, expect.Locator(page.Locator("#calendar-month-title")).ToHaveText(target.Format("January 2006")))
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", monday.Format(time.DateOnly)))
 
 	tuesday := monday.AddDate(0, 0, 1)
 	require.NoError(t, page.Locator("#"+dayButtonID(tuesday)).Click())
@@ -72,6 +81,8 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 	require.NoError(t, expect.Locator(row).ToHaveCount(1))
 	waitForCalendarIdle(t, page)
 	requireEditorKept(t, page, "Orchard")
+	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel))
+	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", tuesday.Format(time.DateOnly)))
 	require.Equal(t, tuesdayURL, page.URL())
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(tuesday.Format("Monday 2 January")))
 }
@@ -133,6 +144,19 @@ func TestE2ECalendar_PlanAheadTryStartsTicked(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Orchard Knit"))
 	require.NoError(t, expect.Locator(dialog).ToBeHidden())
 	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Orchard Knit"))
+}
+
+func showMonth(t *testing.T, page playwright.Page, day time.Time) {
+	t.Helper()
+
+	title := page.Locator("#calendar-month-title")
+	current, err := title.TextContent()
+	require.NoError(t, err)
+	if current != day.Format("January 2006") {
+		require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next month, " + day.Format("January")}).Click())
+	}
+	require.NoError(t, expect.Locator(title).ToHaveText(day.Format("January 2006")))
+	waitForCalendarIdle(t, page)
 }
 
 func markEditor(t *testing.T, page playwright.Page) {

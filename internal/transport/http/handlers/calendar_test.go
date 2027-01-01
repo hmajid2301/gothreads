@@ -370,15 +370,26 @@ func TestUnitCalendarHandler_Gopher(t *testing.T) {
 		return []service.OutfitDay{first, second}
 	}
 
+	wet := func(day time.Time) []service.OutfitDay {
+		return []service.OutfitDay{{Day: day, OutfitName: "Wet day", Main: true, Items: shell.Items}}
+	}
+	onDay := func(days int) time.Time { return today.AddDate(0, 0, days) }
+	rainOn := func(days int) map[string]service.Weather {
+		return map[string]service.Weather{onDay(days).Format(time.DateOnly): {Code: 61}}
+	}
+	umbrella := `aria-label="Gopher under an umbrella, wearing Yellow Shell"`
+	plain := `aria-label="Gopher wearing Yellow Shell"`
+
 	tests := []struct {
-		name     string
-		path     string
-		days     []service.OutfitDay
-		forecast map[string]service.Weather
-		tries    map[string]service.OutfitSuggestion
-		wantDay  string
-		want     []string
-		absent   []string
+		name        string
+		path        string
+		days        []service.OutfitDay
+		forecast    map[string]service.Weather
+		forecastErr error
+		tries       map[string]service.OutfitSuggestion
+		wantDay     string
+		want        []string
+		absent      []string
 	}{
 		{
 			name: "the summary dresses the selected day in its main outfit", path: "/calendar/summary?date=2026-11-20&day=2026-11-18",
@@ -407,6 +418,26 @@ func TestUnitCalendarHandler_Gopher(t *testing.T) {
 			absent:   []string{"hx-swap-oob"},
 		},
 		{
+			name: "the summary portrait carries the selected date's weather", path: "/calendar/summary?date=2026-11-20&day=2026-11-20",
+			days: wet(today), forecast: rainOn(0), wantDay: "2026-11-20",
+			want: []string{umbrella, `hx-swap-oob="outerHTML:#calendar-gopher[data-calendar-day=&#39;2026-11-20&#39;]"`},
+		},
+		{
+			name: "the last forecast day still gets weather", path: "/calendar/summary?date=2026-12-05&day=2026-12-05",
+			days: wet(onDay(15)), forecast: rainOn(15), wantDay: "2026-12-05",
+			want: []string{umbrella},
+		},
+		{
+			name: "a date past the forecast horizon stays plain", path: "/calendar/summary?date=2026-12-06&day=2026-12-06",
+			days: wet(onDay(16)), forecast: rainOn(16), wantDay: "2026-12-06",
+			want: []string{plain}, absent: []string{"umbrella"},
+		},
+		{
+			name: "a forecast error leaves the portrait plain", path: "/calendar/summary?date=2026-11-20&day=2026-11-20",
+			days: wet(today), forecastErr: assert.AnError, wantDay: "2026-11-20",
+			want: []string{plain}, absent: []string{"umbrella"},
+		},
+		{
 			name: "a suggestion alone does not dress the gopher", path: "/calendar?date=2026-11-20&day=2026-11-21",
 			tries:   map[string]service.OutfitSuggestion{"2026-11-21": {Outfit: service.Outfit{Name: "Try this", Items: []service.Item{{Name: "Suggested Chinos", Category: "Bottoms"}}}}},
 			wantDay: "2026-11-21",
@@ -423,7 +454,7 @@ func TestUnitCalendarHandler_Gopher(t *testing.T) {
 			week := pagesWeek(tt.wantDay)
 			cal.EXPECT().ListRange(mock.Anything, week, week.AddDate(0, 0, 6)).Return(tt.days, nil)
 			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, nil).Maybe()
+			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.forecastErr).Maybe()
 			outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(tt.tries, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7()))

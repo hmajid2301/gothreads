@@ -82,6 +82,21 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 			spans: []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 15), Return: on(12, 18)}},
 		},
 		{
+			name:     "a trip departing on the last forecast day has a card",
+			path:     "/calendar?date=2026-12-05",
+			week:     [2]time.Time{on(11, 30), on(12, 6)},
+			spans:    []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 5), Return: on(12, 7)}},
+			trip:     &service.Trip{ID: upcoming, Settings: service.TripSettings{Destination: "Lisbon", Depart: on(12, 5), Return: on(12, 7), Location: lisbon}},
+			forecast: true,
+			want:     []string{"Lisbon", `href="/trips/` + upcoming.String() + `"`},
+		},
+		{
+			name:  "a trip departing the day after the forecast horizon has no card",
+			path:  "/calendar?date=2026-12-06",
+			week:  [2]time.Time{on(11, 30), on(12, 6)},
+			spans: []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 6), Return: on(12, 8)}},
+		},
+		{
 			name:  "a trip that already ended has no card",
 			path:  "/calendar",
 			week:  [2]time.Time{on(11, 16), on(11, 22)},

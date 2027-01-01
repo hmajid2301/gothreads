@@ -87,9 +87,9 @@ func (s monthStatus) markClass(shown bool) string {
 	case s == monthPlanned:
 		return "border-foreground size-3 rounded-full border-2 border-dashed"
 	case s == monthWorn:
-		return "bg-secondary text-ink border-ink flex size-3 items-center justify-center rounded-full border text-xs leading-none font-bold"
+		return "bg-secondary text-ink border-ink flex size-3 items-center justify-center rounded-full border text-3xs leading-none font-bold"
 	case s == monthAttention:
-		return "bg-highlight text-ink border-ink flex size-3 items-center justify-center rounded-sm border text-xs leading-none font-bold"
+		return "bg-highlight text-ink border-ink flex size-3 items-center justify-center rounded-sm border text-3xs leading-none font-bold"
 	default:
 		return ""
 	}

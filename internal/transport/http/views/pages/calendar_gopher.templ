@@ -30,7 +30,7 @@ func (v CalendarView) gopher(oob bool) CalendarGopherInput {
 	return CalendarGopherInput{Day: v.Selected, Entry: mainEntryOn(v.Days, v.Selected), Weather: v.SelectedWeather, OOB: oob}
 }
 
-// Entries arrive main first, matching the rail; the Main flag wins if a caller reorders them.
+// The Main flag wins over rail order.
 func mainEntryOn(days []service.OutfitDay, day time.Time) *service.OutfitDay {
 	var first *service.OutfitDay
 	for i := range days {

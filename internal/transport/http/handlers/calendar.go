@@ -309,7 +309,6 @@ func overlapsPlanAhead(view pages.CalendarView) bool {
 	return !view.Grid[len(view.Grid)-1].Before(view.Today) && !view.Grid[0].After(horizon)
 }
 
-// The portrait reads the full forecast map by exact date, unlike dayForecast's editor window.
 func portraitHasWeather(view pages.CalendarView) bool {
 	day := view.Selected
 	occupied := slices.ContainsFunc(view.Days, func(d service.OutfitDay) bool { return d.Day.Equal(day) })

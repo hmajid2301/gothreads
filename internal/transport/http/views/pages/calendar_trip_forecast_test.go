@@ -49,6 +49,19 @@ func TestUnitCalendarTripForecast(t *testing.T) {
 			absent: []string{`data-trip-forecast-date="2026-11-19"`, `data-trip-forecast-date="2026-11-20"`, `data-trip-forecast-date="2026-11-23"`, "11°", "31°", "hx-swap-oob"},
 		},
 		{
+			name: "only days inside the forecast horizon are listed",
+			in: pages.CalendarTripForecastInput{
+				Trip:  &service.Trip{ID: id, Settings: service.TripSettings{Destination: "Lisbon", Depart: on(30), Return: on(30).AddDate(0, 0, 10)}},
+				Today: today,
+				Forecast: map[string]service.Weather{
+					"2026-12-05": {Code: 0, TempMax: 14},
+					"2026-12-06": {Code: 61, TempMax: 12},
+				},
+			},
+			want:   []string{`data-trip-forecast-date="2026-12-05"`, "☀️ 14°"},
+			absent: []string{`data-trip-forecast-date="2026-12-06"`, "12°"},
+		},
+		{
 			name:   "without a forecast the trip shows no temperatures",
 			in:     pages.CalendarTripForecastInput{Trip: lisbon, Today: today},
 			want:   []string{`id="calendar-trip-forecast"`, "Lisbon", `href="/trips/` + id.String() + `"`, "No forecast for Lisbon yet"},

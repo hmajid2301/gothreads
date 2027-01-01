@@ -43,6 +43,13 @@ func TestUnitCalendarGopher(t *testing.T) {
 			absent:  []string{"No outfit"},
 		},
 		{
+			name:    "rain still shows on an outfit with nothing wearable",
+			in:      pages.CalendarGopherInput{Day: day, Entry: belt, Weather: &service.Weather{Code: 61}},
+			label:   "Gopher under an umbrella",
+			caption: "The gopher can&#39;t wear Belt only",
+			absent:  []string{"No outfit", "Leather Belt"},
+		},
+		{
 			name:    "no forecast dresses the gopher plainly",
 			in:      pages.CalendarGopherInput{Day: day, Entry: dressed},
 			label:   "Gopher wearing Market tee",

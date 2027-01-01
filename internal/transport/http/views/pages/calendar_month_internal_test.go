@@ -48,8 +48,12 @@ func TestUnitCalendarMonthWeeks(t *testing.T) {
 					assert.Equal(t, "Show "+d.Format("Monday 2 January"), monthTestAttr(n, "aria-label"))
 					assert.Equal(t, d.Equal(in.Today), monthTestAttr(n, "aria-current") == "date")
 					assert.Equal(t, d.Equal(in.Today), strings.Contains(monthTestAttr(n.FirstChild, "class"), "bg-primary"))
-					if strings.Contains(monthTestAttr(n.Parent, "class"), "bg-highlight") {
+					inShownWeek := strings.Contains(monthTestAttr(n.Parent, "class"), "bg-highlight")
+					if inShownWeek {
 						shown = append(shown, d)
+					}
+					if d.Month() != december.Month() && !inShownWeek {
+						assert.Contains(t, strings.Fields(monthTestAttr(n.FirstChild, "class")), "text-muted-foreground", "out-of-month %s", date)
 					}
 				}
 			}
@@ -127,6 +131,9 @@ func TestUnitCalendarMonthStatusMarkers(t *testing.T) {
 			require.NotNil(t, legendBox)
 			assert.Equal(t, "true", monthTestAttr(legendBox, "aria-hidden"))
 			assert.Equal(t, monthTestAttr(box, "class"), monthTestAttr(legendBox, "class"))
+			require.NotNil(t, box.FirstChild)
+			require.NotNil(t, legendBox.FirstChild)
+			assert.Equal(t, monthTestAttr(box.FirstChild, "class"), monthTestAttr(legendBox.FirstChild, "class"))
 			for _, marker := range []*html.Node{box, legendBox} {
 				mark := marker.FirstChild
 				require.NotNil(t, mark)
@@ -138,6 +145,8 @@ func TestUnitCalendarMonthStatusMarkers(t *testing.T) {
 				} else {
 					require.NotNil(t, mark.FirstChild)
 					assert.Equal(t, tt.glyph, mark.FirstChild.Data)
+					assert.Contains(t, classes, "text-3xs", "glyph must fit the 12px badge")
+					assert.NotContains(t, classes, "text-xs")
 				}
 			}
 		})

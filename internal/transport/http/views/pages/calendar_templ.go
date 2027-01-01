@@ -197,7 +197,7 @@ func Calendar(view CalendarView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div class=\"flex min-w-0 flex-col gap-4 lg:basis-full xl:w-sm xl:shrink-0 xl:basis-auto\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div class=\"flex min-w-0 flex-col gap-4 lg:basis-full xl:flex-1 xl:basis-0\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

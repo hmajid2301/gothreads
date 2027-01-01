@@ -504,6 +504,7 @@ func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
 					imageInside: image.left >= box.left && image.right <= box.right,
 					caption: Math.round(caption.width),
 					fitsImage: content >= image.width,
+					desktopImage: image.width >= 144,
 					captionRoom: caption.width > 80,
 					captionInside: caption.right <= box.right,
 					fitsViewport: scrollWidth <= clientWidth,
@@ -517,6 +518,9 @@ func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
 			assert.Equal(t, true, layout["captionRoom"], "the gopher caption is squeezed: %v", layout)
 			assert.Equal(t, true, layout["captionInside"], "the gopher caption spills out of its card: %v", layout)
 			assert.Equal(t, true, layout["fitsViewport"], "the page scrolls sideways: %v", layout)
+			if tt.width >= 1024 {
+				assert.Equal(t, true, layout["desktopImage"], "the desktop gopher is too small for its card: %v", layout)
+			}
 		})
 	}
 }

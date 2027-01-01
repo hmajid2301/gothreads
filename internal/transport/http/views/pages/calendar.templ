@@ -119,7 +119,7 @@ templ Calendar(view CalendarView) {
 						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
 							@calendarMonthCard(view.Month)
 						</div>
-						<div class="flex min-w-0 flex-col gap-4 lg:basis-full xl:w-sm xl:shrink-0 xl:basis-auto">
+						<div class="flex min-w-0 flex-col gap-4 lg:basis-full xl:flex-1 xl:basis-0">
 							@CalendarPlanAhead(view.planAhead(false))
 							@CalendarTripForecast(view.TripForecast)
 						</div>

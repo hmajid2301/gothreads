@@ -54,12 +54,12 @@ templ CalendarGopher(in CalendarGopherInput) {
 		if in.OOB {
 			hx-swap-oob={ in.oobSwap() }
 		}
-		class="rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1"
+		class="rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1 lg:flex-col lg:py-6 xl:w-xs xl:flex-none"
 	>
-		<div class="w-20 shrink-0 md:w-24">
+		<div class="w-20 shrink-0 md:w-24 lg:w-44 xl:w-52">
 			@components.DressedGopher(components.DressedGopherInput{Items: in.items(), Variant: gopherVariant(in.Entry != nil, in.Weather)})
 		</div>
-		<figcaption class="flex min-w-0 flex-col gap-0.5">
+		<figcaption class="flex min-w-0 flex-col gap-0.5 lg:items-center lg:text-center">
 			<span class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ in.Day.Format("Monday 2 January") }</span>
 			switch  {
 				case in.Entry == nil:

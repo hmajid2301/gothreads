@@ -109,7 +109,7 @@ func CalendarGopher(in CalendarGopherInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1\"><div class=\"w-20 shrink-0 md:w-24\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"rounded-card border-border bg-card shadow-card flex min-w-0 items-center gap-3 border-3 p-3 md:p-4 lg:flex-1 lg:flex-col lg:py-6 xl:w-xs xl:flex-none\"><div class=\"w-20 shrink-0 md:w-24 lg:w-44 xl:w-52\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -117,7 +117,7 @@ func CalendarGopher(in CalendarGopherInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><figcaption class=\"flex min-w-0 flex-col gap-0.5\"><span class=\"text-muted-foreground text-xs font-semibold tracking-widest uppercase\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><figcaption class=\"flex min-w-0 flex-col gap-0.5 lg:items-center lg:text-center\"><span class=\"text-muted-foreground text-xs font-semibold tracking-widest uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

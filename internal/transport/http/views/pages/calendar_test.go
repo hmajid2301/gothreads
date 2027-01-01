@@ -35,7 +35,7 @@ func TestUnitCalendarPage(t *testing.T) {
 			want: []string{
 				`id="calendar-grid" class="contents"`, `hx-get="/calendar/days/2026-12-10/edit?panel=1&amp;view=week"`, `hx-target="#day-editor"`,
 				`id="day-editor" data-day-pane data-calendar-editor="2026-12-10"`,
-				`aside aria-label="Calendar overview"`, `id="calendar-month"`, `>December 2026</h2>`, `aria-label="Calendar key"`,
+				`aside id="calendar-overview" tabindex="-1" aria-label="Calendar overview"`, `href="#calendar-overview" data-calendar-skip`, `id="calendar-week" tabindex="-1"`, `id="calendar-month"`, `>December 2026</h2>`, `aria-label="Calendar key"`,
 				`hx-get="/calendar?date=2026-12-10&amp;day=2026-12-10" hx-select="#calendar-grid" hx-target="#calendar-grid" hx-swap="outerHTML" hx-trigger="calendar-days-filled from:body, calendar-day-changed from:body, calendar-selection-reconcile[detail.week] from:body"`,
 				`hx-get="/calendar/warnings?from=2026-12-07&amp;to=2026-12-13"`,
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `href="/calendar?date=2026-12-14"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,

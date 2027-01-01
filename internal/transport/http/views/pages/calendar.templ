@@ -111,10 +111,11 @@ templ Calendar(view CalendarView) {
 			@htmx:after-settle="if ($event.target.id === 'calendar-page') reconcileSelection($event.target)"
 		>
 			<div id="calendar-page" data-calendar-week={ view.weekKey() } hx-history="false" class="mx-auto max-w-344">
+				@calendarSkipLinks()
 				@calendarHeader(view)
 				<div class="flex min-w-0 flex-col gap-4">
 					@calendarRail(view)
-					<aside aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:flex-wrap lg:items-start">
+					<aside id="calendar-overview" tabindex="-1" aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:flex-wrap lg:items-start">
 						@CalendarGopher(view.gopher(false))
 						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
 							@calendarMonthCard(view.Month)
@@ -159,6 +160,14 @@ templ Calendar(view CalendarView) {
 			</div>
 		</div>
 	}
+}
+
+const calendarSkipClass = "bg-primary text-ink border-border sr-only z-50 rounded-full border-2 px-4 py-2 text-sm font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2 focus:shadow-btn max-lg:hidden"
+
+// The desktop overview is drawn above the week but follows it in the DOM so phones keep their order.
+templ calendarSkipLinks() {
+	<a href="#calendar-overview" data-calendar-skip class={ calendarSkipClass }>Skip to overview</a>
+	<a href="#calendar-week" data-calendar-skip class={ calendarSkipClass }>Skip to week</a>
 }
 
 templ calendarHeader(view CalendarView) {

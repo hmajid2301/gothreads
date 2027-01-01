@@ -47,7 +47,7 @@ func calendarRail(view CalendarView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"lg:rounded-card lg:border-border lg:bg-card lg:shadow-card grid min-w-0 grid-cols-7 items-start gap-x-1 gap-y-2 lg:grid-cols-10 lg:gap-x-2 lg:border-3 lg:p-3\"><h2 class=\"sr-only\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"calendar-week\" tabindex=\"-1\" class=\"lg:rounded-card lg:border-border lg:bg-card lg:shadow-card grid min-w-0 grid-cols-7 items-start gap-x-1 gap-y-2 lg:grid-cols-10 lg:gap-x-2 lg:border-3 lg:p-3\"><h2 class=\"sr-only\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -531,6 +531,77 @@ func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
 	}
 }
 
+func TestE2ECalendar_TabOrderFollowsTheLayout(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name          string
+		width, height int
+		want          []string
+	}{
+		{name: "phone", width: 390, height: 844, want: []string{"dates", "editor", "month", "plan", "trip"}},
+		{name: "desktop", width: 1440, height: 900, want: []string{"skip", "dates", "editor", "month", "plan", "trip"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			email := uniqueEmail("calendar-tab-order@example.com")
+			page := setupTestWithLogin(t, email)
+			seedOutfitWithItems(t, email, "Tab Order Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+			logOutfitsToday(t, page, "Tab Order Market Run")
+			today := time.Now().UTC().Truncate(24 * time.Hour)
+			createCalendarTrip(t, page, today.AddDate(0, 0, 2), today.AddDate(0, 0, 4))
+			require.NoError(t, page.SetViewportSize(tt.width, tt.height))
+
+			gotoAndWait(t, page, webappURL+pages.CalendarDayLink(today))
+			waitForAlpine(t, page)
+			waitForCalendarIdle(t, page)
+			require.NoError(t, expect.Locator(page.Locator("#calendar-trip-forecast")).ToBeVisible())
+
+			stops := tabThroughCalendar(t, page)
+			var sections []string
+			var tops []float64
+			for _, stop := range stops {
+				if stop.section == "other" || (len(sections) > 0 && sections[len(sections)-1] == stop.section) {
+					continue
+				}
+				sections = append(sections, stop.section)
+				tops = append(tops, stop.top)
+			}
+			require.Equal(t, tt.want, sections, "tab stops: %v", stops)
+
+			skips := page.Locator("[data-calendar-skip]")
+			if tt.width < 1024 {
+				require.NoError(t, expect.Locator(skips).ToHaveCount(2))
+				for i := range 2 {
+					require.NoError(t, expect.Locator(skips.Nth(i)).ToBeHidden())
+				}
+				assert.IsIncreasing(t, tops, "phone tab order should follow the page from top to bottom: %v", stops)
+				return
+			}
+
+			assert.Less(t, tops[3], tops[1], "the desktop overview sits above the week, so it needs a skip link: %v", stops)
+			overview := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Skip to overview"})
+			week := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Skip to week"})
+			focusBeforeCalendar(t, page)
+			require.NoError(t, page.Keyboard().Press("Tab"))
+			require.NoError(t, expect.Locator(overview).ToBeFocused())
+			require.NoError(t, expect.Locator(overview).ToBeInViewport())
+			box, err := overview.BoundingBox()
+			require.NoError(t, err)
+			assert.Greater(t, box.Width, float64(40), "a focused skip link must be visible")
+
+			require.NoError(t, page.Keyboard().Press("Enter"))
+			require.NoError(t, page.Keyboard().Press("Tab"))
+			require.NoError(t, expect.Locator(page.Locator("#calendar-month :focus")).ToHaveCount(1))
+
+			require.NoError(t, week.Focus())
+			require.NoError(t, expect.Locator(week).ToBeInViewport())
+			require.NoError(t, page.Keyboard().Press("Enter"))
+			require.NoError(t, page.Keyboard().Press("Tab"))
+			require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(pages.WeekGrid(today)[0]))).ToBeFocused())
+		})
+	}
+}
+
 func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	t.Parallel()
 
@@ -921,4 +992,76 @@ func fillButtonName(days int) string {
 	default:
 		return fmt.Sprintf("Fill %d empty days", days)
 	}
+}
+
+type calendarTabStop struct {
+	section string
+	top     float64
+}
+
+func (s calendarTabStop) String() string { return fmt.Sprintf("%s@%.0f", s.section, s.top) }
+
+func focusBeforeCalendar(t *testing.T, page playwright.Page) {
+	t.Helper()
+
+	_, err := page.Evaluate(`() => {
+		const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+			.filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+		const calendar = document.getElementById('calendar-page');
+		all[all.findIndex(el => calendar.contains(el)) - 1].focus();
+	}`)
+	require.NoError(t, err)
+}
+
+func tabThroughCalendar(t *testing.T, page playwright.Page) []calendarTabStop {
+	t.Helper()
+
+	focusBeforeCalendar(t, page)
+	_, err := page.Evaluate(`() => { window.lastCalendarTab = -1 }`)
+	require.NoError(t, err)
+	var stops []calendarTabStop
+	for range 150 {
+		require.NoError(t, page.Keyboard().Press("Tab"))
+		res, err := page.Evaluate(`() => {
+			const active = document.activeElement;
+			const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+				.filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+			const index = all.indexOf(active);
+			if (!active.closest('#calendar-page') || index <= window.lastCalendarTab) return null;
+			window.lastCalendarTab = index;
+			const sections = [['skip', '[data-calendar-skip]'], ['dates', 'nav[aria-label="Week dates"]'], ['editor', '#day-editor'],
+				['month', '#calendar-month'], ['plan', '#calendar-plan-ahead'], ['trip', '#calendar-trip-forecast']];
+			for (const [section, selector] of sections) {
+				const root = active.closest(selector);
+				if (root) return { section, top: root.getBoundingClientRect().top + scrollY };
+			}
+			return { section: 'other', top: active.getBoundingClientRect().top + scrollY };
+		}`)
+		require.NoError(t, err)
+		stop, ok := res.(map[string]any)
+		if !ok {
+			if len(stops) > 0 {
+				return stops
+			}
+			continue
+		}
+		top, _ := stop["top"].(float64)
+		if n, isInt := stop["top"].(int); isInt {
+			top = float64(n)
+		}
+		stops = append(stops, calendarTabStop{section: fmt.Sprint(stop["section"]), top: top})
+	}
+	t.Fatalf("tabbing never left the calendar: %v", stops)
+	return nil
+}
+
+func createCalendarTrip(t *testing.T, page playwright.Page, depart, ret time.Time) {
+	t.Helper()
+
+	gotoAndWait(t, page, webappURL+"/trips/new")
+	require.NoError(t, page.GetByLabel("Destination").Fill("Porto"))
+	require.NoError(t, page.GetByLabel("Departure").Fill(depart.Format(time.DateOnly)))
+	require.NoError(t, page.GetByLabel("Return").Fill(ret.Format(time.DateOnly)))
+	require.NoError(t, page.Locator("main").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Create trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/trips/[0-9a-f-]+$`)))
 }

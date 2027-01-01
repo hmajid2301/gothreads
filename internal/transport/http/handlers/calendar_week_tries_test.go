@@ -184,10 +184,9 @@ func TestUnitCalendarHandler_PlanAhead(t *testing.T) {
 			if tt.tries != nil {
 				outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(tt.tries, nil).Once()
 			}
-			if tt.coverageErr == nil {
-				trips.EXPECT().Spans(mock.Anything, userID, today, window).Return(tt.trips, nil).Once()
-			}
+			trips.EXPECT().Spans(mock.Anything, userID, today, window).Return(tt.trips, nil).Once()
 			trips.EXPECT().Spans(mock.Anything, userID, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			trips.EXPECT().Get(mock.Anything, userID, mock.Anything).Return(service.Trip{}, assert.AnError).Maybe()
 
 			req := authedRequest(t, http.MethodGet, tt.path, nil, userID)
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))

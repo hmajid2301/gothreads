@@ -34,6 +34,7 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 		name        string
 		path        string
 		week        [2]time.Time
+		weekSpans   []service.TripSpan
 		spans       []service.TripSpan
 		trip        *service.Trip
 		getErr      error
@@ -43,7 +44,7 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 		absent      []string
 	}{
 		{
-			name:     "the first week trip in the upcoming window shows its destination forecast",
+			name:     "the first upcoming trip shows its destination forecast",
 			path:     "/calendar",
 			week:     [2]time.Time{on(11, 16), on(11, 22)},
 			spans:    []service.TripSpan{pastSpan, upcomingSpan},
@@ -76,10 +77,19 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 			absent:      []string{"°"},
 		},
 		{
-			name:  "a trip beyond the forecast horizon has no card",
-			path:  "/calendar?date=2026-12-16",
-			week:  [2]time.Time{on(12, 14), on(12, 20)},
-			spans: []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 15), Return: on(12, 18)}},
+			name:     "a past browsed week still shows the upcoming trip",
+			path:     "/calendar?date=2026-11-04",
+			week:     [2]time.Time{on(11, 2), on(11, 8)},
+			spans:    []service.TripSpan{upcomingSpan},
+			trip:     trip(lisbon),
+			forecast: true,
+			want:     []string{"Lisbon", `href="/trips/` + upcoming.String() + `"`, "☀️ 24°"},
+		},
+		{
+			name:      "a browsed week trip beyond the forecast horizon has no card",
+			path:      "/calendar?date=2026-12-16",
+			week:      [2]time.Time{on(12, 14), on(12, 20)},
+			weekSpans: []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 15), Return: on(12, 18)}},
 		},
 		{
 			name:     "a trip departing on the last forecast day has a card",
@@ -97,10 +107,10 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 			spans: []service.TripSpan{{ID: upcoming, Destination: "Lisbon", Depart: on(12, 6), Return: on(12, 8)}},
 		},
 		{
-			name:  "a trip that already ended has no card",
-			path:  "/calendar",
-			week:  [2]time.Time{on(11, 16), on(11, 22)},
-			spans: []service.TripSpan{pastSpan},
+			name:      "a trip that already ended has no card",
+			path:      "/calendar",
+			week:      [2]time.Time{on(11, 16), on(11, 22)},
+			weekSpans: []service.TripSpan{pastSpan},
 		},
 		{
 			name:   "a trip that cannot be loaded has no card",
@@ -120,8 +130,8 @@ func TestUnitCalendarHandler_TripForecast(t *testing.T) {
 			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			weather.EXPECT().Forecast(mock.Anything).Return(home, nil).Maybe()
-			trips.EXPECT().Spans(mock.Anything, userID, tt.week[0], tt.week[1]).Return(tt.spans, nil).Once()
-			trips.EXPECT().Spans(mock.Anything, userID, today, today.AddDate(0, 0, service.ForecastDays-1)).Return(nil, nil).Maybe()
+			trips.EXPECT().Spans(mock.Anything, userID, tt.week[0], tt.week[1]).Return(tt.weekSpans, nil).Once()
+			trips.EXPECT().Spans(mock.Anything, userID, today, today.AddDate(0, 0, service.ForecastDays-1)).Return(tt.spans, nil).Once()
 			if tt.trip != nil || tt.getErr != nil {
 				got := service.Trip{}
 				if tt.trip != nil {

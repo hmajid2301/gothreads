@@ -274,6 +274,7 @@ func (h *CalendarHandler) ShowSummary(w http.ResponseWriter, r *http.Request) {
 func (h *CalendarHandler) planAhead(ctx context.Context, view pages.CalendarView) pages.CalendarPlanAheadInput {
 	in := pages.CalendarPlanAheadInput{Today: view.Today, Tries: view.Tries}
 	horizon := view.Today.AddDate(0, 0, service.ForecastDays-1)
+	in.Trips = h.tripSpans(ctx, view.Today, horizon)
 	days, err := h.calendar.ListRange(ctx, view.Today, horizon)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list upcoming calendar days for plan ahead", slog.Any("error", err))
@@ -281,20 +282,20 @@ func (h *CalendarHandler) planAhead(ctx context.Context, view pages.CalendarView
 		return in
 	}
 	in.Days = days
-	in.Trips = h.tripSpans(ctx, view.Today, horizon)
 	return in
 }
 
 func (h *CalendarHandler) tripForecast(ctx context.Context, view pages.CalendarView) pages.CalendarTripForecastInput {
 	in := pages.CalendarTripForecastInput{Today: view.Today}
 	horizon := view.Today.AddDate(0, 0, service.ForecastDays-1)
-	i := slices.IndexFunc(view.Trips, func(s service.TripSpan) bool {
+	upcoming := view.PlanAhead.Trips
+	i := slices.IndexFunc(upcoming, func(s service.TripSpan) bool {
 		return !s.Return.Before(view.Today) && !s.Depart.After(horizon)
 	})
 	if i < 0 {
 		return in
 	}
-	trip, err := h.trips.Get(ctx, auth.GetFromContext(ctx).UserID, view.Trips[i].ID)
+	trip, err := h.trips.Get(ctx, auth.GetFromContext(ctx).UserID, upcoming[i].ID)
 	if err != nil {
 		h.logger.WarnContext(ctx, "failed to load the trip for the calendar forecast", slog.Any("error", err))
 		return in

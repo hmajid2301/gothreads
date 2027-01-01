@@ -101,6 +101,40 @@ func TestE2ECalendar_PlanAheadSelectedDateRefreshesTheEditor(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(tomorrow.Format("Monday 2 January")))
 }
 
+func TestE2ECalendar_PlanAheadTryStartsTicked(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-plan-ahead-try@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	seedOutfitWithItems(t, email, "Orchard Knit", "grey-tee", "levis")
+
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	tomorrow := today.AddDate(0, 0, 1)
+	openCalendarDay(t, page, tomorrow)
+
+	require.NoError(t, page.Locator("#plan-ahead-pick-"+today.Format(time.DateOnly)).Click())
+	todayDialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + today.Format("Monday 2 January")})
+	require.NoError(t, expect.Locator(todayDialog).ToBeVisible())
+	require.NoError(t, expect.Locator(todayDialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it", Exact: playwright.Bool(true)})).ToBeDisabled())
+	require.NoError(t, expect.Locator(todayDialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)})).ToHaveCount(0))
+	require.NoError(t, todayDialog.Press("Escape"))
+	require.NoError(t, expect.Locator(todayDialog).ToBeHidden())
+
+	require.NoError(t, page.Locator("#plan-ahead-try-"+tomorrow.Format(time.DateOnly)).Click())
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + tomorrow.Format("Monday 2 January")})
+	require.NoError(t, expect.Locator(dialog).ToBeVisible())
+	require.NoError(t, expect.Locator(dialog.Locator("[data-plan-ahead-suggestion]")).ToContainText("Orchard Knit"))
+	require.NoError(t, expect.Locator(dialog.Locator(`li[data-name="Orchard Knit"] button`)).ToHaveAttribute("aria-pressed", "true"))
+	submit := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(submit).ToBeEnabled())
+
+	require.NoError(t, submit.Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Orchard Knit"))
+	require.NoError(t, expect.Locator(dialog).ToBeHidden())
+	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Orchard Knit"))
+}
+
 func markEditor(t *testing.T, page playwright.Page) {
 	t.Helper()
 

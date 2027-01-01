@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
@@ -150,6 +151,7 @@ func TestUnitCalendarHandler_PlanAheadPicker(t *testing.T) {
 		name       string
 		query      string
 		hxTarget   string
+		now        time.Time
 		wantFilter func(f service.OutfitFilter) bool
 		want       []string
 		missing    []string
@@ -193,6 +195,42 @@ func TestUnitCalendarHandler_PlanAheadPicker(t *testing.T) {
 			want:       []string{`form="day-picker-filters"`, `hx-target="#day-picker-results"`, `hx-post="/calendar/entries?panel=1&amp;view=week"`},
 			missing:    []string{"plan-picker", "plan_ahead", "data-plan-submit", "Pick an outfit for"},
 		},
+		{
+			name:       "planning today submits as worn",
+			query:      "?plan_ahead=1&today=2026-12-30",
+			hxTarget:   "calendar-plan-picker",
+			now:        day.Add(9 * time.Hour),
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want:       []string{">Wore it</button>", "&#34;Wore it&#34; + "},
+			missing:    []string{">Plan</button>"},
+		},
+		{
+			name:       "planning tomorrow submits as a plan",
+			query:      "?plan_ahead=1&today=2026-12-29",
+			hxTarget:   "calendar-plan-picker",
+			now:        day.AddDate(0, 0, -1).Add(9 * time.Hour),
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want:       []string{">Plan</button>", "&#34;Plan&#34; + "},
+			missing:    []string{">Wore it</button>"},
+		},
+		{
+			name:       "the browser's today wins over the server clock",
+			query:      "?plan_ahead=1&today=2026-12-30",
+			hxTarget:   "calendar-plan-picker",
+			now:        day.AddDate(0, 0, -1).Add(23 * time.Hour),
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want:       []string{">Wore it</button>"},
+			missing:    []string{">Plan</button>"},
+		},
+		{
+			name:       "without the browser's today the server clock decides",
+			query:      "?plan_ahead=1",
+			hxTarget:   "calendar-plan-picker",
+			now:        day.Add(9 * time.Hour),
+			wantFilter: func(f service.OutfitFilter) bool { return !f.Active() },
+			want:       []string{">Wore it</button>"},
+			missing:    []string{">Plan</button>"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -204,6 +242,11 @@ func TestUnitCalendarHandler_PlanAheadPicker(t *testing.T) {
 			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.MatchedBy(tt.wantFilter)).Return(all, nil)
 
 			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/calendar/days/2026-12-30/outfits%s", tt.query), nil, uuid.Must(uuid.NewV7()))
+			now := tt.now
+			if now.IsZero() {
+				now = day.AddDate(0, 0, -1).Add(9 * time.Hour)
+			}
+			req = req.WithContext(clock.WithNow(req.Context(), now))
 			req.SetPathValue("date", "2026-12-30")
 			req.Header.Set("HX-Target", tt.hxTarget)
 			w := httptest.NewRecorder()

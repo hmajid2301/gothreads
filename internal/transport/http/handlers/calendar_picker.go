@@ -29,7 +29,10 @@ func (h *CalendarHandler) ShowDayOutfits(w http.ResponseWriter, r *http.Request)
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
 		return
 	}
-	in := pages.DayPaneInput{Day: day, Week: isWeekView(r), Panel: isPanel(r), PlanAhead: isPlanAhead(r), Entries: entries}
+	in := pages.DayPaneInput{
+		Day: day, Cutoff: h.cutoff(ctx, r.URL.Query().Get("today")),
+		Week: isWeekView(r), Panel: isPanel(r), PlanAhead: isPlanAhead(r), Entries: entries,
+	}
 	in, err = h.dayPicker(ctx, r.URL.Query(), in)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to browse outfits for the day picker", slog.Any("error", err))

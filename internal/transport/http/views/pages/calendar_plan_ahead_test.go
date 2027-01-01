@@ -78,6 +78,7 @@ func TestUnitCalendarPlanAhead(t *testing.T) {
 				">Today</span>", "Friday 1 January",
 				`id="plan-ahead-pick-2027-01-01"`, "data-plan-ahead-open", `hx-get="/calendar/days/2027-01-01/outfits?plan_ahead=1"`,
 				`hx-target="#calendar-plan-picker"`, `aria-label="Pick outfit for Friday 1 January"`, ">Pick outfit</button>",
+				`:hx-vals="JSON.stringify({ today })"`,
 			},
 			absent: []string{"hx-swap-oob", "data-plan-ahead-try", "hx-post", "try="},
 		},

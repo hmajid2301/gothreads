@@ -16,6 +16,7 @@ func planAheadOpenAttrs(day time.Time, try uuid.UUID) templ.Attributes {
 		"hx-target": fmt.Sprintf("#%s", PlanPickerID),
 		"hx-swap":   "innerHTML",
 		"hx-sync":   fmt.Sprintf("#%s:replace", PlanPickerID),
+		":hx-vals":  "JSON.stringify({ today })",
 	}
 }
 

@@ -106,7 +106,7 @@ func TestE2ECalendar_FillCompletesAfterSelection(t *testing.T) {
 				require.NoError(t, page.Locator("#"+dayButtonID(selected)).Click())
 			}
 			title := page.Locator("#day-editor-title")
-			require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(selected))).ToHaveAttribute("aria-current", "date"))
+			require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(selected))).ToHaveAttribute("aria-current", "true"))
 			if !tt.stallSettle {
 				require.NoError(t, expect.Locator(title).ToHaveText(selected.Format("Monday 2 January")))
 				waitForCalendarIdle(t, page)
@@ -147,7 +147,7 @@ func TestE2ECalendar_FillCompletesAfterSelection(t *testing.T) {
 				assert.EqualValues(t, 0, reads, "Fill refreshed an unaffected editor")
 			}
 			require.NoError(t, expect.Locator(title).ToHaveText(selected.Format("Monday 2 January")))
-			require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(selected))).ToHaveAttribute("aria-current", "date"))
+			require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(selected))).ToHaveAttribute("aria-current", "true"))
 		})
 	}
 }
@@ -215,7 +215,7 @@ func TestE2ECalendar_StaleSelectionAfterFill(t *testing.T) {
 				require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 7 empty days"))
 			}
 			require.NoError(t, selection.Fulfill(playwright.RouteFulfillOptions{Response: stale}))
-			require.NoError(t, expect.Locator(selected).ToHaveAttribute("aria-current", "date"))
+			require.NoError(t, expect.Locator(selected).ToHaveAttribute("aria-current", "true"))
 			if !tt.summaryBeforeSwap {
 				// The old page may already have canceled its summary request.
 				if err := summary.Fulfill(playwright.RouteFulfillOptions{Response: fresh}); err != nil {

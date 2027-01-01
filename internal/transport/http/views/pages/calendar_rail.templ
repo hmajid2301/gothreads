@@ -14,6 +14,13 @@ func railEditorColumn(index int) string {
 	return [...]string{"lg:col-start-1", "lg:col-start-2", "lg:col-start-3", "lg:col-start-4", "lg:col-start-5", "lg:col-start-6", "lg:col-start-7"}[index]
 }
 
+func railCurrent(day, today time.Time) string {
+	if day.Equal(today) {
+		return "date"
+	}
+	return "true"
+}
+
 templ calendarRail(view CalendarView) {
 	<div class="lg:rounded-card lg:border-border lg:bg-card lg:shadow-card grid min-w-0 grid-cols-7 items-start gap-x-1 gap-y-2 lg:grid-cols-10 lg:gap-x-2 lg:border-3 lg:p-3">
 		<h2 class="sr-only">{ WeekTitle(view.Grid) }</h2>
@@ -66,7 +73,7 @@ templ railDateLink(day time.Time, view CalendarView) {
 		{ calendarSelectionAttrs(href)... }
 		aria-label={ fmt.Sprintf("Show %s", day.Format("Monday 2 January")) }
 		if day.Equal(view.Selected) {
-			aria-current="date"
+			aria-current={ railCurrent(day, view.Today) }
 		}
 		class={
 			"focus-visible:ring-primary-strong flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-1 text-xs font-semibold focus-visible:ring-3 focus-visible:outline-none lg:flex-row lg:gap-1.5",

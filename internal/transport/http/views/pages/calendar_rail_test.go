@@ -25,9 +25,10 @@ func TestUnitCalendarWeekRail(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
 		selected time.Time
+		current  map[time.Time]string
 	}{
-		{name: "two persisted outfits", selected: monday},
-		{name: "empty day", selected: tuesday},
+		{name: "two persisted outfits", selected: monday, current: map[time.Time]string{monday: "true"}},
+		{name: "empty day", selected: tuesday, current: map[time.Time]string{tuesday: "date"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -56,7 +57,7 @@ func TestUnitCalendarWeekRail(t *testing.T) {
 				assert.Equal(t, "a", control.Data)
 				assert.Equal(t, "day-edit-"+day.Format(time.DateOnly), railTestAttr(control, "id"))
 				assert.Contains(t, railTestAttr(control, "aria-label"), day.Format("Monday 2 January"))
-				assert.Equal(t, day.Equal(tt.selected), railTestAttr(control, "aria-current") == "date")
+				assert.Equal(t, tt.current[day], railTestAttr(control, "aria-current"), "aria-current on %s", day.Format(time.DateOnly))
 			}
 			for n := editors[0].Parent; n != nil; n = n.Parent {
 				assert.NotEqual(t, "calendar-grid", railTestAttr(n, "id"))

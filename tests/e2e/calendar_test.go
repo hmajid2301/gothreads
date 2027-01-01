@@ -29,7 +29,7 @@ func TestE2ECalendarWeekRailSelection(t *testing.T) {
 	expectSelected := func(day time.Time) {
 		t.Helper()
 		require.NoError(t, expect.Locator(page.Locator("#day-editor")).ToHaveCount(1))
-		require.NoError(t, expect.Locator(dateLink(day)).ToHaveAttribute("aria-current", "date"))
+		require.NoError(t, expect.Locator(dateLink(day)).ToHaveAttribute("aria-current", "true"))
 		require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
 	}
 
@@ -368,7 +368,9 @@ func TestE2ECalendar_SmallMonthOpensTheWeekOfADay(t *testing.T) {
 	week := pages.WeekGrid(day)
 	require.NoError(t, expect.Locator(page.Locator(weekPreviewSelector).First()).ToHaveAttribute("id", "day-"+week[0].Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(pages.WeekHeading(week)))
-	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(day))).ToHaveAttribute("aria-current", "date"))
+	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(day))).ToHaveAttribute("aria-current", "true"))
+	require.NoError(t, expect.Locator(page.Locator("#calendar-page [aria-current='date']")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#calendar-month [data-month-day='%s']", today.Format(time.DateOnly)))).ToHaveAttribute("aria-current", "date"))
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#calendar-month [data-shown-week] [data-month-day='%s']", day.Format(time.DateOnly)))).ToHaveCount(1))
 
@@ -620,7 +622,11 @@ func TestE2ECalendar_EditorStepsBetweenDaysOnDesktop(t *testing.T) {
 	for _, day := range []time.Time{other, today} {
 		step := panel.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("day, %s", day.Format("Monday 2 January"))})
 		stepTo(t, page, func() error { return step.Click() }, day)
-		require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(day))).ToHaveAttribute("aria-current", "date"))
+		current := "true"
+		if day.Equal(today) {
+			current = "date"
+		}
+		require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(day))).ToHaveAttribute("aria-current", current))
 	}
 	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Panel Market Run"))
 }
@@ -643,7 +649,7 @@ func TestE2ECalendar_EditorCrossesIntoTheNextWeek(t *testing.T) {
 	step := panel.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Next day, " + next.Format("Monday 2 January")})
 	stepTo(t, page, func() error { return step.Click() }, next)
 	require.NoError(t, expect.Locator(page.Locator(weekPreviewSelector).First()).ToHaveAttribute("id", "day-"+next.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(next))).ToHaveAttribute("aria-current", "date"))
+	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(next))).ToHaveAttribute("aria-current", "true"))
 
 	search := panel.GetByRole("searchbox", playwright.LocatorGetByRoleOptions{Name: "Search outfits"})
 	require.NoError(t, search.Fill("Step"))

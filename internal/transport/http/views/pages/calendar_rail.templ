@@ -58,7 +58,7 @@ templ CalendarRailPreviews(view CalendarView) {
 	{{ byDay := outfitsByDay(view.Days) }}
 	<div id="calendar-grid" class="contents">
 		for _, day := range view.Grid {
-			<div class={ "min-w-0", templ.KV("col-span-full lg:col-span-4", day.Equal(view.Selected)), templ.KV("hidden lg:row-span-2 lg:block", !day.Equal(view.Selected)) }>
+			<div class={ "hidden min-w-0 lg:block", templ.KV("lg:col-span-4", day.Equal(view.Selected)), templ.KV("lg:row-span-2", !day.Equal(view.Selected)) }>
 				@DayCell(DayCellInput{Day: day, Today: view.Today, Trip: view.tripOn(day), Entries: byDay[day.Format(time.DateOnly)], Try: view.tryOn(day)})
 			</div>
 		}

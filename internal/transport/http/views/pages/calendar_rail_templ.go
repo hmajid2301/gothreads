@@ -226,7 +226,7 @@ func CalendarRailPreviews(view CalendarView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var11 = []any{"min-w-0", templ.KV("col-span-full lg:col-span-4", day.Equal(view.Selected)), templ.KV("hidden lg:row-span-2 lg:block", !day.Equal(view.Selected))}
+				var templ_7745c5c3_Var11 = []any{"hidden min-w-0 lg:block", templ.KV("lg:col-span-4", day.Equal(view.Selected)), templ.KV("lg:row-span-2", !day.Equal(view.Selected))}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var11...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

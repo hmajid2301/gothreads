@@ -439,9 +439,15 @@ func TestE2ECalendar_OverviewFollowsEditorOnPhones(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, today.Format(time.DateOnly)))
 	waitForAlpine(t, page)
 	waitForCalendarIdle(t, page)
-	require.NoError(t, expect.Locator(page.Locator(weekPreviewSelector+":visible")).ToHaveCount(1))
-	todayCell := page.Locator("#day-" + today.Format(time.DateOnly))
-	require.NoError(t, expect.Locator(todayCell.Locator("[data-slot='top']")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator(weekPreviewSelector+":visible")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("#day-editor")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Rows Market Run"))
+	dates := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Week dates"}).GetByRole("link")
+	require.NoError(t, expect.Locator(dates).ToHaveCount(7))
+	for i := range 7 {
+		require.NoError(t, expect.Locator(dates.Nth(i)).ToBeInViewport())
+	}
+	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(today))).ToHaveAttribute("aria-current", "date"))
 
 	layout, err := page.Evaluate(`() => {
 		const editor = document.getElementById('day-editor').getBoundingClientRect();
@@ -539,8 +545,8 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	require.NoError(t, page.SetViewportSize(390, 844))
 	today := time.Now().UTC()
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, today.Format(time.DateOnly)))
-	cell := page.Locator("#day-" + today.Format(time.DateOnly))
-	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
+	cell := page.Locator("#day-editor")
+	require.NoError(t, expect.Locator(dayEntries(cell)).ToContainText(outfitName))
 
 	result, err := cell.Evaluate(`async cell => {
 		await document.fonts.ready;
@@ -565,8 +571,8 @@ func TestE2ECalendar_QuietWeekOnMobile(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?date=%s", webappURL, nextWeek.Format(time.DateOnly)))
 
-	cell := page.Locator(fmt.Sprintf("#day-%s", nextWeek.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(cell.GetByText("＋ Plan")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(nextWeek.Format("Monday 2 January")))
+	require.NoError(t, expect.Locator(dayPanel(page).Locator("[data-build-first]")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(7)})).ToBeEnabled())
 	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
 

@@ -131,6 +131,54 @@ func TestUnitTodayCardSentence(t *testing.T) {
 	}
 }
 
+func TestUnitDaySentence(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Sage Tee", Category: "Tops"}
+	snow := service.WeatherReport{Weather: &service.Weather{Code: 71, TempMin: -1, TempMax: 3}}
+	entry := func(on time.Time, status service.OutfitDayStatus) *service.OutfitDay {
+		return &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: on, OutfitName: "Lusekofte", Status: status, Items: []service.Item{tee}}
+	}
+
+	tests := []struct {
+		name    string
+		on      time.Time
+		day     *service.OutfitDay
+		weather service.WeatherReport
+		want    []string
+		missing []string
+	}{
+		{
+			name: "tomorrow names the day once", on: today.AddDate(0, 0, 1), day: entry(today.AddDate(0, 0, 1), service.OutfitDayPlanned), weather: snow,
+			want: []string{"Tomorrow it&#39;ll be", "and snowy", "You&#39;ve", `planned</span> your`, "swap?date=2027-01-03"}, missing: []string{"Tomorrow you"},
+		},
+		{name: "later this week uses the weekday", on: today.AddDate(0, 0, 4), day: entry(today.AddDate(0, 0, 4), service.OutfitDayPlanned), want: []string{"On Wednesday you&#39;ve", `planned</span>`}},
+		{name: "a logged past day", on: today.AddDate(0, 0, -2), day: entry(today.AddDate(0, 0, -2), service.OutfitDayWorn), want: []string{"On Thursday you", `wore</span> your`}},
+		{name: "yesterday's plan that was never logged", on: today.AddDate(0, 0, -1), day: entry(today.AddDate(0, 0, -1), service.OutfitDayPlanned), want: []string{"Yesterday you&#39;d", `planned</span>`}},
+		{name: "far days use the date", on: today.AddDate(0, 0, 12), day: entry(today.AddDate(0, 0, 12), service.OutfitDayPlanned), want: []string{"On 14 January you&#39;ve"}},
+		{name: "an empty future day", on: today.AddDate(0, 0, 5), want: []string{"Nothing&#39;s planned for Thursday yet."}},
+		{name: "an empty past day", on: today.AddDate(0, 0, -1), want: []string{"Nothing logged for yesterday."}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			s := service.BuildHomeSentence(service.HomeSentenceInput{Today: today, On: tt.on, Weather: tt.weather, Day: tt.day, HasOutfits: true})
+
+			html := render(t, pages.DaySentence(s))
+
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+			for _, missing := range tt.missing {
+				assert.NotContains(t, html, missing)
+			}
+		})
+	}
+}
+
 func TestUnitHomeSaysItOnce(t *testing.T) {
 	t.Parallel()
 

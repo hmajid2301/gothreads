@@ -2,6 +2,8 @@ package pages
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -53,8 +55,12 @@ templ TodayCard(view HomeView) {
 }
 
 templ sentenceText(view HomeView) {
-	<p class="text-foreground text-xl leading-normal font-semibold sm:text-2xl">
-		@homeParts(leadParts(view))
+	@DaySentence(view.Sentence)
+}
+
+templ DaySentence(s service.HomeSentence) {
+	<p data-day-sentence class="text-foreground text-xl leading-normal font-semibold sm:text-2xl">
+		@homeParts(leadParts(s))
 	</p>
 }
 
@@ -219,13 +225,13 @@ type homePart struct {
 
 func plainPart(s string) homePart { return homePart{text: s} }
 
-func leadParts(view HomeView) []homePart {
-	s := view.Sentence
+func leadParts(s service.HomeSentence) []homePart {
+	w := sentenceWhen(s)
 	var parts []homePart
-	if w := s.Weather; w != nil {
-		parts = append(parts, plainPart("It's "), homePart{kind: homePartWeather, text: w.Chip})
-		if w.Phrase != "" {
-			parts = append(parts, plainPart(fmt.Sprintf(" and %s", w.Phrase)))
+	if weather := s.Weather; weather != nil {
+		parts = append(parts, plainPart(fmt.Sprintf("%s ", w.weatherVerb())), homePart{kind: homePartWeather, text: weather.Chip})
+		if weather.Phrase != "" {
+			parts = append(parts, plainPart(fmt.Sprintf(" and %s", weather.Phrase)))
 		}
 		parts = append(parts, plainPart(". "))
 	}
@@ -234,14 +240,15 @@ func leadParts(view HomeView) []homePart {
 	case service.SentenceNoOutfits:
 		return append(parts, plainPart("No outfits yet. "), homePart{kind: homePartLink, text: "Build your first one", href: "/outfits/new"})
 	case service.SentenceNothingPlanned:
-		return append(parts, plainPart("Nothing's planned for today yet."))
+		return append(parts, plainPart(w.nothing()))
 	}
-	parts = append(parts, plainPart(fmt.Sprintf("%s ", sentenceVerb(o.State))), homePart{kind: homePartMark, text: sentenceVerbMark(o.State)})
+	subject, verb := w.outfitVerb(o.State, s.Weather != nil)
+	parts = append(parts, plainPart(fmt.Sprintf("%s ", subject)), homePart{kind: homePartMark, text: verb})
 	if len(o.Pieces) == 0 {
 		return append(parts, plainPart(fmt.Sprintf(" %s.", o.Name)))
 	}
 	parts = append(parts, plainPart(" your "))
-	entry := service.OutfitDay{ID: o.EntryID, Day: s.Today}
+	entry := service.OutfitDay{ID: o.EntryID, Day: s.On}
 	n := len(o.Pieces)
 	if len(o.Extra) > 0 {
 		n++
@@ -253,6 +260,82 @@ func leadParts(view HomeView) []homePart {
 		parts = append(parts, homePart{kind: homePartMore, extra: o.Extra, entry: entry})
 	}
 	return append(parts, plainPart("."))
+}
+
+type dayWhen struct {
+	offset int
+	day    time.Time
+}
+
+const sentenceWeekdayReach = 6
+
+func sentenceWhen(s service.HomeSentence) dayWhen {
+	on := s.On
+	if on.IsZero() {
+		on = s.Today
+	}
+	return dayWhen{offset: int(on.Sub(s.Today).Hours() / 24), day: on}
+}
+
+func (w dayWhen) name() string {
+	switch {
+	case w.offset == 0:
+		return "Today"
+	case w.offset == 1:
+		return "Tomorrow"
+	case w.offset == -1:
+		return "Yesterday"
+	case w.offset >= -sentenceWeekdayReach && w.offset <= sentenceWeekdayReach:
+		return fmt.Sprintf("On %s", w.day.Format("Monday"))
+	default:
+		return fmt.Sprintf("On %s", w.day.Format("2 January"))
+	}
+}
+
+func (w dayWhen) weatherVerb() string {
+	switch {
+	case w.offset == 0:
+		return "It's"
+	case w.offset > 0:
+		return fmt.Sprintf("%s it'll be", w.name())
+	default:
+		return fmt.Sprintf("%s it was", w.name())
+	}
+}
+
+// Once the weather has named a day other than today, the outfit clause doesn't repeat it.
+func (w dayWhen) outfitVerb(state service.SentenceOutfitState, named bool) (string, string) {
+	lead := w.name()
+	if named && w.offset != 0 {
+		lead = ""
+	}
+	subject := func(pronoun string) string {
+		if lead == "" {
+			return strings.ToUpper(pronoun[:1]) + pronoun[1:]
+		}
+		return fmt.Sprintf("%s %s", lead, pronoun)
+	}
+	switch {
+	case state == service.SentenceWorn && w.offset == 0:
+		return subject("you're"), "wearing"
+	case state == service.SentenceWorn:
+		return subject("you"), "wore"
+	case w.offset < 0:
+		return subject("you'd"), "planned"
+	default:
+		return subject("you've"), "planned"
+	}
+}
+
+func (w dayWhen) nothing() string {
+	name := strings.TrimPrefix(w.name(), "On ")
+	if w.offset == 0 || w.offset == 1 || w.offset == -1 {
+		name = strings.ToLower(name)
+	}
+	if w.offset < 0 {
+		return fmt.Sprintf("Nothing logged for %s.", name)
+	}
+	return fmt.Sprintf("Nothing's planned for %s yet.", name)
 }
 
 func morePieceParts(extra []service.SentencePiece, entry service.OutfitDay) []homePart {
@@ -269,20 +352,6 @@ const (
 	sentencePrimary sentenceButton = iota
 	sentenceGhost
 )
-
-func sentenceVerb(state service.SentenceOutfitState) string {
-	if state == service.SentenceWorn {
-		return "Today you're"
-	}
-	return "Today you've"
-}
-
-func sentenceVerbMark(state service.SentenceOutfitState) string {
-	if state == service.SentenceWorn {
-		return "wearing"
-	}
-	return "planned"
-}
 
 func sentenceButtonClass(kind sentenceButton) string {
 	base := "border-border rounded-btn inline-flex min-h-8 cursor-pointer items-center border-2 px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out disabled:cursor-wait disabled:opacity-60"

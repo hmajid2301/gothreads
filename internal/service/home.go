@@ -313,6 +313,8 @@ const (
 
 type HomeSentenceInput struct {
 	Today      time.Time
+	// On is the day the sentence is about; zero means today.
+	On         time.Time
 	Weather    WeatherReport
 	Day        *OutfitDay
 	HasOutfits bool
@@ -345,6 +347,7 @@ type SentenceOutfit struct {
 
 type HomeSentence struct {
 	Today        time.Time
+	On           time.Time
 	Location     string
 	Weather      *SentenceWeather
 	Outfit       SentenceOutfit
@@ -352,8 +355,13 @@ type HomeSentence struct {
 }
 
 func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
+	on := in.On
+	if on.IsZero() {
+		on = in.Today
+	}
 	s := HomeSentence{
 		Today:        in.Today,
+		On:           on,
 		Outfit:       sentenceOutfit(in.Day, in.HasOutfits),
 		NextOccasion: nextOccasion(in.Upcoming, in.Today),
 	}

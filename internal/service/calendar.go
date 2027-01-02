@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -37,7 +38,17 @@ type OutfitDay struct {
 	Items         []Item
 	Cover         string
 	Occasions     []Occasion
+	OutfitTags    []string
 	Main          bool
+}
+
+var indoorOccasions = []string{"sleep", "lounge"}
+
+func (d OutfitDay) Indoors() bool {
+	indoor := func(name string) bool {
+		return slices.ContainsFunc(indoorOccasions, func(o string) bool { return strings.EqualFold(o, strings.TrimSpace(name)) })
+	}
+	return slices.ContainsFunc(d.Occasions, func(o Occasion) bool { return indoor(o.Name) }) || slices.ContainsFunc(d.OutfitTags, indoor)
 }
 
 type EntryRef struct {

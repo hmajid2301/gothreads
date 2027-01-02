@@ -86,7 +86,7 @@ func DayWarnings(in DayWarningsInput) []DayWarning {
 		if e.Status != OutfitDayPlanned {
 			continue
 		}
-		if cold, ok := coldWarning(e, in.Forecast); ok {
+		if cold, ok := coldWarning(e, in.Forecast); ok && !e.Indoors() {
 			out = append(out, cold)
 		}
 		for _, item := range e.Items {
@@ -180,7 +180,7 @@ func itemWarnings(iw itemWarningsInput) []DayWarning {
 	case !item.InWash && item.Laundry.AtLimit():
 		out = append(out, warn(WarnWashDue))
 	}
-	if rainyDay(in.Forecast) && RainShy(item) {
+	if rainyDay(in.Forecast) && RainShy(item) && !iw.entry.Indoors() {
 		out = append(out, warn(WarnRain))
 	}
 	if item.Category == "Tops" || item.Category == "Bottoms" {

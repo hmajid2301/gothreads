@@ -37,6 +37,16 @@ func TestUnitDayWarnings(t *testing.T) {
 	plan := func(day time.Time, items ...service.Item) service.OutfitDay {
 		return service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: day, Status: service.OutfitDayPlanned, Items: items}
 	}
+	sleep := func(day time.Time, items ...service.Item) service.OutfitDay {
+		e := plan(day, items...)
+		e.Occasions = []service.Occasion{{Name: "Sleep"}}
+		return e
+	}
+	lounge := func(day time.Time, items ...service.Item) service.OutfitDay {
+		e := plan(day, items...)
+		e.OutfitTags = []string{"lounge"}
+		return e
+	}
 	wore := func(days int, items ...service.Item) service.OutfitDay {
 		e := plan(tomorrow.AddDate(0, 0, -days), items...)
 		e.Status = service.OutfitDayWorn
@@ -81,6 +91,9 @@ func TestUnitDayWarnings(t *testing.T) {
 			want: []warnWant{{service.WarnCold, "", 0, true}, {service.WarnWashDue, "White Crew Tee", 0, false}, {service.WarnRain, "White Court Sneakers", 0, false}},
 		},
 		{name: "each piece once across outfits", entries: []service.OutfitDay{plan(tomorrow, washing), plan(tomorrow, washing, jeans)}, want: []warnWant{{service.WarnInWash, "White Crew Tee", 0, true}}},
+		{name: "sleepwear needs no layer", entries: []service.OutfitDay{sleep(tomorrow, tee, jeans)}, forecast: cold},
+		{name: "lounge outfits skip the rain", entries: []service.OutfitDay{lounge(tomorrow, tee, trainers)}, forecast: rainy},
+		{name: "sleepwear still needs a wash", entries: []service.OutfitDay{sleep(tomorrow, washing)}, forecast: cold, want: []warnWant{{service.WarnInWash, "White Crew Tee", 0, true}}},
 		{name: "worn entries need nothing", entries: []service.OutfitDay{wore(0, washing)}, forecast: cold},
 		{name: "past days need nothing", entries: []service.OutfitDay{plan(today.AddDate(0, 0, -1), washing)}, day: today.AddDate(0, 0, -1), forecast: cold},
 	}

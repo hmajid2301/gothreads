@@ -225,9 +225,17 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Items:         itemsByEntry[r.ID],
 			Cover:         ptrToString(r.PhotoUrl),
 			Occasions:     occasionsByEntry[r.ID],
+			OutfitTags:    emptyToNil(r.OutfitTags),
 		}
 	}
 	return days, nil
+}
+
+func emptyToNil(tags []string) []string {
+	if len(tags) == 0 {
+		return nil
+	}
+	return tags
 }
 
 func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {

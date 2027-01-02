@@ -664,7 +664,7 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 }
 
 const listOutfitDays = `-- name: ListOutfitDays :many
-SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, o.saved AS outfit_saved, d.status, d.photo_url, d.label, d.is_main,
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, o.saved AS outfit_saved, coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = d.outfit_id), ARRAY[]::text[])::text[] AS outfit_tags, d.status, d.photo_url, d.label, d.is_main,
     coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
@@ -683,6 +683,7 @@ type ListOutfitDaysRow struct {
 	OutfitID    uuid.UUID   `json:"outfit_id"`
 	OutfitName  string      `json:"outfit_name"`
 	OutfitSaved bool        `json:"outfit_saved"`
+	OutfitTags  []string    `json:"outfit_tags"`
 	Status      string      `json:"status"`
 	PhotoUrl    *string     `json:"photo_url"`
 	Label       *string     `json:"label"`
@@ -705,6 +706,7 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 			&i.OutfitID,
 			&i.OutfitName,
 			&i.OutfitSaved,
+			&i.OutfitTags,
 			&i.Status,
 			&i.PhotoUrl,
 			&i.Label,

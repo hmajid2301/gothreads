@@ -304,3 +304,26 @@ func TestUnitCalendarService_SetEntryPieces(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitOutfitDayIndoors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		day  service.OutfitDay
+		want bool
+	}{
+		{name: "sleep occasion", day: service.OutfitDay{Occasions: []service.Occasion{{Name: "Sleep"}}}, want: true},
+		{name: "lounge outfit tag", day: service.OutfitDay{OutfitTags: []string{"wfh", "lounge"}}, want: true},
+		{name: "work occasion", day: service.OutfitDay{Occasions: []service.Occasion{{Name: "office"}}, OutfitTags: []string{"smart"}}},
+		{name: "nothing tagged", day: service.OutfitDay{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.day.Indoors())
+		})
+	}
+}

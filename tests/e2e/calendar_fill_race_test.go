@@ -46,7 +46,6 @@ func TestE2ECalendar_LateSummaryDoesNotReplaceNewWeek(t *testing.T) {
 	waitForCalendarIdle(t, page)
 	_, err = page.Evaluate(`() => {
 		window.liveSummary = document.getElementById('calendar-summary');
-		window.liveGopher = document.getElementById('calendar-gopher');
 	}`)
 	require.NoError(t, err)
 
@@ -59,10 +58,6 @@ func TestE2ECalendar_LateSummaryDoesNotReplaceNewWeek(t *testing.T) {
 	sameSummary, err := page.Evaluate(`() => window.liveSummary === document.getElementById('calendar-summary')`)
 	require.NoError(t, err)
 	assert.Equal(t, true, sameSummary, "late response replaced the live summary")
-	sameGopher, err := page.Evaluate(`() => window.liveGopher === document.getElementById('calendar-gopher')`)
-	require.NoError(t, err)
-	assert.Equal(t, true, sameGopher, "late response replaced the live gopher")
-	require.NoError(t, expect.Locator(page.Locator("#calendar-gopher")).ToHaveAttribute("data-calendar-day", next.Format(time.DateOnly)))
 	post, err := fill.GetAttribute("hx-post")
 	require.NoError(t, err)
 	assert.Equal(t, newFill, post, "late response restored the previous week's Fill action")
@@ -173,7 +168,7 @@ func TestE2ECalendar_StaleSelectionAfterFill(t *testing.T) {
 
 			fill := page.Locator("#calendar-fill button[hx-post]")
 			preview := calendarCell(page, monday).Locator("[data-week-outfit]")
-			month := page.Locator(fmt.Sprintf("#calendar-month [data-month-day='%s'] [data-day-status]", monday.Format(time.DateOnly)))
+			month := page.Locator(fmt.Sprintf("#calendar-month [data-month-day='%s']", monday.Format(time.DateOnly)))
 			require.NoError(t, expect.Locator(fill).ToHaveAccessibleName("Fill 7 empty days"))
 			require.NoError(t, expect.Locator(month).ToHaveAttribute("data-day-status", ""))
 

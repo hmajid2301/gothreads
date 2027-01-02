@@ -108,6 +108,7 @@ func TestUnitCalendarHandler_AddEntries(t *testing.T) {
 				tt.setupMock(cal)
 			}
 			allowDayPane(outfits, weather)
+			allowLastNight(cal, day)
 
 			w := httptest.NewRecorder()
 			handler.AddEntries(w, authedRequest(t, http.MethodPost, "/calendar/entries", strings.NewReader(tt.body), uuid.Must(uuid.NewV7())))
@@ -146,6 +147,7 @@ func TestUnitCalendarHandler_LocalToday(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			allowDayPane(outfits, weather)
+			allowLastNight(cal, tomorrow)
 			cal.EXPECT().GetEntries(mock.Anything, tomorrow).Return(nil, nil)
 			cal.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
 				return in.Today.Equal(tt.wantToday)

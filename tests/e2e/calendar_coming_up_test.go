@@ -11,10 +11,10 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
+func TestE2ECalendar_ComingUpOffWeekKeepsTheEditor(t *testing.T) {
 	t.Parallel()
 
-	email := uniqueEmail("calendar-plan-ahead@example.com")
+	email := uniqueEmail("calendar-coming-up@example.com")
 	page := setupTestWithLogin(t, email)
 	require.NoError(t, page.SetViewportSize(1440, 900))
 	seedOutfitWithItems(t, email, "Harbour Layers", "white-tee", "dark-jeans", "boots")
@@ -32,16 +32,16 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 	require.NoError(t, search.Fill("Harbour"))
 	require.NoError(t, expect.Locator(page.Locator("#day-editor #day-picker-results li[data-name]")).ToHaveCount(1))
 	markEditor(t, page)
-	row := page.Locator(fmt.Sprintf(`#calendar-plan-ahead [data-plan-ahead-date=%q]`, targetDate))
+	row := page.Locator(fmt.Sprintf(`#calendar-coming-up [data-coming-up-date=%q]`, targetDate))
 	require.NoError(t, expect.Locator(row).ToHaveCount(1))
+	launcher := page.Locator("#coming-up-pick-" + targetDate)
+	require.NoError(t, expect.Locator(launcher).ToBeVisible())
 	showMonth(t, page, target)
 	marker := page.Locator(fmt.Sprintf(`#calendar-month a[data-month-day=%q]`, targetDate))
 	targetLabel := "Show " + target.Format("Monday 2 January")
 	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel))
-	gopher := page.Locator("#calendar-gopher")
 	require.NoError(t, expect.Locator(page.Locator("#"+dayButtonID(target))).ToHaveCount(0))
 
-	launcher := page.Locator("#plan-ahead-pick-" + targetDate)
 	require.NoError(t, launcher.Click())
 	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + target.Format("Monday 2 January")})
 	require.NoError(t, expect.Locator(dialog).ToBeVisible())
@@ -58,13 +58,14 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 	toast := page.Locator("#toast-container")
 	require.NoError(t, expect.Locator(toast).ToContainText("Planned Orchard Knit"))
 	require.NoError(t, expect.Locator(dialog).ToBeHidden())
-	require.NoError(t, expect.Locator(row).ToHaveCount(0))
+	require.NoError(t, expect.Locator(row).ToContainText("Orchard Knit"))
+	require.NoError(t, expect.Locator(launcher).ToHaveCount(0))
 	waitForCalendarIdle(t, page)
 	requireEditorKept(t, page, "Harbour")
 	require.Equal(t, selectedURL, page.URL())
 	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel+", planned"))
 	require.NoError(t, expect.Locator(page.Locator("#calendar-month-title")).ToHaveText(target.Format("January 2006")))
-	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", monday.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(monday.Format("Monday 2 January")))
 
 	tuesday := monday.AddDate(0, 0, 1)
 	require.NoError(t, page.Locator("#"+dayButtonID(tuesday)).Click())
@@ -78,72 +79,13 @@ func TestE2ECalendar_PlanAheadOffWeekKeepsTheEditor(t *testing.T) {
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
 	require.NoError(t, expect.Locator(toast).ToContainText("Outfit removed"))
-	require.NoError(t, expect.Locator(row).ToHaveCount(1))
+	require.NoError(t, expect.Locator(row).Not().ToContainText("Orchard Knit"))
+	require.NoError(t, expect.Locator(launcher).ToBeVisible())
 	waitForCalendarIdle(t, page)
 	requireEditorKept(t, page, "Orchard")
 	require.NoError(t, expect.Locator(marker).ToHaveAttribute("aria-label", targetLabel))
-	require.NoError(t, expect.Locator(gopher).ToHaveAttribute("data-calendar-day", tuesday.Format(time.DateOnly)))
 	require.Equal(t, tuesdayURL, page.URL())
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(tuesday.Format("Monday 2 January")))
-}
-
-func TestE2ECalendar_PlanAheadSelectedDateRefreshesTheEditor(t *testing.T) {
-	t.Parallel()
-
-	email := uniqueEmail("calendar-plan-ahead-same@example.com")
-	page := setupTestWithLogin(t, email)
-	require.NoError(t, page.SetViewportSize(1440, 900))
-	seedOutfitWithItems(t, email, "Orchard Knit", "grey-tee", "levis")
-
-	tomorrow := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
-	openCalendarDay(t, page, tomorrow)
-	panel := dayPanel(page)
-	require.NoError(t, expect.Locator(dayEntries(panel)).ToHaveCount(0))
-
-	require.NoError(t, page.Locator("#plan-ahead-pick-"+tomorrow.Format(time.DateOnly)).Click())
-	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + tomorrow.Format("Monday 2 January")})
-	require.NoError(t, dialog.Locator(`li[data-name="Orchard Knit"] button`).Click())
-	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(dialog).ToBeHidden())
-	require.NoError(t, expect.Locator(dayEntries(panel)).ToContainText("Orchard Knit"))
-
-	require.NoError(t, page.Locator("#toast-container").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(dayEntries(panel)).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(tomorrow.Format("Monday 2 January")))
-}
-
-func TestE2ECalendar_PlanAheadTryStartsTicked(t *testing.T) {
-	t.Parallel()
-
-	email := uniqueEmail("calendar-plan-ahead-try@example.com")
-	page := setupTestWithLogin(t, email)
-	require.NoError(t, page.SetViewportSize(1440, 900))
-	seedOutfitWithItems(t, email, "Orchard Knit", "grey-tee", "levis")
-
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	tomorrow := today.AddDate(0, 0, 1)
-	openCalendarDay(t, page, tomorrow)
-
-	require.NoError(t, page.Locator("#plan-ahead-pick-"+today.Format(time.DateOnly)).Click())
-	todayDialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + today.Format("Monday 2 January")})
-	require.NoError(t, expect.Locator(todayDialog).ToBeVisible())
-	require.NoError(t, expect.Locator(todayDialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it", Exact: playwright.Bool(true)})).ToBeDisabled())
-	require.NoError(t, expect.Locator(todayDialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)})).ToHaveCount(0))
-	require.NoError(t, todayDialog.Press("Escape"))
-	require.NoError(t, expect.Locator(todayDialog).ToBeHidden())
-
-	require.NoError(t, page.Locator("#plan-ahead-try-"+tomorrow.Format(time.DateOnly)).Click())
-	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Pick an outfit for " + tomorrow.Format("Monday 2 January")})
-	require.NoError(t, expect.Locator(dialog).ToBeVisible())
-	require.NoError(t, expect.Locator(dialog.Locator("[data-plan-ahead-suggestion]")).ToContainText("Orchard Knit"))
-	require.NoError(t, expect.Locator(dialog.Locator(`li[data-name="Orchard Knit"] button`)).ToHaveAttribute("aria-pressed", "true"))
-	submit := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)})
-	require.NoError(t, expect.Locator(submit).ToBeEnabled())
-
-	require.NoError(t, submit.Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Orchard Knit"))
-	require.NoError(t, expect.Locator(dialog).ToBeHidden())
-	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Orchard Knit"))
 }
 
 func showMonth(t *testing.T, page playwright.Page, day time.Time) {

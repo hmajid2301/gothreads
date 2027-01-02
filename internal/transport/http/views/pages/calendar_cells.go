@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 )
 
 type cellState uint8
@@ -49,6 +50,20 @@ func (s cellState) boxClass() string {
 		return "border-border-soft border-2 border-dashed"
 	default:
 		return "border-border-soft border-2"
+	}
+}
+
+func weekStatusLabel(entry service.OutfitDay, today time.Time) string {
+	switch {
+	case entry.Status == service.OutfitDayWorn:
+		if summary := components.OccasionSummary(occasionList(entry.Occasions)); summary != "" {
+			return fmt.Sprintf("Worn · %s", summary)
+		}
+		return "Worn"
+	case entry.Unconfirmed(today):
+		return "Not confirmed"
+	default:
+		return "Planned"
 	}
 }
 

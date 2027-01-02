@@ -49,6 +49,72 @@ func (_m *MockCalendarService) EXPECT() *MockCalendarService_Expecter {
 	return &MockCalendarService_Expecter{mock: &_m.Mock}
 }
 
+// AddPieces provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) AddPieces(ctx context.Context, in service.AddPiecesInput) (service.OutfitDay, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddPieces")
+	}
+
+	var r0 service.OutfitDay
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddPiecesInput) (service.OutfitDay, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddPiecesInput) service.OutfitDay); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.OutfitDay)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.AddPiecesInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarService_AddPieces_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddPieces'
+type MockCalendarService_AddPieces_Call struct {
+	*mock.Call
+}
+
+// AddPieces is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.AddPiecesInput
+func (_e *MockCalendarService_Expecter) AddPieces(ctx any, in any) *MockCalendarService_AddPieces_Call {
+	return &MockCalendarService_AddPieces_Call{Call: _e.mock.On("AddPieces", ctx, in)}
+}
+
+func (_c *MockCalendarService_AddPieces_Call) Run(run func(ctx context.Context, in service.AddPiecesInput)) *MockCalendarService_AddPieces_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.AddPiecesInput
+		if args[1] != nil {
+			arg1 = args[1].(service.AddPiecesInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_AddPieces_Call) Return(outfitDay service.OutfitDay, err error) *MockCalendarService_AddPieces_Call {
+	_c.Call.Return(outfitDay, err)
+	return _c
+}
+
+func (_c *MockCalendarService_AddPieces_Call) RunAndReturn(run func(ctx context.Context, in service.AddPiecesInput) (service.OutfitDay, error)) *MockCalendarService_AddPieces_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ClearEntry provides a mock function for the type MockCalendarService
 func (_mock *MockCalendarService) ClearEntry(ctx context.Context, ref service.EntryRef) error {
 	ret := _mock.Called(ctx, ref)

@@ -43,7 +43,7 @@ templ CalendarMonth(in CalendarMonthInput) {
 			</button>
 		</div>
 		<div id="calendar-month-body" :class="{ 'max-xl:hidden': !open }" class="flex flex-col gap-1">
-			<div aria-hidden="true" class="text-muted-foreground text-2xs grid grid-cols-7 text-center font-semibold tracking-wider uppercase">
+			<div aria-hidden="true" class="text-muted-foreground text-2xs grid grid-cols-7 gap-1 text-center font-bold">
 				for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
 					<span>{ wd[:1] }</span>
 				}
@@ -93,44 +93,42 @@ templ monthDayLink(d monthDay, shown bool) {
 		href={ templ.SafeURL(href) }
 		{ calendarSelectionAttrs(href)... }
 		data-month-day={ d.Day.Format(time.DateOnly) }
+		data-day-status={ d.Status.label() }
 		aria-label={ monthDayLabel(d) }
 		if d.Today {
 			aria-current="date"
 		}
-		class="hover:bg-surface flex flex-col items-center gap-0.5 rounded-lg py-1 text-xs"
+		class={ monthTileClass(d) }
 	>
-		<span class={ monthDateClass(d, shown) }>{ d.Day.Format("2") }</span>
-		@monthMarker(monthMarkerInput{Status: d.Status, Shown: shown, DateCell: true})
+		<span class={ monthNumberClass(d) }>{ d.Day.Format("2") }</span>
+		if d.Status == monthAttention {
+			<span aria-hidden="true" class="border-card bg-highlight text-ink text-3xs absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 font-bold">!</span>
+		}
 	</a>
 }
 
-type monthMarkerInput struct {
-	Status   monthStatus
-	Shown    bool
-	DateCell bool
-}
-
-templ monthMarker(in monthMarkerInput) {
-	<span
-		aria-hidden="true"
-		if in.DateCell {
-			data-day-status={ in.Status.label() }
-		}
-		class="grid size-3.5 place-items-center"
-	>
-		if in.Status != monthEmpty {
-			<span class={ in.Status.markClass(in.Shown) }>{ in.Status.mark() }</span>
-		}
-	</span>
+templ monthLegendSwatch(s monthStatus) {
+	switch s {
+		case monthWorn:
+			<span aria-hidden="true" class="border-border bg-secondary size-4 rounded-md border-2"></span>
+		case monthPlanned:
+			<span aria-hidden="true" class="border-border size-4 rounded-md border-2 border-dashed"></span>
+		case monthAttention:
+			<span aria-hidden="true" class="border-border bg-highlight text-ink text-3xs grid size-4 place-items-center rounded-full border-2 font-bold">!</span>
+	}
 }
 
 templ calendarLegend() {
-	<ul aria-label="Calendar key" class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs">
+	<ul aria-label="Calendar key" class="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs">
 		for _, s := range []monthStatus{monthWorn, monthPlanned, monthAttention} {
 			<li class="flex items-center gap-1.5">
-				@monthMarker(monthMarkerInput{Status: s})
+				@monthLegendSwatch(s)
 				{ s.label() }
 			</li>
 		}
+		<li class="flex items-center gap-1.5">
+			<span aria-hidden="true" class="bg-primary size-4 rounded-full"></span>
+			today
+		</li>
 	</ul>
 }

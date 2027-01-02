@@ -108,9 +108,9 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (2)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged 2 outfits as worn"))
 	previews := cell.Locator("[data-week-outfit]")
-	require.NoError(t, expect.Locator(previews).ToHaveCount(2))
-	require.NoError(t, expect.Locator(previews.First()).ToContainText("Office Oxford"))
-	require.NoError(t, expect.Locator(previews.Nth(1)).ToContainText("Sofa Joggers"))
+	require.NoError(t, expect.Locator(previews).ToHaveCount(1))
+	require.NoError(t, expect.Locator(previews).ToContainText("Office Oxford"))
+	require.NoError(t, expect.Locator(previews.Locator("[data-more-outfits]")).ToHaveText("+1"))
 	require.NoError(t, expect.Locator(pane.Locator(`li[data-name="Office Oxford"]`)).ToHaveCount(0))
 	require.NoError(t, expectWearCount(t, page, itemName, "Worn once"))
 
@@ -129,7 +129,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Office Oxford"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Sofa Joggers"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Gaming night"))
-	require.NoError(t, expect.Locator(cell).Not().ToContainText("more"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-more-outfits]")).ToHaveCount(0))
 	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
@@ -156,8 +156,8 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned "+outfitName))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(pane).ToContainText("Planned"))
-	require.NoError(t, expect.Locator(pane).Not().ToContainText("Mark worn"))
+	require.NoError(t, expect.Locator(pane.Locator("[data-day-sentence]")).ToContainText("planned"))
+	require.NoError(t, expect.Locator(pane).Not().ToContainText("Log as worn"))
 
 	require.NoError(t, dayEntries(pane).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: outfitName}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]{36}$`)))
@@ -302,7 +302,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	require.NoError(t, expect.Locator(cell.Locator("[data-try]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
-	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status]", next.Format(time.DateOnly)))).ToHaveAttribute("data-day-status", "planned"))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("[data-month-day='%s']", next.Format(time.DateOnly)))).ToHaveAttribute("data-day-status", "planned"))
 }
 
 func TestE2ECalendar_OpensOnWeekWithSmallMonth(t *testing.T) {
@@ -328,13 +328,17 @@ func TestE2ECalendar_OpensOnWeekWithSmallMonth(t *testing.T) {
 	require.NoError(t, expect.Locator(month).ToBeVisible())
 	require.NoError(t, expect.Locator(month.Locator("[data-shown-week] [data-month-day]")).ToHaveCount(7))
 	require.NoError(t, expect.Locator(month.Locator(fmt.Sprintf("[data-shown-week] [data-month-day='%s']", today.Format(time.DateOnly)))).ToHaveAttribute("aria-current", "date"))
-	worn := month.Locator(fmt.Sprintf("[data-month-day='%s'] [data-day-status='worn']", today.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(worn).ToHaveCSS("width", "14px"))
-	require.NoError(t, expect.Locator(worn.Locator("> span")).ToHaveCSS("width", "12px"))
-	empty := month.Locator("[data-month-day] [data-day-status='']").First()
-	require.NoError(t, expect.Locator(empty).ToHaveCSS("height", "14px"))
-	require.NoError(t, expect.Locator(empty.Locator("> span")).ToHaveCount(0))
-	require.NoError(t, expect.Locator(month.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
+	worn := month.Locator(fmt.Sprintf("[data-month-day='%s']", today.Format(time.DateOnly)))
+	require.NoError(t, expect.Locator(worn).ToHaveAttribute("data-day-status", "worn"))
+	require.NoError(t, expect.Locator(worn).ToHaveAccessibleName(fmt.Sprintf("Show %s, worn", today.Format("Monday 2 January"))))
+	require.NoError(t, expect.Locator(worn).ToHaveCSS("background-color", secondaryRGB))
+	require.NoError(t, expect.Locator(worn).ToHaveCSS("outline-color", primaryRGB))
+	require.NoError(t, expect.Locator(worn.Locator("> span").First()).ToHaveCSS("background-color", primaryRGB))
+	empty := month.Locator("[data-month-day][data-day-status='']").First()
+	require.NoError(t, expect.Locator(empty).ToHaveCSS("background-color", "rgba(0, 0, 0, 0)"))
+	require.NoError(t, expect.Locator(empty.Locator("> span")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(month.Locator("[data-shown-week]")).Not().ToHaveCSS("background-color", "rgba(0, 0, 0, 0)"))
+	require.NoError(t, expect.Locator(month.GetByRole("list", playwright.LocatorGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs a look"))
 
 	before := page.URL()
 	previous := time.Date(today.Year(), today.Month()-1, 1, 0, 0, 0, 0, time.UTC)
@@ -469,7 +473,7 @@ func TestE2ECalendar_OverviewFollowsEditorOnPhones(t *testing.T) {
 	require.NoError(t, expect.Locator(dayEntries(dayPanel(page))).ToContainText("Rows Market Run"))
 }
 
-func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
+func TestE2ECalendar_OverviewFitsTheViewport(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct {
@@ -482,7 +486,7 @@ func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
 		{name: "desktop", width: 1440, height: 900},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			email := uniqueEmail("calendar-overview-gopher@example.com")
+			email := uniqueEmail("calendar-overview-fit@example.com")
 			page := setupTestWithLogin(t, email)
 			seedOutfitWithItems(t, email, "Overview Market Run", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
 			logOutfitsToday(t, page, "Overview Market Run")
@@ -491,42 +495,15 @@ func TestE2ECalendar_OverviewFitsTheGopher(t *testing.T) {
 			gotoAndWait(t, page, webappURL+"/calendar")
 			waitForAlpine(t, page)
 			waitForCalendarIdle(t, page)
-			gopher := page.Locator("#calendar-gopher")
-			require.NoError(t, expect.Locator(gopher.Locator("figcaption")).ToContainText("Overview Market Run"))
-			require.NoError(t, expect.Locator(page.Locator("#calendar-plan-ahead")).ToBeVisible())
+			require.NoError(t, expect.Locator(dayPanel(page).Locator("[data-main-entry]")).ToContainText("Overview Market Run"))
+			require.NoError(t, expect.Locator(page.Locator("#calendar-month")).ToBeVisible())
 
-			result, err := gopher.Evaluate(`async figure => {
+			fits, err := page.Evaluate(`async () => {
 				await document.fonts.ready;
-				const box = figure.getBoundingClientRect();
-				const image = figure.firstElementChild.getBoundingClientRect();
-				const caption = figure.querySelector('figcaption').getBoundingClientRect();
-				const style = getComputedStyle(figure);
-				const content = figure.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-				const { scrollWidth, clientWidth } = document.documentElement;
-				return {
-					figure: Math.round(box.width),
-					content: Math.round(content),
-					image: Math.round(image.width),
-					imageInside: image.left >= box.left && image.right <= box.right,
-					caption: Math.round(caption.width),
-					fitsImage: content >= image.width,
-					desktopImage: image.width >= 144,
-					captionRoom: caption.width > 80,
-					captionInside: caption.right <= box.right,
-					fitsViewport: scrollWidth <= clientWidth,
-				};
-			}`, nil)
+				return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+			}`)
 			require.NoError(t, err)
-			layout, ok := result.(map[string]any)
-			require.True(t, ok, "unexpected layout result: %v", result)
-			assert.Equal(t, true, layout["fitsImage"], "the gopher card is narrower than its image: %v", layout)
-			assert.Equal(t, true, layout["imageInside"], "the gopher image spills out of its card: %v", layout)
-			assert.Equal(t, true, layout["captionRoom"], "the gopher caption is squeezed: %v", layout)
-			assert.Equal(t, true, layout["captionInside"], "the gopher caption spills out of its card: %v", layout)
-			assert.Equal(t, true, layout["fitsViewport"], "the page scrolls sideways: %v", layout)
-			if tt.width >= 1024 {
-				assert.Equal(t, true, layout["desktopImage"], "the desktop gopher is too small for its card: %v", layout)
-			}
+			assert.Equal(t, true, fits, "the page scrolls sideways")
 		})
 	}
 }
@@ -539,8 +516,8 @@ func TestE2ECalendar_TabOrderFollowsTheLayout(t *testing.T) {
 		width, height int
 		want          []string
 	}{
-		{name: "phone", width: 390, height: 844, want: []string{"dates", "editor", "month", "plan", "trip"}},
-		{name: "desktop", width: 1440, height: 900, want: []string{"skip", "dates", "editor", "month", "plan", "trip"}},
+		{name: "phone", width: 390, height: 844, want: []string{"dates", "editor", "month", "coming"}},
+		{name: "desktop", width: 1440, height: 900, want: []string{"skip", "dates", "editor", "month", "coming"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			email := uniqueEmail("calendar-tab-order@example.com")
@@ -554,7 +531,7 @@ func TestE2ECalendar_TabOrderFollowsTheLayout(t *testing.T) {
 			gotoAndWait(t, page, webappURL+pages.CalendarDayLink(today))
 			waitForAlpine(t, page)
 			waitForCalendarIdle(t, page)
-			require.NoError(t, expect.Locator(page.Locator("#calendar-trip-forecast")).ToBeVisible())
+			require.NoError(t, expect.Locator(page.Locator("#calendar-coming-up")).ToBeVisible())
 
 			stops := tabThroughCalendar(t, page)
 			var sections []string
@@ -578,7 +555,8 @@ func TestE2ECalendar_TabOrderFollowsTheLayout(t *testing.T) {
 				return
 			}
 
-			assert.Less(t, tops[3], tops[1], "the desktop overview sits above the week, so it needs a skip link: %v", stops)
+			assert.Greater(t, tops[3], tops[1], "the desktop overview sits below the week: %v", stops)
+			assert.InDelta(t, tops[2], tops[3], 40, "the desktop overview sits beside the editor: %v", stops)
 			overview := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Skip to overview"})
 			week := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Skip to week"})
 			focusBeforeCalendar(t, page)
@@ -645,7 +623,7 @@ func TestE2ECalendar_QuietWeekOnMobile(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(nextWeek.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(dayPanel(page).Locator("[data-build-first]")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fillButtonName(7)})).ToBeEnabled())
-	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs attention"))
+	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Calendar key"})).ToContainText("needs a look"))
 
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`)
 	require.NoError(t, err)
@@ -663,14 +641,13 @@ func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
 
 	result, err := page.Evaluate(`selector => {
 		const rects = [...document.querySelectorAll(selector)].map(c => c.getBoundingClientRect());
-		const editor = document.getElementById('day-editor');
-		const selected = document.getElementById('day-' + editor.dataset.calendarEditor).getBoundingClientRect();
-		const panel = editor.getBoundingClientRect();
+		const panel = document.getElementById('day-editor').getBoundingClientRect();
+		const widths = rects.map(r => r.width);
 		return {
 			oneRow: new Set(rects.map(r => Math.round(r.top))).size === 1,
 			fitsViewport: rects.every(r => r.right <= innerWidth),
-			aligned: Math.abs(panel.left - selected.left) < 3 && Math.abs(panel.right - selected.right) < 3 && panel.top >= selected.bottom,
-			expanded: selected.width > rects[1].width,
+			below: rects.every(r => panel.top >= r.bottom),
+			equal: Math.max(...widths) - Math.min(...widths) < 1,
 		};
 	}`, weekPreviewSelector)
 	require.NoError(t, err)
@@ -678,8 +655,12 @@ func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
 	require.True(t, ok, "unexpected layout result: %v", result)
 	assert.Equal(t, true, layout["oneRow"], "week days should sit side by side: %v", layout)
 	assert.Equal(t, true, layout["fitsViewport"], "week columns should fit the viewport: %v", layout)
-	assert.Equal(t, true, layout["aligned"], "editor should align under the selected date: %v", layout)
-	assert.Equal(t, true, layout["expanded"], "selected column should expand: %v", layout)
+	assert.Equal(t, true, layout["below"], "editor should sit below the week: %v", layout)
+	assert.Equal(t, true, layout["equal"], "week columns should share the width equally: %v", layout)
+	date, err := page.Locator("#day-editor").GetAttribute("data-calendar-editor")
+	require.NoError(t, err)
+	require.NoError(t, expect.Locator(page.Locator("#day-"+date+" [data-selected]")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator(weekPreviewSelector+" [data-selected]")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(page.Locator("#day-"+nextWeek.Format(time.DateOnly))).ToContainText("＋ Plan"))
 }
 
@@ -781,7 +762,7 @@ func TestE2ECalendar_PanelSpellsOutConflict(t *testing.T) {
 	require.NoError(t, expect.Locator(conflict).ToContainText("Brown Work Boots · at The Camden Cobbler"))
 	require.NoError(t, expect.Locator(cell.Locator("[data-day-warnings]")).ToHaveCount(1))
 
-	require.NoError(t, conflict.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change outfit"}).Click())
+	require.NoError(t, panel.Locator("[data-main-entry]").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change outfit"}).Click())
 	require.NoError(t, expect.Locator(panel.GetByRole("searchbox", playwright.LocatorGetByRoleOptions{Name: "Search outfits"})).ToBeFocused())
 }
 
@@ -807,7 +788,7 @@ func TestE2ECalendar_WarnsAboutRepeatsAndSwapsFromTheList(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?day=%s", webappURL, day.Format(time.DateOnly)))
 	panel := dayPanel(page)
 	chip := page.Locator(fmt.Sprintf("#day-warnings-%s [data-day-warnings]", day.Format(time.DateOnly)))
-	require.NoError(t, expect.Locator(chip).ToContainText("⚠ 2"))
+	require.NoError(t, expect.Locator(chip).ToContainText("2 tips"))
 	require.NoError(t, expect.Locator(chip).ToHaveAttribute("title", "White Crew Tee 3 days running\nDark Straight Jeans 3 days running"))
 	streaks := panel.Locator(`[data-warning="streak"]`)
 	require.NoError(t, expect.Locator(streaks).ToHaveCount(2))
@@ -826,7 +807,7 @@ func TestE2ECalendar_WarnsAboutRepeatsAndSwapsFromTheList(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#day-editor-title")).ToHaveText(day.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(streaks).ToHaveCount(1))
 	require.NoError(t, expect.Locator(streaks).ToContainText("White Crew Tee · 3 days running"))
-	require.NoError(t, expect.Locator(chip).ToContainText("⚠ 1"))
+	require.NoError(t, expect.Locator(chip).ToContainText("1 tip"))
 }
 
 func TestE2ECalendar_MonthCellShowsCoreItems(t *testing.T) {
@@ -845,7 +826,7 @@ func TestE2ECalendar_MonthCellShowsCoreItems(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).Not().ToContainText(regexp.MustCompile(`\+\d`)))
 }
 
-func TestE2ECalendar_TwoOutfitsShowBothPreviews(t *testing.T) {
+func TestE2ECalendar_TwoOutfitsShowMainPreviewAndCount(t *testing.T) {
 	t.Parallel()
 
 	email := uniqueEmail("calendar-strips@example.com")
@@ -857,10 +838,13 @@ func TestE2ECalendar_TwoOutfitsShowBothPreviews(t *testing.T) {
 	cell := logOutfitsToday(t, page, "Strip Market", "Strip Gig")
 
 	previews := cell.Locator("[data-week-outfit]")
-	require.NoError(t, expect.Locator(previews.First()).ToContainText("Strip Market"))
-	require.NoError(t, expect.Locator(previews.Nth(1)).ToContainText("Strip Gig"))
-	require.NoError(t, expect.Locator(cell.Locator("[data-outfit-collage]:visible")).ToHaveCount(2))
-	require.NoError(t, expect.Locator(cell.Locator("img:visible")).ToHaveCount(8))
+	require.NoError(t, expect.Locator(previews).ToHaveCount(1))
+	require.NoError(t, expect.Locator(previews).ToContainText("Strip Market"))
+	more := previews.Locator("[data-more-outfits]")
+	require.NoError(t, expect.Locator(more).ToHaveText("+1"))
+	require.NoError(t, expect.Locator(more).ToHaveAttribute("title", "1 more on this day"))
+	require.NoError(t, expect.Locator(cell.Locator("[data-outfit-collage]:visible")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(cell.Locator("img:visible")).ToHaveCount(4))
 }
 
 func TestE2EOutfitPreview_HomeAndOutfitsShowEveryCoreItem(t *testing.T) {
@@ -945,6 +929,11 @@ func stepTo(t *testing.T, page playwright.Page, step func() error, day time.Time
 
 const weekPreviewSelector = "#calendar-grid > div > div[id^='day-']"
 
+const (
+	primaryRGB   = "rgb(255, 154, 77)"
+	secondaryRGB = "rgb(180, 235, 196)"
+)
+
 func dayButtonID(day time.Time) string {
 	return fmt.Sprintf("day-edit-%s", day.Format(time.DateOnly))
 }
@@ -970,7 +959,7 @@ func expectWearCount(t *testing.T, page playwright.Page, itemName, want string) 
 }
 
 func dayEntries(scope playwright.Locator) playwright.Locator {
-	return scope.GetByRole("region", playwright.LocatorGetByRoleOptions{Name: "Outfits on this day"}).Locator("article")
+	return scope.Locator(`article[data-main-entry], section[aria-label="Other outfits on this day"] > article`)
 }
 
 func daysAheadInWeek(today, day time.Time) int {
@@ -1030,7 +1019,7 @@ func tabThroughCalendar(t *testing.T, page playwright.Page) []calendarTabStop {
 			if (!active.closest('#calendar-page') || index <= window.lastCalendarTab) return null;
 			window.lastCalendarTab = index;
 			const sections = [['skip', '[data-calendar-skip]'], ['dates', 'nav[aria-label="Week dates"]'], ['editor', '#day-editor'],
-				['month', '#calendar-month'], ['plan', '#calendar-plan-ahead'], ['trip', '#calendar-trip-forecast']];
+				['month', '#calendar-month'], ['coming', '#calendar-coming-up']];
 			for (const [section, selector] of sections) {
 				const root = active.closest(selector);
 				if (root) return { section, top: root.getBoundingClientRect().top + scrollY };

@@ -1,0 +1,159 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+const comingUpDays = 6
+
+type CalendarComingUpInput struct {
+	Today       time.Time
+	Week        []time.Time
+	Days        []service.OutfitDay
+	Trips       []service.TripSpan
+	Forecast    map[string]service.Weather
+	Unavailable bool
+	OOB         bool
+}
+
+type comingUpGroup struct {
+	Trip *service.TripSpan
+	Days []time.Time
+}
+
+func (in CalendarComingUpInput) from() time.Time {
+	after := in.Week[len(in.Week)-1].AddDate(0, 0, 1)
+	if after.Before(in.Today) {
+		return in.Today
+	}
+	return after
+}
+
+func (in CalendarComingUpInput) groups() []comingUpGroup {
+	horizon := in.Today.AddDate(0, 0, service.ForecastDays-1)
+	var groups []comingUpGroup
+	for i, day := 0, in.from(); i < comingUpDays && !day.After(horizon); i, day = i+1, day.AddDate(0, 0, 1) {
+		trip := comingUpTrip(in.Trips, day)
+		if n := len(groups); n > 0 && sameTrip(groups[n-1].Trip, trip) {
+			groups[n-1].Days = append(groups[n-1].Days, day)
+			continue
+		}
+		groups = append(groups, comingUpGroup{Trip: trip, Days: []time.Time{day}})
+	}
+	return groups
+}
+
+func comingUpTrip(trips []service.TripSpan, day time.Time) *service.TripSpan {
+	for i := range trips {
+		if !day.Before(trips[i].Depart) && !day.After(trips[i].Return) {
+			return &trips[i]
+		}
+	}
+	return nil
+}
+
+func sameTrip(a, b *service.TripSpan) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.ID == b.ID
+}
+
+func (in CalendarComingUpInput) entries(day time.Time) []service.OutfitDay {
+	var out []service.OutfitDay
+	for _, d := range in.Days {
+		if d.Day.Equal(day) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func (in CalendarComingUpInput) oobSwap() string {
+	return fmt.Sprintf("outerHTML:#calendar-page[data-calendar-week='%s'] #calendar-coming-up", in.Week[0].Format(time.DateOnly))
+}
+
+func (v CalendarView) comingUp(oob bool) CalendarComingUpInput {
+	in := v.ComingUp
+	in.Today, in.Week, in.OOB = v.Today, v.Grid, oob
+	return in
+}
+
+func comingUpGroupTitle(trip *service.TripSpan) string {
+	return fmt.Sprintf("✈ %s · to %s", trip.Destination, trip.Return.Format("2 Jan"))
+}
+
+templ CalendarComingUp(in CalendarComingUpInput) {
+	{{ groups := in.groups() }}
+	<section
+		id="calendar-coming-up"
+		if in.OOB {
+			hx-swap-oob={ in.oobSwap() }
+		}
+		aria-labelledby="calendar-coming-up-title"
+		class={ "rounded-card border-border bg-card shadow-card flex min-w-0 flex-col gap-2 border-3 p-4 md:p-5", templ.KV("hidden", in.Unavailable || len(groups) == 0) }
+	>
+		<h2 id="calendar-coming-up-title" class="text-foreground text-lg font-bold">Coming up</h2>
+		for _, g := range groups {
+			if g.Trip != nil {
+				<p class="text-muted-foreground mt-1 flex items-center justify-between gap-2 text-xs font-bold">
+					<span>{ comingUpGroupTitle(g.Trip) }</span>
+					<a href={ templ.SafeURL(TripURL(g.Trip.ID)) } class="text-foreground underline underline-offset-4">Trip</a>
+				</p>
+			} else if len(groups) > 1 {
+				<p class="text-muted-foreground mt-1 text-xs font-bold">After that</p>
+			}
+			<ul class="flex min-w-0 flex-col">
+				for _, day := range g.Days {
+					@comingUpRow(in, day)
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ comingUpRow(in CalendarComingUpInput, day time.Time) {
+	{{ entries := in.entries(day) }}
+	<li data-coming-up-date={ day.Format(time.DateOnly) } class="border-border-soft flex min-w-0 items-center gap-3 border-t-2 py-2 first:border-t-0">
+		<a
+			href={ templ.SafeURL(CalendarDayLink(day)) }
+			{ calendarSelectionAttrs(CalendarDayLink(day))... }
+			class="text-foreground focus-visible:ring-primary-strong w-14 shrink-0 rounded-lg text-sm font-bold tabular-nums hover:underline focus-visible:ring-3 focus-visible:outline-none"
+		>{ day.Format("Mon 2") }</a>
+		if len(entries) > 0 {
+			<a
+				href={ templ.SafeURL(CalendarDayLink(day)) }
+				{ calendarSelectionAttrs(CalendarDayLink(day))... }
+				tabindex="-1"
+				class="flex min-w-0 flex-1 items-center gap-2"
+			>
+				<span class="w-9 shrink-0">
+					@components.OutfitCollage(components.OutfitCollageInput{Items: entries[0].Items})
+				</span>
+				<span class="text-foreground truncate text-sm">{ entries[0].OutfitName }</span>
+			</a>
+		} else {
+			<span class="min-w-0 flex-1">
+				<button
+					type="button"
+					id={ fmt.Sprintf("coming-up-pick-%s", day.Format(time.DateOnly)) }
+					data-plan-ahead-open
+					{ planAheadOpenAttrs(day, uuid.Nil)... }
+					class="border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold shadow-sm"
+				>Pick outfit</button>
+			</span>
+		}
+		<span class="text-muted-foreground flex shrink-0 items-center gap-2 text-xs font-semibold tabular-nums">
+			if w := forecastOn(in.Forecast, day); w != nil {
+				<span title={ w.Summary() }>{ w.Badge() }</span>
+			}
+			@DayStatusMark(entries, day, in.Today)
+		</span>
+	</li>
+}

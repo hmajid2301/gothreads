@@ -31,14 +31,3 @@ templ TripWashPromptCard(p *service.TripWashPrompt) {
 		<button type="button" hx-post={ fmt.Sprintf("%s/dismiss", base) } hx-target="#trip-wash-prompt" hx-swap="outerHTML" aria-label="Dismiss" class="cursor-pointer rounded-full px-2 text-lg font-bold">✕</button>
 	</section>
 }
-
-templ calendarTripChip(trip *CalendarTrip) {
-	<a href={ templ.SafeURL(TripURL(trip.ID)) } class="bg-info text-ink border-border text-2xs relative z-10 inline-block max-w-full truncate rounded-full border px-1.5 font-bold md:text-xs">{ fmt.Sprintf("✈ %s", trip.Destination) }</a>
-}
-
-templ calendarTripLine(trip *CalendarTrip) {
-	<p class="bg-info text-ink mb-4 rounded-xl px-3 py-2 text-sm font-semibold">
-		{ fmt.Sprintf("✈ Part of your %s trip", trip.Destination) }
-		<a href={ templ.SafeURL(TripURL(trip.ID)) } class="underline underline-offset-4">→ open trip</a>
-	</p>
-}

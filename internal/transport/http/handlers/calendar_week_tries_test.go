@@ -1,11 +1,8 @@
 package handlers_test
 
 import (
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -15,9 +12,6 @@ import (
 
 	"gothreads/internal/clock"
 	"gothreads/internal/service"
-	httptransport "gothreads/internal/transport/http"
-	"gothreads/internal/transport/http/handlers"
-	"gothreads/internal/transport/http/handlers/mocks"
 )
 
 func TestUnitCalendarHandler_WeekTries(t *testing.T) {
@@ -96,146 +90,8 @@ func TestUnitCalendarHandler_WeekTries(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, w.Body.String(), s)
 			}
-			planAhead := planAheadMarkup(t, w.Body.String())
-			assert.Equal(t, tt.wantTries, strings.Contains(planAhead, "data-plan-ahead-try"))
 		})
 	}
-}
-
-func TestUnitCalendarHandler_PlanAhead(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	window := today.AddDate(0, 0, service.ForecastDays-1)
-	on := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
-	airport := service.OutfitSuggestion{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Airport Comfy"}, Reason: "Last worn 63 days ago"}
-	covered := service.OutfitSuggestion{Outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Covered Day"}}
-	trip := uuid.Must(uuid.NewV7())
-
-	tests := []struct {
-		name        string
-		path        string
-		coverage    []service.OutfitDay
-		coverageErr error
-		forecastErr error
-		tries       map[string]service.OutfitSuggestion
-		trips       []service.TripSpan
-		want        []string
-		absent      []string
-	}{
-		{
-			name:     "a browsed past week still offers dates from today",
-			path:     "/calendar?date=2026-10-07",
-			coverage: []service.OutfitDay{{Day: on(20), Status: service.OutfitDayWorn}, {Day: on(22), Status: service.OutfitDayPlanned}},
-			want:     []string{`data-plan-ahead-date="2026-11-21"`, `data-plan-ahead-date="2026-11-23"`, `data-plan-ahead-date="2026-11-24"`, `href="/calendar?day=2026-11-21"`},
-			absent:   []string{`data-plan-ahead-date="2026-11-20"`, `data-plan-ahead-date="2026-11-22"`, "data-plan-ahead-try"},
-		},
-		{
-			name:        "no weather still offers dates with only exact-date tries",
-			path:        "/calendar",
-			coverage:    []service.OutfitDay{{Day: on(22), Status: service.OutfitDayPlanned}},
-			forecastErr: assert.AnError,
-			tries:       map[string]service.OutfitSuggestion{"2026-11-21": airport, "2026-11-22": covered},
-			want:        []string{`data-plan-ahead-date="2026-11-20"`, `data-plan-ahead-date="2026-11-21"`, `data-plan-ahead-date="2026-11-23"`, "Airport Comfy", "Last worn 63 days ago"},
-			absent:      []string{"Covered Day", `data-plan-ahead-date="2026-11-22"`},
-		},
-		{
-			name:        "failing to list coverage omits the content instead of offering every date",
-			path:        "/calendar",
-			coverageErr: assert.AnError,
-			tries:       map[string]service.OutfitSuggestion{},
-			want:        []string{"hidden"},
-			absent:      []string{"data-plan-ahead-date", "Plan ahead"},
-		},
-		{
-			name:  "a date on a trip links to that trip",
-			path:  "/calendar?date=2026-10-07",
-			trips: []service.TripSpan{{ID: trip, Destination: "Lisbon", Depart: on(21), Return: on(24)}},
-			want:  []string{`href="/trips/` + trip.String() + `"`, "✈ Lisbon"},
-		},
-		{
-			name:     "the summary refreshes plan ahead out of band within its week",
-			path:     "/calendar/summary?date=2026-11-20&day=2026-11-20",
-			coverage: []service.OutfitDay{{Day: on(20), Status: service.OutfitDayPlanned}},
-			tries:    map[string]service.OutfitSuggestion{"2026-11-21": airport},
-			want: []string{
-				`hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-plan-ahead"`,
-				`data-plan-ahead-date="2026-11-21"`, "Airport Comfy",
-			},
-			absent: []string{`data-plan-ahead-date="2026-11-20"`},
-		},
-		{
-			name:   "the summary for a past week asks for no week tries",
-			path:   "/calendar/summary?date=2026-10-07&day=2026-10-07",
-			want:   []string{`hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-10-05&#39;] #calendar-plan-ahead"`, `data-plan-ahead-date="2026-11-20"`},
-			absent: []string{"data-plan-ahead-try"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			userID := uuid.Must(uuid.NewV7())
-			handler, cal, outfits, weather, trips := setupPlanAheadTest(t)
-			cal.EXPECT().ListRange(mock.Anything, today, window).Return(tt.coverage, tt.coverageErr).Once()
-			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			weather.EXPECT().Forecast(mock.Anything).Return(nil, tt.forecastErr).Maybe()
-			if tt.tries != nil {
-				outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(tt.tries, nil).Once()
-			}
-			trips.EXPECT().Spans(mock.Anything, userID, today, window).Return(tt.trips, nil).Once()
-			trips.EXPECT().Spans(mock.Anything, userID, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			trips.EXPECT().Get(mock.Anything, userID, mock.Anything).Return(service.Trip{}, assert.AnError).Maybe()
-
-			req := authedRequest(t, http.MethodGet, tt.path, nil, userID)
-			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
-			w := httptest.NewRecorder()
-			if strings.HasPrefix(tt.path, "/calendar/summary") {
-				handler.ShowSummary(w, req)
-			} else {
-				handler.ShowCalendar(w, req)
-			}
-
-			assert.Equal(t, http.StatusOK, w.Code)
-			planAhead := planAheadMarkup(t, w.Body.String())
-			for _, s := range tt.want {
-				assert.Contains(t, planAhead, s)
-			}
-			for _, s := range tt.absent {
-				assert.NotContains(t, planAhead, s)
-			}
-		})
-	}
-}
-
-func setupPlanAheadTest(t *testing.T) (*handlers.CalendarHandler, *mocks.MockCalendarService, *mocks.MockOutfitService, *mocks.MockCalendarForecaster, *mocks.MockCalendarTrips) {
-	t.Helper()
-
-	cal := mocks.NewMockCalendarService(t)
-	outfits := mocks.NewMockOutfitService(t)
-	weather := mocks.NewMockCalendarForecaster(t)
-	trips := mocks.NewMockCalendarTrips(t)
-	handler := handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Calendar: cal, Outfits: outfits, Weather: weather,
-		Occasions: mocks.NewMockCalendarOccasions(t), Trips: trips, Validate: httptransport.NewRequestValidator(),
-	})
-	return handler, cal, outfits, weather, trips
-}
-
-func planAheadMarkup(t *testing.T, body string) string {
-	t.Helper()
-
-	start := strings.Index(body, `id="calendar-plan-ahead"`)
-	if start < 0 {
-		t.Fatalf("no #calendar-plan-ahead in %s", body)
-	}
-	start = strings.LastIndex(body[:start], "<")
-	end := strings.Index(body[start:], "</section>")
-	if end < 0 {
-		t.Fatal("unterminated #calendar-plan-ahead")
-	}
-	return body[start : start+end]
 }
 
 func containsDate(days []time.Time, day time.Time) bool {

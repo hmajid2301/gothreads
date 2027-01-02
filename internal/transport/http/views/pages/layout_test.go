@@ -154,7 +154,7 @@ func TestUnitMobileTripCalendarControls(t *testing.T) {
 			classes: [][]string{
 				{"rounded-full", "size-10", "md:size-8", "xl:hidden"},
 				{"rounded-full", "size-10", "md:size-8", "hover:bg-surface"},
-				{"grid-cols-7", "lg:grid-cols-10", "col-span-full"},
+				{"col-span-full", "grid", "grid-cols-7", "gap-x-1"},
 			},
 		},
 	}

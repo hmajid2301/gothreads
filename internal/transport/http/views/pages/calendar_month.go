@@ -8,10 +8,11 @@ import (
 )
 
 type CalendarMonthInput struct {
-	Month time.Time
-	Week  time.Time
-	Today time.Time
-	Days  []service.OutfitDay
+	Month    time.Time
+	Week     time.Time
+	Today    time.Time
+	Selected time.Time
+	Days     []service.OutfitDay
 }
 
 type monthStatus uint8
@@ -24,10 +25,11 @@ const (
 )
 
 type monthDay struct {
-	Day     time.Time
-	InMonth bool
-	Today   bool
-	Status  monthStatus
+	Day      time.Time
+	InMonth  bool
+	Today    bool
+	Selected bool
+	Status   monthStatus
 }
 
 type monthWeek struct {
@@ -45,8 +47,9 @@ func (in CalendarMonthInput) weeks() []monthWeek {
 			week.Days[j] = monthDay{
 				Day:     d,
 				InMonth: d.Month() == in.Month.Month(),
-				Today:   d.Equal(in.Today),
-				Status:  dayStatus(byDay[d.Format(time.DateOnly)], d, in.Today),
+				Today:    d.Equal(in.Today),
+				Selected: d.Equal(in.Selected),
+				Status:   dayStatus(byDay[d.Format(time.DateOnly)], d, in.Today),
 			}
 		}
 		weeks = append(weeks, week)
@@ -54,16 +57,17 @@ func (in CalendarMonthInput) weeks() []monthWeek {
 	return weeks
 }
 
+// The day's main outfit decides; only problems that stop a plan being worn need a look.
 func dayStatus(entries []service.OutfitDay, day, today time.Time) monthStatus {
 	switch {
 	case len(entries) == 0:
 		return monthEmpty
-	case anyUnconfirmed(entries, today) || len(cellWarnings(entries, day, today)) > 0:
-		return monthAttention
-	case allPlanned(entries):
-		return monthPlanned
-	default:
+	case entries[0].Status == service.OutfitDayWorn:
 		return monthWorn
+	case anyUnconfirmed(entries, today) || anyBlocking(cellWarnings(entries, day, today)):
+		return monthAttention
+	default:
+		return monthPlanned
 	}
 }
 
@@ -74,40 +78,18 @@ func (s monthStatus) label() string {
 	case monthWorn:
 		return "worn"
 	case monthAttention:
-		return "needs attention"
-	default:
-		return ""
-	}
-}
-
-func (s monthStatus) markClass(shown bool) string {
-	switch {
-	case s == monthPlanned && shown:
-		return "border-ink size-3 rounded-full border-2 border-dashed"
-	case s == monthPlanned:
-		return "border-foreground size-3 rounded-full border-2 border-dashed"
-	case s == monthWorn:
-		return "bg-secondary text-ink border-ink flex size-3 items-center justify-center rounded-full border text-3xs leading-none font-bold"
-	case s == monthAttention:
-		return "bg-highlight text-ink border-ink flex size-3 items-center justify-center rounded-sm border text-3xs leading-none font-bold"
-	default:
-		return ""
-	}
-}
-
-func (s monthStatus) mark() string {
-	switch s {
-	case monthWorn:
-		return "✓"
-	case monthAttention:
-		return "!"
+		return "needs a look"
 	default:
 		return ""
 	}
 }
 
 func (in CalendarMonthInput) url(month time.Time) string {
-	return fmt.Sprintf("/calendar/month?month=%s&week=%s", month.Format("2006-01"), in.Week.Format(time.DateOnly))
+	u := fmt.Sprintf("/calendar/month?month=%s&week=%s", month.Format("2006-01"), in.Week.Format(time.DateOnly))
+	if in.Selected.IsZero() {
+		return u
+	}
+	return fmt.Sprintf("%s&day=%s", u, in.Selected.Format(time.DateOnly))
 }
 
 func monthDayLabel(d monthDay) string {
@@ -120,20 +102,34 @@ func monthDayLabel(d monthDay) string {
 
 func monthWeekClass(shown bool) string {
 	if shown {
-		return "bg-highlight ring-border grid grid-cols-7 rounded-xl ring-2"
+		return "bg-surface -mx-1 grid grid-cols-7 gap-1 rounded-xl p-1"
 	}
-	return "grid grid-cols-7 rounded-xl"
+	return "grid grid-cols-7 gap-1"
 }
 
-func monthDateClass(d monthDay, shown bool) string {
-	switch {
-	case d.Today:
-		return "bg-primary text-ink border-border flex size-6 items-center justify-center rounded-full border-2 font-bold"
-	case shown:
-		return "text-ink flex size-6 items-center justify-center font-semibold"
-	case !d.InMonth:
-		return "text-muted-foreground flex size-6 items-center justify-center"
+func monthTileClass(d monthDay) string {
+	base := "relative grid h-9 place-items-center rounded-lg border-2 text-sm font-semibold tabular-nums transition-transform duration-150 ease-out hover:-translate-y-0.5"
+	var fill string
+	switch d.Status {
+	case monthWorn:
+		fill = "bg-secondary text-ink border-border"
+	case monthPlanned, monthAttention:
+		fill = "border-border border-dashed text-foreground"
 	default:
-		return "text-foreground flex size-6 items-center justify-center font-semibold"
+		fill = "hover:bg-surface border-transparent text-foreground"
 	}
+	if !d.InMonth && d.Status != monthWorn {
+		fill = fmt.Sprintf("%s text-muted-foreground", fill)
+	}
+	if d.Selected {
+		fill = fmt.Sprintf("%s outline-primary outline-3 outline-offset-1", fill)
+	}
+	return fmt.Sprintf("%s %s", base, fill)
+}
+
+func monthNumberClass(d monthDay) string {
+	if d.Today {
+		return "bg-primary text-ink grid size-7 place-items-center rounded-full font-bold"
+	}
+	return "grid size-7 place-items-center"
 }

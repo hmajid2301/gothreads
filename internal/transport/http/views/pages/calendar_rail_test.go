@@ -64,11 +64,12 @@ func TestUnitCalendarWeekRail(t *testing.T) {
 				assert.False(t, strings.HasPrefix(railTestAttr(n, "id"), "day-"))
 			}
 
-			main, second := strings.Index(markup, ">Market layers<"), strings.Index(markup, ">Evening layers<")
-			assert.True(t, main >= 0 && second > main, "the persisted main outfit and then the second outfit must be shown")
-			for _, text := range []string{"Market tee", "Evening blazer", "Worn</p>", ">Not confirmed<", "＋ Log"} {
+			assert.Contains(t, markup, ">Market layers<", "the week shows the day's main outfit")
+			assert.NotContains(t, markup, ">Evening layers<", "other outfits wait for the day pane")
+			for _, text := range []string{"Market tee", `data-more-outfits`, ">+1<", ">Worn<", "＋ Log"} {
 				assert.Contains(t, markup, text)
 			}
+			assert.Equal(t, 1, strings.Count(markup, "data-selected"), "only the selected day is outlined")
 		})
 	}
 }
@@ -78,40 +79,40 @@ func TestUnitCalendarOverviewOrder(t *testing.T) {
 
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
-		name      string
-		planAhead pages.CalendarPlanAheadInput
+		name     string
+		comingUp pages.CalendarComingUpInput
 	}{
-		{name: "dates to plan", planAhead: pages.CalendarPlanAheadInput{Today: today}},
-		{name: "coverage unavailable", planAhead: pages.CalendarPlanAheadInput{Today: today, Unavailable: true}},
+		{name: "days coming up", comingUp: pages.CalendarComingUpInput{Today: today}},
+		{name: "coverage unavailable", comingUp: pages.CalendarComingUpInput{Today: today, Unavailable: true}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			view := pages.CalendarView{Anchor: today, Selected: today, Today: today, Grid: pages.WeekGrid(today), PlanAhead: tt.planAhead}
+			view := pages.CalendarView{Anchor: today, Selected: today, Today: today, Grid: pages.WeekGrid(today), ComingUp: tt.comingUp}
 			view.Month = pages.CalendarMonthInput{Month: today.AddDate(0, 0, -9), Week: view.Grid[0], Today: today}
 			doc, err := html.Parse(strings.NewReader(render(t, pages.Calendar(view))))
 			require.NoError(t, err)
 
 			var asides []*html.Node
-			planAheads := 0
+			comingUps := 0
 			for n := range doc.Descendants() {
 				if n.Data == "aside" && railTestAttr(n, "aria-label") == "Calendar overview" {
 					asides = append(asides, n)
 				}
-				if railTestAttr(n, "id") == "calendar-plan-ahead" {
-					planAheads++
+				if railTestAttr(n, "id") == "calendar-coming-up" {
+					comingUps++
 				}
 			}
 			require.Len(t, asides, 1)
-			assert.Equal(t, 1, planAheads)
+			assert.Equal(t, 1, comingUps)
 
 			var order []string
 			for n := range asides[0].Descendants() {
-				if id := railTestAttr(n, "id"); id == "calendar-month" || id == "calendar-plan-ahead" {
+				if id := railTestAttr(n, "id"); id == "calendar-month" || id == "calendar-coming-up" {
 					order = append(order, id)
 				}
 			}
-			assert.Equal(t, []string{"calendar-month", "calendar-plan-ahead"}, order)
+			assert.Equal(t, []string{"calendar-month", "calendar-coming-up"}, order)
 		})
 	}
 }

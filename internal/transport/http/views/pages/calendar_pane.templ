@@ -26,6 +26,7 @@ type DayPaneInput struct {
 	Trip        *CalendarTrip
 	Occasions   []service.Occasion
 	Conflicts   []DayConflict
+	LastNight   *service.OutfitDay
 }
 
 type dayPaneOption struct {
@@ -38,14 +39,56 @@ func (in DayPaneInput) planning() bool {
 }
 
 func (in DayPaneInput) when() string {
-	switch {
-	case in.Day.Equal(in.Cutoff):
+	switch days := int(in.Day.Sub(in.Cutoff).Hours() / 24); {
+	case days == 0:
 		return "Today"
-	case in.planning():
+	case days == 1:
+		return "Tomorrow"
+	case days == -1:
+		return "Yesterday"
+	case days > 0:
 		return "Upcoming"
 	default:
 		return "Past"
 	}
+}
+
+func (in DayPaneInput) main() *service.OutfitDay {
+	for i := range in.Entries {
+		if in.Entries[i].Main {
+			return &in.Entries[i]
+		}
+	}
+	if len(in.Entries) > 0 {
+		return &in.Entries[0]
+	}
+	return nil
+}
+
+func (in DayPaneInput) others() []service.OutfitDay {
+	main, night := in.main(), in.night()
+	var out []service.OutfitDay
+	for _, e := range in.Entries {
+		if (main == nil || e.ID != main.ID) && (night == nil || e.ID != night.ID) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (in DayPaneInput) sentence(entry *service.OutfitDay) service.HomeSentence {
+	var weather service.WeatherReport
+	if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
+		weather.Weather = in.Forecast
+	}
+	return service.BuildHomeSentence(service.HomeSentenceInput{Today: in.Cutoff, On: in.Day, Weather: weather, Day: entry, HasOutfits: true})
+}
+
+func (in DayPaneInput) gopherItems() []service.Item {
+	if main := in.main(); main != nil {
+		return main.Items
+	}
+	return nil
 }
 
 func (in DayPaneInput) submitLabel() string {
@@ -147,8 +190,11 @@ func (in DayPaneInput) addTitle() string {
 }
 
 templ DayPane(in DayPaneInput) {
-	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-4">
-		<header class={ "flex items-start gap-3", templ.KV("pr-10", !in.Week) }>
+	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-5">
+		<header class={ "flex items-start gap-4", templ.KV("pr-10", !in.Week) }>
+			<div aria-hidden="true" class="border-border-soft bg-surface hidden size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 p-1 sm:grid">
+				@components.DressedGopher(components.DressedGopherInput{Items: in.gopherItems(), Variant: gopherVariant(in.main() != nil, in.Forecast)})
+			</div>
 			<div class="min-w-0 flex-1">
 				@dayPaneHeading(in)
 			</div>
@@ -156,26 +202,31 @@ templ DayPane(in DayPaneInput) {
 				@dayPaneSteps(in)
 			}
 		</header>
-		if len(in.Conflicts) > 0 {
-			<ul aria-label="Problems with this plan" class="flex flex-col gap-2">
-				for _, c := range in.Conflicts {
-					@dayPaneConflict(in, c)
-				}
-			</ul>
-		}
-		if len(in.Entries) == 0 {
-			@dayPaneBuildFirst(in)
+		if main := in.main(); main != nil {
+			@dayPaneMain(in, *main)
 		} else {
-			<section aria-label="Outfits on this day" class="flex flex-col gap-2.5">
-				for _, entry := range in.Entries {
+			@DaySentence(in.sentence(nil))
+			if len(in.Conflicts) > 0 {
+				@dayPaneConflicts(in)
+			}
+			@dayPaneBuildFirst(in)
+		}
+		@dayPaneNight(in)
+		if others := in.others(); len(others) > 0 {
+			<section aria-label="Other outfits on this day" class="border-border-soft flex flex-col gap-2.5 border-t-2 pt-4">
+				for _, entry := range others {
 					@dayPaneEntry(in, entry)
 				}
 			</section>
 		}
 		if deck := in.deck(); len(deck) > 0 {
-			@dayPaneDeck(in, deck)
+			<div class="border-border-soft border-t-2 pt-4">
+				@dayPaneDeck(in, deck)
+			</div>
 		}
-		@dayPaneAdd(in)
+		<div class="border-border-soft border-t-2 pt-4">
+			@dayPaneAdd(in)
+		</div>
 		if in.Panel && !in.Week {
 			<p class="border-border-soft text-muted-foreground hidden items-center gap-1.5 border-t-2 pt-3 text-xs lg:flex">
 				<kbd class="border-border-soft rounded border-2 px-1.5 font-semibold">←</kbd>
@@ -187,22 +238,88 @@ templ DayPane(in DayPaneInput) {
 }
 
 templ dayPaneHeading(in DayPaneInput) {
-	<p class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+	<p class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm font-semibold">
 		{ in.when() }
+		if in.Trip != nil {
+			<span aria-hidden="true">·</span>
+			<a href={ templ.SafeURL(TripURL(in.Trip.ID)) } class="hover:text-foreground underline-offset-4 hover:underline">{ fmt.Sprintf("✈ %s", in.Trip.Destination) }</a>
+		}
 		if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
 			<span aria-hidden="true">·</span>
 			@forecastSlot(fmt.Sprintf("pane-forecast-%s", in.Day.Format(time.DateOnly)), in.Forecast, false, false)
 		}
 	</p>
-	<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold">{ in.Day.Format("Monday 2 January") }</h3>
-	if in.Forecast != nil && !in.Day.Before(in.Cutoff) {
-		<p class="text-muted-foreground mt-1 text-sm">{ in.Forecast.Summary() }</p>
-	}
-	if in.Trip != nil {
-		<div class="mt-2">
-			@calendarTripLine(in.Trip)
+	<h3 id="day-editor-title" class="text-foreground text-2xl leading-tight font-bold md:text-3xl">{ in.Day.Format("Monday 2 January") }</h3>
+}
+
+templ dayPaneConflicts(in DayPaneInput) {
+	<ul aria-label="Problems with this plan" class="flex flex-col gap-2">
+		for _, c := range in.Conflicts {
+			@dayPaneConflict(in, c)
+		}
+	</ul>
+}
+
+templ dayPaneMain(in DayPaneInput, entry service.OutfitDay) {
+	<article
+		data-main-entry
+		aria-label={ entry.OutfitName }
+		class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6"
+	>
+		<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="group flex w-32 shrink-0 flex-col gap-1 sm:w-36">
+			@components.OutfitCollage(components.OutfitCollageInput{Items: entry.Items})
+			@components.CoreColourBar(entry.Items, false)
+			<span class="text-muted-foreground group-hover:text-foreground line-clamp-2 mt-1 text-xs font-semibold">{ entry.OutfitName }</span>
+		</a>
+		<div class="flex min-w-0 flex-1 flex-col gap-3">
+			@DaySentence(in.sentence(&entry))
+			if len(in.Conflicts) > 0 {
+				@dayPaneConflicts(in)
+			}
+			<div class="flex flex-wrap items-center gap-2">
+				if entry.Status == service.OutfitDayPlanned && !in.planning() {
+					<button
+						type="button"
+						hx-post={ in.entryURL(entry.ID, "/worn") }
+						:hx-vals={ todayVals }
+						hx-target={ dayPaneTarget }
+						hx-swap="innerHTML"
+						class={ sentenceButtonClass(sentencePrimary) }
+					>✓ Log as worn</button>
+					if entry.Unconfirmed(in.Cutoff) {
+						<button
+							type="button"
+							hx-delete={ in.entryURL(entry.ID, "") }
+							:hx-vals={ skippedVals }
+							hx-target={ dayPaneTarget }
+							hx-swap="innerHTML"
+							class={ sentenceButtonClass(sentenceGhost) }
+						>Didn't wear it</button>
+					}
+				}
+				<button type="button" @click={ changeOutfitEvent } class={ sentenceButtonClass(sentenceGhost) }>Change outfit</button>
+				if entry.OutfitUnsaved {
+					@components.UnsavedBadge()
+					@SaveOutfitDialog(SaveOutfitDialogInput{
+						ID: fmt.Sprintf("save-outfit-%s", entry.ID), Action: in.entryURL(entry.ID, "/save-outfit"), Name: entry.OutfitName, Compact: true,
+						Attrs: templ.Attributes{":hx-vals": todayVals, "hx-target": dayPaneTarget, "hx-swap": "innerHTML"},
+					})
+				}
+				<button
+					type="button"
+					hx-delete={ in.entryURL(entry.ID, "") }
+					:hx-vals={ todayVals }
+					hx-target={ dayPaneTarget }
+					hx-swap="innerHTML"
+					aria-label={ fmt.Sprintf("Remove %s from this day", entry.OutfitName) }
+					class="text-muted-foreground hover:text-error cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"
+				>Remove</button>
+			</div>
+			<div x-data="{ open: false }">
+				@dayPaneOccasions(in, entry)
+			</div>
 		</div>
-	}
+	</article>
 }
 
 templ dayPaneSteps(in DayPaneInput) {
@@ -297,9 +414,9 @@ func (c DayConflict) listLabel() string {
 
 func conflictClass(blocking bool) string {
 	if blocking {
-		return "border-border bg-accent-light text-ink flex gap-2 rounded-2xl border-3 p-3"
+		return "border-border bg-accent-light text-ink flex gap-2 rounded-xl border-2 px-3 py-2 text-sm"
 	}
-	return "border-border bg-highlight text-ink flex gap-2 rounded-2xl border-3 p-3"
+	return "border-border-soft bg-surface text-foreground flex gap-2 rounded-xl border-2 px-3 py-2 text-sm"
 }
 
 templ dayPaneConflict(in DayPaneInput, c DayConflict) {
@@ -327,9 +444,6 @@ templ dayPaneConflict(in DayPaneInput, c DayConflict) {
 						hx-swap="innerHTML"
 						class={ conflictButtonClass }
 					>{ c.listLabel() }</button>
-				}
-				if c.Blocking() {
-					<button type="button" @click={ changeOutfitEvent } class={ conflictButtonClass }>Change outfit</button>
 				}
 			</div>
 		</div>

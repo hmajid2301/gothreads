@@ -1,8 +1,8 @@
 package pages_test
 
 import (
-	"fmt"
 	"bytes"
+	"fmt"
 	"testing"
 	"time"
 
@@ -84,5 +84,5 @@ func TestUnitCalendarOutOfMonthDaysKeepContrast(t *testing.T) {
 	html := buf.String()
 
 	assert.NotContains(t, html, "opacity-40")
-	assert.Regexp(t, fmt.Sprintf(`data-month-day="%s"[^>]*><span class="text-muted-foreground[^"]*">30</span>`, day.Format(time.DateOnly)), html)
+	assert.Regexp(t, fmt.Sprintf(`data-month-day="%s"[^>]*class="[^"]*\btext-muted-foreground\b[^"]*"><span class="[^"]*">30</span>`, day.Format(time.DateOnly)), html)
 }

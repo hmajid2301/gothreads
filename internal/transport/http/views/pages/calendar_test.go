@@ -40,8 +40,9 @@ func TestUnitCalendarPage(t *testing.T) {
 				`hx-get="/calendar/warnings?from=2026-12-07&amp;to=2026-12-13"`,
 				`>7 – 13 December</h1>`, ">This week</span>", `aria-label="Next week"`, `href="/calendar?date=2026-12-14"`, `<b class="text-foreground font-semibold">0 of 4</b> days logged`,
 				`hx-sync="#calendar-page:replace"`,
+				`id="forecast-2026-12-10"`, `id="forecast-2026-12-13"`, "data-forecast-loading",
 			},
-			missing: []string{"Calendar view", ">Month</a>", ">Week</a>", ">Today</a>", "view=month", "data-day-spotlight"},
+			missing: []string{`id="forecast-2026-12-09"`, "Calendar view", ">Month</a>", ">Week</a>", ">Today</a>", "view=month", "data-day-spotlight"},
 		},
 		{
 			name:    "nothing to fill says why",
@@ -107,13 +108,12 @@ func TestUnitCalendarMonth(t *testing.T) {
 	for _, s := range []string{
 		`id="calendar-month" hx-get="/calendar/month?month=2026-12&amp;week=2026-12-14" hx-trigger="calendar-day-changed from:body, calendar-days-filled from:body, calendar-selection-reconcile[detail.month] from:body" hx-swap="outerHTML"`,
 		`>December 2026</h2>`, `aria-label="Previous month, November"`, `href="/calendar?date=2026-11-01"`, `hx-get="/calendar/month?month=2027-01&amp;week=2026-12-14"`,
-		`<div class="bg-highlight ring-border grid grid-cols-7 rounded-xl ring-2" data-shown-week><a href="/calendar?day=2026-12-14"`,
+		`<div class="bg-surface -mx-1 grid grid-cols-7 gap-1 rounded-xl p-1" data-shown-week><a href="/calendar?day=2026-12-14"`,
 		`hx-get="/calendar?day=2026-12-14"`, `hx-select="#calendar-page"`, `hx-target="#calendar-page"`, `hx-push-url="true"`,
 		`aria-label="Show Tuesday 8 December, worn"`, `data-day-status="worn"`,
-		`aria-label="Show Wednesday 9 December, needs attention"`, `aria-label="Show Monday 14 December, planned"`,
-		`class="border-ink size-3 rounded-full border-2 border-dashed"`,
-		`aria-label="Show Tuesday 15 December, needs attention"`, `data-day-status="needs attention"`,
-		`aria-label="Show Thursday 10 December" aria-current="date"`, `class="bg-primary text-ink border-border flex size-6`,
+		`aria-label="Show Wednesday 9 December, needs a look"`, `aria-label="Show Monday 14 December, planned"`, `data-day-status="planned"`,
+		`aria-label="Show Tuesday 15 December, needs a look"`, `data-day-status="needs a look"`,
+		`aria-label="Show Thursday 10 December" aria-current="date"`, `<span class="bg-primary text-ink grid size-7 place-items-center rounded-full font-bold">10</span>`,
 		`aria-label="Calendar key"`,
 		`@click="open = !open"`, `:class="{ 'max-xl:hidden': !open }"`, `aria-controls="calendar-month-body"`,
 	} {
@@ -121,6 +121,8 @@ func TestUnitCalendarMonth(t *testing.T) {
 	}
 	assert.Equal(t, 1, strings.Count(html, "data-shown-week"))
 	assert.Equal(t, 35, strings.Count(html, "data-month-day="))
+	assert.Equal(t, 2, strings.Count(html, "absolute -top-1.5 -right-1.5"), "only the two days that need a look get the corner")
+	assert.NotContains(t, html, "needs attention")
 }
 
 func TestUnitMonthGrid(t *testing.T) {
@@ -235,6 +237,7 @@ func TestUnitDayCell(t *testing.T) {
 	}
 	three := []service.OutfitDay{entry("Going out", service.OutfitDayWorn), entry("Lounging", service.OutfitDayWorn), entry("Sleep", service.OutfitDayWorn)}
 	planned := []service.OutfitDay{entry("Office", service.OutfitDayPlanned)}
+	planned[0].Day = today.AddDate(0, 0, 2)
 	withPhoto := entry("Photo day", service.OutfitDayWorn)
 	withPhoto.Cover = "/images/day.png"
 	occasions := entry("Night", service.OutfitDayWorn)
@@ -263,49 +266,58 @@ func TestUnitDayCell(t *testing.T) {
 			name:    "empty past preview indicates it can be logged",
 			in:      pages.DayCellInput{Day: day, Today: today},
 			want:    []string{`id="day-2026-12-01"`, "border-border-soft border-2", "＋ Log", `href="/calendar?day=2026-12-01"`, `aria-label="Log outfit for Tuesday 1 December"`},
-			missing: []string{"data-week-outfit", "＋ Plan", "data-worn-mark", "day-edit-"},
+			missing: []string{"data-week-outfit", "＋ Plan", "data-status", "day-edit-", "data-selected"},
 		},
 		{
-			name:    "empty future day offers to plan with a forecast skeleton",
+			name:    "empty future day offers to plan",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 3), Today: today},
-			want:    []string{"＋ Plan", "border-border text-foreground", "border-border-soft border-2 border-dashed", `id="forecast-2026-12-13"`, "data-forecast-loading"},
-			missing: []string{"data-worn-mark", "data-day-warnings", "＋ Log"},
+			want:    []string{"＋ Plan", "border-border text-foreground", "border-border-soft border-2 border-dashed"},
+			missing: []string{"data-status", "data-day-warnings", "＋ Log"},
 		},
 		{
-			name:    "days past the forecast horizon get no skeleton",
-			in:      pages.DayCellInput{Day: today.AddDate(0, 0, service.ForecastDays), Today: today},
-			want:    []string{fmt.Sprintf(`id="forecast-%s"`, today.AddDate(0, 0, service.ForecastDays).Format(time.DateOnly))},
-			missing: []string{"data-forecast-loading"},
-		},
-		{
-			name:    "today gets a heavier border",
-			in:      pages.DayCellInput{Day: today, Today: today, Entries: []service.OutfitDay{entry("Today fit", service.OutfitDayWorn)}},
-			want:    []string{"shadow-sm border-3", "data-worn-mark", `id="forecast-2026-12-10"`},
-			missing: []string{"data-more"},
-		},
-		{
-			name:    "planned day with a piece at repair lists the problem",
-			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, Entries: []service.OutfitDay{atRepair}},
-			want:    []string{"data-day-warnings", `title="Desert Boots at repair"`, "⚠ 1", "1 problem with this plan: Desert Boots at repair", `id="day-warnings-2026-12-12"`},
-			missing: []string{"data-worn-mark"},
-		},
-		{
-			name:    "each persisted outfit has its own preview",
-			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
-			want:    []string{">Going out</span>", ">Lounging</span>", ">Sleep</span>"},
-			missing: []string{"+2 more", "/outfits/", `role="tooltip"`},
-		},
-		{
-			name:    "planned day is dashed with the forecast slot",
+			name:    "the forecast lives on the date rail, not the card",
 			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, Entries: planned},
-			want:    []string{"border-border bg-card border-2 border-dashed", "data-planned", `id="forecast-2026-12-12"`, "data-colour-bar"},
-			missing: []string{"data-worn-mark", "data-day-warnings", "＋", "opacity-50"},
+			missing: []string{"forecast-", "data-forecast-loading"},
 		},
 		{
-			name:    "worn day is a plain card with a mint tick and no forecast slot",
+			name: "today gets a heavier border",
+			in:   pages.DayCellInput{Day: today, Today: today, Entries: []service.OutfitDay{entry("Today fit", service.OutfitDayWorn)}},
+			want: []string{"shadow-sm border-3", `data-status="worn"`},
+		},
+		{
+			name: "the selected day is outlined",
+			in:   pages.DayCellInput{Day: day, Today: today, Selected: true, Entries: three[:1]},
+			want: []string{"data-selected", "outline-primary outline-3 outline-offset-2"},
+		},
+		{
+			name:    "planned day with a piece at repair needs a look",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, Entries: []service.OutfitDay{atRepair}},
+			want:    []string{"data-day-warnings", `title="Desert Boots at repair"`, ">! Needs a look<", "bg-highlight text-ink", "1 problem with this plan: Desert Boots at repair", `id="day-warnings-2026-12-12"`},
+			missing: []string{`data-status="worn"`, " tip"},
+		},
+		{
+			name:    "the week shows the first outfit and counts the rest",
 			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
-			want:    []string{"border-border-soft bg-card border-2", "data-worn-mark", "data-colour-bar"},
-			missing: []string{`id="forecast-2026-12-01"`, "data-planned"},
+			want:    []string{">Going out</span>", "data-more-outfits", ">+2</span>", `title="2 more on this day"`},
+			missing: []string{">Lounging</span>", ">Sleep</span>", "/outfits/", `role="tooltip"`},
+		},
+		{
+			name:    "a single outfit has no more badge",
+			in:      pages.DayCellInput{Day: day, Today: today, Entries: three[:1]},
+			want:    []string{">Going out</span>"},
+			missing: []string{"data-more-outfits"},
+		},
+		{
+			name:    "planned day is dashed",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, Entries: planned},
+			want:    []string{"border-border bg-card border-2 border-dashed", "data-planned", `data-status="planned"`, ">Planned</span>", "data-colour-bar"},
+			missing: []string{`data-status="worn"`, "data-day-warnings", "＋", "opacity-50"},
+		},
+		{
+			name:    "worn day is a plain card with a mint dot that opens the day",
+			in:      pages.DayCellInput{Day: day, Today: today, Entries: three},
+			want:    []string{"border-border-soft bg-card border-2", `data-status="worn"`, "bg-secondary", "data-colour-bar", `aria-label="Show Tuesday 1 December"`, `hx-get="/calendar?day=2026-12-01"`},
+			missing: []string{"data-planned", `data-status="planned"`},
 		},
 		{
 			name: "the collage keeps the four core slots and drops accessories",
@@ -323,14 +335,15 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"＋ Log", "＋ Plan"},
 		},
 		{
-			name: "the first occasion shows under the name with a count",
+			name: "the first occasion shows beside the status with a count",
 			in:   pages.DayCellInput{Day: day, Today: today, Entries: []service.OutfitDay{occasions}},
-			want: []string{">Date +1</span>", `title="Night · Date · Prayer"`},
+			want: []string{">Worn · Date +1</span>", `title="Night · Date · Prayer"`},
 		},
 		{
-			name: "a past planned outfit is labelled not confirmed",
-			in:   pages.DayCellInput{Day: day, Today: today, Entries: []service.OutfitDay{{Day: day, OutfitName: "Going out", Status: service.OutfitDayPlanned}}},
-			want: []string{"data-not-confirmed", `>Not confirmed</span>`},
+			name:    "a past planned outfit is labelled not confirmed",
+			in:      pages.DayCellInput{Day: day, Today: today, Entries: []service.OutfitDay{{Day: day, OutfitName: "Going out", Status: service.OutfitDayPlanned}}},
+			want:    []string{">Not confirmed</span>", `data-status="planned"`},
+			missing: []string{">Planned</span>"},
 		},
 	}
 
@@ -382,42 +395,46 @@ func TestUnitDayPane(t *testing.T) {
 				"or reuse one", "Plan outfits", `hx-post="/calendar/entries"`,
 				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `aria-label="Work Shirt`, "data-outfit-collage",
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
+				"data-day-sentence", "Nothing&#39;s planned for Sunday yet.", `role="img" aria-label="Gopher`,
 			},
-			missing: []string{"Wore it", "Mark worn", "＋ Build new", "Nothing planned yet.", "data-day-step"},
+			missing: []string{"Wore it", "Log as worn", "Mark worn", "＋ Build new", "data-day-step"},
 		},
 		{
-			name: "today offers wore it and mark worn on planned entries",
+			name: "today leads with the plan and offers to log it as worn",
 			in:   pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{plannedToday}, Outfits: []service.Outfit{work, sleep}, Occasions: []service.Occasion{date, prayer}},
 			want: []string{
-				"Today", ">Wore it</button>", "Mark worn",
+				"Today", "data-day-sentence", "Today you&#39;ve <span class=\"mark-highlight px-1\">planned</span> Sleep.",
+				"data-main-entry", ">✓ Log as worn</button>", ">Wore it</button>", "Change outfit", "data-night-line", "Tonight you&#39;ve got",
 				fmt.Sprintf(`hx-post="/calendar/days/2026-12-10/entries/%s/worn"`, plannedToday.ID),
 				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-10/entries/%s"`, plannedToday.ID),
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/occasions"`, plannedToday.ID),
 				`hx-target="closest [data-day-pane]"`, "＋ occasion", "Date night", "Friday prayer",
 				fmt.Sprintf(`href="/outfits/%s"`, sleep.ID),
 			},
+			missing: []string{"Mark worn", "Didn't wear it"},
 		},
 		{
 			name: "several outfits mark the main one and offer to switch",
 			in:   pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn, secondWorn}, Outfits: []service.Outfit{sleep}},
 			want: []string{
-				`data-main aria-current="true"`, "data-main-badge", ">Main</span>", ">Make main</button>",
+				`data-main-entry aria-label="Work"`, "Today you&#39;re <span class=\"mark-highlight px-1\">wearing</span> Work.",
+				`aria-label="Other outfits on this day"`, `aria-label="Gym"`, ">Make main</button>",
 				fmt.Sprintf(`hx-put="/calendar/days/2026-12-10/entries/%s/main"`, secondWorn.ID), `aria-label="Make Gym the main outfit"`,
-				"＋ Add another outfit", `x-show="adding"`, "Add another outfit</h4>", "adding: false",
+				"＋ Add another outfit", `id="day-add-picker" x-show="adding"`, "Add another outfit</h4>", "adding: false",
 			},
-			missing: []string{fmt.Sprintf(`entries/%s/main"`, mainWorn.ID), "Make Work the main outfit"},
+			missing: []string{fmt.Sprintf(`entries/%s/main"`, mainWorn.ID), "Make Work the main outfit", "Log as worn"},
 		},
 		{
 			name:    "one outfit needs no main controls but folds the picker",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{mainWorn}, Outfits: []service.Outfit{sleep}},
-			want:    []string{"＋ Add another outfit", "adding: false"},
-			missing: []string{"Make main", "data-main-badge", "data-main ", `aria-current="true"`},
+			want:    []string{"data-main-entry", "＋ Add another outfit", "adding: false"},
+			missing: []string{"Make main", "data-main-badge", "data-main ", `aria-current="true"`, "Other outfits on this day"},
 		},
 		{
 			name:    "an empty day keeps the picker open",
 			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -1), Cutoff: today, Outfits: []service.Outfit{sleep}},
-			want:    []string{">Build what you wore</span>", "For Wed 9 Dec. Saved to Outfits and logged.", "or reuse one", "Add outfits</h4>", "adding: true", ">Wore it</button>"},
-			missing: []string{"＋ Add another outfit", `x-show="adding"`, "＋ Build new"},
+			want:    []string{"Nothing logged for yesterday.", ">Build what you wore</span>", "For Wed 9 Dec. Saved to Outfits and logged.", "or reuse one", "Add outfits</h4>", "adding: true", ">Wore it</button>", "At night you wore"},
+			missing: []string{"＋ Add another outfit", `id="day-add-picker" x-show`, "＋ Build new", "data-main-entry"},
 		},
 		{
 			name: "an empty today builds what you're wearing",
@@ -467,7 +484,7 @@ func TestUnitDayPane(t *testing.T) {
 			name:    "week pane outside the drawer posts new entries back to the week",
 			in:      pages.DayPaneInput{Day: today, Cutoff: today, Week: true, Outfits: []service.Outfit{work}},
 			want:    []string{`hx-post="/calendar/entries?view=week"`},
-			missing: []string{"panel=1", "calendar-days-filled", "data-day-step"},
+			missing: []string{"entries?panel=1", "calendar-days-filled", "data-day-step"},
 		},
 		{
 			name:    "a past day counts later wears forwards",
@@ -487,10 +504,10 @@ func TestUnitDayPane(t *testing.T) {
 			want: []string{">Not worn lately</span>"},
 		},
 		{
-			name:    "worn entries have no mark worn button",
+			name:    "a worn day says so and offers no log button",
 			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -2), Cutoff: today, Entries: []service.OutfitDay{entry(today.AddDate(0, 0, -2), work, service.OutfitDayWorn)}, Outfits: []service.Outfit{gym}},
-			want:    []string{"Past", "Worn"},
-			missing: []string{"Mark worn"},
+			want:    []string{"Past", "On Tuesday you <span class=\"mark-highlight px-1\">wore</span> Work.", "Change outfit"},
+			missing: []string{"Log as worn", "Mark worn", "Didn't wear it"},
 		},
 		{
 			name:    "the old editor controls are gone",
@@ -553,20 +570,20 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 				`aria-label="Problems with this plan"`, "data-conflict", `data-warning="at_repair"`, "Brown Work Boots · at the cobbler", "Due back 1 Jan, two days after this.",
 				fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1"`, entry.ID), swapVals, "Swap for Chelsea Boots",
 				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-30&amp;item=%s&amp;panel=1"`, entry.ID, boots.ID), "Other pieces",
-				`@click="$dispatch(&#39;day-change-outfit&#39;)"`, "Change outfit", "bg-accent-light text-ink", ">⚠</span>",
+				"bg-accent-light text-ink", ">⚠</span>",
 			},
-			missing: []string{"data-repair-warning", "truncate", "panel&#34;"},
+			missing: []string{"data-repair-warning", "truncate", "panel&#34;", "Change outfit"},
 		},
 		{
 			name:    "the week drawer spells out the conflict but offers no swap",
 			in:      pages.DayPaneInput{Day: day, Cutoff: today, Week: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{conflict}},
-			want:    []string{"Brown Work Boots · at the cobbler", "Change outfit"},
+			want:    []string{"Brown Work Boots · at the cobbler"},
 			missing: []string{"Swap for", "hx-put", "data-repair-warning"},
 		},
 		{
 			name:    "no free piece means no swap",
 			in:      pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{entry}, Conflicts: []pages.DayConflict{noSwap}},
-			want:    []string{"Brown Work Boots · at the cobbler", "Change outfit"},
+			want:    []string{"Brown Work Boots · at the cobbler"},
 			missing: []string{"Swap for", "hx-put"},
 		},
 		{
@@ -574,14 +591,14 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 			in:   pages.DayPaneInput{Day: day, Cutoff: today, Week: true, Panel: true, Entries: []service.OutfitDay{bare}, Conflicts: []pages.DayConflict{cold}},
 			want: []string{
 				"3°C and no outer layer", "Add a coat or jacket.", "Add Navy Overcoat", addVals, "Other layers",
-				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-30&amp;add=outer&amp;panel=1&amp;view=week"`, bare.ID), "Change outfit",
+				fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-30&amp;add=outer&amp;panel=1&amp;view=week"`, bare.ID),
 			},
 		},
 		{
 			name:    "rain on trainers is advice",
 			in:      pages.DayPaneInput{Day: day, Cutoff: today, Panel: true, Entries: []service.OutfitDay{wet}, Conflicts: []pages.DayConflict{rain}},
-			want:    []string{"White Court Sneakers · rain forecast", "These will get soaked.", "bg-highlight text-ink", ">💡</span>", "Swap for Chelsea Boots"},
-			missing: []string{"Change outfit", "bg-accent-light"},
+			want:    []string{"White Court Sneakers · rain forecast", "These will get soaked.", "bg-surface text-foreground", ">💡</span>", "Swap for Chelsea Boots"},
+			missing: []string{"bg-accent-light", "⚠"},
 		},
 		{
 			name:    "no conflicts, no box",
@@ -597,15 +614,16 @@ func TestUnitDayPaneConflicts(t *testing.T) {
 			html := render(t, pages.DayPane(tt.in))
 			conflicts := html
 			if start := strings.Index(html, `aria-label="Problems with this plan"`); start >= 0 {
-				conflicts = html[start:strings.Index(html, `aria-label="Outfits on this day"`)]
+				conflicts = html[start : start+strings.Index(html[start:], "</ul>")]
 			}
 
 			for _, s := range tt.want {
-				assert.Contains(t, html, s)
+				assert.Contains(t, conflicts, s)
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, conflicts, s)
 			}
+			assert.Contains(t, html, `@click="$dispatch(&#39;day-change-outfit&#39;)"`, "the plan's own actions always offer a change of outfit")
 		})
 	}
 }

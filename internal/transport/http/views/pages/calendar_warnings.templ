@@ -54,9 +54,19 @@ func warningTitle(warnings []service.DayWarning) string {
 
 func weekWarningChipClass(blocking bool) string {
 	if blocking {
-		return "border-border bg-accent text-ink inline-flex items-center gap-1 self-start rounded-full border-2 px-2 text-xs font-bold whitespace-nowrap"
+		return "border-border bg-highlight text-ink inline-flex items-center gap-1 self-start rounded-full border-2 px-2 text-xs font-bold whitespace-nowrap"
 	}
-	return "border-border bg-highlight text-ink inline-flex items-center gap-1 self-start rounded-full border-2 px-2 text-xs font-bold whitespace-nowrap"
+	return "text-muted-foreground inline-flex items-center self-start text-xs font-semibold whitespace-nowrap"
+}
+
+func weekWarningText(warnings []service.DayWarning) string {
+	if anyBlocking(warnings) {
+		return "! Needs a look"
+	}
+	if len(warnings) == 1 {
+		return "1 tip"
+	}
+	return fmt.Sprintf("%d tips", len(warnings))
 }
 
 templ CalendarWarnings(in CalendarWarningsInput) {
@@ -75,7 +85,7 @@ templ DayWarnings(in DayWarningsInput) {
 	>
 		if len(in.Warnings) > 0 {
 			<span data-day-warnings title={ warningTitle(in.Warnings) } class={ weekWarningChipClass(anyBlocking(in.Warnings)) }>
-				<span aria-hidden="true">{ fmt.Sprintf("⚠ %d", len(in.Warnings)) }</span>
+				<span aria-hidden="true">{ weekWarningText(in.Warnings) }</span>
 				<span class="sr-only">{ fmt.Sprintf("%s: %s", warningChipLabel(in.Warnings), warningNotes(in.Warnings)) }</span>
 			</span>
 			<ul aria-hidden="true" class="flex flex-col gap-1 lg:hidden">

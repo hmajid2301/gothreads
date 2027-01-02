@@ -20,10 +20,8 @@ type CalendarView struct {
 	Trips    []service.TripSpan
 	Month    CalendarMonthInput
 
-	Tries           map[string]service.OutfitSuggestion
-	SelectedWeather *service.Weather
-	PlanAhead       CalendarPlanAheadInput
-	TripForecast    CalendarTripForecastInput
+	Tries    map[string]service.OutfitSuggestion
+	ComingUp CalendarComingUpInput
 }
 
 func (v CalendarView) tryOn(day time.Time) *service.OutfitSuggestion {
@@ -113,18 +111,17 @@ templ Calendar(view CalendarView) {
 			<div id="calendar-page" data-calendar-week={ view.weekKey() } hx-history="false" class="mx-auto max-w-344">
 				@calendarSkipLinks()
 				@calendarHeader(view)
-				<div class="flex min-w-0 flex-col gap-4">
+				<div class="flex min-w-0 flex-col gap-4 lg:gap-6">
 					@calendarRail(view)
-					<aside id="calendar-overview" tabindex="-1" aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 md:max-w-md lg:order-first lg:max-w-none lg:flex-row lg:flex-wrap lg:items-start">
-						@CalendarGopher(view.gopher(false))
-						<div class="min-w-0 lg:order-first lg:w-md lg:shrink-0">
+					<div class="grid min-w-0 gap-4 lg:grid-cols-3 lg:items-start lg:gap-6">
+						<section aria-label="Selected day" class="min-w-0 lg:col-span-2">
+							@calendarDayEditor(view)
+						</section>
+						<aside id="calendar-overview" tabindex="-1" aria-label="Calendar overview" class="flex min-w-0 flex-col gap-4 lg:gap-6">
 							@calendarMonthCard(view.Month)
-						</div>
-						<div class="flex min-w-0 flex-col gap-4 lg:basis-full xl:flex-1 xl:basis-0">
-							@CalendarPlanAhead(view.planAhead(false))
-							@CalendarTripForecast(view.TripForecast)
-						</div>
-					</aside>
+							@CalendarComingUp(view.comingUp(false))
+						</aside>
+					</div>
 				</div>
 				<div
 					hidden
@@ -181,7 +178,7 @@ templ calendarHeader(view CalendarView) {
 				if !view.current() {
 					<a href="/calendar" { calendarSelectionAttrs("/calendar")... } class="border-border bg-card text-foreground hover:bg-surface rounded-xl border-2 px-3 py-1 text-sm font-semibold shadow-sm">Today</a>
 				} else {
-					<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 text-xs font-semibold">This week</span>
+					<span class="border-border bg-info text-ink rounded-full border-2 px-2 text-xs font-semibold">This week</span>
 				}
 			</nav>
 			@CalendarSummaryLine(view, false)
@@ -279,8 +276,7 @@ templ CalendarFill(view CalendarView, oob bool) {
 templ CalendarSummary(view CalendarView) {
 	@CalendarFill(view, true)
 	@CalendarSummaryLine(view, true)
-	@CalendarGopher(view.gopher(true))
-	@CalendarPlanAhead(view.planAhead(true))
+	@CalendarComingUp(view.comingUp(true))
 }
 
 const drawerXData = `{
@@ -368,6 +364,7 @@ templ dayEditorDrawer(fallbackID string) {
 type DayCellInput struct {
 	Day       time.Time
 	Today     time.Time
+	Selected  bool
 	OutfitDay *service.OutfitDay
 	Entries   []service.OutfitDay
 	OOB       bool
@@ -448,17 +445,9 @@ templ DayCell(in DayCellInput) {
 		if in.OOB {
 			hx-swap-oob="true"
 		}
-		class={ "relative @container min-w-0", templ.KV("bg-info -mx-0.5 rounded-xl px-0.5", in.Trip != nil) }
-		if in.Trip != nil {
-			title={ fmt.Sprintf("%s trip", in.Trip.Destination) }
-		}
+		class="@container relative flex min-w-0 flex-1 flex-col"
 	>
 		@weekCellBody(in)
-		if in.Trip != nil && in.Trip.First {
-			<div class="mt-1 px-1">
-				@calendarTripChip(in.Trip)
-			</div>
-		}
 	</div>
 }
 
@@ -468,30 +457,37 @@ templ wornMark(class string) {
 
 templ weekCellBody(in DayCellInput) {
 	{{ day, today, entries := in.Day, in.Today, in.entries() }}
+	{{ href := CalendarDayLink(day) }}
 	<div
-		class={ "flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 text-xs lg:min-h-56 lg:p-2", weekCellState(in, entries).boxClass() }
+		class={ "relative flex min-w-0 flex-1 flex-col gap-2 rounded-2xl p-2.5 text-xs lg:min-h-56 lg:p-2", weekCellState(in, entries).boxClass(), templ.KV("outline-primary outline-3 outline-offset-2", in.Selected) }
 		:class={ fmt.Sprintf("savedDay === %q && 'outline-primary outline-4 outline-offset-4'", day.Format(time.DateOnly)) }
 		if weekCellState(in, entries) == cellPlanned {
 			data-planned
 		}
-	>
-		if !day.Before(today) {
-			@ForecastBadge(day, nil, false, forecastPending(day, today))
+		if in.Selected {
+			data-selected
 		}
-		<div class="flex min-w-0 flex-1 flex-col gap-2">
+	>
+		if len(entries) > 0 {
+			<a
+				href={ templ.SafeURL(href) }
+				{ calendarSelectionAttrs(href)... }
+				aria-label={ fmt.Sprintf("Show %s", day.Format("Monday 2 January")) }
+				class="focus-visible:ring-primary-strong absolute inset-0 rounded-2xl focus-visible:ring-3 focus-visible:outline-none"
+			></a>
+		}
+		<div class="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-2">
 			if len(entries) > 0 {
-				for _, entry := range entries {
-					@weekOutfit(entry, today)
-				}
+				@weekOutfit(entries, day, today)
 			} else if in.Try != nil {
 				@weekTry(day, *in.Try)
 			} else {
 				{{ action := weekEmptyAction(day, today) }}
 				<a
-					href={ templ.SafeURL(CalendarDayLink(day)) }
-					{ calendarSelectionAttrs(CalendarDayLink(day))... }
+					href={ templ.SafeURL(href) }
+					{ calendarSelectionAttrs(href)... }
 					aria-label={ fmt.Sprintf("%s outfit for %s", action, day.Format("Monday 2 January")) }
-					class={ "hover:bg-surface focus-visible:ring-primary-strong flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold focus-visible:ring-3 focus-visible:outline-none", weekSlotClass(day, today) }
+					class={ "hover:bg-surface focus-visible:ring-primary-strong pointer-events-auto flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-dashed text-sm font-semibold focus-visible:ring-3 focus-visible:outline-none", weekSlotClass(day, today) }
 				>{ fmt.Sprintf("＋ %s", action) }</a>
 			}
 			@DayWarnings(DayWarningsInput{Day: day, Warnings: cellWarnings(entries, day, today)})
@@ -499,26 +495,43 @@ templ weekCellBody(in DayCellInput) {
 	</div>
 }
 
-templ weekOutfit(entry service.OutfitDay, today time.Time) {
-	<div data-week-outfit class="flex min-w-0 flex-col items-start gap-2 @sm:flex-row">
-		<div class="flex w-full shrink-0 flex-col gap-1 max-lg:w-24 @sm:w-24">
+templ weekOutfit(entries []service.OutfitDay, day, today time.Time) {
+	{{ entry := entries[0] }}
+	<div data-week-outfit class="flex min-w-0 flex-col gap-2">
+		<div class="relative flex w-full flex-col gap-1 max-lg:w-24">
 			@components.OutfitCollage(components.OutfitCollageInput{Items: entry.Items})
 			@components.CoreColourBar(entry.Items, false)
+			if more := len(entries) - 1; more > 0 {
+				<span data-more-outfits title={ fmt.Sprintf("%d more on this day", more) } class="border-border bg-highlight text-ink text-2xs absolute right-1 bottom-3 rounded-full border-2 px-1.5 font-bold">{ fmt.Sprintf("+%d", more) }</span>
+			}
 		</div>
 		<div class="flex min-w-0 flex-col gap-1">
 			@weekOutfitName(entry.OutfitName, occasionList(entry.Occasions))
-			@entryStatus(entry, today)
+			<p class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+				if entry.Status == service.OutfitDayWorn {
+					<span data-status="worn" aria-hidden="true" class="border-border bg-secondary size-3 shrink-0 rounded-full border-2"></span>
+				} else {
+					<span data-status="planned" aria-hidden="true" class="border-muted-foreground size-3 shrink-0 rounded-full border-2"></span>
+				}
+				<span class="truncate">{ weekStatusLabel(entry, today) }</span>
+			</p>
 		</div>
 	</div>
 }
 
+templ DayStatusMark(entries []service.OutfitDay, day, today time.Time) {
+	switch dayStatus(entries, day, today) {
+		case monthWorn:
+			<span data-status="worn" class="border-border bg-secondary size-3 shrink-0 rounded-full border-2"><span class="sr-only">Worn</span></span>
+		case monthAttention:
+			<span data-status="check" class="border-border bg-highlight text-ink text-3xs grid size-4 shrink-0 place-items-center rounded-full border-2 font-bold"><span aria-hidden="true">!</span><span class="sr-only">Needs a look</span></span>
+		case monthPlanned:
+			<span data-status="planned" class="border-muted-foreground size-3 shrink-0 rounded-full border-2"><span class="sr-only">Planned</span></span>
+	}
+}
+
 templ weekOutfitName(name string, occasions []string) {
-	<span title={ strings.Join(append([]string{name}, occasions...), " · ") } class="flex min-w-0 flex-col">
-		<span data-outfit-name class="text-foreground line-clamp-2 text-sm leading-tight font-semibold">{ name }</span>
-		if summary := components.OccasionSummary(occasions); summary != "" {
-			<span class="text-muted-foreground truncate text-xs">{ summary }</span>
-		}
-	</span>
+	<span data-outfit-name title={ strings.Join(append([]string{name}, occasions...), " · ") } class="text-foreground truncate text-sm leading-tight font-semibold">{ name }</span>
 }
 
 templ weekTry(day time.Time, try service.OutfitSuggestion) {

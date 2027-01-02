@@ -53,9 +53,10 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				`href="/calendar?date=2026-12-21"`, `aria-label="Previous week"`, `href="/calendar?date=2027-01-04"`, `aria-label="Next week"`,
 				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?panel=1&amp;view=week"`, `id="calendar-grid"`,
 				`hx-get="/calendar/summary?date=2026-12-31&amp;day=2026-12-28"`, `hx-post="/calendar/fill?date=2026-12-31"`, "Fill 6 empty days",
-				`>December 2026</h2>`, `hx-get="/calendar/month?month=2026-12&amp;week=2026-12-28"`, `hx-get="/calendar?day=2027-01-02"`,
+				`>December 2026</h2>`, `hx-get="/calendar/month?month=2026-12&amp;week=2026-12-28&amp;day=2026-12-28"`, `hx-get="/calendar?day=2027-01-02"`,
+				`<section aria-label="Selected day"`, `id="calendar-coming-up"`,
 			},
-			wantNotInBody: []string{"Calendar view", "view=month", "at a glance", `aria-label="Pick a day"`},
+			wantNotInBody: []string{"Calendar view", "view=month", "at a glance", `aria-label="Pick a day"`, `id="calendar-gopher"`, `id="calendar-plan-ahead"`, `id="calendar-trip-forecast"`},
 		},
 		{
 			name:  "opens on this week by default with the small month marking each day",
@@ -279,7 +280,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 	tests := []struct {
 		name          string
 		query         string
-		inPlanAhead   bool
+		upcoming      bool
 		setupMock     func(*mocks.MockCalendarService)
 		wantStatus    int
 		wantInBody    []string
@@ -288,7 +289,7 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 		{
 			name:        "the week refreshes the fill button and the summary line",
 			query:       "?date=2026-11-20",
-			inPlanAhead: true,
+			upcoming: true,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().ListRange(mock.Anything, time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return([]service.OutfitDay{
 					{Day: time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), Status: service.OutfitDayWorn},
@@ -300,9 +301,9 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			wantInBody: []string{
 				`id="calendar-fill" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-fill"`, "Fill 1 empty day",
 				`id="calendar-summary" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-summary"`, ">1 of 5</b> days logged", ">1</b> empty day ahead",
-				`id="calendar-plan-ahead" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-plan-ahead"`,
+				`id="calendar-coming-up" hx-swap-oob="outerHTML:#calendar-page[data-calendar-week=&#39;2026-11-16&#39;] #calendar-coming-up"`,
 			},
-			wantNotInBody: []string{`id="calendar-grid"`, `id="calendar-month"`},
+			wantNotInBody: []string{`id="calendar-grid"`, `id="calendar-month"`, `id="calendar-gopher"`, `id="calendar-plan-ahead"`},
 		},
 		{
 			name:  "a fully planned week has nothing to fill",
@@ -337,9 +338,10 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			if tt.setupMock != nil {
 				tt.setupMock(cal)
 			}
-			if tt.inPlanAhead {
+			if tt.upcoming {
 				allowWeekTries(cal, outfits, weather)
 			}
+			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/calendar/summary"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
@@ -354,169 +356,6 @@ func TestUnitCalendarHandler_ShowSummary(t *testing.T) {
 			for _, s := range tt.wantNotInBody {
 				assert.NotContains(t, w.Body.String(), s)
 			}
-		})
-	}
-}
-
-func TestUnitCalendarHandler_Gopher(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	wed := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
-	shell := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: wed, OutfitName: "Rainy commute", Items: []service.Item{{Name: "Yellow Shell", Category: "Outerwear"}}}
-	knit := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: wed, OutfitName: "Cosy desk", Items: []service.Item{{Name: "Oat Jumper", Category: "Outerwear", OuterwearType: "Jumper"}}}
-	main := func(first, second service.OutfitDay) []service.OutfitDay {
-		first.Main = true
-		return []service.OutfitDay{first, second}
-	}
-
-	wet := func(day time.Time) []service.OutfitDay {
-		return []service.OutfitDay{{Day: day, OutfitName: "Wet day", Main: true, Items: shell.Items}}
-	}
-	onDay := func(days int) time.Time { return today.AddDate(0, 0, days) }
-	rainOn := func(days int) map[string]service.Weather {
-		return map[string]service.Weather{onDay(days).Format(time.DateOnly): {Code: 61}}
-	}
-	umbrella := `aria-label="Gopher under an umbrella, wearing Yellow Shell"`
-	plain := `aria-label="Gopher wearing Yellow Shell"`
-
-	tests := []struct {
-		name        string
-		path        string
-		days        []service.OutfitDay
-		forecast    map[string]service.Weather
-		forecastErr error
-		tries       map[string]service.OutfitSuggestion
-		wantDay     string
-		want        []string
-		absent      []string
-	}{
-		{
-			name: "the summary dresses the selected day in its main outfit", path: "/calendar/summary?date=2026-11-20&day=2026-11-18",
-			days: main(shell, knit), wantDay: "2026-11-18",
-			want:   []string{`hx-swap-oob="outerHTML:#calendar-gopher[data-calendar-day=&#39;2026-11-18&#39;]"`, `aria-label="Gopher wearing Yellow Shell"`, "Rainy commute"},
-			absent: []string{"Oat Jumper"},
-		},
-		{
-			name: "make main changes the garments for the same date", path: "/calendar/summary?date=2026-11-20&day=2026-11-18",
-			days: main(knit, shell), wantDay: "2026-11-18",
-			want:   []string{`aria-label="Gopher wearing Oat Jumper"`, "Cosy desk"},
-			absent: []string{"Yellow Shell"},
-		},
-		{
-			name: "selecting another date moves the portrait with it", path: "/calendar/summary?date=2026-11-20&day=2026-11-19",
-			days: main(shell, knit), wantDay: "2026-11-19",
-			want:   []string{`aria-label="Gopher holding an empty hanger"`, "Thursday 19 November", "No outfit on this day"},
-			absent: []string{"Yellow Shell", "Oat Jumper"},
-		},
-		{
-			name: "the page portrait uses the exact date's forecast past the editor's week", path: "/calendar?date=2026-11-30&day=2026-11-30",
-			days:     []service.OutfitDay{{Day: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), OutfitName: "Wet Monday", Main: true, Items: shell.Items}},
-			forecast: map[string]service.Weather{"2026-11-29": {Code: 0}, "2026-11-30": {Code: 61}},
-			wantDay:  "2026-11-30",
-			want:     []string{`aria-label="Gopher under an umbrella, wearing Yellow Shell"`},
-			absent:   []string{"hx-swap-oob"},
-		},
-		{
-			name: "the summary portrait carries the selected date's weather", path: "/calendar/summary?date=2026-11-20&day=2026-11-20",
-			days: wet(today), forecast: rainOn(0), wantDay: "2026-11-20",
-			want: []string{umbrella, `hx-swap-oob="outerHTML:#calendar-gopher[data-calendar-day=&#39;2026-11-20&#39;]"`},
-		},
-		{
-			name: "the last forecast day still gets weather", path: "/calendar/summary?date=2026-12-05&day=2026-12-05",
-			days: wet(onDay(15)), forecast: rainOn(15), wantDay: "2026-12-05",
-			want: []string{umbrella},
-		},
-		{
-			name: "a date past the forecast horizon stays plain", path: "/calendar/summary?date=2026-12-06&day=2026-12-06",
-			days: wet(onDay(16)), forecast: rainOn(16), wantDay: "2026-12-06",
-			want: []string{plain}, absent: []string{"umbrella"},
-		},
-		{
-			name: "a forecast error leaves the portrait plain", path: "/calendar/summary?date=2026-11-20&day=2026-11-20",
-			days: wet(today), forecastErr: assert.AnError, wantDay: "2026-11-20",
-			want: []string{plain}, absent: []string{"umbrella"},
-		},
-		{
-			name: "a suggestion alone does not dress the gopher", path: "/calendar?date=2026-11-20&day=2026-11-21",
-			tries:   map[string]service.OutfitSuggestion{"2026-11-21": {Outfit: service.Outfit{Name: "Try this", Items: []service.Item{{Name: "Suggested Chinos", Category: "Bottoms"}}}}},
-			wantDay: "2026-11-21",
-			want:    []string{`aria-label="Gopher holding an empty hanger"`, "Saturday 21 November", "No outfit on this day"},
-			absent:  []string{"Suggested Chinos", "Try this"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, cal, outfits, weather := setupCalendarTest(t)
-			week := pagesWeek(tt.wantDay)
-			cal.EXPECT().ListRange(mock.Anything, week, week.AddDate(0, 0, 6)).Return(tt.days, nil)
-			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.forecastErr).Maybe()
-			outfits.EXPECT().WeekTries(mock.Anything, mock.Anything).Return(tt.tries, nil).Maybe()
-
-			req := authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7()))
-			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
-			w := httptest.NewRecorder()
-			if strings.HasPrefix(tt.path, "/calendar/summary") {
-				handler.ShowSummary(w, req)
-			} else {
-				handler.ShowCalendar(w, req)
-			}
-
-			assert.Equal(t, http.StatusOK, w.Code)
-			portrait := gopherMarkup(t, w.Body.String())
-			assert.Contains(t, portrait, fmt.Sprintf(`id="calendar-gopher" data-calendar-day=%q`, tt.wantDay))
-			for _, s := range tt.want {
-				assert.Contains(t, portrait, s)
-			}
-			for _, s := range tt.absent {
-				assert.NotContains(t, portrait, s)
-			}
-		})
-	}
-}
-
-func TestUnitCalendarHandler_ForecastReadOnce(t *testing.T) {
-	t.Parallel()
-
-	today := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	forecast := map[string]service.Weather{"2026-11-20": {Code: 61}}
-	worn := []service.OutfitDay{{Day: today, OutfitName: "Wet Friday", Main: true, Items: []service.Item{{Name: "Yellow Shell", Category: "Outerwear"}}}}
-
-	tests := []struct {
-		name string
-		path string
-	}{
-		{name: "the summary shares one forecast between the portrait and week tries", path: "/calendar/summary?date=2026-11-20&day=2026-11-20"},
-		{name: "the page shares one forecast between the portrait and week tries", path: "/calendar?date=2026-11-20&day=2026-11-20"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, cal, outfits, weather := setupCalendarTest(t)
-			cal.EXPECT().ListRange(mock.Anything, pagesWeek("2026-11-20"), time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)).Return(worn, nil)
-			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			weather.EXPECT().Forecast(mock.Anything).Return(forecast, nil).Once()
-			outfits.EXPECT().WeekTries(mock.Anything, mock.MatchedBy(func(in service.WeekTriesInput) bool {
-				return in.Forecast["2026-11-20"].Code == 61
-			})).Return(nil, nil).Once()
-
-			req := authedRequest(t, http.MethodGet, tt.path, nil, uuid.Must(uuid.NewV7()))
-			req = req.WithContext(clock.WithNow(req.Context(), today.Add(12*time.Hour)))
-			w := httptest.NewRecorder()
-			if strings.HasPrefix(tt.path, "/calendar/summary") {
-				handler.ShowSummary(w, req)
-			} else {
-				handler.ShowCalendar(w, req)
-			}
-
-			assert.Equal(t, http.StatusOK, w.Code)
-			assert.Contains(t, gopherMarkup(t, w.Body.String()), `aria-label="Gopher under an umbrella, wearing Yellow Shell"`)
 		})
 	}
 }
@@ -638,8 +477,8 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 				cal.EXPECT().ListRange(mock.Anything, day.AddDate(0, 0, -14), day.AddDate(0, 0, -1)).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Main outfit changed", "text-xs\"> Planned</p>"},
-			notInBody:  []string{"whitespace-nowrap\">Not confirmed</span>"},
+			wantInBody: []string{"Main outfit changed", "Today", ">✓ Log as worn</button>"},
+			notInBody:  []string{"Yesterday", "Didn&#39;t wear it"},
 		},
 		{
 			name:   "making an entry main with a bad body is rejected",
@@ -677,6 +516,7 @@ func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			tt.setupMock(cal)
+			allowLastNight(cal, mustDate(t, tt.date))
 			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: outfitID, Name: "Work"}}}, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
@@ -765,7 +605,8 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 				cal.EXPECT().GetEntries(mock.Anything, future).Return([]service.OutfitDay{saved}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit", `id="forecast-2030-01-01"`},
+			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit"},
+			notInBody:  []string{`id="forecast-2030-01-01"`},
 		},
 		{
 			name: "outfit not found",
@@ -1016,6 +857,7 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			cal.EXPECT().GetEntries(mock.Anything, inWindow).Return(nil, nil)
+			allowLastNight(cal, inWindow)
 			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 			outfits.EXPECT().SuggestForDay(mock.Anything, inWindow, mock.Anything, 3).Return(nil, nil).Maybe()
 			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.err)
@@ -1051,8 +893,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week editor keeps the week query", query: "?view=week", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`}, missing: []string{"day-edit-", "hx-target"}},
-		{name: "preview IDs are still stable for non-week callers", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`}, missing: []string{"day-edit-", "hx-target"}},
+		{name: "week editor keeps the week query", query: "?view=week", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`, `hx-target="#calendar-page"`}, missing: []string{"day-edit-"}},
+		{name: "preview IDs are still stable for non-week callers", want: []string{`id="day-2026-12-01" hx-swap-oob="true"`, `hx-target="#calendar-page"`}, missing: []string{"day-edit-"}},
 	}
 
 	for _, tt := range tests {
@@ -1062,6 +904,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 			t.Run("edit", func(t *testing.T) {
 				handler, cal, outfits, _ := setupCalendarTest(t)
 				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{od}, nil)
+				allowLastNight(cal, day)
 				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: outfitID, Name: "Office Fit"}}}, nil)
 				outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, 3).Return(nil, nil).Maybe()
 
@@ -1266,7 +1109,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Past", "Mark worn", fmt.Sprintf(`hx-post="/calendar/days/2026-12-01/entries/%s/worn"`, entryA)},
+			wantInBody: []string{"Past", ">✓ Log as worn</button>", fmt.Sprintf(`hx-post="/calendar/days/2026-12-01/entries/%s/worn"`, entryA)},
 		},
 		{
 			name: "future planned entry cannot be marked worn",
@@ -1278,8 +1121,8 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{Outfits: []service.Outfit{{ID: workID, Name: "Work"}}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Planned", fmt.Sprintf(`hx-delete="/calendar/days/2030-01-01/entries/%s"`, entryA)},
-			notInBody:  []string{"Mark worn", "/worn"},
+			wantInBody: []string{"Upcoming", "data-main-entry", fmt.Sprintf(`hx-delete="/calendar/days/2030-01-01/entries/%s"`, entryA)},
+			notInBody:  []string{"Log as worn", "Didn&#39;t wear it", "/worn"},
 		},
 		{
 			name: "every outfit on the day is listed and not offered again",
@@ -1324,6 +1167,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 
 			handler, cal, outfits, _ := setupCalendarTest(t)
 			tt.setupMock(cal, outfits)
+			allowLastNight(cal, mustDate(t, tt.date))
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
@@ -1394,6 +1238,7 @@ func TestUnitCalendarHandler_SetEntryOccasions(t *testing.T) {
 			}
 			cal.EXPECT().SetEntryOccasions(mock.Anything, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: tt.ids}).Return(tt.saved, nil)
 			cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{tt.saved}, nil)
+			allowLastNight(cal, day)
 			occ.EXPECT().Active(mock.Anything).Return([]service.Occasion{prayer, work}, nil).Maybe()
 			outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
@@ -1608,24 +1453,19 @@ func plannedDays(today time.Time, n int) []service.OutfitDay {
 	return days
 }
 
-func pagesWeek(day string) time.Time {
-	d, _ := time.Parse(time.DateOnly, day)
-	return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7))
+func allowLastNight(cal *mocks.MockCalendarService, day time.Time) {
+	night := day.AddDate(0, 0, -1)
+	cal.EXPECT().ListRange(mock.Anything, night, night).Return(nil, nil).Maybe()
 }
 
-func gopherMarkup(t *testing.T, body string) string {
+func mustDate(t *testing.T, raw string) time.Time {
 	t.Helper()
 
-	start := strings.Index(body, `id="calendar-gopher"`)
-	if start < 0 {
-		t.Fatalf("no #calendar-gopher in %s", body)
+	day, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		t.Fatalf("parse %q: %v", raw, err)
 	}
-	start = strings.LastIndex(body[:start], "<")
-	end := strings.Index(body[start:], "</figure>")
-	if end < 0 {
-		t.Fatal("unterminated #calendar-gopher")
-	}
-	return body[start : start+end]
+	return day
 }
 
 func anyRange(cal *mocks.MockCalendarService) {

@@ -55,7 +55,7 @@ func TestUnitHomeTripWashPrompt(t *testing.T) {
 	}
 }
 
-func TestUnitCalendarTripBandWiring(t *testing.T) {
+func TestUnitCalendarTripRailWiring(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	trip := uuid.Must(uuid.NewV7())
 	cal := mocks.NewMockCalendarService(t)
@@ -69,9 +69,11 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 	trips.EXPECT().Spans(mock.Anything, userID, from, to).Return([]service.TripSpan{{
 		ID: trip, Destination: "Lisbon", Depart: time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC), Return: time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC),
 	}}, nil)
+	weather := mocks.NewMockCalendarForecaster(t)
+	weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
 	handler := handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Calendar: cal, Outfits: mocks.NewMockOutfitService(t),
-		Weather: mocks.NewMockCalendarForecaster(t), Occasions: mocks.NewMockCalendarOccasions(t), Trips: trips, Validate: httptransport.NewRequestValidator(),
+		Weather: weather, Occasions: mocks.NewMockCalendarOccasions(t), Trips: trips, Validate: httptransport.NewRequestValidator(),
 	})
 
 	w := httptest.NewRecorder()
@@ -80,7 +82,8 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
-	assert.Equal(t, 1, strings.Count(body, "✈ Lisbon"))
 	assert.Equal(t, 4, strings.Count(body, `title="Lisbon trip"`))
-	assert.Contains(t, body, `href="/trips/`+trip.String()+`"`)
+	assert.Equal(t, 4, strings.Count(body, `<span aria-hidden="true">✈</span>`))
+	assert.Equal(t, 4, strings.Count(body, `<span class="sr-only">Lisbon trip</span>`))
+	assert.NotContains(t, body, "bg-info -mx-0.5")
 }

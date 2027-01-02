@@ -75,7 +75,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 			},
 			wantInBody: []string{
 				"Brown Work Boots · at the cobbler", "two days after this.", "Swap for Chelsea Boots", fmt.Sprintf(`hx-put="/calendar/entries/%s/items?panel=1"`, entry.ID),
-				"Other pieces", fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2099-01-03&amp;item=%s&amp;panel=1"`, entry.ID, boots.ID), "Change outfit",
+				"Other pieces", fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2099-01-03&amp;item=%s&amp;panel=1"`, entry.ID, boots.ID),
 			},
 			notInBody: []string{"Old Cobbler"},
 		},
@@ -87,15 +87,14 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 				deps.worn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
 				deps.repairs.EXPECT().ListRepairs(mock.Anything, mock.Anything).Return(nil, assert.AnError)
 			},
-			wantInBody: []string{"Brown Work Boots · at repair", "Change outfit"},
+			wantInBody: []string{"Brown Work Boots · at repair"},
 			notInBody:  []string{"Swap for"},
 		},
 		{
 			name:       "a piece due a wash is advice with a swap",
 			entries:    []service.OutfitDay{tee},
 			setupMock:  itemsFor(greyTee, jeans, service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Tee", Category: "Tops"}),
-			wantInBody: []string{`data-warning="wash_due"`, "Grey Tee · due a wash", "Worn 5× since its last wash.", "Swap for Navy Tee", "bg-highlight text-ink"},
-			notInBody:  []string{"Change outfit"},
+			wantInBody: []string{`data-warning="wash_due"`, "Grey Tee · due a wash", "Worn 5× since its last wash.", "Swap for Navy Tee", "bg-surface text-foreground"},
 		},
 		{
 			name:       "the same bottoms three days running",
@@ -126,6 +125,7 @@ func TestUnitCalendarHandler_EditDayConflicts(t *testing.T) {
 			handler, deps := setupCalendarConflictTest(t)
 			deps.cal.EXPECT().GetEntries(mock.Anything, day).Return(tt.entries, nil)
 			deps.cal.EXPECT().ListRange(mock.Anything, day.AddDate(0, 0, -14), day.AddDate(0, 0, -1)).Return(tt.earlier, nil).Maybe()
+			allowLastNight(deps.cal, day)
 			deps.outfits.EXPECT().BrowseOutfits(mock.Anything, mock.Anything).Return(service.OutfitBrowse{}, nil)
 			deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 10, 3).Return(nil, nil).Maybe()
 			deps.outfits.EXPECT().SuggestForDay(mock.Anything, day, 0, 3).Return(nil, nil).Maybe()
@@ -218,6 +218,7 @@ func TestUnitCalendarHandler_SetEntryItemsPanel(t *testing.T) {
 			handler, deps := setupCalendarConflictTest(t)
 			deps.cal.EXPECT().GetEntry(mock.Anything, ref).Return(&before, nil)
 			deps.cal.EXPECT().SetEntryPieces(mock.Anything, service.SetEntryPiecesInput{Ref: ref, ItemIDs: []uuid.UUID{chelsea, jeans}}).Return(after, nil)
+			allowLastNight(deps.cal, day)
 			tt.setupMock(deps)
 
 			body := fmt.Sprintf(`{"date":"2026-12-25","item_ids":[%q,%q]}`, chelsea, jeans)

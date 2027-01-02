@@ -10,10 +10,6 @@ func editorReloadTrigger(day time.Time) string {
 	return fmt.Sprintf("load, day-editor-close from:body, calendar-days-filled[detail.dates.includes('%s')] from:body, calendar-plan-ahead-changed[detail.date === '%s'] from:body", date, date)
 }
 
-func railEditorColumn(index int) string {
-	return [...]string{"lg:col-start-1", "lg:col-start-2", "lg:col-start-3", "lg:col-start-4", "lg:col-start-5", "lg:col-start-6", "lg:col-start-7"}[index]
-}
-
 func railCurrent(day, today time.Time) string {
 	if day.Equal(today) {
 		return "date"
@@ -22,44 +18,43 @@ func railCurrent(day, today time.Time) string {
 }
 
 templ calendarRail(view CalendarView) {
-	<div id="calendar-week" tabindex="-1" class="lg:rounded-card lg:border-border lg:bg-card lg:shadow-card grid min-w-0 grid-cols-7 items-start gap-x-1 gap-y-2 lg:grid-cols-10 lg:gap-x-2 lg:border-3 lg:p-3">
+	<div id="calendar-week" tabindex="-1" class="lg:rounded-card lg:border-border lg:bg-card lg:shadow-card grid min-w-0 grid-cols-7 items-start gap-x-1 gap-y-2 lg:items-stretch lg:gap-x-3 lg:border-3 lg:p-4">
 		<h2 class="sr-only">{ WeekTitle(view.Grid) }</h2>
-		<nav aria-label="Week dates" class="border-border col-span-full grid grid-cols-7 gap-x-1 border-t-3 pt-1 lg:grid-cols-10 lg:gap-x-2">
+		<nav aria-label="Week dates" class="col-span-full grid grid-cols-7 gap-x-1 lg:gap-x-3">
 			for _, day := range view.Grid {
 				@railDateLink(day, view)
 			}
 		</nav>
 		@CalendarRailPreviews(view)
-		for i, day := range view.Grid {
-			if day.Equal(view.Selected) {
-				<div
-					id="day-editor"
-					data-day-pane
-					data-calendar-editor={ day.Format(time.DateOnly) }
-					class={ "border-border bg-card rounded-card col-span-full min-w-0 border-2 p-3 lg:col-span-4 lg:row-start-3", railEditorColumn(i) }
-				>
-					<p class="text-muted-foreground text-sm" role="status">Loading outfits for { day.Format("Monday 2 January") }…</p>
-				</div>
-				<div
-					hidden
-					hx-get={ CalendarDayEditorURL(day, true) }
-					hx-trigger={ editorReloadTrigger(day) }
-					:hx-vals={ dayEditorVals }
-					hx-target="#day-editor"
-					hx-sync="this:replace"
-					hx-swap="innerHTML"
-				></div>
-			}
-		}
 	</div>
+}
+
+templ calendarDayEditor(view CalendarView) {
+	<div
+		id="day-editor"
+		data-day-pane
+		data-calendar-editor={ view.Selected.Format(time.DateOnly) }
+		class="border-border bg-card rounded-card shadow-card min-w-0 border-3 p-4 md:p-6"
+	>
+		<p class="text-muted-foreground text-sm" role="status">Loading outfits for { view.Selected.Format("Monday 2 January") }…</p>
+	</div>
+	<div
+		hidden
+		hx-get={ CalendarDayEditorURL(view.Selected, true) }
+		hx-trigger={ editorReloadTrigger(view.Selected) }
+		:hx-vals={ dayEditorVals }
+		hx-target="#day-editor"
+		hx-sync="this:replace"
+		hx-swap="innerHTML"
+	></div>
 }
 
 templ CalendarRailPreviews(view CalendarView) {
 	{{ byDay := outfitsByDay(view.Days) }}
 	<div id="calendar-grid" class="contents">
 		for _, day := range view.Grid {
-			<div class={ "hidden min-w-0 lg:block", templ.KV("lg:col-span-4", day.Equal(view.Selected)), templ.KV("lg:row-span-2", !day.Equal(view.Selected)) }>
-				@DayCell(DayCellInput{Day: day, Today: view.Today, Trip: view.tripOn(day), Entries: byDay[day.Format(time.DateOnly)], Try: view.tryOn(day)})
+			<div class="hidden min-w-0 lg:flex lg:flex-col">
+				@DayCell(DayCellInput{Day: day, Today: view.Today, Selected: day.Equal(view.Selected), Trip: view.tripOn(day), Entries: byDay[day.Format(time.DateOnly)], Try: view.tryOn(day)})
 			</div>
 		}
 	</div>
@@ -76,8 +71,8 @@ templ railDateLink(day time.Time, view CalendarView) {
 			aria-current={ railCurrent(day, view.Today) }
 		}
 		class={
-			"focus-visible:ring-primary-strong flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-1 text-xs font-semibold focus-visible:ring-3 focus-visible:outline-none lg:flex-row lg:gap-1.5",
-			templ.KV("border-border bg-primary text-ink lg:col-span-4", day.Equal(view.Selected)),
+			"focus-visible:ring-primary-strong flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-1 text-xs font-semibold focus-visible:ring-3 focus-visible:outline-none lg:flex-row lg:justify-start lg:gap-1.5 lg:px-2.5",
+			templ.KV("border-border bg-primary text-ink", day.Equal(view.Selected)),
 			templ.KV("border-border-soft bg-card hover:bg-surface", !day.Equal(view.Selected)),
 		}
 	>
@@ -85,7 +80,18 @@ templ railDateLink(day time.Time, view CalendarView) {
 			<path d="M10 7a2 2 0 1 1 3 1.74L12 10v1l8 5a1 1 0 0 1-.5 2h-15a1 1 0 0 1-.5-2l8-5"></path>
 		</svg>
 		<span>{ day.Format("Mon") }</span>
-		<span class={ "text-sm font-bold", templ.KV("underline underline-offset-2", day.Equal(view.Today)) }>{ day.Format("2") }</span>
+		<span class={ "text-sm font-bold tabular-nums", templ.KV("underline underline-offset-2", day.Equal(view.Today)) }>{ day.Format("2") }</span>
+		if trip := view.tripOn(day); trip != nil {
+			<span title={ fmt.Sprintf("%s trip", trip.Destination) } class="text-xs leading-none">
+				<span aria-hidden="true">✈</span>
+				<span class="sr-only">{ fmt.Sprintf("%s trip", trip.Destination) }</span>
+			</span>
+		}
+		if !day.Before(view.Today) {
+			<span class="hidden lg:ml-auto lg:inline-flex">
+				@ForecastBadge(day, nil, false, forecastPending(day, view.Today))
+			</span>
+		}
 	</a>
 }
 

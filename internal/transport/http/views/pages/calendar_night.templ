@@ -1,0 +1,255 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type NightPiecesInput struct {
+	Day   time.Time
+	Night *service.OutfitDay
+	Week  bool
+	Items []service.Item
+}
+
+func (in DayPaneInput) night() *service.OutfitDay {
+	main := in.main()
+	for i := range in.Entries {
+		if e := in.Entries[i]; e.Indoors() && (main == nil || e.ID != main.ID) {
+			return &in.Entries[i]
+		}
+	}
+	return nil
+}
+
+func (in DayPaneInput) nightLabel() string {
+	switch {
+	case in.Day.Before(in.Cutoff):
+		return "At night you wore"
+	case in.Day.Equal(in.Cutoff):
+		return "Tonight you've got"
+	default:
+		return "At night you've got"
+	}
+}
+
+func (in DayPaneInput) lastNightRepeats() bool {
+	night := in.night()
+	if in.LastNight == nil || night == nil {
+		return in.LastNight != nil
+	}
+	return !sameItems(in.LastNight.Items, night.Items)
+}
+
+func sameItems(a, b []service.Item) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[uuid.UUID]bool, len(a))
+	for _, item := range a {
+		seen[item.ID] = true
+	}
+	for _, item := range b {
+		if !seen[item.ID] {
+			return false
+		}
+	}
+	return true
+}
+
+func itemIDs(items []service.Item) []uuid.UUID {
+	ids := make([]uuid.UUID, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	return ids
+}
+
+func withoutItem(items []service.Item, id uuid.UUID) []uuid.UUID {
+	var ids []uuid.UUID
+	for _, item := range items {
+		if item.ID != id {
+			ids = append(ids, item.ID)
+		}
+	}
+	return ids
+}
+
+func piecesURL(day time.Time, week bool) string {
+	return fmt.Sprintf("/calendar/days/%s/pieces%s", day.Format(time.DateOnly), paneQuery(week, true))
+}
+
+func piecesVals(ids []uuid.UUID) (string, error) {
+	return templ.JSONString(map[string]any{"item_ids": ids})
+}
+
+func nightSearchURL(day time.Time, night *service.OutfitDay, week bool) string {
+	u := piecesURL(day, week)
+	if night == nil {
+		return u
+	}
+	return fmt.Sprintf("%s&entry=%s", u, night.ID)
+}
+
+const nightChipClass = "text-ink border-border inline-flex max-w-full items-center gap-2 rounded-full border-2 py-0.5 pr-1 pl-0.5 align-middle text-base font-semibold shadow-sm"
+
+templ dayPaneNight(in DayPaneInput) {
+	{{ night := in.night() }}
+	<section
+		data-night-line
+		aria-label="Night"
+		x-data="{ adding: false }"
+		class="border-border-soft flex flex-col gap-2 border-t-2 border-dashed pt-4"
+	>
+		<p class="text-foreground text-lg leading-loose font-semibold">
+			<span class={ templ.KV("text-muted-foreground", night == nil) }>{ in.nightLabel() }</span>
+			if night != nil {
+				for _, item := range night.Items {
+					<span class={ nightChipClass, sentenceChipFill(item.Category) }>
+						@nightChipPhoto(item)
+						<span class="truncate">{ service.PieceLabel(item) }</span>
+						if len(night.Items) > 1 {
+							<button
+								type="button"
+								hx-put={ PanelSwapItemsURL(night.ID, in.Week) }
+								hx-vals={ templ.JSONString(SwapVals(in.Day, withoutItem(night.Items, item.ID))) }
+								hx-swap="none"
+								hx-disabled-elt="this"
+								aria-label={ fmt.Sprintf("Take %s off the night outfit", item.Name) }
+								class="hover:bg-card grid size-6 cursor-pointer place-items-center rounded-full text-xs"
+							>✕</button>
+						} else {
+							<button
+								type="button"
+								hx-delete={ in.entryURL(night.ID, "") }
+								:hx-vals={ todayVals }
+								hx-target={ dayPaneTarget }
+								hx-swap="innerHTML"
+								aria-label={ fmt.Sprintf("Remove %s from this day", night.OutfitName) }
+								class="hover:bg-card grid size-6 cursor-pointer place-items-center rounded-full text-xs"
+							>✕</button>
+						}
+					</span>
+					{ " " }
+				}
+			} else if in.LastNight != nil {
+				for _, item := range in.LastNight.Items {
+					<span class={ nightChipClass, sentenceChipFill(item.Category), "border-dashed pr-3 opacity-60 shadow-none" }>
+						@nightChipPhoto(item)
+						<span class="truncate">{ service.PieceLabel(item) }</span>
+					</span>
+					{ " " }
+				}
+			}
+			<button
+				type="button"
+				@click="adding = !adding; $nextTick(() => $refs.pieceSearch?.focus())"
+				:aria-expanded="adding.toString()"
+				aria-expanded="false"
+				aria-controls="night-search"
+				class="border-border text-foreground hover:bg-surface inline-flex cursor-pointer items-center rounded-full border-2 border-dashed px-3 align-middle text-base font-semibold"
+			>＋ piece</button>
+		</p>
+		if in.lastNightRepeats() {
+			<div class="flex flex-wrap items-center gap-2 text-sm">
+				if night != nil {
+					<span class="text-muted-foreground">Or same as last night:</span>
+					<span class="text-foreground font-semibold">{ in.LastNight.OutfitName }</span>
+					<button
+						type="button"
+						hx-put={ PanelSwapItemsURL(night.ID, in.Week) }
+						hx-vals={ templ.JSONString(SwapVals(in.Day, itemIDs(in.LastNight.Items))) }
+						hx-swap="none"
+						hx-disabled-elt="this"
+						class={ sentenceButtonClass(sentenceGhost) }
+					>↻ Swap to this</button>
+				} else {
+					<button
+						type="button"
+						data-repeat-night
+						hx-post={ piecesURL(in.Day, in.Week) }
+						hx-vals={ piecesVals(itemIDs(in.LastNight.Items)) }
+						hx-target={ dayPaneTarget }
+						hx-swap="innerHTML"
+						hx-disabled-elt="this"
+						class={ sentenceButtonClass(sentencePrimary) }
+					>✓ Same as last night</button>
+				}
+			</div>
+		}
+		if night != nil && night.OutfitUnsaved {
+			<div class="flex flex-wrap items-center gap-2">
+				@SaveOutfitDialog(SaveOutfitDialogInput{
+					ID: fmt.Sprintf("save-outfit-%s", night.ID), Action: in.entryURL(night.ID, "/save-outfit"), Name: night.OutfitName, Compact: true,
+					Attrs: templ.Attributes{":hx-vals": todayVals, "hx-target": dayPaneTarget, "hx-swap": "innerHTML"},
+				})
+			</div>
+		}
+		<div id="night-search" x-show="adding" x-cloak class="border-border bg-card shadow-card rounded-card flex max-w-md flex-col gap-2 border-3 p-3">
+			<input
+				type="search"
+				name="q"
+				x-ref="pieceSearch"
+				placeholder="Search pieces"
+				aria-label="Search pieces for the night"
+				autocomplete="off"
+				hx-get={ nightSearchURL(in.Day, night, in.Week) }
+				hx-trigger="input changed delay:200ms, focus once"
+				hx-target="#night-results"
+				hx-swap="innerHTML"
+				@keydown.escape="adding = false"
+				class="border-border-soft bg-card text-foreground focus:border-border rounded-full border-2 px-3 py-1.5 text-sm focus:outline-none"
+			/>
+			<ul id="night-results" class="flex flex-col gap-1"></ul>
+			<div id="night-errors" aria-live="polite"></div>
+		</div>
+	</section>
+}
+
+templ nightChipPhoto(item service.Item) {
+	if item.ImageURL != "" {
+		<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ sentenceChipImageClass() }/>
+	} else {
+		<span aria-hidden="true" class={ sentenceChipImageClass() }>{ components.CategoryEmoji(item.Category) }</span>
+	}
+}
+
+templ NightPieceResults(in NightPiecesInput) {
+	if len(in.Items) == 0 {
+		<li class="text-muted-foreground px-2 py-1 text-sm">No pieces match.</li>
+	}
+	for _, item := range in.Items {
+		<li>
+			<button
+				type="button"
+				if in.Night != nil {
+					hx-put={ PanelSwapItemsURL(in.Night.ID, in.Week) }
+					hx-vals={ templ.JSONString(SwapVals(in.Day, service.AddItemIDs(in.Night.Items, item.ID))) }
+					hx-swap="none"
+				} else {
+					hx-post={ piecesURL(in.Day, in.Week) }
+					hx-vals={ piecesVals([]uuid.UUID{item.ID}) }
+					hx-target={ dayPaneTarget }
+					hx-swap="innerHTML"
+				}
+				hx-disabled-elt="this"
+				class="hover:bg-surface flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm font-semibold"
+			>
+				@nightChipPhoto(item)
+				<span class="text-foreground min-w-0 flex-1 truncate">{ item.Name }</span>
+				<span class="text-muted-foreground text-xs font-medium">
+					if item.InWash {
+						{ fmt.Sprintf("%s · in the wash", item.Category) }
+					} else {
+						{ item.Category }
+					}
+				</span>
+			</button>
+		</li>
+	}
+}

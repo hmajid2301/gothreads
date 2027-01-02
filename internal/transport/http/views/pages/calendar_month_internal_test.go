@@ -39,22 +39,26 @@ func TestUnitCalendarMonthWeeks(t *testing.T) {
 
 			var dates, shown []time.Time
 			for n := range doc.Descendants() {
-				if date := monthTestAttr(n, "data-month-day"); date != "" {
-					d, err := time.Parse(time.DateOnly, date)
-					require.NoError(t, err)
-					dates = append(dates, d)
-					assert.Equal(t, "a", n.Data)
-					assert.Equal(t, CalendarDayLink(d), monthTestAttr(n, "href"))
-					assert.Equal(t, "Show "+d.Format("Monday 2 January"), monthTestAttr(n, "aria-label"))
-					assert.Equal(t, d.Equal(in.Today), monthTestAttr(n, "aria-current") == "date")
-					assert.Equal(t, d.Equal(in.Today), strings.Contains(monthTestAttr(n.FirstChild, "class"), "bg-primary"))
-					inShownWeek := strings.Contains(monthTestAttr(n.Parent, "class"), "bg-highlight")
-					if inShownWeek {
-						shown = append(shown, d)
-					}
-					if d.Month() != december.Month() && !inShownWeek {
-						assert.Contains(t, strings.Fields(monthTestAttr(n.FirstChild, "class")), "text-muted-foreground", "out-of-month %s", date)
-					}
+				date := monthTestAttr(n, "data-month-day")
+				if date == "" {
+					continue
+				}
+				d, err := time.Parse(time.DateOnly, date)
+				require.NoError(t, err)
+				dates = append(dates, d)
+				assert.Equal(t, "a", n.Data)
+				assert.Equal(t, CalendarDayLink(d), monthTestAttr(n, "href"))
+				assert.Equal(t, "Show "+d.Format("Monday 2 January"), monthTestAttr(n, "aria-label"))
+				assert.Equal(t, d.Equal(in.Today), monthTestAttr(n, "aria-current") == "date")
+				assert.Equal(t, d.Equal(in.Today), strings.Contains(monthTestAttr(n.FirstChild, "class"), "bg-primary"), "today is an orange circle")
+				if monthTestHasAttr(n.Parent, "data-shown-week") {
+					assert.Contains(t, strings.Fields(monthTestAttr(n.Parent, "class")), "bg-surface")
+					shown = append(shown, d)
+				} else {
+					assert.NotContains(t, strings.Fields(monthTestAttr(n.Parent, "class")), "bg-surface")
+				}
+				if d.Month() != december.Month() {
+					assert.Contains(t, strings.Fields(monthTestAttr(n, "class")), "text-muted-foreground", "out-of-month %s", date)
 				}
 			}
 			require.Len(t, dates, 35)
@@ -63,11 +67,11 @@ func TestUnitCalendarMonthWeeks(t *testing.T) {
 			}
 			if len(tt.wantShown) == 0 {
 				assert.Empty(t, shown)
-			} else {
-				require.Len(t, shown, 7)
-				for i, d := range shown {
-					assert.Equal(t, tt.wantShown[0].AddDate(0, 0, i), d)
-				}
+				return
+			}
+			require.Len(t, shown, 7)
+			for i, d := range shown {
+				assert.Equal(t, tt.wantShown[0].AddDate(0, 0, i), d)
 			}
 		})
 	}
@@ -79,9 +83,10 @@ func TestUnitCalendarMonthStatusMarkers(t *testing.T) {
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	worn, planned, attention := today.AddDate(0, 0, -1), today.AddDate(0, 0, 5), today.AddDate(0, 0, -2)
 	doc := renderTestMonth(t, CalendarMonthInput{
-		Month: today.AddDate(0, 0, -9),
-		Week:  today.AddDate(0, 0, -3),
-		Today: today,
+		Month:    today.AddDate(0, 0, -9),
+		Week:     today.AddDate(0, 0, -3),
+		Today:    today,
+		Selected: planned,
 		Days: []service.OutfitDay{
 			{Day: worn, Status: service.OutfitDayWorn},
 			{Day: planned, Status: service.OutfitDayPlanned},
@@ -90,64 +95,64 @@ func TestUnitCalendarMonthStatusMarkers(t *testing.T) {
 	})
 
 	dates := map[string]*html.Node{}
-	legend := map[string]*html.Node{}
+	var legend []string
 	for n := range doc.Descendants() {
 		if date := monthTestAttr(n, "data-month-day"); date != "" {
 			dates[date] = n
 		}
 		if n.Data == "li" && monthTestAttr(n.Parent, "aria-label") == "Calendar key" {
-			legend[strings.TrimSpace(n.LastChild.Data)] = n.FirstChild
+			legend = append(legend, strings.TrimSpace(n.LastChild.Data))
 		}
 	}
-	require.Len(t, legend, 3)
+	assert.Equal(t, []string{"worn", "planned", "needs a look", "today"}, legend)
 
-	for _, tt := range []struct {
-		day   time.Time
-		label string
-		glyph string
-		style string
+	tests := []struct {
+		name       string
+		day        time.Time
+		label      string
+		want       []string
+		dontWant   []string
+		corner     bool
+		isSelected bool
 	}{
-		{day: worn, label: "worn", glyph: "✓", style: "bg-secondary"},
-		{day: planned, label: "planned", style: "border-dashed"},
-		{day: attention, label: "needs attention", glyph: "!", style: "bg-highlight"},
-		{day: today},
-	} {
-		t.Run(tt.day.Format(time.DateOnly)+" "+tt.label, func(t *testing.T) {
+		{name: "worn is a mint tile", day: worn, label: "worn", want: []string{"bg-secondary", "text-ink"}, dontWant: []string{"border-dashed"}},
+		{name: "planned is dashed and selected is outlined", day: planned, label: "planned", want: []string{"border-dashed", "outline-primary"}, dontWant: []string{"bg-secondary"}, isSelected: true},
+		{name: "needs a look gets a butter corner", day: attention, label: "needs a look", want: []string{"border-dashed"}, dontWant: []string{"bg-secondary"}, corner: true},
+		{name: "an empty day has no fill", day: today, want: []string{"border-transparent"}, dontWant: []string{"bg-secondary", "border-dashed"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			link := dates[tt.day.Format(time.DateOnly)]
 			require.NotNil(t, link)
-			box := link.LastChild
-			assert.Equal(t, tt.label, monthTestAttr(box, "data-day-status"))
-			assert.Equal(t, "true", monthTestAttr(box, "aria-hidden"))
-			assert.Contains(t, strings.Fields(monthTestAttr(box, "class")), "size-3.5")
+			classes := strings.Fields(monthTestAttr(link, "class"))
 
+			assert.Equal(t, tt.label, monthTestAttr(link, "data-day-status"))
 			label := "Show " + tt.day.Format("Monday 2 January")
-			if tt.label == "" {
-				assert.Equal(t, label, monthTestAttr(link, "aria-label"))
-				assert.Nil(t, box.FirstChild, "empty has a reserved box but no visible mark")
-				return
+			if tt.label != "" {
+				label += ", " + tt.label
 			}
-			assert.Equal(t, label+", "+tt.label, monthTestAttr(link, "aria-label"))
-			legendBox := legend[tt.label]
-			require.NotNil(t, legendBox)
-			assert.Equal(t, "true", monthTestAttr(legendBox, "aria-hidden"))
-			assert.Equal(t, monthTestAttr(box, "class"), monthTestAttr(legendBox, "class"))
-			require.NotNil(t, box.FirstChild)
-			require.NotNil(t, legendBox.FirstChild)
-			assert.Equal(t, monthTestAttr(box.FirstChild, "class"), monthTestAttr(legendBox.FirstChild, "class"))
-			for _, marker := range []*html.Node{box, legendBox} {
-				mark := marker.FirstChild
-				require.NotNil(t, mark)
-				classes := strings.Fields(monthTestAttr(mark, "class"))
-				assert.Contains(t, classes, "size-3")
-				assert.Contains(t, classes, tt.style)
-				if tt.glyph == "" {
-					assert.Nil(t, mark.FirstChild)
-				} else {
-					require.NotNil(t, mark.FirstChild)
-					assert.Equal(t, tt.glyph, mark.FirstChild.Data)
-					assert.Contains(t, classes, "text-3xs", "glyph must fit the 12px badge")
-					assert.NotContains(t, classes, "text-xs")
+			assert.Equal(t, label, monthTestAttr(link, "aria-label"))
+			for _, c := range tt.want {
+				assert.Contains(t, classes, c)
+			}
+			for _, c := range tt.dontWant {
+				assert.NotContains(t, classes, c)
+			}
+			assert.Equal(t, tt.isSelected, strings.Contains(monthTestAttr(link, "class"), "outline-primary"))
+
+			var spans []*html.Node
+			for c := range link.ChildNodes() {
+				if c.Type == html.ElementNode {
+					spans = append(spans, c)
 				}
+			}
+			require.Equal(t, tt.corner, len(spans) == 2)
+			if tt.corner {
+				corner := spans[1]
+				assert.Equal(t, "true", monthTestAttr(corner, "aria-hidden"))
+				assert.Contains(t, strings.Fields(monthTestAttr(corner, "class")), "bg-highlight")
+				assert.Equal(t, "!", corner.FirstChild.Data)
 			}
 		})
 	}
@@ -163,6 +168,7 @@ func TestUnitCalendarMonthDayStatus(t *testing.T) {
 	past, future := today.AddDate(0, 0, -2), today.AddDate(0, 0, 2)
 	due := today.AddDate(0, 0, 5)
 	atRepair := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Desert Boots", Category: "Shoes", AtRepair: true, RepairDueOn: &due}
+	dueWash := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}}
 
 	tests := []struct {
 		name    string
@@ -172,14 +178,19 @@ func TestUnitCalendarMonthDayStatus(t *testing.T) {
 		label   string
 	}{
 		{name: "a day with nothing on it has no mark", day: past, want: monthEmpty},
-		{name: "a worn day gets a tick", day: past, entries: []service.OutfitDay{entry(past, service.OutfitDayWorn)}, want: monthWorn, label: "worn"},
-		{name: "a planned day gets a dashed ring", day: future, entries: []service.OutfitDay{entry(future, service.OutfitDayPlanned)}, want: monthPlanned, label: "planned"},
+		{name: "a worn day is worn", day: past, entries: []service.OutfitDay{entry(past, service.OutfitDayWorn)}, want: monthWorn, label: "worn"},
+		{name: "a planned day is planned", day: future, entries: []service.OutfitDay{entry(future, service.OutfitDayPlanned)}, want: monthPlanned, label: "planned"},
 		{
-			name: "an unconfirmed plan beside a worn outfit still needs attention", day: past,
-			entries: []service.OutfitDay{entry(past, service.OutfitDayPlanned), entry(past, service.OutfitDayWorn)}, want: monthAttention, label: "needs attention",
+			name: "the main outfit decides when it was worn", day: past,
+			entries: []service.OutfitDay{entry(past, service.OutfitDayWorn), entry(past, service.OutfitDayPlanned)}, want: monthWorn, label: "worn",
 		},
-		{name: "a past plan nobody confirmed needs attention", day: past, entries: []service.OutfitDay{entry(past, service.OutfitDayPlanned)}, want: monthAttention, label: "needs attention"},
-		{name: "a plan with a piece at repair needs attention", day: future, entries: []service.OutfitDay{entry(future, service.OutfitDayPlanned, atRepair)}, want: monthAttention, label: "needs attention"},
+		{
+			name: "an unconfirmed main plan beside a worn outfit needs a look", day: past,
+			entries: []service.OutfitDay{entry(past, service.OutfitDayPlanned), entry(past, service.OutfitDayWorn)}, want: monthAttention, label: "needs a look",
+		},
+		{name: "a past plan nobody confirmed needs a look", day: past, entries: []service.OutfitDay{entry(past, service.OutfitDayPlanned)}, want: monthAttention, label: "needs a look"},
+		{name: "a plan with a piece at repair needs a look", day: future, entries: []service.OutfitDay{entry(future, service.OutfitDayPlanned, atRepair)}, want: monthAttention, label: "needs a look"},
+		{name: "a soft tip alone stays planned", day: future, entries: []service.OutfitDay{entry(future, service.OutfitDayPlanned, dueWash)}, want: monthPlanned, label: "planned"},
 	}
 
 	for _, tt := range tests {
@@ -211,4 +222,13 @@ func monthTestAttr(n *html.Node, key string) string {
 		}
 	}
 	return ""
+}
+
+func monthTestHasAttr(n *html.Node, key string) bool {
+	for _, attr := range n.Attr {
+		if attr.Key == key {
+			return true
+		}
+	}
+	return false
 }

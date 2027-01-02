@@ -55,7 +55,7 @@ func TestUnitCalendarHandler_ShowWarnings(t *testing.T) {
 			wantInBody: []string{
 				`id="day-warnings-2026-12-28" hx-swap-oob="true"`, `id="day-warnings-2027-01-03" hx-swap-oob="true"`,
 				"2 problems with this plan: Grey Tee in the wash · White Crew Tee 4 days running",
-				"1 problem with this plan: 2°C and no outer layer", "bg-accent text-ink", "lg:hidden",
+				"1 problem with this plan: 2°C and no outer layer", "bg-highlight text-ink", "! Needs a look", "lg:hidden",
 			},
 			notInBody: []string{`id="day-warnings-2026-12-27"`},
 		},

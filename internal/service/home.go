@@ -425,6 +425,10 @@ func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
 }
 
 func sentencePiece(item Item) SentencePiece {
+	return SentencePiece{Item: item, Label: PieceLabel(item)}
+}
+
+func PieceLabel(item Item) string {
 	label := strings.ToLower(strings.TrimSpace(item.Name))
 	if runes := []rune(label); len(runes) > sentenceLabelLimit {
 		cut := string(runes[:sentenceLabelLimit-1])
@@ -433,5 +437,5 @@ func sentencePiece(item Item) SentencePiece {
 		}
 		label = fmt.Sprintf("%s…", strings.TrimRight(cut, " ,-"))
 	}
-	return SentencePiece{Item: item, Label: label}
+	return label
 }

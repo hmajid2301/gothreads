@@ -151,6 +151,7 @@ func TestUnitLayoutsVersionAssets(t *testing.T) {
 				`<script src="/static/vendor/htmx-ext-sse@2.2.4/sse.js?v=abc123def456"></script>`,
 				`<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js?v=abc123def456"></script>`,
 				`<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font"`,
+				`<link rel="preload" href="/static/vendor/nunito@v6/nunito-latin.woff2" as="font"`,
 			} {
 				assert.Contains(t, html, want)
 			}

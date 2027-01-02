@@ -88,7 +88,7 @@ These rules ensure maintainability, safety, and developer velocity.
 - Secondary: Mint `#B4EBC4` (active nav pill, "fresh" fills)
 - Info: Periwinkle `#A9C1FF`
 - Highlight: Butter `#FFE380` (fact tiles, empty-state stickers)
-- Font: Fredoka (loaded from Google Fonts in the base layout)
+- Fonts: Fredoka for headings, buttons and the outfit sentence (`font-display`); Nunito for body text (`font-sans`). Both are self-hosted in `static/vendor` and preloaded in the base layout.
 - **Rules:**
   - Text on any pastel fill (`primary`, `accent`, `secondary`, `info`, `highlight`, `cat-*`) uses `text-ink`, which stays dark in both themes. Never `text-white` on orange; never `text-foreground` on a pastel (it turns cream in dark mode).
   - Shadows are hard offsets with no blur (`shadow-card`, `shadow-btn`, `shadow-sm`, …), coloured by `--color-shadow` so dark mode can recolour them.

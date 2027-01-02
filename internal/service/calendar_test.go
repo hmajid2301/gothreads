@@ -305,6 +305,80 @@ func TestUnitCalendarService_SetEntryPieces(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarService_AddPieces(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	owner := uuid.Must(uuid.NewV7())
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Heavyweight T-Shirt", Category: "Tops"}
+	lazies := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "The Lazies", Category: "Bottoms"}
+	sleep := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Sleep"}
+
+	tests := []struct {
+		name      string
+		day       time.Time
+		items     []uuid.UUID
+		listed    []service.Item
+		occasions []service.Occasion
+		store     *service.AddCalendarPiecesInput
+		storeErr  error
+		wantErr   error
+	}{
+		{
+			name: "tonight's pieces are logged as worn and tagged", day: today, items: []uuid.UUID{lazies.ID, tee.ID, lazies.ID}, listed: []service.Item{lazies, tee},
+			occasions: []service.Occasion{sleep},
+			store: &service.AddCalendarPiecesInput{
+				Owner: owner, Day: today, Status: service.OutfitDayWorn, ItemIDs: []uuid.UUID{lazies.ID, tee.ID},
+				Name: service.DefaultOutfitName([]service.Item{lazies, tee}), Tags: []string{"sleep"}, OccasionIDs: []uuid.UUID{sleep.ID},
+			},
+		},
+		{
+			name: "a future day is planned", day: today.AddDate(0, 0, 1), items: []uuid.UUID{tee.ID}, listed: []service.Item{tee},
+			store: &service.AddCalendarPiecesInput{
+				Owner: owner, Day: today.AddDate(0, 0, 1), Status: service.OutfitDayPlanned, ItemIDs: []uuid.UUID{tee.ID},
+				Name: service.DefaultOutfitName([]service.Item{tee}), Tags: []string{}, OccasionIDs: []uuid.UUID{},
+			},
+		},
+		{name: "no pieces is invalid", day: today, items: []uuid.UUID{uuid.Nil}, wantErr: service.ErrInvalidOutfit},
+		{name: "someone else's piece is not found", day: today, items: []uuid.UUID{tee.ID, lazies.ID}, listed: []service.Item{tee}, wantErr: service.ErrOutfitNotFound},
+		{
+			name: "store not found maps to outfit not found", day: today, items: []uuid.UUID{tee.ID}, listed: []service.Item{tee},
+			store: &service.AddCalendarPiecesInput{
+				Owner: owner, Day: today, Status: service.OutfitDayWorn, ItemIDs: []uuid.UUID{tee.ID},
+				Name: service.DefaultOutfitName([]service.Item{tee}), Tags: []string{}, OccasionIDs: []uuid.UUID{},
+			},
+			storeErr: service.ErrNotFound, wantErr: service.ErrOutfitNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockCalendarStore(t)
+			items := mocks.NewMockItemLister(t)
+			if tt.listed != nil {
+				items.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return(tt.listed, nil)
+			}
+			want := service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: tt.day}
+			if tt.store != nil {
+				store.EXPECT().AddCalendarPieces(mock.Anything, *tt.store).Return(want, tt.storeErr)
+			}
+
+			got, err := service.NewCalendarService(store).WithItems(items).AddPieces(t.Context(), service.AddPiecesInput{
+				Owner: owner, Day: tt.day, Today: today, ItemIDs: tt.items, Occasions: tt.occasions,
+			})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func TestUnitOutfitDayIndoors(t *testing.T) {
 	t.Parallel()
 

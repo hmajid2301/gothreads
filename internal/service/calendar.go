@@ -82,6 +82,16 @@ type SetCalendarEntryPiecesInput struct {
 	Name    string
 }
 
+type AddCalendarPiecesInput struct {
+	Owner       uuid.UUID
+	Day         time.Time
+	Status      OutfitDayStatus
+	ItemIDs     []uuid.UUID
+	Name        string
+	Tags        []string
+	OccasionIDs []uuid.UUID
+}
+
 type SetCalendarEntryOccasionsInput struct {
 	Ref         EntryRef
 	OccasionIDs []uuid.UUID
@@ -108,6 +118,7 @@ type CalendarStore interface {
 	SetCalendarEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error
 	ClearCalendarEntryPhoto(ctx context.Context, ref EntryRef) error
 	SetCalendarEntryMain(ctx context.Context, ref EntryRef) error
+	AddCalendarPieces(ctx context.Context, in AddCalendarPiecesInput) (OutfitDay, error)
 }
 
 type CalendarService struct {
@@ -269,6 +280,46 @@ func (s *CalendarService) SetEntryPieces(ctx context.Context, in SetEntryPiecesI
 	}
 	od, err := s.store.SetCalendarEntryPieces(ctx, SetCalendarEntryPiecesInput{Ref: in.Ref, ItemIDs: ids, Name: DefaultOutfitName(items)})
 	return od, calendarEntryError(err)
+}
+
+type AddPiecesInput struct {
+	Owner     uuid.UUID
+	Day       time.Time
+	Today     time.Time
+	ItemIDs   []uuid.UUID
+	Occasions []Occasion
+}
+
+// Pieces land on the day as an unsaved outfit, reusing any outfit with exactly those items.
+func (s *CalendarService) AddPieces(ctx context.Context, in AddPiecesInput) (OutfitDay, error) {
+	ids := nonNilUniqueIDs(in.ItemIDs)
+	if len(ids) == 0 {
+		return OutfitDay{}, ErrInvalidOutfit
+	}
+	items, err := s.items.ListItemsByID(ctx, ids)
+	if err != nil {
+		return OutfitDay{}, fmt.Errorf("failed to list pieces: %w", err)
+	}
+	if len(items) != len(ids) {
+		return OutfitDay{}, ErrOutfitNotFound
+	}
+	occasionIDs := make([]uuid.UUID, 0, len(in.Occasions))
+	tags := make([]string, 0, len(in.Occasions))
+	for _, o := range in.Occasions {
+		occasionIDs = append(occasionIDs, o.ID)
+		tags = append(tags, strings.ToLower(o.Name))
+	}
+	od, err := s.store.AddCalendarPieces(ctx, AddCalendarPiecesInput{
+		Owner: in.Owner, Day: in.Day, Status: OutfitDayStatusForDate(in.Day, in.Today), ItemIDs: ids,
+		Name: DefaultOutfitName(items), Tags: tags, OccasionIDs: nonNilUniqueIDs(occasionIDs),
+	})
+	if errors.Is(err, ErrNotFound) {
+		return OutfitDay{}, ErrOutfitNotFound
+	}
+	if err != nil {
+		return OutfitDay{}, fmt.Errorf("failed to add pieces to calendar: %w", err)
+	}
+	return od, nil
 }
 
 func (s *CalendarService) SetEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) (OutfitDay, error) {

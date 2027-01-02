@@ -730,7 +730,7 @@ func mainLogic() error {
 	if conf.MCP.Enabled {
 		mcpHandler, err := newMCPHandler(newMCPHandlerInput{
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
-			Items: itemService, Outfits: outfitService, Calendar: calendarService,
+			Items: itemService, Outfits: outfitService, Calendar: calendarService, Occasions: occasionService,
 			Wear: wearService, WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Insights: insightsService, Taste: tasteProfileService, Trips: tripService, Visual: visualService,
 			Imports: importService, ProductImports: productImportService, Timezones: settingsStore, Images: productPageClient,
@@ -842,6 +842,7 @@ type newMCPHandlerInput struct {
 	Items          transport_mcp.ItemService
 	Outfits        transport_mcp.OutfitService
 	Calendar       transport_mcp.CalendarService
+	Occasions      transport_mcp.OccasionService
 	Wear           transport_mcp.WearService
 	WishlistReader transport_mcp.WishlistReader
 	WishlistWriter transport_mcp.WishlistWriter
@@ -864,7 +865,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 	scopes := transport_mcp.Scopes{Read: in.Conf.MCP.ReadScope, Write: in.Conf.MCP.WriteScope}
 	serverInput := transport_mcp.NewServerInput{
 		Logger: in.Logger, Version: version, Scopes: scopes,
-		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
+		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Occasions: in.Occasions, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
 		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Insights: in.Insights, Taste: in.Taste, Trips: in.Trips, Imports: in.Imports, Timezones: in.Timezones,
 		ProductImports: in.ProductImports, Images: in.Images,

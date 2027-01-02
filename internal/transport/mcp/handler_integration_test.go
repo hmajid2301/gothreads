@@ -398,6 +398,7 @@ func newIntegrationEnvWith(t *testing.T, deps integrationDeps) *integrationEnv {
 		Items:          items,
 		Outfits:        service.NewOutfitService(logger, db.New(pool), items, nil, nil, nil, nil).WithEditor(store.NewOutfitEditStore(pool)),
 		Calendar:       service.NewCalendarService(wearStore).WithItems(items),
+		Occasions:      service.NewOccasionService(store.NewOccasionStore(pool)),
 		Wear:           service.NewWearService(wearStore),
 		WishlistReader: wishlistStore,
 		WishlistWriter: service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Logger: logger}),

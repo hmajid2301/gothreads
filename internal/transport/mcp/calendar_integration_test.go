@@ -89,6 +89,58 @@ func TestIntegrationMCPCalendarEntries(t *testing.T) {
 	assert.Equal(t, []int{1, 1}, wears(trainers.ID), "failed calls change nothing")
 }
 
+func TestIntegrationMCPCalendarPieces(t *testing.T) {
+	t.Parallel()
+
+	env := newIntegrationEnv(t)
+	rafi := env.createUser(t, "rafi")
+	sami := env.createUser(t, "sami")
+	shirt := env.createItem(t, rafi, "Oxford shirt")
+	tee := env.createItem(t, rafi, "Sage tee")
+	lazies := env.createItem(t, rafi, "Flannel lazies")
+	samiCoat := env.createItem(t, sami, "Sami's coat")
+	owner := env.provider.IssueToken(t, map[string]any{"sub": "rafi", "scope": fmt.Sprintf("%s %s", readScope, writeScope)})
+	reader := env.provider.IssueToken(t, map[string]any{"sub": "rafi", "scope": readScope})
+	today := time.Now().UTC().Format(time.DateOnly)
+	office := decodeResult[createdOutfit](t, env.callTool(t, owner, "create_outfit", fmt.Sprintf(`{"name":"Office","item_ids":[%q]}`, shirt.ID)))
+	logged := env.callTool(t, owner, "set_calendar_day", fmt.Sprintf(`{"date":%q,"outfit_id":%q}`, today, office.ID))
+	require.False(t, logged.IsError, textOf(logged))
+
+	added := env.callTool(t, owner, "add_calendar_pieces", fmt.Sprintf(`{"date":%q,"item_ids":[%q,%q],"occasions":["Sleep"]}`, today, lazies.ID, tee.ID))
+
+	require.False(t, added.IsError, textOf(added))
+	pjs := decodeResult[calendarEntry](t, added)
+	assert.False(t, pjs.IsMain, "the day's main outfit stays main")
+	assert.NotEqual(t, office.ID, pjs.OutfitID)
+	assert.ElementsMatch(t, []string{lazies.ID.String(), tee.ID.String()}, pjs.itemIDs())
+	assert.Equal(t, []string{"Sleep"}, pjs.Occasions)
+
+	tagged := env.callTool(t, owner, "set_calendar_entry_occasions", fmt.Sprintf(`{"date":%q,"outfit_id":%q,"occasions":["lounge","sleep"]}`, today, pjs.OutfitID))
+
+	require.False(t, tagged.IsError, textOf(tagged))
+	assert.ElementsMatch(t, []string{"lounge", "Sleep"}, decodeResult[calendarEntry](t, tagged).Occasions, "existing occasions are reused by name")
+
+	cleared := env.callTool(t, owner, "set_calendar_entry_occasions", fmt.Sprintf(`{"date":%q,"outfit_id":%q,"occasions":[]}`, today, pjs.OutfitID))
+	require.False(t, cleared.IsError, textOf(cleared))
+	assert.Empty(t, decodeResult[calendarEntry](t, cleared).Occasions)
+
+	for _, tc := range []struct {
+		name  string
+		token string
+		tool  string
+		args  string
+		want  string
+	}{
+		{"pieces need write", reader, "add_calendar_pieces", fmt.Sprintf(`{"date":%q,"item_ids":[%q]}`, today, tee.ID), "lacks the write scope"},
+		{"another user's piece", owner, "add_calendar_pieces", fmt.Sprintf(`{"date":%q,"item_ids":[%q,%q]}`, today, tee.ID, samiCoat.ID), "not found"},
+		{"occasions for an outfit not on the day", owner, "set_calendar_entry_occasions", fmt.Sprintf(`{"date":"2020-01-01","outfit_id":%q,"occasions":["sleep"]}`, pjs.OutfitID), "is not on"},
+	} {
+		res := env.callTool(t, tc.token, tc.tool, tc.args)
+		require.True(t, res.IsError, tc.name)
+		assert.Contains(t, textOf(res), tc.want, tc.name)
+	}
+}
+
 type createdOutfit struct {
 	ID string `json:"id"`
 }
@@ -96,8 +148,9 @@ type createdOutfit struct {
 type calendarEntry struct {
 	EntryID  string `json:"entry_id"`
 	OutfitID string `json:"outfit_id"`
-	IsMain   bool   `json:"is_main"`
-	Items    []struct {
+	IsMain    bool     `json:"is_main"`
+	Occasions []string `json:"occasions"`
+	Items     []struct {
 		ID string `json:"id"`
 	} `json:"items"`
 }

@@ -54,6 +54,12 @@ type CalendarService interface {
 	ClearOutfitFromDay(ctx context.Context, day time.Time, outfitID uuid.UUID) error
 	MakeMain(ctx context.Context, ref service.EntryRef) error
 	SetEntryPieces(ctx context.Context, in service.SetEntryPiecesInput) (service.OutfitDay, error)
+	AddPieces(ctx context.Context, in service.AddPiecesInput) (service.OutfitDay, error)
+	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
+}
+
+type OccasionService interface {
+	Ensure(ctx context.Context, name string) (service.Occasion, error)
 }
 
 type WearService interface {
@@ -115,6 +121,7 @@ type NewServerInput struct {
 	Items          ItemService
 	Outfits        OutfitService
 	Calendar       CalendarService
+	Occasions      OccasionService
 	Wear           WearService
 	WishlistReader WishlistReader
 	WishlistWriter WishlistWriter
@@ -149,6 +156,7 @@ type tools struct {
 	items          ItemService
 	outfits        OutfitService
 	calendar       CalendarService
+	occasions      OccasionService
 	wear           WearService
 	wantsR         WishlistReader
 	wantsW         WishlistWriter
@@ -184,7 +192,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	}
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
-		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
+		calendar: input.Calendar, occasions: input.Occasions, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
 		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, insights: input.Insights, taste: input.Taste, trips: input.Trips, visual: input.Visual, imports: input.Imports, productImports: input.ProductImports, timezones: input.Timezones, images: input.Images, now: now,
 	}
 

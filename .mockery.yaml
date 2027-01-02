@@ -256,6 +256,7 @@ packages:
       ItemService:
       OutfitService:
       CalendarService:
+      OccasionService:
       WearService:
       WishlistReader:
       WishlistWriter:

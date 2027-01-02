@@ -339,12 +339,8 @@ func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.U
 	if err != nil {
 		return uuid.Nil, err
 	}
-	own, err := q.CountOwnItems(ctx, in.itemIDs)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to check pieces: %w", err)
-	}
-	if len(in.itemIDs) == 0 || int(own) != len(in.itemIDs) {
-		return uuid.Nil, service.ErrNotFound
+	if err := ownPieces(ctx, q, in.itemIDs); err != nil {
+		return uuid.Nil, err
 	}
 	currentIDs, err := q.ListOutfitItemIDs(ctx, current.OutfitID)
 	if err != nil {
@@ -353,7 +349,30 @@ func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.U
 	if sameIDSet(currentIDs, in.itemIDs) {
 		return current.OutfitID, nil
 	}
-	existing, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{ItemIds: in.itemIDs, UserID: current.UserID, IncludeUnsaved: true})
+	return piecesOutfit(ctx, q, piecesOutfitInput{owner: current.UserID, itemIDs: in.itemIDs, name: in.name, seasons: current.Seasons, tags: current.Tags})
+}
+
+func ownPieces(ctx context.Context, q *db.Queries, itemIDs []uuid.UUID) error {
+	own, err := q.CountOwnItems(ctx, itemIDs)
+	if err != nil {
+		return fmt.Errorf("failed to check pieces: %w", err)
+	}
+	if len(itemIDs) == 0 || int(own) != len(itemIDs) {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
+type piecesOutfitInput struct {
+	owner   uuid.UUID
+	itemIDs []uuid.UUID
+	name    string
+	seasons []string
+	tags    []string
+}
+
+func piecesOutfit(ctx context.Context, q *db.Queries, in piecesOutfitInput) (uuid.UUID, error) {
+	existing, err := q.FindOutfitWithItems(ctx, db.FindOutfitWithItemsParams{ItemIds: in.itemIDs, UserID: in.owner, IncludeUnsaved: true})
 	switch {
 	case err == nil:
 		return existing.ID, nil
@@ -361,12 +380,46 @@ func outfitForPieces(ctx context.Context, q *db.Queries, in entryPieces) (uuid.U
 		return uuid.Nil, fmt.Errorf("failed to find outfit with pieces: %w", err)
 	}
 	created, err := q.CreateOutfit(ctx, db.CreateOutfitParams{
-		UserID: current.UserID, Name: in.name, Seasons: nonNil(current.Seasons), Tags: nonNil(current.Tags), ItemIds: in.itemIDs, Unsaved: true,
+		UserID: in.owner, Name: in.name, Seasons: nonNil(in.seasons), Tags: nonNil(in.tags), ItemIds: in.itemIDs, Unsaved: true,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to create outfit for pieces: %w", err)
 	}
 	return created.ID, nil
+}
+
+func (s *WearStore) AddCalendarPieces(ctx context.Context, in service.AddCalendarPiecesInput) (service.OutfitDay, error) {
+	date := pgtype.Date{Time: in.Day, Valid: true}
+	var row db.SetOutfitDayRow
+	var mainID uuid.UUID
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		if err := ownPieces(ctx, q, in.ItemIDs); err != nil {
+			return err
+		}
+		outfitID, err := piecesOutfit(ctx, q, piecesOutfitInput{owner: in.Owner, itemIDs: in.ItemIDs, name: in.Name, tags: in.Tags})
+		if err != nil {
+			return err
+		}
+		if row, err = setCalendarOutfit(ctx, q, service.SetOutfitDayParams{Day: in.Day, OutfitID: outfitID, Status: in.Status, Append: true}); err != nil {
+			return err
+		}
+		if len(in.OccasionIDs) > 0 {
+			if err := q.DeleteOutfitDayOccasions(ctx, row.ID); err != nil {
+				return err
+			}
+			if err := q.InsertOutfitDayOccasions(ctx, db.InsertOutfitDayOccasionsParams{EntryID: row.ID, OccasionIds: in.OccasionIDs}); err != nil {
+				return err
+			}
+		}
+		mainID, err = q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: date})
+		return err
+	}})
+	if err != nil {
+		return service.OutfitDay{}, fmt.Errorf("failed to add calendar pieces: %w", mapNotFound(err))
+	}
+	od := outfitEntryFromWrite(row)
+	od.Main = od.ID == mainID
+	return od, nil
 }
 
 // A worn day must show what was logged, so it moves to the outfit of its remaining wears.
